@@ -8,7 +8,7 @@
   <title>Ridgefront</title>
   <link rel="stylesheet" href="./src/styles.css">
 </head>
-<body>
+<body data-screen="setup">
   <header class="masthead">
     <div class="masthead-inner">
       <a class="wordmark" href="./" aria-label="Ridgefront home">
@@ -47,17 +47,12 @@
         <canvas class="battlefield-canvas" id="battlefield" aria-label="Animated battle. Owned outposts can also be selected from the rally controls."></canvas>
         <div class="cover" id="cover">
           <div class="cover-panel">
-            <h1>Hold the<br>high ground.</h1>
-            <p>Raise an army, seize the outposts, and break the enemy keep.</p>
+            <h1>Ridgefront</h1>
+            <p>Command the ridge. Capture its outposts and lead your army to the enemy keep.</p>
             <div class="launch-actions">
               <button class="action action-primary" id="tutorial-button" type="button">Start tutorial</button>
-              <button class="action action-secondary" id="skirmish-button" type="button">Skirmish</button>
+              <button class="action action-secondary" id="configure-button" type="button">Set up skirmish</button>
             </div>
-            <div class="setup">
-              <label>Map <select id="map-select" aria-describedby="map-description"></select></label>
-              <label>Difficulty <select id="difficulty-select"></select></label>
-            </div>
-            <p class="sr-only" id="map-description"></p>
           </div>
         </div>
         <aside class="tutorial-tip" id="tutorial-tip" aria-live="polite" hidden>
@@ -67,6 +62,12 @@
           <button class="text-button" id="lesson-skip" type="button">Next tip <span aria-hidden="true">›</span></button>
         </aside>
         <div class="toast" id="toast" role="status" hidden></div>
+        <div class="position-picker" id="position-picker" hidden>
+          <label for="position-slider">Choose a hold point</label>
+          <p>Tap the field or place the marker with the slider.</p>
+          <input type="range" id="position-slider" min="80" max="1120" step="10" value="600" aria-label="Hold position">
+          <div><button type="button" id="confirm-position">Hold here</button><button type="button" id="cancel-position">Cancel</button></div>
+        </div>
       </div>
 
       <footer class="field-strip">
@@ -82,7 +83,7 @@
     <section class="command-deck" aria-label="Battle commands">
       <div class="recruit-panel">
         <div class="section-head">
-          <h2>Recruit</h2>
+          <h2 id="roster-heading">Meet your army</h2>
           <div class="recruit-queue"><span>Queue</span><div class="queue-slots" id="queue-slots" aria-label="Recruitment queue"></div></div>
         </div>
         <div class="recruit-cards" id="recruit-cards"></div>
@@ -91,9 +92,27 @@
         <div class="section-head"><h2>Army order</h2></div>
         <div class="orders" id="orders"></div>
         <p class="order-description" id="order-description"></p>
+        <div class="tactics">
+          <button class="tactic" id="worker-button" type="button" aria-keyshortcuts="R"><span>Hire worker <kbd>R</kbd></span><small id="worker-status"></small></button>
+          <button class="tactic" id="horn-button" type="button" aria-keyshortcuts="F"><span>Battle horn <kbd>F</kbd></span><small id="horn-status"></small></button>
+          <button class="tactic" id="position-button" type="button" aria-keyshortcuts="T" aria-controls="position-picker" aria-expanded="false"><span>Hold point <kbd>T</kbd></span><small>Place on field</small></button>
+        </div>
       </div>
     </section>
   </main>
+
+  <dialog class="modal setup-modal" id="setup-dialog" aria-labelledby="setup-title">
+    <div class="map-preview" id="map-preview"></div>
+    <div class="modal-content">
+      <div class="modal-head"><h2 id="setup-title">Skirmish</h2><button class="text-button dialog-close" id="setup-close" type="button" aria-label="Close skirmish setup">×</button></div>
+      <div class="setup"><label>Battlefield <select id="map-select" aria-describedby="map-description"></select></label><label>Difficulty <select id="difficulty-select" aria-describedby="difficulty-description"></select></label></div>
+      <p id="map-description"></p><p id="difficulty-description"></p><p id="personal-best" hidden></p>
+      <button class="action action-primary" id="skirmish-button" type="button">Start skirmish</button>
+    </div>
+  </dialog>
+  <dialog class="modal unit-modal" id="unit-dialog" aria-labelledby="detail-name">
+    <div class="unit-sheet"><img alt="" id="detail-image"><div class="unit-bio"><p id="detail-role"></p><h2 id="detail-name"></h2><p id="detail-text"></p><dl class="metric-grid" id="detail-stats"></dl><button class="action action-secondary" type="button" id="unit-close">Back to army</button></div></div>
+  </dialog>
 
   <dialog class="modal" id="help-dialog" aria-labelledby="help-title">
     <div class="modal-content">
@@ -101,10 +120,13 @@
       <p>Bring down the enemy keep and protect your own. Supply arrives automatically, and each captured outpost increases your income.</p>
       <dl>
         <div><dt><kbd>1</kbd>–<kbd>4</kbd> Recruit</dt><dd>Spend supply to add a unit to the queue. A filled slot shows how close its recruit is to deploying.</dd></div>
-        <div><dt><kbd>Q</kbd> Advance</dt><dd>Move the army into enemy territory. Troops capture an outpost by staying near its flag with no enemies nearby.</dd></div>
+        <div><dt><kbd>Q</kbd> Advance</dt><dd>Move into enemy territory. Keep more capture strength near a flag than the enemy. Runners capture fastest.</dd></div>
         <div><dt><kbd>W</kbd> Hold</dt><dd>Stop marching and fight from your current position.</dd></div>
         <div><dt><kbd>E</kbd> Retreat</dt><dd>Fall back and regroup at the home keep.</dd></div>
         <div><dt>Rally</dt><dd>Select an owned outpost on the battlefield or in the rally bar to deploy new units there. Losing it sends recruits back to the keep.</dd></div>
+        <div><dt><kbd>R</kbd> Hire worker</dt><dd>Trade supply now for a higher income through the rest of the battle.</dd></div>
+        <div><dt><kbd>F</kbd> Battle horn</dt><dd>Sound the horn to briefly increase your army’s movement and attack speed. Watch the cooldown before committing to another push.</dd></div>
+        <div><dt><kbd>T</kbd> Hold point</dt><dd>Tap a spot on the battlefield or use the slider and choose Hold here to set your defensive line.</dd></div>
         <div><dt><kbd>P</kbd> or <kbd>Esc</kbd> Pause</dt><dd>Freeze the match and open the pause menu.</dd></div>
       </dl>
     </div>
@@ -114,6 +136,8 @@
     <div class="modal-content">
       <h2 id="match-title"></h2>
       <p id="match-description"></p>
+      <dl class="metric-grid" id="match-stats"></dl>
+      <p id="match-intel"></p>
       <div class="modal-actions">
         <button class="action action-primary" id="resume-button" type="button">Resume</button>
         <button class="action action-secondary" id="restart-button" type="button">Restart battle</button>

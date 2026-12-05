@@ -160,37 +160,53 @@ function paintSky(ctx, width, height, ground, theme, illustration) {
 
 function paintGround(ctx, width, height, ground, theme, hasIllustration) {
   const palette = THEMES[theme];
-  ctx.fillStyle = gradient(ctx, ground - 4, height, hasIllustration
-    ? [palette.ground[0] + 'cd', palette.ground[1] + 'da', palette.ground[2] + 'f3']
-    : palette.ground);
-  ctx.fillRect(0, ground, width, height - ground);
-  for (let index = 0; index < 5; index += 1) {
-    const y = ground + (height - ground) * (0.23 + index * 0.17);
-    const edge = [[0, height]];
-    for (let column = 0; column <= 32; column += 1) {
-      edge.push([column * width / 32, y + (hash(column + index * 64) - 0.5) * height * 0.022]);
-    }
-    fillPath(ctx, [...edge, [width, height]], index % 2 === 0 ? '#09151a23' : '#d9e4c10b');
+  const depth = height - ground;
+  // Preserve the painted rock and grasses beneath the actors. The lighter strip is the road.
+  ctx.fillStyle = gradient(ctx, ground - 5, height, hasIllustration
+    ? ['#16262000', '#2e332033', '#112024aa'] : palette.ground);
+  ctx.fillRect(0, ground - 5, width, depth + 5);
+  const road = [];
+  for (let i = 0; i <= 50; i++) {
+    road.push([width * i / 50, ground - 3 + 2 * Math.sin(i * .55) + hash(193 + i) * 3]);
   }
+  for (let i = 50; i >= 0; i--) {
+    road.push([width * i / 50, ground + depth * .32 + Math.sin(i * .4) * 3 + hash(i + 21) * 4]);
+  }
+  fillPath(ctx, road, theme === 'ash' ? '#8462568a' : '#79745c82');
+  for (let i = 0; i < 250; i++) {
+    const x = hash(i + 120) * width;
+    const distance = hash(i + 319);
+    const y = ground + distance * depth;
+    const scale = (.6 + distance * 1.8) * clamp(width / 1000, .58, 1.3);
+    const length = (2 + 5 * hash(i + 19)) * scale;
+    line(ctx, [[x, y], [x + length, y - scale * .2]], i % 3 ? '#18251f40' : '#dec5a747', scale * .85);
+    if (distance < .39 || i % 5) continue;
+    if (theme !== 'ash' && i % 3) {
+      const blades = theme === 'fen' ? 8 : 4;
+      for (let j = 0; j < blades; j++) {
+        const grass = (3 + 5 * hash(i + j)) * scale;
+        const lean = (j - blades / 2) * scale;
+        fillPath(ctx, [[x, y], [x + lean * 1.4, y - grass], [x + lean * .5 + scale * .6, y]], i % 2 ? '#38463c' : '#283a35');
+      }
+    } else {
+      fillPath(ctx, [[x-length*.6,y],[x-length*.3,y-1.1*scale],[x+length*.2,y-1.8*scale],[x+length*.65,y]], '#b2a28581');
+      line(ctx, [[x-length*.55,y],[x+length*.85,y+.3*scale]], '#262a2b88', scale);
+    }
+  }
+}
 
-  const boundary = [];
-  for (let index = 0; index <= 120; index += 1) {
-    const x = index * width / 120;
-    boundary.push([x, ground + (hash(index + 84) - 0.5) * 3.2]);
+function drawAir(ctx, layout, seconds, theme) {
+  const {width, height, ground, size} = layout;
+  const specks = theme === 'ash' ? 16 : 8;
+  for (let i = 0; i < specks; i++) {
+    const travel = seconds * (.019 + hash(i + 56) * .016) + hash(i + 73);
+    const phase = travel % 1;
+    const x = (width + 24) * phase - 12;
+    const y = ground - height * (.04 + hash(i + 431) * .23) + Math.sin(travel * 13 + i) * 7;
+    ctx.globalAlpha = Math.min(1, phase * 10, (1-phase)*10) * (.25 + hash(i + 34)*.25);
+    ellipse(ctx, x, y, .9 * size, .6 * size, theme === 'ash' ? '#ffc78a' : '#ede4b3');
   }
-  line(ctx, boundary, palette.fleck + '7a', 1);
-  for (let index = 0; index < 200; index += 1) {
-    const x = hash(index + 11) * width;
-    const relative = hash(index + 213);
-    const y = ground + relative * (height - ground);
-    const size = (1 + hash(index + 421) * 5) * (0.5 + relative);
-    ctx.fillStyle = index % 2 ? '#0a111733' : palette.fleck + '2d';
-    ctx.fillRect(x, y, size, 1 + relative);
-    if (index % 7 === 0) {
-      const grass = 2 + hash(index + 76) * (theme === 'fen' ? 9 : 5);
-      line(ctx, [[x, ground], [x - 1, ground - grass], [x + 2, ground - 1]], palette.fleck + '56', 0.66);
-    }
-  }
+  ctx.globalAlpha = 1;
 }
 
 function health(ctx, x, y, width, ratio, color) {
@@ -202,7 +218,7 @@ function health(ctx, x, y, width, ratio, color) {
   ctx.fillRect(x, y, width * clamp(ratio, 0, 1), 3);
 }
 
-function drawBase(ctx, x, ground, building, side, size, seconds) {
+function drawBaseFallback(ctx, x, ground, building, side, size, seconds) {
   const team = TEAM[side];
   const mirrored = side === 'enemy' ? -1 : 1;
   const life = building.hp / building.maxHp;
@@ -235,7 +251,90 @@ function drawBase(ctx, x, ground, building, side, size, seconds) {
   health(ctx, x - 23 * size, ground - 101 * size, 46 * size, life, team.light);
 }
 
-function drawOutpost(ctx, x, ground, post, index, rally, size, seconds) {
+function pennant(ctx, x, y, length, team, time) {
+  const ripple = Math.sin(time * 3.3 + x * .1) * length * .05;
+  const fly = x + length;
+  const depth = Math.abs(length) * .48;
+  fillPath(ctx, [[x,y],[x+length*.39,y-depth*.13],[fly,y+ripple],[fly-length*.22,y+depth*.46+ripple],[fly,y+depth+ripple],[x+length*.4,y+depth*.85],[x,y+depth]], team.mid);
+  line(ctx, [[x,y+.4],[x+length*.39,y-depth*.13+.4],[fly,y+ripple+.4]], team.light, 1);
+  fillPath(ctx, [[x+length*.15,y+depth*.25],[x+length*.34,y+depth*.45],[x+length*.15,y+depth*.68]], team.dark);
+}
+
+function drawBase(ctx, x, ground, building, side, size, seconds, image, maxWidth) {
+  if (!image?.naturalWidth) {
+    drawBaseFallback(ctx, x, ground, building, side, size, seconds);
+    return;
+  }
+  const team = TEAM[side];
+  const dir = side === 'player' ? 1 : -1;
+  const scale = Math.min(size * 120 / image.naturalHeight, maxWidth / image.naturalWidth);
+  const w = image.naturalWidth * scale;
+  const h = image.naturalHeight * scale;
+  const life = clamp(building.hp / building.maxHp, 0, 1);
+  ctx.save();
+  ctx.translate(x, ground + 1);
+  ellipse(ctx, 0, 0, w*.51, 5*size, '#11201d99');
+  const pole = dir * w * .06;
+  const top = -h - 12 * size;
+  line(ctx, [[pole, -h*.35],[pole, top]], '#3b3930', 2.6*size);
+  line(ctx, [[pole-.45*size,-h*.7],[pole-.45*size,top]], '#e2cfa2', size);
+  pennant(ctx, pole, top, dir * 24 * size, team, seconds);
+  ctx.drawImage(image, -w / 2, -h, w, h);
+  if (life < .55) {
+    for (let i = 0; i < 5; i++) {
+      const phase = (seconds * .42 + i / 5) % 1;
+      const sx = w * .12 + Math.sin(i + phase * 3) * size * 3 + phase * size * 11;
+      const sy = -h * .59 - phase * size * 20;
+      ctx.globalAlpha = .44 * (1-phase);
+      ellipse(ctx,sx,sy,(2 + phase*5)*size,(2+phase*4)*size,'#362f32');
+    }
+    ctx.globalAlpha = 1;
+  }
+  health(ctx, -Math.min(22*size,w*.32), top - 7*size, Math.min(44*size,w*.64), life, team.light);
+  ctx.restore();
+}
+
+function drawWorkers(ctx, baseX, ground, size, count, seconds) {
+  // Workers carry ore in the rear of the home keep, away from the combat line.
+  const seam = Math.max(7*size, baseX - 53*size);
+  const entrance = baseX - 11*size;
+  if (!count) return;
+  ctx.save();
+  ctx.translate(seam, ground + size);
+  ctx.scale(size, size);
+  fillPath(ctx,[[-6,0],[-5,-4],[-2,-6],[0,-5],[4,-8],[8,-4],[10,0]],'#373d38');
+  fillPath(ctx,[[0,-3],[4,-7],[7,-4],[4,-2]],'#d7aa5f');
+  fillPath(ctx,[[-5,-1],[-3,-4],[-1,-4],[0,-2]],'#ead191');
+  ctx.restore();
+  for (let i = 0; i < count; i++) {
+    const cycle = (seconds / 8.5 + i / Math.max(2,count)) % 1;
+    const carrying = cycle >= .34 && cycle < .69;
+    const progress = carrying ? (cycle-.34)/.35 : cycle>=.69 ? (1-cycle)/.31 : 0;
+    const walking = cycle >= .34;
+    const stride = walking ? Math.sin(seconds*8+i) : 0;
+    const x = seam + 3*size + (entrance-seam)*progress;
+    ctx.save();
+    ctx.translate(x,ground + (8 + 2*i) * size);
+    ctx.scale((carrying ? 1 : -1)*size*.62,size*.62);
+    ellipse(ctx,0,0,7,1.7,'#19241c99');
+    line(ctx,[[0,-10],[-2-stride*2,-5],[-3-stride*3,0]],'#302b27',2.6);
+    line(ctx,[[0,-10],[2+stride*2,-5],[3+stride*3,0]],'#665c46',2.6);
+    line(ctx,[[0,-10],[2,-18]],'#393e36',5);
+    ellipse(ctx,2,-21,3.6,4,'#243239');
+    fillPath(ctx,[[-2,-20],[-2,-23],[2,-25],[6,-23],[7,-21]],'#d4b785');
+    line(ctx,[[1,-17],[5,-13],[8,-15]],'#af9475',2);
+    if (carrying) {
+      fillPath(ctx,[[4,-15],[5,-20],[10,-21],[12,-17],[11,-13]],'#cfa76a');
+    } else if (!walking) {
+      const lift = (1 + Math.sin(seconds*5+i))/2;
+      line(ctx,[[6,-13],[9+2*lift,-10-13*lift]],'#ac9063',1.65);
+      line(ctx,[[7,-11-13*lift],[11,-12-11*lift],[13,-10-11*lift]],'#a9b7ab',1.75);
+    }
+    ctx.restore();
+  }
+}
+
+function drawOutpost(ctx, x, ground, post, index, rally, size, seconds, image) {
   const team = TEAM[post.team ?? 'neutral'];
   const active = Math.abs(post.progress);
   const progressTeam = post.progress >= 0 ? TEAM.player : TEAM.enemy;
@@ -250,25 +349,30 @@ function drawOutpost(ctx, x, ground, post, index, rally, size, seconds) {
     ctx.lineWidth = 1.6;
     ctx.stroke();
   }
-  fillPath(ctx, [[-12, -1], [-10, -7], [-6, -8], [-5, -13], [5, -13], [6, -8], [10, -7], [12, -1]], '#142024');
-  fillPath(ctx, [[-9, -3], [-7, -7], [-5, -8], [5, -8], [8, -4], [8, -3]], '#67746e');
-  line(ctx, [[0, -10], [0, -51]], '#d8d0b4', 2);
-  ellipse(ctx, 0, -52, 2.3, 2.3, team.light);
-  const wave = Math.sin(seconds * 3.7 + x / 14) * 2;
-  fillPath(ctx, [[1, -50], [16, -48 + wave], [14, -42 + wave], [16, -36 + wave], [1, -38]], team.mid);
-  line(ctx, [[4, -47], [9, -45], [5, -42]], team.dark, 1.3);
+  line(ctx, [[-2,-4],[-2,-65]], '#312c24', 2.7);
+  line(ctx, [[-2.4,-12],[-2.4,-65]], '#d6c29e', 1);
+  pennant(ctx,-2,-64,22,team,seconds);
+  if (image?.naturalWidth) {
+    const w = 43 * image.naturalWidth / image.naturalHeight;
+    ctx.drawImage(image, -w/2, -43, w, 43);
+  } else {
+    fillPath(ctx,[[-13,0],[-11,-30],[-15,-31],[0,-42],[16,-31],[12,-30],[14,0]],'#52463b');
+    line(ctx,[[-10,-3],[9,-23],[-10,-23],[10,-4]],'#beaa83',2);
+    line(ctx,[[-13,-30],[14,-30]],'#c6a26e',2.6);
+  }
+  fillPath(ctx,[[-6,-28],[0,-28],[0,-18],[-3,-15],[-6,-18]],team.mid);
   if (active > 0.005 && active < 0.995) {
-    health(ctx, -12, -60, 24, active, progressTeam.light);
+    health(ctx, -13, -73, 26, active, progressTeam.light);
   }
   if (rally) {
-    fillPath(ctx, [[-5, -69], [5, -69], [0, -63]], TEAM.player.light);
+    fillPath(ctx, [[-5, -82], [5, -82], [0, -76]], TEAM.player.light);
   }
   const labelY = 8.5 / size + 5;
-  ellipse(ctx, 0, labelY, 5.5 / size, 5.5 / size, '#101b20d9');
+  ellipse(ctx, 0, labelY, 7.5 / size, 7.5 / size, '#101b20ed');
   ctx.fillStyle = team.light;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `700 ${8.4 / size}px system-ui, sans-serif`;
+  ctx.font = `700 ${10 / size}px system-ui, sans-serif`;
   ctx.fillText(String(index + 1), 0, labelY);
   ctx.restore();
 }
@@ -276,9 +380,10 @@ function drawOutpost(ctx, x, ground, post, index, rally, size, seconds) {
 function drawEquipment(ctx, unit, team, hands, strike, lifted) {
   const [x, y] = hands;
   if (unit.type === 'guard') {
-    fillPath(ctx, [[x - 6, y - 8], [x + 6, y - 8], [x + 5, y + 1], [x, y + 5], [x - 5, y + 2]], '#15282d');
-    fillPath(ctx, [[x - 4, y - 6], [x + 4, y - 6], [x + 3.5, y + 1], [x, y + 3], [x - 3, y + 1]], team.mid);
-    line(ctx, [[x, y - 5], [x, y + 1]], team.dark, 1.4);
+    fillPath(ctx, [[x-6,y-9],[x,y-11],[x+6,y-8],[x+5,y+2],[x,y+8],[x-5,y+3]], '#273231');
+    fillPath(ctx, [[x-5,y-8],[x,y-9],[x+5,y-7],[x+4,y+2],[x,y+6],[x-4,y+2]], '#c9a575');
+    fillPath(ctx, [[x-4,y-7],[x,y-8],[x+4,y-6],[x+3,y+1],[x,y+4],[x-3,y+1]], team.dark);
+    fillPath(ctx, [[x-2,y-3],[x,y-6],[x+2,y-3],[x,y+1]], team.light);
     return;
   }
 
@@ -302,21 +407,25 @@ function drawEquipment(ctx, unit, team, hands, strike, lifted) {
     return;
   }
 
-  line(ctx, [[x - 2, y + 2], [x + 3 + strike * 4, y - 5 + strike * 6]], '#1b282c', 3);
-  line(ctx, [[x + 1, y], [x + 3 + strike * 4, y - 5 + strike * 6]], '#f0d4a5', 1.4);
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(strike*.85-lifted*.35);
+  fillPath(ctx, [[0,0],[1,-4],[6,-12],[5,-4],[2,0]], '#d1d9c7');
+  line(ctx, [[-2,-2],[3.5,0]], '#c9a877',1.45);
+  ctx.restore();
 }
 
-function drawUnit(ctx, x, ground, unit, size, seconds, reduce) {
+function drawUnit(ctx, x, ground, unit, size, seconds, reduce, horn) {
   const team = TEAM[unit.team];
   const seed = Number(unit.id) || x;
   const phase = seconds * (unit.type === 'runner' ? 13 : 10) + seed * 1.4;
   const walk = unit.moving && !reduce ? Math.sin(phase) : 0;
-  const attack = clamp(unit.attack / 0.25, 0, 1);
-  const strike = reduce ? attack * 0.38 : Math.sin(attack * Math.PI) * 0.9;
-  const lift = attack > 0 ? Math.pow(attack, 2.2) : 0;
-  const bob = unit.moving ? -Math.abs(walk) * 1.3 : Math.sin(seconds * 4 + seed) * 0.45;
-  const stagger = (unit.lane ?? 1) * 2.8 + hash(seed) * 1.6;
   const heavy = unit.type === 'breaker';
+  const attack = clamp(unit.attack / (heavy ? .52 : .39), 0, 1);
+  const strike = reduce ? attack * .36 : Math.sin(attack * Math.PI) ** 1.4;
+  const lift = attack * attack;
+  const bob = unit.moving ? -Math.abs(walk) * 1.3 : Math.sin(seconds * 4 + seed) * 0.45;
+  const stagger = ((unit.lane ?? 1) * 5 + hash(seed) * 2) * size;
   const bodyScale = heavy ? 1.16 : unit.type === 'runner' ? 0.96 : 1;
   const rank = size * bodyScale;
   const y = ground + stagger;
@@ -326,9 +435,21 @@ function drawUnit(ctx, x, ground, unit, size, seconds, reduce) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ellipse(ctx, 0, -0.25, heavy ? 10 : 7, 2.6, '#111a1dc7');
+  if (horn) {
+    ctx.beginPath();
+    ctx.ellipse(0,0,heavy ? 11 : 8.5,2.3,0,0,Math.PI*2);
+    ctx.strokeStyle='#efc476b5';
+    ctx.lineWidth=.95;
+    ctx.stroke();
+  }
+  if (unit.moving && !reduce) {
+    const step = (phase % Math.PI) / Math.PI;
+    ellipse(ctx,-6-step*5,-1-step*1.8,1.1+step*1.8,.7+step*.7,'#d4ba8d4d');
+  }
 
+  const recoil = reduce ? 0 : clamp((unit.hit ?? 0) / .18,0,1)*2.6;
   const hip = [strike * 2, -13 + bob];
-  const shoulder = [(unit.moving ? 1.8 : 0.4) + strike * 3, -26 + bob];
+  const shoulder = [(unit.moving ? 1.8 : .4) + strike * 4 - recoil, -26 + bob];
   const backLeg = [hip, [-4 - walk * 3.2, -6], [-5 - walk * 5.6, -1 - Math.max(0, -walk) * 3]];
   const frontLeg = [hip, [4 + walk * 3.3, -6], [5 + walk * 5.7, -1 - Math.max(0, walk) * 3]];
   const backArm = [shoulder, [-4 - walk * 2, -19 + bob], [-3 - walk * 4, -15 + bob]];
@@ -341,9 +462,23 @@ function drawUnit(ctx, x, ground, unit, size, seconds, reduce) {
     fillPath(ctx, [[0, -25 + bob], [-10 - walk * 2, -24 + bob], [-8, -20 + bob], [1, -23 + bob]], team.mid);
   }
   line(ctx, frontLeg, '#142528', 3.9);
-  line(ctx, frontLeg, team.light, 1.9);
+  line(ctx, frontLeg, '#a89376', 1.8);
+  const [toeX,toeY] = frontLeg[2];
+  line(ctx, [[toeX-.2,toeY-.5],[toeX+2.3,toeY]], '#272824',2.4);
   line(ctx, [hip, shoulder], '#142528', heavy ? 6 : 4.6);
   line(ctx, [hip, shoulder], unit.hit > 0 ? '#f8e6c6' : team.mid, heavy ? 3.5 : 2.5);
+  const [sx,sy] = shoulder;
+  const [hx,hy] = hip;
+  fillPath(ctx,[[sx-2.5,sy-1],[sx+2.5,sy],[hx+2,hy+1],[hx+4,hy+4],[hx-3.5,hy+3],[hx-2,hy-1]],team.dark);
+  fillPath(ctx,[[sx-2.6,sy-1],[sx+3,sy],[hx+2,hy-2],[hx-2,hy-2]],unit.hit>0?'#e8d4b3':team.mid);
+  line(ctx,[[sx+2.5,sy+1],[hx-2,hy-3]],'#78634c',1.3);
+  if (heavy) {
+    fillPath(ctx, [[sx-6,sy+1],[sx-5,sy-3],[sx-1,sy-4],[sx+1,sy-1],[sx-1,sy+3]],'#bca282');
+    line(ctx,[[sx-5,sy-2],[sx-2,sy-3]],'#f0d4a6',1.1);
+  }
+  if (unit.type==='guard') {
+    line(ctx,[[-4,-15+bob],[-2,-31+bob],[2,-37+bob]],'#c5b699',1.5);
+  }
   line(ctx, [[hip[0] - 2.6, hip[1] - 0.9], [hip[0] + 2.8, hip[1] - 0.5]], '#d9bc88', 1);
   const hands = [5 + walk * 1.8 + strike * 9, -17 + bob - lift * 8];
   const frontArm = [shoulder, [4 + strike * 4, -20 + bob], hands];
@@ -351,14 +486,29 @@ function drawUnit(ctx, x, ground, unit, size, seconds, reduce) {
   line(ctx, frontArm, team.light, 1.9);
   const headX = shoulder[0] + 1.0;
   const headY = -31 + bob;
-  ellipse(ctx, headX, headY, heavy ? 4.6 : 4.3, 4.7, '#142528');
-  ellipse(ctx, headX, headY, heavy ? 3.3 : 3.1, 3.4, team.light);
+  ellipse(ctx, headX, headY, heavy ? 5.2 : 4.7, 5.0, '#20292a');
+  line(ctx, [[headX+1,headY+.3],[headX+3.5,headY-.15]], '#ead9ad',1.15);
   if (unit.type === 'guard' || heavy) {
     fillPath(ctx, [[headX - 4, headY + 0.2], [headX - 4, headY - 3], [headX, headY - 5], [headX + 4, headY - 2.4], [headX + 3, headY]], team.mid);
     if (heavy) line(ctx, [[headX - 3, headY - 2], [headX - 5, headY - 6]], team.light, 1.3);
   }
   if (unit.type === 'slinger') line(ctx, [[headX - 3, headY], [headX - 1, headY - 4.7], [headX + 3, headY - 2]], team.dark, 1.4);
+  if (unit.type === 'runner') {
+    line(ctx, [[headX-4,headY-1],[headX+3.5,headY-2]],team.mid,1.9);
+  }
+  if (unit.type === 'slinger') {
+    fillPath(ctx,[[headX-5,headY+2],[headX-5,headY-2],[headX-1,headY-6],[headX+5,headY-2],[headX-1,headY-2],[headX-2,headY+4]],team.mid);
+  }
   drawEquipment(ctx, unit, team, hands, strike, lift);
+  if (unit.hit>0 && !reduce) {
+    const age = 1 - clamp(unit.hit/.18,0,1);
+    ctx.globalAlpha = 1-age;
+    for (let i=0;i<3;i++) {
+      const angle = -.27 - i*.85;
+      const reach = 4 + age*7;
+      line(ctx,[[5+Math.cos(angle)*reach,-24+Math.sin(angle)*reach],[5+Math.cos(angle)*(reach+3),-24+Math.sin(angle)*(reach+3)]],'#ffe1a1',1.05);
+    }
+  }
   ctx.restore();
 
   if (unit.hp < unit.maxHp) health(ctx, x - 7 * rank, y - 43 * rank, 14 * rank, unit.hp / unit.maxHp, team.light);
@@ -368,11 +518,30 @@ function drawProjectiles(ctx, layout, projectiles) {
   for (const projectile of projectiles) {
     const progress = clamp(projectile.progress, 0, 1);
     const x = projectile.x * layout.xScale;
-    const y = layout.ground - (25 + Math.sin(progress * Math.PI) * 32) * layout.size;
-    const direction = projectile.team === 'player' ? 1 : -1;
-    line(ctx, [[x - direction * layout.size * 7, y + 1], [x, y]], TEAM[projectile.team].light + 'a0', layout.size);
-    ellipse(ctx, x, y, 1.4 * layout.size, 1.4 * layout.size, '#fff0c9');
+    const y = layout.ground - (24 + Math.sin(progress * Math.PI) * 32) * layout.size;
+    const distance = (projectile.targetX ?? x) - (projectile.startX ?? x);
+    const prior = Math.max(0,progress-.07);
+    const tailX = x - distance * layout.xScale * (progress-prior);
+    const tailY = layout.ground - (24 + Math.sin(prior * Math.PI) * 32) * layout.size;
+    line(ctx, [[tailX, tailY], [x, y]], TEAM[projectile.team].light + 'aa', 1.3*layout.size);
+    ellipse(ctx, x, y, 2.2 * layout.size, 1.85 * layout.size, '#453b33');
+    ellipse(ctx, x-.4*layout.size, y-.5*layout.size, 1.1*layout.size, .8*layout.size, '#f4d99a');
   }
+}
+
+function drawHoldMarker(ctx,x,y,size) {
+  ctx.save();
+  ctx.translate(x,y+size*10);
+  ctx.scale(size,size);
+  ctx.beginPath();
+  ctx.ellipse(0,0,15,4,0,0,Math.PI*2);
+  ctx.strokeStyle='#b9f1dccc';
+  ctx.lineWidth=1.3;
+  ctx.stroke();
+  line(ctx,[[0,.3],[0,-19]],'#173a34',2.8);
+  line(ctx,[[0,0],[0,-18]],'#a7e0c5',1.2);
+  fillPath(ctx,[[0,-22],[3.7,-18],[0,-14],[-3.7,-18]],'#b9e8d1');
+  ctx.restore();
 }
 
 export class Battlefield {
@@ -384,6 +553,12 @@ export class Battlefield {
     this.layout = null;
     this.cacheKey = '';
     this.reducedMotion = false;
+    this.structures = {};
+    for (const [key,file] of Object.entries({player:'jade',enemy:'ember',outpost:'outpost'})) {
+      const image = new Image();
+      image.src = new URL(`../assets/structures-${file}.webp`,import.meta.url).href;
+      this.structures[key] = image;
+    }
     this.illustrations = Object.fromEntries(Object.entries(ART).map(([theme, url]) => {
       const illustration = new Image();
       illustration.onload = () => { this.cacheKey = ''; };
@@ -396,13 +571,19 @@ export class Battlefield {
     this.reducedMotion = reduced;
   }
 
+  worldX(clientX) {
+    const bounds = this.canvas.getBoundingClientRect();
+    if (bounds.width <= 0) return 0;
+    return clamp((clientX - bounds.left) * WORLD_WIDTH / bounds.width, 0, WORLD_WIDTH);
+  }
+
   hitOutpost(clientX, clientY, state) {
     if (!this.layout || !state) return null;
     const { xScale, ground, size } = this.layout;
     const bounds = this.canvas.getBoundingClientRect();
-    const x = clientX - bounds.left;
-    const y = clientY - bounds.top;
-    if (y < ground - 62 * size - 8 || y > ground + 14) return null;
+    const x = this.worldX(clientX) * xScale;
+    const y = (clientY - bounds.top) * this.layout.height / bounds.height;
+    if (clientX < bounds.left || clientX > bounds.right || y < ground - 77 * size - 8 || y > ground + 20) return null;
     const index = state.outposts.findIndex((post) => Math.abs(post.x * xScale - x) <= Math.max(17, 21 * size));
     return index < 0 ? null : index;
   }
@@ -416,10 +597,10 @@ export class Battlefield {
     const pixelWidth = Math.round(width * ratio);
     const pixelHeight = Math.round(height * ratio);
     const ground = Math.round(height * 0.81);
-    const size = clamp(Math.min(width / 785, height / 405), 0.57, 1.36);
+    const size = clamp(Math.min(width / 715, height / 326), 0.70, 1.52);
     const xScale = width / WORLD_WIDTH;
     const theme = THEMES[state.map.theme] ? state.map.theme : 'ridge';
-    this.layout = { ground, size, xScale };
+    this.layout = { width, height, ground, size, xScale };
 
     if (this.canvas.width !== pixelWidth || this.canvas.height !== pixelHeight) {
       this.canvas.width = pixelWidth;
@@ -440,15 +621,26 @@ export class Battlefield {
     ctx.drawImage(this.landscape, 0, 0);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const motionTime = this.reducedMotion ? 0 : seconds;
+    if (!this.reducedMotion) drawAir(ctx, this.layout, motionTime, theme);
     for (const side of ['player', 'enemy']) {
       const base = state.bases[side];
-      drawBase(ctx, base.x * xScale, ground, base, side, size * 1.05, motionTime);
+      const x = base.x * xScale;
+      const maxWidth = Math.min(x,width-x)*1.9;
+      drawBase(ctx, x, ground, base, side, size, motionTime, this.structures[side], maxWidth);
     }
     state.outposts.forEach((post, index) => {
-      drawOutpost(ctx, post.x * xScale, ground, post, index, state.rally === index, size, motionTime);
+      drawOutpost(ctx, post.x * xScale, ground, post, index, state.rally === index, size, motionTime, this.structures.outpost);
     });
-    for (const unit of state.units) {
-      drawUnit(ctx, unit.x * xScale, ground, unit, size, motionTime, this.reducedMotion);
+    if (Number.isFinite(state.holdX) && state.order === 'hold') {
+      drawHoldMarker(ctx,state.holdX*xScale,ground,size);
+    }
+    drawWorkers(ctx,state.bases.player.x*xScale,ground,size,state.workers?.count ?? 0,motionTime);
+    for (let lane=0;lane<3;lane++) {
+      for (const unit of state.units) {
+        if ((unit.lane ?? 1) !== lane) continue;
+        const inspired = unit.team === 'player' && state.horn?.remaining > 0;
+        drawUnit(ctx, unit.x * xScale, ground, unit, size, motionTime, this.reducedMotion, inspired);
+      }
     }
     drawProjectiles(ctx, this.layout, state.projectiles);
   }

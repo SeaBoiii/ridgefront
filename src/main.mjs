@@ -1,5 +1,7 @@
 import { DIFFICULTIES, Game, MAPS, ORDERS, TUTORIAL_STEPS, UNIT_TYPES } from "./engine.mjs";
 import { Battlefield } from "./renderer.mjs";
+import { BattleAudio } from "./audio.mjs";
+import { getBestTime, saveVictory } from "./records.mjs";
 
 const byId = (id) => document.getElementById(id);
 const field = byId("field");
@@ -31,37 +33,29 @@ const income = byId("supply-income");
 const army = byId("army-count");
 const mapName = byId("battle-map");
 const toast = byId("toast");
+const setupDialog = byId("setup-dialog");
+const unitDialog = byId("unit-dialog");
+const workerButton = byId("worker-button");
+const hornButton = byId("horn-button");
+const positionButton = byId("position-button");
+const picker = byId("position-picker");
+const slider = byId("position-slider");
 
 const ORDER_DESCRIPTIONS = {
   advance: "Push forward and contest the outposts.",
   hold: "Stand your ground and fight within range.",
   retreat: "Fall back to the home keep and regroup.",
 };
-const PORTRAIT_COLORS = {
-  runner: "#96e0d2",
-  guard: "#acd1cd",
-  slinger: "#dec393",
-  breaker: "#e5b08d",
-};
-const SFX = {
-  order: [[220, .09, "triangle"]],
-  recruit: [[392, .11, "sine"], [523, .13, "triangle", .045]],
-  capture: [[330, .14, "triangle"], [440, .14, "triangle", .08], [660, .23, "sine", .16]],
-  enemyCapture: [[280, .16, "triangle"], [208, .18, "triangle", .10]],
-  won: [[330, .18, "triangle"], [440, .18, "triangle", .12], [550, .35, "triangle", .24]],
-  lost: [[330, .16, "triangle"], [247, .22, "triangle", .12], [165, .32, "sine", .26]],
-  attack: [[95, .06, "triangle"]],
-};
-
 let game;
 let active = false;
 let paused = false;
 let currentMatch;
+let sceneDirty = true;
 let displayedLesson = -1;
 let toastTimer;
 let queueElements = [];
 let rallyElements = [];
-let audioContext;
+const battleAudio = new BattleAudio();
 let lastAttackSound = 0;
 let muted = false;
 
@@ -100,69 +94,6 @@ function write(element, value) {
   if (element.textContent !== text) element.textContent = text;
 }
 
-function drawPortrait(canvas, type) {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  ctx.scale(2, 2);
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  const color = PORTRAIT_COLORS[type];
-  const heavy = type === "breaker";
-  const line = (points, width = 2.4, stroke = color) => {
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = width;
-    ctx.beginPath();
-    for (const [i, [x, y]] of points.entries()) {
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-  };
-  line([[15, 40], [18, 29], [22, 24], [22, 15]], heavy ? 4 : 2.7);
-  line([[22, 25], [27, 32], [26, 40]], heavy ? 3.2 : 2.4);
-  line([[22, 18], [26, 23], [32, 22]]);
-  line([[22, 18], [18, 22], [13, 21]], 2.3);
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(22, 10, heavy ? 5 : 4.25, 0, Math.PI * 2);
-  ctx.fill();
-  switch (type) {
-    case "runner":
-      line([[28, 25], [35, 13]], 2, "#f6d49d");
-      line([[31, 20], [34, 22]], 1.2, color);
-      line([[18, 12], [12, 13], [9, 18]], 1.5, "#65a79a");
-      break;
-    case "guard":
-      line([[17, 7], [21, 4], [27, 6]], 1.7);
-      ctx.strokeStyle = "#bad8ca";
-      ctx.fillStyle = "#345956";
-      ctx.beginPath();
-      ctx.moveTo(26, 16);
-      ctx.lineTo(35, 16);
-      ctx.lineTo(34, 26);
-      ctx.lineTo(30.5, 31);
-      ctx.lineTo(27, 26);
-      ctx.closePath();
-      ctx.fill();
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-      line([[30.5, 19], [30.5, 25]], 1.25);
-      break;
-    case "slinger":
-      line([[29, 22], [35, 17], [35, 11]], 1.25, "#e3c383");
-      line([[17, 8], [23, 4], [28, 8]], 1.7);
-      ctx.beginPath();
-      ctx.arc(35.5, 10, 2, 0, Math.PI * 2);
-      ctx.fill();
-      break;
-    case "breaker":
-      line([[27, 28], [34, 12]], 2.3, "#c2855d");
-      line([[30, 11], [36, 14]], 4.4, "#ecd1aa");
-      line([[18, 14], [27, 14]], 1.8, "#ecd1aa");
-      break;
-  }
-}
-
 const recruitCards = new Map();
 for (const type of UNIT_TYPES) {
   const card = make("button", "unit-card");
@@ -170,18 +101,16 @@ for (const type of UNIT_TYPES) {
   card.dataset.unit = type.id;
   card.setAttribute("aria-keyshortcuts", type.hotkey);
   card.title = `${type.name} · ${type.cost} supply\n${type.description}`;
-  card.setAttribute("aria-label", `Recruit ${type.name} for ${type.cost} supply. ${type.description}`);
-  const portrait = make("canvas");
-  portrait.width = 80;
-  portrait.height = 88;
-  portrait.setAttribute("aria-hidden", "true");
-  drawPortrait(portrait, type.id);
+  const portrait = make("img", "unit-portrait");
+  portrait.src = new URL(`../assets/${type.id}.png`, import.meta.url).href;
+  portrait.alt = "";
+  portrait.draggable = false;
   const info = make("span", "unit-card-info");
-  info.append(make("span", "unit-name", type.name), make("span", "unit-cost", String(type.cost)));
+  info.append(make("span", "unit-role", type.role), make("span", "unit-name", type.name), make("span", "unit-cost", String(type.cost)));
   const key = make("kbd", "", type.hotkey);
   key.setAttribute("aria-hidden", "true");
   card.append(portrait, info, key);
-  card.addEventListener("click", () => recruit(type.id));
+  card.addEventListener("click", () => active ? recruit(type.id) : inspectUnit(type));
   byId("recruit-cards").append(card);
   recruitCards.set(type.id, card);
 }
@@ -205,6 +134,65 @@ function canCommand() {
   return active && !paused && !help.open && game.state.status === "playing";
 }
 
+function showMetrics(element, entries) {
+  element.replaceChildren(...entries.map(([label, value]) => {
+    const group = make("div");
+    group.append(make("dt", "", label), make("dd", "", String(value)));
+    return group;
+  }));
+}
+
+function inspectUnit(type) {
+  byId("detail-image").src = new URL(`../assets/${type.id}.png`, import.meta.url).href;
+  write(byId("detail-name"), type.name);
+  write(byId("detail-role"), type.role);
+  write(byId("detail-text"), type.description);
+  showMetrics(byId("detail-stats"), [["Supply", type.cost], ["Health", type.hp], ["Train time", `${type.training}s`]]);
+  unitDialog.showModal();
+}
+
+function togglePicker(open) {
+  picker.hidden = !open;
+  field.classList.toggle("placing", open);
+  positionButton.setAttribute("aria-expanded", String(open));
+  if (open) {
+    slider.value = game.state.holdX ?? 600;
+    updateMarker();
+    slider.focus({ preventScroll: true });
+  }
+}
+
+function updateMarker() {
+  const percent = Math.round(Number(slider.value) / 12);
+  field.style.setProperty("--marker", `${percent}%`);
+  slider.setAttribute("aria-valuetext", `${percent}% across battlefield`);
+}
+
+function commitPosition(x) {
+  if (!canCommand() || !game.holdAt(x)) return;
+  togglePicker(false);
+  showToast("Hold point set.");
+  syncHUD();
+}
+
+function hireWorker() {
+  if (!canCommand()) return;
+  battleAudio.unlock();
+  const { workers, resources } = game.state;
+  if (game.hireWorker()) showToast(`Worker hired. Income +${workers.bonus}/s.`);
+  else if (workers.count >= workers.limit) showToast("All workers are on duty.");
+  else showToast(`Need ${workers.cost - resources} more supply.`);
+  syncHUD();
+}
+
+function soundHorn() {
+  if (!canCommand()) return;
+  battleAudio.unlock();
+  if (game.soundHorn()) showToast("Battle horn! Your army moves and attacks faster.");
+  else showToast(`Horn ready in ${Math.ceil(game.state.horn.cooldown)}s.`);
+  syncHUD();
+}
+
 function showToast(message) {
   clearTimeout(toastTimer);
   write(toast, message);
@@ -212,47 +200,17 @@ function showToast(message) {
   toastTimer = setTimeout(() => { toast.hidden = true; }, 2500);
 }
 
-function unlockAudio() {
-  if (muted) return;
-  const AudioApi = window.AudioContext ?? window.webkitAudioContext;
-  if (!AudioApi) return;
-  try {
-    audioContext ??= new AudioApi();
-    if (audioContext.state === "suspended") audioContext.resume().catch(() => {});
-  } catch {
-    // Battles remain playable without audio support.
-  }
-}
-
-function sound(cue) {
-  if (muted || audioContext?.state !== "running") return;
-  for (const [frequency, length, waveform, delay = 0] of SFX[cue]) {
-    const oscillator = audioContext.createOscillator();
-    const gain = audioContext.createGain();
-    const start = audioContext.currentTime + delay;
-    const volume = cue === "attack" ? .02 : .075;
-    oscillator.type = waveform;
-    oscillator.frequency.setValueAtTime(frequency, start);
-    oscillator.frequency.exponentialRampToValueAtTime(frequency * .95, start + length);
-    gain.gain.setValueAtTime(.0001, start);
-    gain.gain.exponentialRampToValueAtTime(volume, start + .009);
-    gain.gain.exponentialRampToValueAtTime(.0001, start + length);
-    oscillator.connect(gain).connect(audioContext.destination);
-    oscillator.start(start);
-    oscillator.stop(start + length);
-  }
-}
-
 function syncMute() {
+  battleAudio.setMuted(muted);
   muteButton.setAttribute("aria-pressed", String(muted));
   write(byId("audio-label"), muted ? "Sound off" : "Sound on");
 }
 
 function recruit(typeId) {
   if (!canCommand()) return;
-  unlockAudio();
+  battleAudio.unlock();
   if (game.recruit(typeId)) {
-    sound("order");
+    battleAudio.play("order");
     syncHUD();
     return;
   }
@@ -265,15 +223,16 @@ function recruit(typeId) {
 
 function giveOrder(orderId) {
   if (!canCommand()) return;
-  unlockAudio();
+  battleAudio.unlock();
+  togglePicker(false);
   if (game.setOrder(orderId)) syncHUD();
 }
 
 function giveRally(index) {
   if (!canCommand()) return;
-  unlockAudio();
+  battleAudio.unlock();
   if (game.setRally(index)) {
-    sound("order");
+    battleAudio.play("order");
     syncHUD();
   } else if (index !== null && game.state.outposts[index]?.team !== "player") {
     showToast(`Capture outpost ${index + 1} to rally recruits there.`);
@@ -328,8 +287,11 @@ function syncHUD() {
   cover.hidden = active;
   for (const type of UNIT_TYPES) {
     const card = recruitCards.get(type.id);
-    card.disabled = !playable;
+    card.disabled = active && !playable;
     card.dataset.affordable = String(state.resources >= type.cost);
+    card.setAttribute("aria-label", active
+      ? `Recruit ${type.name} for ${type.cost} supply. ${type.role}. ${type.description}`
+      : `Inspect ${type.name}. ${type.role}. Costs ${type.cost} supply.`);
   }
   for (const order of ORDERS) {
     const button = orderButtons.get(order.id);
@@ -337,6 +299,18 @@ function syncHUD() {
     button.setAttribute("aria-pressed", String(state.order === order.id));
   }
   write(orderDescription, ORDER_DESCRIPTIONS[state.order]);
+  if (active) {
+    const { workers, horn } = state;
+    workerButton.disabled = !playable || workers.count === workers.limit;
+    workerButton.dataset.affordable = String(state.resources >= workers.cost);
+    write(byId("worker-status"), workers.count === workers.limit ? `${workers.count} on duty` : `◆ ${workers.cost} · +${workers.bonus}/s`);
+    workerButton.title = `${workers.count}/${workers.limit} workers on duty. Each adds ${workers.bonus} supply per second.`;
+    hornButton.disabled = !playable || horn.cooldown > 0;
+    hornButton.dataset.active = String(horn.remaining > 0);
+    const hornTime = horn.remaining > 0 ? `Active · ${Math.ceil(horn.remaining)}s` : `Ready in ${Math.ceil(horn.cooldown)}s`;
+    write(byId("horn-status"), horn.cooldown > 0 ? hornTime : `Ready · ${horn.duration}s boost`);
+    positionButton.disabled = !playable;
+  }
   const queueLabel = `Recruitment queue, ${state.queue.length} of ${queueElements.length} slots filled`;
   byId("queue-slots").setAttribute("aria-label", queueLabel);
   for (const [index, element] of queueElements.entries()) {
@@ -363,27 +337,41 @@ function syncHUD() {
     write(lessonTitle, step.title);
     write(lessonDescription, step.description);
     lessonSkip.hidden = displayedLesson === TUTORIAL_STEPS.length - 1;
+    document.body.dataset.lesson = step.action;
   }
+  if (lesson.hidden && document.body.dataset.lesson) delete document.body.dataset.lesson;
 }
 
 function previewMap() {
   const map = MAPS.find(({ id }) => id === mapSelect.value);
   write(mapDescription, map.description);
+  write(byId("difficulty-description"), DIFFICULTIES.find(({ id }) => id === difficultySelect.value).description);
+  byId("map-preview").dataset.theme = map.theme;
+  const best = getBestTime(map.id, difficultySelect.value);
+  byId("personal-best").hidden = best === null;
+  if (best !== null) write(byId("personal-best"), `Personal best · ${formatTime(best)}`);
   game = new Game({ mapId: map.id, difficulty: difficultySelect.value });
+  document.body.dataset.screen = "setup";
+  write(byId("roster-heading"), "Meet your army");
+  sceneDirty = true;
   resetControls();
   syncHUD();
 }
 
 function startMatch(options) {
-  unlockAudio();
+  battleAudio.unlock();
   clearTimeout(toastTimer);
   toast.hidden = true;
   currentMatch = options;
   game = new Game(options);
+  document.body.dataset.screen = "battle";
+  write(byId("roster-heading"), "Recruit");
+  togglePicker(false);
   paused = false;
   active = true;
   displayedLesson = -1;
   if (matchDialog.open) matchDialog.close();
+  if (setupDialog.open) setupDialog.close();
   resetControls();
   syncHUD();
   recruitCards.get(UNIT_TYPES[0].id).focus({ preventScroll: true, focusVisible: false });
@@ -393,11 +381,18 @@ function openMatchDialog(ending = false) {
   const state = game.state;
   const won = state.status === "won";
   paused = !ending;
+  sceneDirty = true;
+  togglePicker(false);
   resumeButton.hidden = ending;
+  const best = ending && won && !state.tutorial && saveVictory(state.map.id, state.difficulty, state.time);
   write(matchTitle, ending ? won ? "Ridge secured" : "The keep has fallen" : "Battle paused");
   write(matchDescription, ending
-    ? `${state.map.name} · ${formatTime(state.time)} · ${won ? "Victory" : "Defeat"}`
+    ? `${state.map.name} · ${formatTime(state.time)} · ${best ? "New personal best" : won ? "Victory" : "Defeat"}`
     : `${state.map.name} · ${formatTime(state.time)}`);
+  const { recruited, captures, defeated, supplyEarned } = state.stats;
+  showMetrics(byId("match-stats"), [["Troops trained", recruited], ["Outposts taken", captures], ["Enemies defeated", defeated], ["Supply earned", Math.floor(supplyEarned)]]);
+  byId("match-intel").hidden = state.tutorial;
+  if (!state.tutorial) write(byId("match-intel"), `Enemy strategy · ${state.enemyPlan.name}. ${state.enemyPlan.description}`);
   write(restartButton, ending ? "Play again" : "Restart battle");
   restartButton.classList.toggle("action-primary", ending);
   restartButton.classList.toggle("action-secondary", !ending);
@@ -421,10 +416,19 @@ difficultySelect.value = "veteran";
 syncMute();
 previewMap();
 
+byId("configure-button").addEventListener("click", () => setupDialog.showModal());
+byId("setup-close").addEventListener("click", () => setupDialog.close());
+byId("unit-close").addEventListener("click", () => unitDialog.close());
 mapSelect.addEventListener("change", previewMap);
 difficultySelect.addEventListener("change", previewMap);
 tutorialButton.addEventListener("click", () => startMatch({ mapId: MAPS[0].id, difficulty: "scout", tutorial: true }));
-skirmishButton.addEventListener("click", () => startMatch({ mapId: mapSelect.value, difficulty: difficultySelect.value }));
+skirmishButton.addEventListener("click", () => startMatch({ mapId: mapSelect.value, difficulty: difficultySelect.value, seed: Date.now() }));
+workerButton.addEventListener("click", hireWorker);
+hornButton.addEventListener("click", soundHorn);
+positionButton.addEventListener("click", () => { if (canCommand()) togglePicker(picker.hidden); });
+slider.addEventListener("input", updateMarker);
+byId("confirm-position").addEventListener("click", () => { commitPosition(Number(slider.value)); positionButton.focus({ preventScroll: true }); });
+byId("cancel-position").addEventListener("click", () => { togglePicker(false); positionButton.focus({ preventScroll: true }); });
 
 muteButton.addEventListener("click", () => {
   muted = !muted;
@@ -434,7 +438,7 @@ muteButton.addEventListener("click", () => {
     // Storage may be unavailable in a private session.
   }
   syncMute();
-  if (!muted) unlockAudio();
+  if (!muted) battleAudio.unlock();
 });
 byId("help-button").addEventListener("click", () => {
   help.showModal();
@@ -444,13 +448,18 @@ byId("help-close").addEventListener("click", () => help.close());
 help.addEventListener("close", syncHUD);
 pauseButton.addEventListener("click", () => { if (canCommand()) openMatchDialog(); });
 resumeButton.addEventListener("click", resumeMatch);
-restartButton.addEventListener("click", () => startMatch(currentMatch));
+restartButton.addEventListener("click", () => {
+  const playAgain = game.state.status !== "playing" && !currentMatch.tutorial;
+  startMatch(playAgain ? { ...currentMatch, seed: Date.now() } : currentMatch);
+});
 lobbyButton.addEventListener("click", () => {
   active = false;
   paused = false;
+  clearTimeout(toastTimer);
+  toast.hidden = true;
   matchDialog.close();
   previewMap();
-  skirmishButton.focus({ preventScroll: true });
+  byId("configure-button").focus({ preventScroll: true });
 });
 matchDialog.addEventListener("cancel", (event) => {
   event.preventDefault();
@@ -465,6 +474,10 @@ lessonSkip.addEventListener("click", () => {
 
 canvas.addEventListener("click", (event) => {
   if (!canCommand()) return;
+  if (!picker.hidden) {
+    commitPosition(battlefield.worldX(event.clientX));
+    return;
+  }
   const index = battlefield.hitOutpost(event.clientX, event.clientY, game.state);
   if (index !== null) giveRally(index);
 });
@@ -472,6 +485,12 @@ canvas.addEventListener("click", (event) => {
 document.addEventListener("keydown", (event) => {
   if (event.repeat || event.ctrlKey || event.altKey || event.metaKey || help.open) return;
   const key = event.key.toLowerCase();
+  if (key === "escape" && !picker.hidden) {
+    event.preventDefault();
+    togglePicker(false);
+    positionButton.focus();
+    return;
+  }
   if (key === "p" || key === "escape") {
     if (!paused && !canCommand()) return;
     event.preventDefault();
@@ -482,10 +501,12 @@ document.addEventListener("keydown", (event) => {
   if (!canCommand() || event.target.matches?.("select, input, textarea, [contenteditable]")) return;
   const type = UNIT_TYPES.find(({ hotkey }) => String(hotkey).toLowerCase() === key);
   const order = ORDERS.find(({ hotkey }) => String(hotkey).toLowerCase() === key);
-  if (type || order) {
+  const tactic = { r: hireWorker, f: soundHorn, t: () => togglePicker(picker.hidden) }[key];
+  if (type || order || tactic) {
     event.preventDefault();
     if (type) recruit(type.id);
-    else giveOrder(order.id);
+    else if (order) giveOrder(order.id);
+    else tactic();
   }
 });
 
@@ -493,12 +514,13 @@ function processEvents(now) {
   for (const event of game.drainEvents()) {
     if (event.type === "attack" && now - lastAttackSound > 385) {
       lastAttackSound = now;
-      sound("attack");
+      battleAudio.play("attack", event.unitType);
     }
-    if (event.type === "order" && event.team !== "enemy") sound("order");
-    if (event.type === "recruit" && event.team !== "enemy") sound("recruit");
+    if (event.type === "order" && event.team !== "enemy") battleAudio.play("order");
+    if (event.type === "worker" || event.type === "horn") battleAudio.play(event.type);
+    if (event.type === "recruit" && event.team !== "enemy") battleAudio.play("recruit");
     if (event.type === "capture") {
-      sound(event.team === "player" ? "capture" : "enemyCapture");
+      battleAudio.play(event.team === "player" ? "capture" : "enemyCapture");
       const index = game.state.outposts.findIndex(({ x }) => x === event.x);
       if (index !== -1) showToast(`Outpost ${index + 1} ${event.team === "player" ? "secured" : "taken by the enemy"}.`);
     }
@@ -508,6 +530,7 @@ function processEvents(now) {
 let lastFrame = performance.now();
 let lastHUD = 0;
 let visualTime = 0;
+new ResizeObserver(() => { sceneDirty = true; }).observe(field);
 function frame(now) {
   const delta = Math.min(.1, (now - lastFrame) / 1000);
   lastFrame = now;
@@ -516,15 +539,18 @@ function frame(now) {
     game.tick(delta);
     processEvents(now);
     if (game.state.status !== "playing") {
-      sound(game.state.status);
+      battleAudio.play(game.state.status);
       openMatchDialog(true);
     }
   }
-  if (now - lastHUD >= 90) {
+  if (canCommand() && now - lastHUD >= 90) {
     lastHUD = now;
     syncHUD();
   }
-  battlefield.render(game.state, visualTime);
+  if (canCommand() || sceneDirty) {
+    battlefield.render(game.state, visualTime);
+    sceneDirty = false;
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
