@@ -25,7 +25,12 @@ const server = createServer(async (request, response) => {
       return;
     }
     if (!pathname.startsWith(prefix)) throw new Error('Unknown path');
-    const entry = decodeURIComponent(pathname.slice(prefix.length)) || 'index.html';
+    let entry = decodeURIComponent(pathname.slice(prefix.length)) || 'index.html';
+    if (entry.endsWith('/')) entry += 'index.html';
+    if (entry === 'archived') {
+      response.writeHead(302, { Location: `${prefix}archived/` }).end();
+      return;
+    }
     const path = resolve(root, entry);
     const local = relative(root, path);
     if (local === '..' || local.startsWith(`..${sep}`) || isAbsolute(local)) {
