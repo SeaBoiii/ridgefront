@@ -1,0 +1,1683 @@
+// Battlefield renderer: parallax painting, textured ground, fortresses, mines,
+// inked soldiers, projectiles, effects, weather and colour grading.
+import { VIEW_H, GROUND_Y, LANE_DEPTH, TEAM_COLORS, MAPS, FACTIONS, HERO_TYPES, teamColors } from '../data.mjs';
+import { FORT, STEP } from '../sim/game.mjs';
+import { drawUnit, newVis, stepVis, INK } from './rig.mjs';
+import { buildBackProps, drawBackProps, drawProp, loadSprites } from './props.mjs';
+import { Effects, Ragdoll, Corpse } from './effects.mjs';
+
+const TAU = Math.PI * 2;
+const HORIZON_Y = 452;
+const GROUND_TOP = 440;
+const FORT_H = 336;
+const FORT_BASE = 490;
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const rand = (a, b) => a + Math.random() * (b - a);
+
+export const laneY = (z) => GROUND_Y - LANE_DEPTH / 2 + z * LANE_DEPTH;
+export const depth = (z) => 0.9 + z * 0.16;
+
+function seeded(seed) {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+function line2(ctx, pts, w, color) {
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.lineWidth = w;
+  ctx.strokeStyle = color;
+  ctx.stroke();
+}
+
+function hexToRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+const WEAPON_DROP = {
+  blade: { len: 24, color: '#d9e1ea' },
+  shield: { len: 40, color: '#6e4b2c' },
+  miner: { len: 17, color: '#6e4b2c' },
+  archer: { len: 22, color: '#8a5a2e' },
+  storm: { len: 40, color: '#3d2817' },
+  brute: { len: 26, color: '#5e3f24' },
+  warlord: { len: 40, color: '#d9e1ea' },
+  lancer: { len: 58, color: '#8c6a43' },
+};
+
+export class Renderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d', { alpha: false });
+    this.images = {};
+    this.fx = new Effects();
+    this.vis = new Map();
+    this.cam = { x: 0, target: 0, manual: 0 };
+    this.view = { w: 1280, h: 600, scale: 1, dpr: 1, cssW: 1280, cssH: 600 };
+    this.weather = [];
+    this.now = 0;
+    this.settings = { shake: true, bars: false, gore: true };
+    this.hover = null;
+    this.fortFx = {};
+    this.stuck = { player: [], enemy: [] };
+    this.game = null;
+    this.vignette = null;
+    this.attract = false;
+    this.top = 100; // world units cropped off the top of the sky to make soldiers larger
+  }
+
+  async load() {
+    const files = { forts: ['fort-player.webp', ...Object.values(FACTIONS).map((f) => f.art)], maps: MAPS.map((m) => m.art) };
+    const all = [...files.forts, ...files.maps];
+    const spritesReady = loadSprites(new URL('../../assets/art/props/', import.meta.url));
+    await spritesReady;
+    await Promise.all(all.map((name) => new Promise((resolve) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        this.images[name] = img;
+        resolve();
+      };
+      img.onerror = () => resolve();
+      img.src = new URL(`../../assets/art/${name}`, import.meta.url).href;
+    })));
+  }
+
+  resize() {
+    const rect = this.canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cssW = Math.max(320, rect.width);
+    const cssH = Math.max(200, rect.height);
+    this.canvas.width = Math.round(cssW * dpr);
+    this.canvas.height = Math.round(cssH * dpr);
+    // Crop more sky on wide, short windows; keep it on tall ones.
+    this.top = clamp(Math.round(130 - (cssW / cssH - 1.4) * 40), 60, 130);
+    const scale = cssH / (VIEW_H - this.top);
+    this.view = { w: cssW / scale, h: VIEW_H - this.top, scale, dpr, cssW, cssH };
+    this.vignette = null;
+  }
+
+  setGame(game, { attract = false } = {}) {
+    this.game = game;
+    this.attract = attract;
+    this.vis.clear();
+    this.fx.clear();
+    this.stuck = { player: [], enemy: [] };
+    this.fortFx = { player: this.makeFortFx(1), enemy: this.makeFortFx(2) };
+    this.groundTile = this.buildGround(game.map);
+    this.props = this.buildProps(game);
+    this.mineShapes = game.mines.map((m, i) => this.buildMine(m, i));
+    this.weather = [];
+    const fortX = game.teams.player.fortress.x;
+    this.attractFocus = null;
+    this.cam.x = attract ? game.width / 2 - this.view.w / 2 : fortX - 120;
+    this.cam.target = this.cam.x;
+  }
+
+  makeFortFx(seed) {
+    const r = seeded(seed * 977);
+    const cracks = [];
+    for (let i = 0; i < 9; i++) {
+      const pts = [];
+      let x = r() * 0.7 + 0.15;
+      let y = r() * 0.55 + 0.35;
+      for (let k = 0; k < 5; k++) {
+        pts.push([x, y]);
+        x += (r() - 0.5) * 0.08;
+        y += r() * 0.07 - 0.02;
+      }
+      cracks.push({ pts, at: 0.9 - i * 0.09 });
+    }
+    const emitters = [];
+    for (let i = 0; i < 5; i++) emitters.push({ x: r() * 0.7 + 0.15, y: r() * 0.4 + 0.15, at: 0.7 - i * 0.13, t: 0 });
+    return { cracks, emitters, hitAt: -9, destroyedAt: null };
+  }
+
+  // ---------------------------------------------------------------- static layers
+
+  buildGround(map) {
+    const W = 1024;
+    const H = VIEW_H - GROUND_TOP;
+    const k = 2;
+    const c = document.createElement('canvas');
+    c.width = W * k;
+    c.height = H * k;
+    const g = c.getContext('2d');
+    g.scale(k, k);
+    const G = map.ground;
+    const grad = g.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, `${G.top}00`);
+    grad.addColorStop(0.09, `${G.top}cc`);
+    grad.addColorStop(0.2, G.top);
+    grad.addColorStop(0.55, G.mid);
+    grad.addColorStop(1, G.low);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, W, H);
+    const r = seeded(map.id.length * 131 + 7);
+    const wrap = (fn) => {
+      fn(0);
+      fn(-W);
+      fn(W);
+    };
+    // Lane path.
+    const laneTop = laneY(0) - GROUND_TOP - 6;
+    const laneBot = laneY(1) - GROUND_TOP + 8;
+    const [pr, pg, pb] = hexToRgb(G.path);
+    for (let i = 0; i < 260; i++) {
+      const x = r() * W;
+      const y = laneTop + r() * (laneBot - laneTop);
+      const w = 20 + r() * 70;
+      wrap((o) => {
+        g.fillStyle = `rgba(${pr},${pg},${pb},${0.05 + r() * 0.06})`;
+        g.beginPath();
+        g.ellipse(x + o, y, w, 2 + r() * 4, 0, 0, TAU);
+        g.fill();
+      });
+    }
+    // Flecks and pebbles.
+    const [fr, fg, fb] = hexToRgb(G.fleck);
+    for (let i = 0; i < 900; i++) {
+      const x = r() * W;
+      const y = 12 + r() * (H - 12);
+      const depthK = y / H;
+      wrap((o) => {
+        g.fillStyle = r() < 0.5 ? `rgba(${fr},${fg},${fb},${0.05 + r() * 0.12})` : `rgba(0,0,0,${0.06 + r() * 0.1})`;
+        g.fillRect(x + o, y, 1 + r() * 3 * depthK, 0.8 + r() * 1.2);
+      });
+    }
+    for (let i = 0; i < 70; i++) {
+      const x = r() * W;
+      const y = laneBot + 6 + r() * (H - laneBot - 6);
+      const s = 1.5 + r() * 4 * (y / H);
+      wrap((o) => {
+        g.fillStyle = `rgba(0,0,0,0.25)`;
+        g.beginPath();
+        g.ellipse(x + o + 1, y + 1, s * 1.3, s * 0.7, 0, 0, TAU);
+        g.fill();
+        g.fillStyle = `rgba(${fr},${fg},${fb},${0.25 + r() * 0.2})`;
+        g.beginPath();
+        g.ellipse(x + o, y, s * 1.2, s * 0.65, 0, 0, TAU);
+        g.fill();
+      });
+    }
+    // Grass fringe at the horizon edge.
+    const [gr, gg, gb] = hexToRgb(G.grass);
+    for (let i = 0; i < 420; i++) {
+      const x = r() * W;
+      const y = 10 + r() * 16;
+      const h = 3 + r() * 7;
+      const lean = (r() - 0.5) * 4;
+      wrap((o) => {
+        g.strokeStyle = `rgba(${gr},${gg},${gb},${0.35 + r() * 0.4})`;
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(x + o, y);
+        g.lineTo(x + o + lean, y - h);
+        g.stroke();
+      });
+    }
+    return { canvas: c, w: W, h: H };
+  }
+
+  buildProps(game) {
+    const r = seeded(game.width + game.map.id.length * 17);
+    const set = game.map.props ?? 'desert';
+    const tufts = { desert: 0.55, marsh: 0.85, highland: 0.72, lava: 0.35, snow: 0.45 }[set] ?? 0.7;
+    const front = [];
+    for (let x = -40; x < game.width + 80; x += 30 + r() * 70) {
+      const tuft = r() < tufts;
+      front.push({ x, y: VIEW_H - 4 - r() * 26, s: 0.7 + r() * 1.1, kind: tuft ? (set === 'marsh' ? 'reed' : 'grass') : 'rock', lean: r() - 0.5 });
+    }
+    return { front, back: buildBackProps(game, r, GROUND_TOP) };
+  }
+
+  // Gold deposits are drawn in ink, in one of three styles (sandstone boulders, a layered
+  // seam, white quartz) or a big rich lode. Every vein, nugget and crack has a threshold,
+  // so the deposit visibly runs dry: veins dull, nuggets vanish, rubble piles up.
+  buildMine(mine, i) {
+    const r = seeded(i * 97 + 13);
+    const style = mine.rich ? 'rich' : ['boulders', 'seam', 'quartz'][(i + Math.floor(r() * 3)) % 3];
+    const width = mine.rich ? 100 : 78;
+    const poly = (cx, cy, rx, ry, n = 7) => {
+      const pts = [];
+      for (let k = 0; k < n; k++) {
+        const a = Math.PI + (k / (n - 1)) * Math.PI;
+        const rr = 0.72 + r() * 0.35;
+        pts.push([cx + Math.cos(a) * rx * rr, cy + Math.sin(a) * ry * rr]);
+      }
+      return pts;
+    };
+    const rocks = [];
+    const veins = [];
+    const nuggets = [];
+    const crystals = [];
+    const cracks = [];
+    if (style === 'seam') {
+      // A low shelf of layered rock with a gold seam running through it.
+      const top = [[-width / 2, 0]];
+      for (let k = 0; k <= 6; k++) top.push([-width / 2 + 4 + (k / 6) * (width - 8), -(16 + r() * 14) * Math.sin(0.35 + (k / 6) * 2.4)]);
+      top.push([width / 2, 0]);
+      rocks.push({ pts: top, tone: 0 });
+      for (let k = 0; k < 3; k++) {
+        const y = -6 - k * 6.5;
+        veins.push({ pts: [[-width / 2 + 6, y + r() * 2], [-6, y - 2 + r() * 3], [10, y + r() * 2], [width / 2 - 6, y + 1]], at: 0.15 + k * 0.3, w: k === 1 ? 2.6 : 1.4 });
+      }
+    } else {
+      const n = style === 'rich' ? 5 : 4;
+      for (let k = 0; k < n; k++) {
+        const cx = (k - (n - 1) / 2) * (width / n) + (r() - 0.5) * 6;
+        const h = (style === 'rich' ? 34 : 24) + r() * 16 - Math.abs(k - (n - 1) / 2) * 5;
+        const rw = width / n * (0.75 + r() * 0.35);
+        rocks.push({ pts: poly(cx, 0, rw, h), tone: k % 2, quartz: style === 'quartz' && k % 2 === 0 });
+        // A vein across each boulder.
+        veins.push({ pts: [[cx - rw * 0.6, -h * (0.25 + r() * 0.3)], [cx - rw * 0.1, -h * (0.45 + r() * 0.2)], [cx + rw * 0.55, -h * (0.3 + r() * 0.3)]], at: r() * 0.85 + 0.05, w: 1.4 + r() * 1.2 });
+      }
+    }
+    if (style === 'quartz' || style === 'rich') {
+      const c = style === 'rich' ? 6 : 8;
+      for (let k = 0; k < c; k++) crystals.push({ x: (r() - 0.5) * width * 0.8, y: -4 - r() * 10, h: 7 + r() * 9, w: 2.5 + r() * 2.5, a: (r() - 0.5) * 0.8, at: r() * 0.9 + 0.05 });
+    }
+    const nn = style === 'rich' ? 12 : 7;
+    for (let k = 0; k < nn; k++) nuggets.push({ x: (r() - 0.5) * width * 0.9, y: -r() * 6 + 2, s: 1.6 + r() * (style === 'rich' ? 3 : 2), at: r() * 0.95 + 0.03, on: r() < 0.4 });
+    for (let k = 0; k < 5; k++) {
+      const x = (r() - 0.5) * width * 0.7;
+      const y = -6 - r() * 14;
+      cracks.push({ pts: [[x, y], [x + (r() - 0.5) * 8, y + 4 + r() * 3], [x + (r() - 0.5) * 10, y + 8 + r() * 4]], at: 0.75 - k * 0.15 });
+    }
+    const rubble = [];
+    for (let k = 0; k < 9; k++) rubble.push({ x: (r() - 0.5) * width * 1.2, y: 2 + r() * 4, s: 1.5 + r() * 3, at: 0.9 - k * 0.1 });
+    return { style, width, rocks, veins, nuggets, crystals, cracks, rubble };
+  }
+
+  // ---------------------------------------------------------------- coordinate helpers
+
+  screenToWorld(sx, sy) {
+    return { x: sx / this.view.scale + this.cam.x, y: sy / this.view.scale + this.top };
+  }
+
+  worldToScreen(x, y) {
+    return { x: (x - this.cam.x) * this.view.scale, y: (y - this.top) * this.view.scale };
+  }
+
+  pick(sx, sy, team = 'player') {
+    const game = this.game;
+    if (!game) return null;
+    const p = this.screenToWorld(sx, sy);
+    let best = null;
+    let bd = Infinity;
+    for (const u of game.units) {
+      if (u.team !== team || u.dead || u.sheltered || u.def.hero || u.withdrawing) continue;
+      const s = depth(u.z);
+      const fy = laneY(u.z);
+      const top = fy - u.def.height * s - 6;
+      const hw = Math.max(u.def.hw, 11) * s;
+      if (p.y < top || p.y > fy + 8) continue;
+      const dx = Math.abs(p.x - u.x);
+      if (dx > hw + 6) continue;
+      const d = dx + Math.abs(p.y - (top + fy) / 2) * 0.3 - u.z * 6;
+      if (d < bd) {
+        bd = d;
+        best = u;
+      }
+    }
+    return best;
+  }
+
+  // ---------------------------------------------------------------- events → effects
+
+  handleEvents(events) {
+    const game = this.game;
+    const fx = this.fx;
+    const now = this.now;
+    const center = this.cam.x + this.view.w / 2;
+    const near = (x) => clamp(1.15 - Math.abs(x - center) / (this.view.w * 0.9), 0, 1);
+    for (const e of events) {
+      switch (e.type) {
+        case 'hit': {
+          const vis = this.vis.get(e.id);
+          if (vis) vis.hitT = now;
+          const fy = laneY(e.z ?? 0.5);
+          const y = fy - e.y * depth(e.z ?? 0.5);
+          if (e.blocked) {
+            fx.emit('spark', e.x - e.dir * 6, y, 9, { additive: true, color: '#ffe7a8', speed: [120, 320], life: [0.12, 0.3], size: [1.5, 2.5], angle: e.dir > 0 ? Math.PI : 0, spread: 1.1 });
+            fx.emit('glow', e.x - e.dir * 6, y, 1, { additive: true, color: 'rgba(255,220,150,0.6)', speed: [0, 0], life: [0.12, 0.12], size: [6, 6] });
+          } else if (e.dtype === 'magic' || e.dtype === 'fire') {
+            fx.emit('spark', e.x, y, 5, { additive: true, color: e.dtype === 'fire' ? '#ffae5a' : '#bdf6ff', speed: [60, 180], life: [0.15, 0.35] });
+          } else if (this.settings.gore) {
+            const n = e.heavy || e.dtype === 'crush' ? 12 : 6;
+            fx.emit('ink', e.x, y, n, {
+              color: '#5c0b12', speed: [60, e.heavy ? 260 : 170], life: [0.5, 0.9], size: [1.2, 2.6], g: 600, drag: 0.6,
+              ground: fy + rand(-2, 3), stain: true, angle: e.dir > 0 ? -0.5 : Math.PI + 0.5, spread: 0.9,
+            });
+          }
+          if (e.dtype === 'slash' && !e.blocked) {
+            fx.emit('spark', e.x, y, 3, { additive: true, color: '#ffffff', speed: [80, 200], life: [0.06, 0.14], size: [1, 2] });
+          }
+          if (e.heavy) fx.shake(0.12 * near(e.x));
+          break;
+        }
+        case 'death':
+          this.spawnBody(e);
+          break;
+        case 'arrowStick':
+          fx.decal({ kind: 'arrow', x: e.x, y: laneY(e.z ?? 0.5) - 1, ang: e.ang, color: '#e9e2d0', life: 14 });
+          fx.emit('dust', e.x, laneY(e.z ?? 0.5), 2, { color: game.map.haze, speed: [5, 20], life: [0.3, 0.6], size: [2, 4], grow: 8 });
+          if (e.fire) fx.emit('flame', e.x, laneY(e.z ?? 0.5) - 3, 3, { additive: true, color: 'rgba(255,140,40,0.7)', speed: [5, 30], vy: -30, life: [0.3, 0.7], size: [1.5, 3] });
+          break;
+        case 'arrowStickFort': {
+          const list = this.stuck[e.team];
+          list.push({ x: e.x, y: FORT_BASE - e.y, ang: e.ang });
+          if (list.length > 40) list.shift();
+          break;
+        }
+        case 'lightning': {
+          const pts = e.pts.map(([x, y]) => [x, GROUND_Y - y]);
+          if (e.fire) {
+            this.fireArc(pts, near(pts[0][0]));
+            break;
+          }
+          const col = teamColors(this.game, e.team).bolt;
+          fx.bolt(pts, col, e.fizzle ? 0.6 : 1);
+          for (const [x, y] of pts.slice(1)) {
+            fx.emit('spark', x, y, 7, { additive: true, color: col, speed: [60, 220], life: [0.15, 0.4] });
+            fx.emit('glow', x, y, 1, { additive: true, color: teamColors(this.game, e.team).glow, speed: [0, 0], life: [0.25, 0.25], size: [14, 14] });
+          }
+          fx.flash = Math.max(fx.flash, 0.12 * near(pts[0][0]));
+          fx.flashColor = e.team === 'player' ? '200,250,255' : '255,220,190';
+          break;
+        }
+        case 'tempest':
+          if (e.fire) break;
+          for (let i = 0; i < 14; i++) fx.emit('smoke', e.x + rand(-90, 90), 150 + rand(-30, 30), 1, { color: '#1b1d25', speed: [5, 20], life: [1.6, 2.2], size: [22, 38], grow: 10 });
+          break;
+        case 'strike': {
+          if (e.fire) {
+            // A naphtha pot drops out of the sky and bursts.
+            this.fireArc([[e.x - 120, GROUND_Y - 260], [e.x, GROUND_Y]], near(e.x), true);
+            break;
+          }
+          const col = teamColors(this.game, e.team).bolt;
+          fx.bolt([[e.x + rand(-40, 40), -20], [e.x + rand(-20, 20), 250], [e.x, GROUND_Y]], col, 1.8);
+          fx.emit('spark', e.x, GROUND_Y, 18, { additive: true, color: col, speed: [80, 320], life: [0.2, 0.5], angle: -Math.PI / 2, spread: 1.4 });
+          fx.emit('dust', e.x, GROUND_Y, 8, { color: game.map.haze, speed: [30, 120], life: [0.6, 1.1], size: [6, 12], grow: 20, angle: -Math.PI / 2, spread: 1.4 });
+          fx.ring(e.x, GROUND_Y + 4, 90, col, 0.5, 4);
+          fx.decal({ kind: 'scorch', x: e.x, y: GROUND_Y + 6, r: 50, life: 20 });
+          fx.flash = Math.max(fx.flash, 0.35 * near(e.x));
+          fx.flashColor = e.team === 'player' ? '210,250,255' : '255,225,200';
+          fx.shake(0.28 * near(e.x));
+          break;
+        }
+        case 'launch':
+          fx.emit('dust', e.x, laneY(0.5), 5, { color: game.map.haze, speed: [20, 60], life: [0.5, 0.9], size: [4, 8], grow: 12 });
+          break;
+        case 'boulderImpact': {
+          const y = e.y > 4 ? FORT_BASE - e.y : laneY(e.z ?? 0.5);
+          fx.emit('dust', e.x, y, e.heavy ? 18 : 12, { color: game.map.haze, speed: [40, 170], life: [0.7, 1.4], size: [6, 14], grow: 22, angle: -Math.PI / 2, spread: 1.5 });
+          fx.emit('debris', e.x, y - 4, 10, { color: '#6e675d', speed: [100, 280], life: [0.8, 1.4], size: [1.5, 3.5], g: 700, ground: laneY(Math.random()), angle: -Math.PI / 2, spread: 1.2 });
+          fx.ring(e.x, laneY(0.5), e.heavy ? 130 : 95, 'rgba(255,240,210,0.7)', 0.5, 3);
+          if (e.y <= 4) fx.decal({ kind: 'crater', x: e.x, y: laneY(e.z ?? 0.5) + 2, r: e.heavy ? 34 : 26, life: 30 });
+          fx.shake((e.heavy ? 0.5 : 0.34) * near(e.x));
+          break;
+        }
+        case 'fortHit': {
+          const ff = this.fortFx[e.team];
+          if (ff) ff.hitAt = now;
+          const y = FORT_BASE - (e.y ?? 80);
+          const big = e.dtype === 'crush';
+          fx.emit('debris', e.x, y, big ? 9 : 3, { color: e.team === 'player' ? '#8f9699' : '#3a3434', speed: [60, 220], life: [0.6, 1.2], size: [1.2, 3.2], g: 700, ground: laneY(Math.random() * 0.4), angle: e.team === 'player' ? -0.6 : Math.PI + 0.6, spread: 0.9 });
+          fx.emit('dust', e.x, y, big ? 6 : 2, { color: '#a59a8c', speed: [20, 70], life: [0.6, 1.1], size: [5, 10], grow: 14 });
+          if (big) fx.shake(0.18 * near(e.x));
+          break;
+        }
+        case 'fortDestroyed': {
+          const ff = this.fortFx[e.team];
+          if (ff) ff.destroyedAt = now;
+          for (let i = 0; i < 6; i++) {
+            fx.emit('dust', e.x + rand(-150, 150), FORT_BASE - rand(0, 200), 8, { color: '#9a8f80', speed: [30, 140], life: [1.5, 2.8], size: [14, 30], grow: 26 });
+          }
+          fx.emit('debris', e.x, FORT_BASE - 150, 60, { color: e.team === 'player' ? '#8f9699' : '#3a3434', speed: [120, 420], life: [1, 2], size: [2, 6], g: 760, ground: laneY(Math.random()), angle: -Math.PI / 2, spread: 1.6 });
+          fx.flash = 0.5;
+          fx.flashColor = '255,235,210';
+          fx.shake(1);
+          break;
+        }
+        case 'deposit':
+          if (e.team === 'player' && !this.attract) {
+            fx.text(e.x, laneY(0.3) - 62, `+${e.amount}`, '#ffd76a', 13);
+            fx.emit('spark', e.x, laneY(0.4) - 30, 5, { additive: true, color: '#ffd76a', speed: [20, 80], life: [0.3, 0.6], size: [1, 2] });
+          }
+          break;
+        case 'dig':
+          fx.emit('debris', e.x + rand(-10, 10), laneY(0.08) - 8, 2, { color: '#7d756a', speed: [40, 120], life: [0.4, 0.7], size: [1, 2], g: 600, ground: laneY(0.1), angle: -Math.PI / 2, spread: 1.2 });
+          fx.emit('spark', e.x + rand(-8, 8), laneY(0.08) - 12, e.rich ? 4 : 2, { additive: true, color: '#ffd76a', speed: [30, 90], life: [0.2, 0.5], size: [1, 2] });
+          break;
+        case 'smash': {
+          const y = laneY(e.z ?? 0.5);
+          fx.ring(e.x, y + 2, e.utype === 'warlord' ? 120 : 95, 'rgba(255,230,200,0.7)', 0.45, 4);
+          fx.emit('dust', e.x, y, 10, { color: game.map.haze, speed: [40, 150], life: [0.6, 1.1], size: [6, 12], grow: 18, angle: -Math.PI / 2, spread: 1.5 });
+          fx.decal({ kind: 'crater', x: e.x, y: y + 2, r: 22, life: 18 });
+          fx.shake(0.3 * near(e.x));
+          break;
+        }
+        case 'charge':
+          fx.emit('dust', e.x, laneY(0.5), 8, { color: game.map.haze, speed: [60, 160], life: [0.5, 0.9], size: [5, 10], grow: 14 });
+          fx.shake(0.14 * near(e.x));
+          break;
+        case 'impale':
+          fx.emit('spark', e.x, laneY(e.z ?? 0.5) - 30, 16, { additive: true, color: '#ffe7a8', speed: [120, 360], life: [0.15, 0.35] });
+          fx.shake(0.2 * near(e.x));
+          break;
+        case 'warcry':
+          fx.ring(e.x, laneY(0.5), 260, 'rgba(255,90,50,0.8)', 0.8, 5);
+          fx.ring(e.x, laneY(0.5), 180, 'rgba(255,150,80,0.6)', 0.6, 3);
+          break;
+        case 'gallop':
+          fx.emit('dust', e.x, laneY(0.5), 6, { color: game.map.haze, speed: [30, 90], life: [0.5, 0.8], size: [5, 9], grow: 12 });
+          break;
+        case 'trained':
+          fx.emit('dust', e.x, laneY(0.5), 4, { color: game.map.haze, speed: [10, 40], life: [0.4, 0.8], size: [4, 8], grow: 10 });
+          break;
+        case 'boss':
+          fx.shake(0.4);
+          break;
+        case 'heroes':
+          // Dust thrown up by the riders coming round the citadel.
+          for (let i = 0; i < 4; i++) fx.emit('dust', 40 + i * 70, laneY(rand(0.2, 0.8)), 6, { color: game.map.haze, speed: [30, 120], life: [0.9, 1.6], size: [8, 16], grow: 20 });
+          fx.shake(0.35);
+          break;
+        case 'lunge': {
+          const y = laneY(e.z ?? 0.5) - 26;
+          for (let k = 0; k <= 8; k++) fx.emit('dust', e.from + (e.x - e.from) * (k / 8), y + 24, 1, { color: game.map.haze, speed: [5, 30], life: [0.3, 0.6], size: [3, 6], grow: 8 });
+          fx.emit('spark', e.x, y, 10, { additive: true, color: 'rgba(255,230,160,0.9)', speed: [80, 240], life: [0.15, 0.35] });
+          fx.shake(0.15 * near(e.x));
+          break;
+        }
+        case 'withdraw':
+          fx.emit('dust', e.x, laneY(0.5), 10, { color: game.map.haze, speed: [20, 90], life: [0.6, 1.2], size: [6, 12], grow: 14 });
+          break;
+        case 'panic':
+          fx.emit('dust', e.x, laneY(0.5), 8, { color: game.map.haze, speed: [30, 110], life: [0.6, 1], size: [6, 12], grow: 14 });
+          fx.shake(0.12 * near(e.x));
+          break;
+        case 'researchDone': {
+          // A glint runs over every soldier the upgrade touches.
+          const touches = { steel: (u) => !u.def.ranged && u.def.combat, armor: (u) => u.def.combat, picks: (u) => u.type === 'miner', bodkin: (u) => u.type === 'archer', fire: (u) => u.type === 'archer', focus: (u) => u.type === 'storm' }[e.id];
+          if (touches) {
+            for (const u of game.units) {
+              if (u.team !== e.team || u.dead || u.sheltered || !touches(u)) continue;
+              const s = depth(u.z);
+              fx.emit('glow', u.x, laneY(u.z) - u.def.height * 0.5 * s, 4, { additive: true, color: 'rgba(255,215,120,0.85)', speed: [10, 50], vy: -30, life: [0.5, 1], size: [2, 4] });
+            }
+          }
+          if (e.id === 'walls' || e.id === 'barracks') {
+            const f = game.teams[e.team].fortress;
+            if (f) fx.emit('dust', f.x, FORT_BASE - 10, 16, { color: game.map.haze, speed: [20, 90], life: [0.8, 1.4], size: [8, 14], grow: 16 });
+          }
+          break;
+        }
+        default:
+          break;
+      }
+    }
+  }
+
+  // Naffat fire: the pot's flight leaves a streak of flame, then fire leaps from target to target.
+  fireArc(pts, nearK, big = false) {
+    const fx = this.fx;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x1, y1] = pts[i];
+      const [x2, y2] = pts[i + 1];
+      const lift = i === 0 && !big ? 50 + Math.abs(x2 - x1) * 0.18 : 22;
+      const n = 16;
+      for (let k = 1; k <= n; k++) {
+        const t = k / n;
+        const x = x1 + (x2 - x1) * t;
+        const y = y1 + (y2 - y1) * t - Math.sin(t * Math.PI) * lift;
+        fx.emit('flame', x, y, 1, { additive: true, color: k % 3 ? 'rgba(255,140,40,0.75)' : 'rgba(255,225,130,0.85)', speed: [4, 20], vy: -18, life: [0.16 + t * 0.14, 0.28 + t * 0.18], size: [1.6, 3.6] });
+      }
+      if (i === 0) fx.emit('debris', x2, y2, big ? 10 : 5, { color: '#b5653a', speed: [60, 200], life: [0.4, 0.8], size: [1.4, 3], g: 700, ground: GROUND_Y + 6, angle: -Math.PI / 2, spread: 1.6 });
+    }
+    for (const [x, y] of pts.slice(1)) {
+      fx.emit('flame', x, y, big ? 28 : 9, { additive: true, color: 'rgba(255,130,40,0.8)', speed: [30, big ? 170 : 90], vy: -60, life: [0.3, 0.75], size: [2, big ? 7 : 4] });
+      fx.emit('glow', x, y, 1, { additive: true, color: 'rgba(255,150,60,0.55)', speed: [0, 0], life: [0.3, 0.3], size: [big ? 42 : 18, big ? 42 : 18] });
+      fx.emit('smoke', x, y - 8, big ? 7 : 2, { color: '#2a2220', speed: [5, 25], vy: -30, life: [1.2, 2.1], size: [8, 16], grow: 12 });
+    }
+    if (big) {
+      const [x] = pts[pts.length - 1];
+      fx.decal({ kind: 'scorch', x, y: GROUND_Y + 6, r: 46, life: 20 });
+      fx.ring(x, GROUND_Y + 4, 80, 'rgba(255,140,50,0.9)', 0.4, 4);
+      fx.shake(0.22 * nearK);
+    }
+    fx.flash = Math.max(fx.flash, (big ? 0.22 : 0.08) * nearK);
+    fx.flashColor = '255,190,120';
+  }
+
+  spawnBody(e) {
+    const vis = this.vis.get(e.id);
+    const fx = this.fx;
+    const col = teamColors(this.game, e.team);
+    const ground = laneY(e.z ?? 0.5);
+    if (this.settings.gore && e.utype !== 'catapult') {
+      fx.emit('ink', e.x, ground - 26, 10, { color: '#5c0b12', speed: [60, 200], life: [0.5, 0.9], size: [1.4, 3], g: 600, drag: 0.6, ground: ground + rand(-2, 3), stain: true });
+    }
+    if (e.utype === 'catapult') {
+      fx.body(new Corpse(e.x, ground, e.facing, 'catapult', col.accent, e.z));
+      fx.emit('debris', e.x, ground - 20, 18, { color: '#6e4b2c', speed: [80, 260], life: [0.8, 1.5], size: [2, 5], g: 700, ground, angle: -Math.PI / 2, spread: 1.4 });
+      fx.emit('dust', e.x, ground, 8, { color: this.game.map.haze, speed: [20, 90], life: [0.7, 1.2], size: [6, 12], grow: 16 });
+    }
+    const mountKind = e.utype === 'lancer' ? (col.faction === 'persian' || col.faction === 'byzantine' ? 'horse' : 'camel') : e.utype === 'guard' ? 'horse' : e.utype === 'rider' ? 'camel' : null;
+    if (mountKind) fx.body(new Corpse(e.x, ground, e.facing, mountKind, col.accent, e.z));
+    if (e.utype === 'elephant') {
+      fx.body(new Corpse(e.x, ground, e.facing, 'elephant', col.accent, e.z));
+      fx.emit('dust', e.x, ground, 16, { color: this.game.map.haze, speed: [30, 140], life: [0.8, 1.5], size: [8, 16], grow: 22 });
+      fx.shake(0.4);
+    }
+    const J = vis?.joints;
+    if (J && e.utype !== 'catapult') {
+      const big = e.utype === 'brute' || e.utype === 'warlord';
+      fx.body(new Ragdoll(J, {
+        vx: e.kx * (big ? 0.4 : 1), vy: e.ky * (big ? 0.4 : 1), ground: ground + rand(-1, 2), z: e.z,
+        accent: null, thick: big ? 1.3 : 1, weapon: WEAPON_DROP[e.utype] ? { ...WEAPON_DROP[e.utype] } : null,
+        life: big ? 12 : 7,
+      }));
+      if (big) {
+        fx.emit('dust', e.x, ground, 14, { color: this.game.map.haze, speed: [30, 140], life: [0.8, 1.5], size: [8, 16], grow: 22 });
+        fx.shake(0.45);
+      }
+    }
+    this.vis.delete(e.id);
+  }
+
+  getVis(u) {
+    let vis = this.vis.get(u.id);
+    if (!vis) {
+      vis = newVis(u);
+      // Units already on the field when the battle starts should not fade in.
+      vis.born = this.game && u.born > 0.05 ? this.now : -9;
+      this.vis.set(u.id, vis);
+    }
+    return vis;
+  }
+
+  // ---------------------------------------------------------------- camera
+
+  updateCamera(dt, game, input) {
+    const v = this.view;
+    const controlled = game.teams.player.controlled != null ? game.unitMap.get(game.teams.player.controlled) : null;
+    if (this.attract) {
+      // Title-screen director: watch the fighting, else the army on the move.
+      const fighting = game.units.filter((u) => u.def.combat && u.atk);
+      let focus = null;
+      if (fighting.length >= 2) focus = fighting.reduce((s, u) => s + u.x, 0) / fighting.length;
+      else {
+        const movers = game.units.filter((u) => u.def.combat && u.moving > 10);
+        if (movers.length) focus = movers.reduce((s, u) => s + u.x, 0) / movers.length;
+      }
+      if (focus != null) this.attractFocus = focus;
+      const f = this.attractFocus ?? game.width / 2;
+      this.cam.target = f - v.w / 2 + Math.sin(this.now * 0.13) * 40;
+    } else if (controlled) {
+      this.cam.target = controlled.x - v.w * (0.5 - controlled.facing * 0.12);
+    } else if (input?.pan) {
+      this.cam.target += input.pan * dt * 900;
+    }
+    if (input?.jump != null) {
+      this.cam.target = input.jump - v.w / 2;
+      input.jump = null;
+    }
+    const lo = -60;
+    const hi = game.width - v.w + 60;
+    this.cam.target = hi < lo ? (game.width - v.w) / 2 : clamp(this.cam.target, lo, hi);
+    const k = 1 - Math.exp(-dt * (this.attract ? 1.2 : controlled ? 6 : 10));
+    this.cam.x += (this.cam.target - this.cam.x) * k;
+  }
+
+  // ---------------------------------------------------------------- draw
+
+  render(game, dt, input) {
+    this.now += dt;
+    const ctx = this.ctx;
+    const v = this.view;
+    this.updateCamera(dt, game, input);
+    this.fx.update(dt);
+    this.updateWeather(dt, game);
+    this.updateFortSmoke(dt, game);
+
+    const shake = this.settings.shake ? this.fx.trauma * this.fx.trauma : 0;
+    const sx = shake * rand(-14, 14);
+    const sy = shake * rand(-9, 9);
+    const k = v.scale * v.dpr;
+    const camX = this.cam.x;
+    const alpha = clamp(game.acc / STEP, 0, 1);
+
+    const top = this.top;
+    ctx.setTransform(k, 0, 0, k, 0, -top * k);
+    ctx.imageSmoothingEnabled = true;
+    this.drawSky(ctx, game, camX);
+
+    ctx.setTransform(k, 0, 0, k, (-camX + sx) * k, (sy - top) * k);
+    this.drawGround(ctx, camX);
+    drawBackProps(ctx, this.props.back, camX, v.w, this.now, game.map);
+    this.drawWarCamps(ctx, game);
+    this.fx.drawDecals(ctx, camX, camX + v.w);
+    this.drawMines(ctx, game);
+    for (const team of ['player', 'enemy']) this.drawFort(ctx, game, team);
+    this.drawBanners(ctx, game);
+
+    // Gather depth-sorted drawables.
+    const items = [];
+    for (const u of game.units) {
+      if (u.sheltered) continue;
+      const x = u.px + (u.x - u.px) * alpha;
+      if (x < camX - 140 || x > camX + v.w + 140) {
+        stepVis(this.getVis(u), u, dt);
+        continue;
+      }
+      // Heroes are always drawn over everyone else.
+      items.push({ z: u.z + (HERO_TYPES.includes(u.type) ? 5 : 0), u, x });
+    }
+    for (const b of this.fx.bodies) items.push({ z: (b.z ?? 0.5) - 0.001, body: b });
+    items.sort((a, b) => a.z - b.z);
+
+    // Shadows first.
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    for (const it of items) {
+      if (!it.u) continue;
+      const s = depth(it.u.z);
+      ctx.beginPath();
+      ctx.ellipse(it.x, laneY(it.u.z) + 1, Math.max(9, it.u.def.hw) * s * 1.2, 3 * s, 0, 0, TAU);
+      ctx.fill();
+    }
+    const ctrlId = game.teams.player.controlled;
+    for (const it of items) {
+      if (it.body) {
+        it.body.draw(ctx);
+        continue;
+      }
+      const u = it.u;
+      const vis = this.getVis(u);
+      stepVis(vis, u, dt);
+      const fy = laneY(u.z);
+      const s = depth(u.z);
+      if (u.id === ctrlId || (this.hover && this.hover.id === u.id)) this.drawRing(ctx, u, it.x, fy, s, u.id === ctrlId);
+      else if (HERO_TYPES.includes(u.type)) this.drawHeroRing(ctx, u, it.x, fy, s);
+      const fac = teamColors(game, u.team).faction;
+      const cloth = fac !== 'persian' && fac !== 'byzantine';
+      if (vis.joints && ((cloth && (u.type === 'blade' || u.type === 'lancer')) || u.type === 'rider' || u.type === 'guard')) this.drawScarf(ctx, u, vis, dt, it.x);
+      const born = this.now - vis.born;
+      const J = drawUnit(ctx, u, vis, it.x, fy, s, this.now, game, born < 0.3 ? { alpha: born / 0.3 } : {});
+      if (J) vis.joints = J;
+      if (u.type === 'blade') this.trackTrail(ctx, u, vis, J);
+      if (u.burnT > 0) this.fx.emit('flame', it.x + rand(-6, 6), fy - rand(10, 40) * s, 1, { additive: true, color: 'rgba(255,130,40,0.7)', speed: [5, 20], vy: -40, life: [0.25, 0.5], size: [1.5, 3] });
+      if (u.buffT > 0 && Math.random() < 0.3) this.fx.emit('glow', it.x + rand(-6, 6), fy - rand(5, 40) * s, 1, { additive: true, color: 'rgba(255,80,40,0.5)', speed: [5, 15], vy: -30, life: [0.4, 0.7], size: [2, 3] });
+    }
+
+    this.drawProjectiles(ctx, game, alpha);
+    this.fx.drawParticles(ctx);
+    this.fx.drawAdditive(ctx);
+    this.drawForeground(ctx, game, camX, v.w);
+
+    // Screen space.
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    this.drawWeather(ctx, game);
+    this.drawGrade(ctx, game);
+
+    // Overlays in world space, above the grade.
+    ctx.setTransform(k, 0, 0, k, (-camX + sx) * k, (sy - top) * k);
+    this.drawBars(ctx, game, items, ctrlId);
+    this.fx.drawTexts(ctx);
+
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    if (this.fx.flash > 0) {
+      ctx.fillStyle = `rgba(${this.fx.flashColor},${this.fx.flash * 0.6})`;
+      ctx.fillRect(0, 0, v.w, v.h);
+    }
+    const ff = this.fortFx.player;
+    if (!this.attract && ff && this.now - ff.hitAt < 1.2 && game.status === 'playing') {
+      const a = (1 - (this.now - ff.hitAt) / 1.2) * 0.35;
+      const g = ctx.createRadialGradient(v.w / 2, v.h / 2, v.h * 0.45, v.w / 2, v.h / 2, v.w * 0.7);
+      g.addColorStop(0, 'rgba(200,20,10,0)');
+      g.addColorStop(1, `rgba(200,20,10,${a})`);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, v.w, v.h);
+    }
+  }
+
+  drawSky(ctx, game, camX) {
+    const v = this.view;
+    const img = this.images[game.map.art];
+    ctx.fillStyle = '#1a2026';
+    ctx.fillRect(0, 0, v.w, VIEW_H);
+    if (!img) return;
+    const aspect = img.width / img.height;
+    let H = HORIZON_Y / game.map.horizon;
+    let W = H * aspect;
+    const range = Math.max(1, game.width + 120 - v.w);
+    let f = clamp((W - v.w) / range, 0, 0.3);
+    if (W < v.w + range * 0.06) {
+      W = v.w + range * 0.06;
+      H = W / aspect;
+      f = 0.06;
+    }
+    const y0 = HORIZON_Y - game.map.horizon * H;
+    const x0 = -(camX + 60) * f;
+    ctx.drawImage(img, x0, y0, W, H);
+    // Haze band where the painting meets the battlefield.
+    const g = ctx.createLinearGradient(0, HORIZON_Y - 80, 0, HORIZON_Y + 10);
+    const [r, gg, b] = hexToRgb(game.map.haze);
+    g.addColorStop(0, `rgba(${r},${gg},${b},0)`);
+    g.addColorStop(1, `rgba(${r},${gg},${b},0.35)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, HORIZON_Y - 80, v.w, 90);
+  }
+
+  drawGround(ctx, camX) {
+    const t = this.groundTile;
+    const start = Math.floor(camX / t.w) * t.w;
+    for (let x = start; x < camX + this.view.w + t.w; x += t.w) {
+      ctx.drawImage(t.canvas, x, GROUND_TOP, t.w + 0.5, t.h);
+    }
+  }
+
+  drawMines(ctx, game) {
+    const host = ['#8d7f6f', '#6e6258'];
+    game.mines.forEach((m, i) => {
+      const shape = this.mineShapes[i];
+      const y = laneY(0.02) + 4;
+      const frac = clamp(m.gold / m.max, 0, 1);
+      ctx.save();
+      ctx.translate(m.x, y);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      if (m.rich && frac > 0) {
+        const g = ctx.createRadialGradient(0, -14, 2, 0, -14, 70);
+        g.addColorStop(0, `rgba(255,210,110,${0.2 * frac})`);
+        g.addColorStop(1, 'rgba(255,210,110,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(-70, -84, 140, 90);
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(0, 1, shape.width * 0.62, 6, 0, 0, TAU);
+      ctx.fill();
+      // Rubble from the digging grows as the gold goes.
+      for (const p of shape.rubble) {
+        if (frac > p.at) continue;
+        ctx.fillStyle = '#6d655c';
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y, p.s * 1.3, p.s * 0.7, 0, 0, TAU);
+        ctx.fill();
+      }
+      // Host rock.
+      for (const rk of shape.rocks) {
+        ctx.beginPath();
+        rk.pts.forEach(([px, py], k) => (k ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+        ctx.closePath();
+        ctx.fillStyle = rk.quartz ? '#e2ddd2' : host[rk.tone] ?? host[0];
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+        // Lit top facet.
+        const [a, b, c] = rk.pts;
+        if (c) {
+          ctx.beginPath();
+          ctx.moveTo(a[0], a[1]);
+          ctx.lineTo(b[0], b[1]);
+          ctx.lineTo(c[0], c[1]);
+          ctx.lineTo((a[0] + c[0]) / 2, (a[1] + c[1]) / 2 + 3);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(255,240,215,0.2)';
+          ctx.fill();
+        }
+      }
+      // Strata lines for the seam.
+      if (shape.style === 'seam') {
+        ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+        ctx.lineWidth = 1;
+        for (let k = 1; k <= 3; k++) {
+          ctx.beginPath();
+          ctx.moveTo(-shape.width / 2 + 3, -k * 6.5 + 2);
+          ctx.lineTo(shape.width / 2 - 3, -k * 6.5 + 3);
+          ctx.stroke();
+        }
+      }
+      // Veins: gold while they last, then a dull spent scar.
+      for (const v of shape.veins) {
+        const live = frac > v.at;
+        ctx.beginPath();
+        v.pts.forEach(([px, py], k) => (k ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+        ctx.lineWidth = v.w + 1.4;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+        ctx.lineWidth = v.w;
+        ctx.strokeStyle = live ? '#f2c14e' : '#7d6d55';
+        ctx.stroke();
+        if (live) {
+          ctx.lineWidth = Math.max(0.6, v.w * 0.35);
+          ctx.strokeStyle = '#fff1b0';
+          ctx.stroke();
+        }
+      }
+      // Gold-bearing crystals.
+      for (const c of shape.crystals) {
+        const live = frac > c.at;
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.a);
+        ctx.beginPath();
+        ctx.moveTo(0, -c.h);
+        ctx.lineTo(c.w, -c.h * 0.35);
+        ctx.lineTo(c.w * 0.6, 0);
+        ctx.lineTo(-c.w * 0.6, 0);
+        ctx.lineTo(-c.w, -c.h * 0.35);
+        ctx.closePath();
+        if (live) {
+          const g = ctx.createLinearGradient(-c.w, -c.h, c.w, 0);
+          g.addColorStop(0, '#fff2b0');
+          g.addColorStop(0.45, '#f2c14e');
+          g.addColorStop(1, '#a8731d');
+          ctx.fillStyle = g;
+        } else ctx.fillStyle = '#8f877a';
+        ctx.fill();
+        ctx.lineWidth = 1.1;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+        ctx.restore();
+      }
+      // Cracks open as the deposit is worked.
+      ctx.strokeStyle = 'rgba(12,10,8,0.8)';
+      ctx.lineWidth = 1.1;
+      for (const k of shape.cracks) {
+        if (frac > k.at) continue;
+        ctx.beginPath();
+        k.pts.forEach(([px, py], n) => (n ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+        ctx.stroke();
+      }
+      // Loose nuggets.
+      for (const n of shape.nuggets) {
+        if (frac <= n.at) continue;
+        ctx.beginPath();
+        ctx.moveTo(n.x - n.s, n.y);
+        ctx.lineTo(n.x - n.s * 0.4, n.y - n.s * 1.1);
+        ctx.lineTo(n.x + n.s * 0.8, n.y - n.s * 0.7);
+        ctx.lineTo(n.x + n.s, n.y + n.s * 0.2);
+        ctx.closePath();
+        ctx.fillStyle = '#f2c14e';
+        ctx.fill();
+        ctx.lineWidth = 0.9;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+      }
+      // Worked out: an abandoned pick left in the rock.
+      if (frac <= 0) {
+        line2(ctx, [[shape.width * 0.18, -16], [shape.width * 0.3, -32]], 2, '#5a3d20');
+        line2(ctx, [[shape.width * 0.3 - 6, -30], [shape.width * 0.3 + 7, -34]], 2.4, '#8f969e');
+      }
+      ctx.restore();
+      if (frac > 0 && Math.random() < (m.rich ? 0.06 : 0.025) * (0.4 + frac)) {
+        this.fx.emit('glow', m.x + rand(-shape.width * 0.35, shape.width * 0.35), y - rand(4, 22), 1, { additive: true, color: 'rgba(255,220,120,0.7)', speed: [0, 8], vy: -8, life: [0.4, 0.8], size: [1, 2] });
+      }
+    });
+  }
+
+  drawFort(ctx, game, teamId) {
+    const fort = game.teams[teamId].fortress;
+    if (!fort) return;
+    const img = this.images[teamId === 'player' ? 'fort-player.webp' : FACTIONS[game.faction]?.art ?? 'fort-enemy.webp'];
+    const ff = this.fortFx[teamId];
+    // Wide fortress art is scaled down to fit the walls the battle actually uses.
+    const aspect = img ? img.width / img.height : 340 / FORT_H;
+    const w = Math.min(FORT_H * aspect, 430);
+    const h = w / aspect;
+    let x = fort.x - w / 2;
+    let y = FORT_BASE - h;
+    let tilt = 0;
+    let alpha = 1;
+    if (!fort.alive && ff.destroyedAt != null) {
+      const t = clamp((this.now - ff.destroyedAt) / 2.6, 0, 1);
+      const e = t * t;
+      y += e * h * 0.62;
+      tilt = e * 0.05 * (teamId === 'player' ? -1 : 1);
+      alpha = 1 - e * 0.15;
+    }
+    if (this.now - ff.hitAt < 0.12) x += rand(-1.5, 1.5);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x - 60, -200, w + 120, FORT_BASE + 200 + 4);
+    ctx.clip();
+    ctx.translate(x + w / 2, FORT_BASE);
+    ctx.rotate(tilt);
+    ctx.translate(-(x + w / 2), -FORT_BASE);
+    ctx.globalAlpha = alpha;
+    if (img) ctx.drawImage(img, x, y, w, h);
+    else this.drawFallbackFort(ctx, x, y, w, h, teamId);
+    if (img && teamId === 'player') this.drawCitadelBanners(ctx, x, y, w, h);
+    // Cracks.
+    const dmg = 1 - fort.hp / fort.maxHp;
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = 'rgba(12,10,10,0.75)';
+    for (const c of ff.cracks) {
+      if (1 - dmg > c.at) continue;
+      ctx.beginPath();
+      c.pts.forEach(([cx, cy], i) => (i ? ctx.lineTo(x + cx * w, y + cy * h) : ctx.moveTo(x + cx * w, y + cy * h)));
+      ctx.stroke();
+    }
+    if (fort.alive && game.teams[teamId].research.done.has('walls')) this.drawRamparts(ctx, x, w, teamId, game);
+    if (dmg > 0.5) {
+      ctx.globalAlpha = alpha * (dmg - 0.5) * 0.8;
+      ctx.fillStyle = '#120c0a';
+      ctx.globalCompositeOperation = 'multiply';
+      if (img) ctx.drawImage(img, x, y, w, h);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    ctx.globalAlpha = 1;
+    // Arrows stuck in the walls.
+    for (const s of this.stuck[teamId]) {
+      if (!fort.alive) break;
+      const len = 11;
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = '#2b241d';
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(s.x - Math.cos(s.ang) * len, s.y - Math.sin(s.ang) * len);
+      ctx.stroke();
+    }
+    ctx.restore();
+    if (!fort.alive) this.drawRubble(ctx, fort.x, w, teamId);
+  }
+
+  // The War Camp upgrade pitches tents, spear racks and standards behind the line.
+  drawWarCamps(ctx, game) {
+    for (const team of Object.values(game.teams)) {
+      if (!team.fortress || !team.research.done.has('barracks')) continue;
+      const d = team.dir;
+      const base = team.fortress.x + d * 560;
+      const color = teamColors(game, team.id).accent;
+      const y = GROUND_TOP + 24;
+      for (const p of [
+        { kind: 'tent', x: base, y, s: 0.85, flip: d, seed: 0.2 },
+        { kind: 'rack', x: base + d * 70, y: y + 2, s: 0.9, flip: d, seed: 0.4 },
+        { kind: 'standard', x: base + d * 100, y: y + 3, s: 0.9, flip: d, seed: 0.7, color },
+        { kind: 'tent', x: base + d * 150, y: y - 3, s: 0.75, flip: -d, seed: 0.9 },
+      ]) drawProp(ctx, p, this.now, game.map);
+    }
+  }
+
+  // Mud-brick ramparts: a sloped stone apron and a studded beam at the foot of the walls.
+  drawRamparts(ctx, x, w, teamId, game) {
+    const persian = teamId === 'player' || game.faction === 'persian';
+    const stone = persian ? ['#c9a46a', '#9c784a'] : game.faction === 'byzantine' ? ['#90959b', '#6b7076'] : ['#3d3636', '#2a2525'];
+    const bx = x + w * 0.05;
+    const bw = w * 0.9;
+    const top = FORT_BASE - 32;
+    ctx.beginPath();
+    ctx.moveTo(bx, FORT_BASE + 2);
+    ctx.lineTo(bx + 16, top);
+    ctx.lineTo(bx + bw - 16, top);
+    ctx.lineTo(bx + bw, FORT_BASE + 2);
+    ctx.closePath();
+    ctx.fillStyle = stone[0];
+    ctx.fill();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.save();
+    ctx.clip();
+    ctx.strokeStyle = stone[1];
+    ctx.lineWidth = 1.2;
+    for (let r = 0; r < 4; r++) {
+      const y = top + 8 * r + 8;
+      ctx.beginPath();
+      ctx.moveTo(bx, y);
+      ctx.lineTo(bx + bw, y);
+      ctx.stroke();
+      for (let k = (r % 2) * 14; k < bw; k += 28) {
+        ctx.beginPath();
+        ctx.moveTo(bx + k, y - 8);
+        ctx.lineTo(bx + k, y);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    ctx.fillStyle = '#5b3c22';
+    ctx.fillRect(bx + 14, top - 5, bw - 28, 6);
+    ctx.fillStyle = '#c9973f';
+    for (let k = bx + 22; k < bx + bw - 18; k += 18) {
+      ctx.beginPath();
+      ctx.arc(k, top - 2, 1.6, 0, TAU);
+      ctx.fill();
+    }
+  }
+
+  drawFallbackFort(ctx, x, y, w, h, teamId) {
+    ctx.fillStyle = teamId === 'player' ? '#c9a46a' : '#3a3434';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    const tower = teamId === 'player' ? x + 20 : x + w - 140;
+    ctx.fillRect(tower, y + 30, 120, h - 30);
+    ctx.strokeRect(tower, y + 30, 120, h - 30);
+    ctx.fillRect(x + 20, y + h * 0.5, w - 40, h * 0.5);
+    ctx.strokeRect(x + 20, y + h * 0.5, w - 40, h * 0.5);
+  }
+
+  drawRubble(ctx, fx, w, teamId) {
+    const r = seeded(teamId === 'player' ? 5 : 9);
+    ctx.fillStyle = teamId === 'player' ? '#b38a58' : { persian: '#b08656', byzantine: '#77797c' }[this.game?.faction] ?? '#2f2a2a';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 26; i++) {
+      const x = fx + (r() - 0.5) * w * 0.9;
+      const y = FORT_BASE - r() * 40 * (1 - Math.abs(x - fx) / w);
+      const s = 6 + r() * 14;
+      ctx.beginPath();
+      ctx.moveTo(x - s, y);
+      ctx.lineTo(x - s * 0.5, y - s * 0.7);
+      ctx.lineTo(x + s * 0.6, y - s * 0.6);
+      ctx.lineTo(x + s, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  updateFortSmoke(dt, game) {
+    for (const teamId of ['player', 'enemy']) {
+      const fort = game.teams[teamId].fortress;
+      if (!fort) continue;
+      const ff = this.fortFx[teamId];
+      const frac = fort.hp / fort.maxHp;
+      const h = FORT_H;
+      const w = 360;
+      for (const e of ff.emitters) {
+        if (frac > e.at && fort.alive) continue;
+        e.t -= dt;
+        if (e.t > 0) continue;
+        e.t = fort.alive ? rand(0.08, 0.2) : rand(0.15, 0.35);
+        const x = fort.x - w / 2 + e.x * w;
+        const y = FORT_BASE - h + e.y * h + (fort.alive ? 0 : h * 0.4);
+        this.fx.emit('smoke', x, y, 1, { color: '#1e1c1c', speed: [5, 18], vy: -26, vx: 8, life: [2, 3.2], size: [6, 12], grow: 9, drag: 0.4 });
+        if (frac < e.at - 0.25 || !fort.alive) {
+          this.fx.emit('flame', x + rand(-6, 6), y + 4, 2, { additive: true, color: 'rgba(255,120,30,0.6)', speed: [5, 25], vy: -45, life: [0.3, 0.7], size: [2, 5] });
+        }
+      }
+    }
+  }
+
+  drawBanners(ctx, game) {
+    for (const teamId of ['player', 'enemy']) {
+      const team = game.teams[teamId];
+      if (team.stance !== 'hold' || team.holdX == null) continue;
+      if (this.attract && teamId === 'enemy') continue;
+      const x = team.holdX;
+      const y = laneY(0.05);
+      const col = teamColors(this.game, teamId);
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = INK;
+      ctx.beginPath();
+      ctx.moveTo(x, y + 2);
+      ctx.lineTo(x, y - 78);
+      ctx.stroke();
+      const wave = (k) => Math.sin(this.now * 4 + k * 1.3) * 3 * k;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 76);
+      const dir = team.dir;
+      const style = teamId === 'player' ? this.cosmetics?.banner ?? 'pennant' : 'pennant';
+      for (let k = 0; k <= 4; k++) ctx.lineTo(x + dir * k * 9, y - 76 + wave(k / 4));
+      if (style === 'swallowtail') {
+        ctx.lineTo(x + dir * 36, y - 46 + wave(1));
+        ctx.lineTo(x + dir * 28, y - 54 + wave(0.8));
+        ctx.lineTo(x + dir * 36, y - 40 + wave(1));
+        ctx.lineTo(x, y - 46);
+      } else if (style === 'royal') {
+        ctx.lineTo(x + dir * 36, y - 44 + wave(1));
+        for (let k = 3; k >= 0; k--) ctx.lineTo(x + dir * k * 9 + dir * 4.5, y - (k % 2 ? 38 : 44) + wave(k / 4));
+        ctx.lineTo(x, y - 44);
+      } else {
+        for (let k = 4; k >= 0; k--) ctx.lineTo(x + dir * k * 9, y - 52 + wave(k / 4) + (k === 4 ? -6 : 0));
+      }
+      ctx.closePath();
+      ctx.fillStyle = col.accent;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      // The player's chosen emblem, or a gold lozenge, and a fringe of tassels.
+      const ex = x + dir * 18;
+      const ey = y - 64 + wave(0.5);
+      const emb = teamId === 'player' ? this.emblem(this.cosmetics?.emblem ?? 'falcon') : null;
+      if (emb) {
+        ctx.save();
+        ctx.translate(ex, ey);
+        ctx.scale(dir, 1);
+        ctx.drawImage(emb, -9, -9, 18, 18);
+        ctx.restore();
+      }
+      ctx.fillStyle = '#f2c14e';
+      ctx.beginPath();
+      if (emb) ctx.globalAlpha = 0;
+      ctx.moveTo(ex, ey - 7);
+      ctx.lineTo(ex + 5, ey);
+      ctx.lineTo(ex, ey + 7);
+      ctx.lineTo(ex - 5, ey);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = col.dark;
+      ctx.fillRect(ex - 1.6, ey - 1.6, 3.2, 3.2);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#f2c14e';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let k = 0; k <= 4; k++) {
+        const tx = x + dir * k * 9;
+        const ty = y - 52 + wave(k / 4) + (k === 4 ? -6 : 0);
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(tx, ty + 4);
+      }
+      ctx.stroke();
+      // Finial on the pole.
+      ctx.fillStyle = '#c9973f';
+      ctx.beginPath();
+      ctx.arc(x, y - 80, 3, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = 0.18;
+      ctx.fillStyle = col.accent;
+      ctx.fillRect(x - 1, laneY(0) - 4, 2, LANE_DEPTH + 8);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // Banner emblems are loaded on first use.
+  emblem(id) {
+    this.emblems ??= {};
+    let img = this.emblems[id];
+    if (!img) {
+      img = new Image();
+      img.src = new URL(`../../assets/art/emblems/${id}.webp`, import.meta.url).href;
+      this.emblems[id] = img;
+    }
+    return img.complete && img.naturalWidth ? img : null;
+  }
+
+  // Repaint the citadel's two hanging banners in the player's colour and emblem.
+  drawCitadelBanners(ctx, x, y, w, h) {
+    const c = this.cosmetics;
+    if (!c || (c.palette === 'lapis' && c.emblem === 'falcon')) return;
+    const k = h / 720;
+    const col = TEAM_COLORS.player;
+    const emb = this.emblem(c.emblem);
+    for (const [x0, x1] of [[67, 112], [158, 202]]) {
+      const bx = x + x0 * k;
+      const bw = (x1 - x0) * k;
+      const top = y + 368 * k;
+      const bottom = y + 528 * k;
+      ctx.beginPath();
+      ctx.moveTo(bx, top);
+      ctx.lineTo(bx + bw, top);
+      ctx.lineTo(bx + bw, bottom);
+      ctx.lineTo(bx + bw / 2, bottom + 26 * k);
+      ctx.lineTo(bx, bottom);
+      ctx.closePath();
+      const g = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+      g.addColorStop(0, col.dark);
+      g.addColorStop(0.5, col.accent);
+      g.addColorStop(1, col.dark);
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.lineWidth = 2.2 * k * 2;
+      ctx.strokeStyle = '#d9a83c';
+      ctx.stroke();
+      if (emb) ctx.drawImage(emb, bx + bw * 0.12, top + 50 * k, bw * 0.76, bw * 0.76);
+    }
+  }
+
+  drawHeroRing(ctx, u, x, fy, s) {
+    const r = Math.max(14, u.def.hw * 1.3) * s;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = `rgba(255,200,90,${0.45 + Math.sin(this.now * 4 + u.id) * 0.15})`;
+    ctx.beginPath();
+    ctx.ellipse(x, fy + 1, r, r * 0.28, 0, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawRing(ctx, u, x, fy, s, controlled) {
+    const col = teamColors(this.game, u.team);
+    const r = Math.max(14, u.def.hw * 1.3) * s;
+    ctx.save();
+    ctx.lineWidth = controlled ? 2.6 : 1.6;
+    ctx.strokeStyle = controlled ? col.light : 'rgba(255,255,255,0.7)';
+    ctx.globalAlpha = controlled ? 0.65 + Math.sin(this.now * 6) * 0.25 : 0.8;
+    ctx.beginPath();
+    ctx.ellipse(x, fy + 1, r, r * 0.28, 0, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawScarf(ctx, u, vis, dt, x) {
+    const J = vis.joints;
+    const head = u.type === 'lancer' ? J.head : J.head;
+    const anchor = { x: head.x - u.facing * 4 * J.scale, y: head.y - 1.5 * J.scale };
+    if (!vis.scarf || Math.abs(vis.scarf[0].x - anchor.x) > 60) {
+      vis.scarf = Array.from({ length: 6 }, (_, i) => ({ x: anchor.x - u.facing * i * 4, y: anchor.y + i * 0.5, ox: anchor.x - u.facing * i * 4, oy: anchor.y + i * 0.5 }));
+    }
+    const pts = vis.scarf;
+    pts[0].x = anchor.x;
+    pts[0].y = anchor.y;
+    const wind = Math.sin(this.now * 2.3 + vis.seed * 7) * 18;
+    const step = Math.min(dt, 1 / 30);
+    for (let i = 1; i < pts.length; i++) {
+      const p = pts[i];
+      const vx = (p.x - p.ox) * 0.86;
+      const vy = (p.y - p.oy) * 0.86;
+      p.ox = p.x;
+      p.oy = p.y;
+      p.x += vx + (wind - u.facing * 10) * step * step * 30;
+      p.y += vy + 140 * step * step;
+    }
+    const seg = 4.2 * J.scale;
+    for (let it = 0; it < 3; it++) {
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1];
+        const b = pts[i];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const d = Math.hypot(dx, dy) || 0.001;
+        const diff = (d - seg) / d;
+        b.x -= dx * diff;
+        b.y -= dy * diff;
+      }
+    }
+    const col = teamColors(this.game, u.team).accent;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = col;
+    for (let i = 1; i < pts.length; i++) {
+      ctx.lineWidth = (3 - i * 0.38) * J.scale;
+      ctx.beginPath();
+      ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
+      ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
+    }
+  }
+
+  trackTrail(ctx, u, vis, J) {
+    const swinging = u.atk && J?.tip;
+    if (swinging) {
+      vis.trail.push({ x: J.tip.x, y: J.tip.y, hx: J.hN.x, hy: J.hN.y });
+      if (vis.trail.length > 7) vis.trail.shift();
+    } else if (vis.trail.length) {
+      vis.trail.shift();
+    }
+    const tr = vis.trail;
+    if (tr.length < 3) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.beginPath();
+    ctx.moveTo(tr[0].x, tr[0].y);
+    for (const p of tr) ctx.lineTo(p.x, p.y);
+    for (let i = tr.length - 1; i >= 0; i--) {
+      const p = tr[i];
+      ctx.lineTo(p.x + (p.hx - p.x) * 0.45, p.y + (p.hy - p.y) * 0.45);
+    }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(235,245,255,0.28)';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawProjectiles(ctx, game, alpha) {
+    for (const p of game.projectiles) {
+      const x = p.px + (p.x - p.px) * alpha;
+      const h = p.py + (p.y - p.py) * alpha;
+      const y = laneY(p.z ?? 0.5) - h;
+      if (p.kind === 'arrow') {
+        const ang = Math.atan2(-p.vy, p.vx);
+        const len = p.turret ? 16 : 14;
+        const ex = x - Math.cos(ang) * len;
+        const ey = y - Math.sin(ang) * len;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#1e1912';
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = teamColors(this.game, p.team).light;
+        ctx.beginPath();
+        ctx.moveTo(ex, ey);
+        ctx.lineTo(ex + Math.cos(ang) * 3.5, ey + Math.sin(ang) * 3.5);
+        ctx.stroke();
+        if (p.fire) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = 'rgba(255,140,40,0.8)';
+          ctx.beginPath();
+          ctx.arc(x, y, 3, 0, TAU);
+          ctx.fill();
+          ctx.restore();
+          if (Math.random() < 0.5) this.fx.emit('flame', x, y, 1, { additive: true, color: 'rgba(255,120,30,0.5)', speed: [2, 10], life: [0.15, 0.3], size: [1.5, 2.5] });
+        }
+      } else if (p.kind === 'boulder') {
+        const r = p.heavy ? 10 : 7;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(p.age * p.spin);
+        ctx.beginPath();
+        for (let i = 0; i < 7; i++) {
+          const a = (i / 7) * TAU;
+          const rr = r * (0.82 + ((i * 37) % 5) * 0.05);
+          i ? ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        }
+        ctx.closePath();
+        ctx.fillStyle = '#7d7468';
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.3, -r * 0.2);
+        ctx.lineTo(r * 0.3, r * 0.1);
+        ctx.stroke();
+        ctx.restore();
+        if (Math.random() < 0.5) this.fx.emit('dust', x, y, 1, { color: 'rgba(200,190,170,0.6)', speed: [0, 6], life: [0.3, 0.5], size: [2, 4], grow: 6 });
+      }
+    }
+  }
+
+  drawForeground(ctx, game, camX, vw) {
+    const G = game.map.ground;
+    const [r, g, b] = hexToRgb(G.low);
+    for (const p of this.props.front) {
+      if (p.x < camX - 60 || p.x > camX + vw + 60) continue;
+      if (p.kind === 'reed') {
+        ctx.strokeStyle = 'rgba(40,46,24,0.95)';
+        ctx.lineWidth = 1.8;
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 7; i++) {
+          const sway = Math.sin(this.now * 1.3 + p.x * 0.05 + i) * 3;
+          const h = (26 + (i % 3) * 9) * p.s;
+          ctx.beginPath();
+          ctx.moveTo(p.x + i * 3, p.y + 4);
+          ctx.quadraticCurveTo(p.x + i * 3 + p.lean * 4, p.y - h * 0.5, p.x + i * 3 + p.lean * 8 + sway, p.y - h);
+          ctx.stroke();
+          if (i % 2 === 0) {
+            ctx.fillStyle = 'rgba(70,46,24,0.95)';
+            ctx.beginPath();
+            ctx.ellipse(p.x + i * 3 + p.lean * 8 + sway, p.y - h - 3, 1.8, 4.5, 0, 0, TAU);
+            ctx.fill();
+          }
+        }
+      } else if (p.kind === 'grass') {
+        ctx.strokeStyle = `rgba(${Math.round(r * 0.6)},${Math.round(g * 0.6)},${Math.round(b * 0.6)},0.95)`;
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 6; i++) {
+          const sway = Math.sin(this.now * 1.7 + p.x * 0.05 + i) * 2;
+          ctx.beginPath();
+          ctx.moveTo(p.x + i * 2.4, p.y);
+          ctx.quadraticCurveTo(p.x + i * 2.4 + p.lean * 6, p.y - 8 * p.s, p.x + i * 2.4 + p.lean * 10 + sway, p.y - (12 + (i % 3) * 5) * p.s);
+          ctx.stroke();
+        }
+      } else {
+        ctx.fillStyle = `rgba(${Math.round(r * 0.55)},${Math.round(g * 0.55)},${Math.round(b * 0.55)},1)`;
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y + 4, 14 * p.s, 8 * p.s, 0, Math.PI, TAU);
+        ctx.fill();
+      }
+    }
+  }
+
+  drawBars(ctx, game, items, ctrlId) {
+    for (const it of items) {
+      const u = it.u;
+      if (!u) continue;
+      if (HERO_TYPES.includes(u.type) || u.def.commander) {
+        if (this.settings.tags !== false) this.drawNameTag(ctx, u, it.x);
+        if (u.def.hero) continue;
+      }
+      const recent = game.time - u.lastHit < 2.5 || u.def.commander;
+      if (!(recent || u.id === ctrlId || this.settings.bars || (this.hover && this.hover.id === u.id))) continue;
+      if (u.hp >= u.maxHp && u.id !== ctrlId && !this.settings.bars) continue;
+      const s = depth(u.z);
+      const top = laneY(u.z) - (u.def.height + 12) * s;
+      const w = Math.max(22, u.def.hw * 2) * Math.min(1.6, s);
+      const frac = clamp(u.hp / u.maxHp, 0, 1);
+      ctx.fillStyle = 'rgba(8,10,12,0.7)';
+      ctx.fillRect(it.x - w / 2 - 1, top - 1, w + 2, 5);
+      ctx.fillStyle = u.team === 'player' ? (frac > 0.35 ? '#46d9a8' : '#f3c34f') : '#ff5a3c';
+      ctx.fillRect(it.x - w / 2, top, w * frac, 3);
+      if (u.id === ctrlId) {
+        const bob = Math.sin(this.now * 5) * 2;
+        ctx.fillStyle = TEAM_COLORS.player.light;
+        ctx.beginPath();
+        ctx.moveTo(it.x - 6, top - 12 + bob);
+        ctx.lineTo(it.x + 6, top - 12 + bob);
+        ctx.lineTo(it.x, top - 4 + bob);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
+
+  // Heroes and enemy commanders carry their names over their heads.
+  drawNameTag(ctx, u, x) {
+    const s = depth(u.z);
+    const top = laneY(u.z) - (u.def.height + 22) * s;
+    const ally = u.team === 'player';
+    const name = u.def.name;
+    ctx.save();
+    ctx.font = '600 11px "Reem Kufi", "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const w = ctx.measureText(name).width + 16;
+    ctx.fillStyle = 'rgba(14,10,18,0.78)';
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, top - 8, w, 16, 8);
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = ally ? 'rgba(240,193,75,0.85)' : u.withdrawing ? 'rgba(160,160,160,0.6)' : 'rgba(255,120,90,0.8)';
+    ctx.stroke();
+    ctx.fillStyle = ally ? '#f6d27a' : u.withdrawing ? '#bdb3a0' : '#ffd0c0';
+    ctx.fillText(u.withdrawing ? `${name} (withdrawing)` : name, x, top + 0.5);
+    ctx.restore();
+  }
+
+  // ---------------------------------------------------------------- weather & grade
+
+  updateWeather(dt, game) {
+    const kind = this.settings.weather === false ? null : game.weather;
+    const v = this.view;
+    const target = { snow: 130, blizzard: 340, rain: 240, embers: 55, inferno: 120, dust: 60, sandstorm: 300, fireflies: 34, mist: 0 }[kind] ?? 0;
+    while (this.weather.length < target) {
+      this.weather.push({ x: Math.random() * v.w, y: Math.random() * v.h, s: Math.random(), ph: Math.random() * TAU });
+    }
+    if (this.weather.length > target) this.weather.length = target;
+    const camDx = this.cam.x - (this.lastCam ?? this.cam.x);
+    this.lastCam = this.cam.x;
+    for (const p of this.weather) {
+      const depthK = 0.4 + p.s * 0.8;
+      p.x -= camDx * depthK * 0.6;
+      if (kind === 'snow') {
+        p.y += (18 + p.s * 30) * dt;
+        p.x += Math.sin(this.now * 0.8 + p.ph) * 12 * dt - 6 * dt;
+      } else if (kind === 'blizzard') {
+        p.y += (60 + p.s * 90) * dt;
+        p.x -= (160 + p.s * 220) * dt;
+      } else if (kind === 'rain') {
+        p.y += (520 + p.s * 300) * dt;
+        p.x -= 90 * dt;
+      } else if (kind === 'embers' || kind === 'inferno') {
+        p.y -= (14 + p.s * 26) * dt;
+        p.x += Math.sin(this.now + p.ph) * 14 * dt + 8 * dt;
+      } else if (kind === 'dust') {
+        p.x += (40 + p.s * 70) * dt;
+        p.y += Math.sin(this.now * 0.7 + p.ph) * 6 * dt;
+      } else if (kind === 'sandstorm') {
+        const gust = 1 + Math.max(0, Math.sin(this.now * 0.35)) * 0.8;
+        p.x += (260 + p.s * 380) * gust * dt;
+        p.y += Math.sin(this.now * 1.3 + p.ph) * 26 * dt + 8 * dt;
+      } else if (kind === 'fireflies') {
+        p.x += Math.sin(this.now * 0.6 + p.ph) * 14 * dt;
+        p.y += Math.cos(this.now * 0.5 + p.ph * 1.7) * 10 * dt;
+      }
+      if (p.y > v.h + 10) {
+        p.y = -10;
+        p.x = Math.random() * v.w;
+      }
+      if (p.y < -12) {
+        p.y = v.h + 8;
+        p.x = Math.random() * v.w;
+      }
+      if (p.x < -20) p.x += v.w + 40;
+      if (p.x > v.w + 20) p.x -= v.w + 40;
+    }
+  }
+
+  drawWeather(ctx, game) {
+    const kind = this.settings.weather === false ? null : game.weather;
+    const v = this.view;
+    if (kind === 'mist' || kind === 'fireflies' || kind === 'blizzard') {
+      for (let i = 0; i < 3; i++) {
+        const x = ((this.now * (8 + i * 5) - this.cam.x * (0.2 + i * 0.1)) % (v.w * 1.6)) - v.w * 0.3;
+        const y = HORIZON_Y - this.top - 40 + i * 26;
+        const g = ctx.createRadialGradient(x, y, 10, x, y, 360);
+        const a = kind === 'blizzard' ? 0.16 : 0.1;
+        g.addColorStop(0, `rgba(220,230,235,${a})`);
+        g.addColorStop(1, 'rgba(220,230,235,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x - 360, y - 120, 720, 240);
+      }
+    }
+    if (kind === 'snow' || kind === 'blizzard') {
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      for (const p of this.weather) {
+        const s = 1 + p.s * 2.2;
+        if (kind === 'blizzard') {
+          ctx.globalAlpha = 0.5 + p.s * 0.4;
+          ctx.fillRect(p.x, p.y, s * 2.5, s * 0.8);
+        } else {
+          ctx.globalAlpha = 0.5 + p.s * 0.5;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, s * 0.8, 0, TAU);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+    } else if (kind === 'rain') {
+      ctx.strokeStyle = 'rgba(190,210,235,0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (const p of this.weather) {
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - 4, p.y + 14 + p.s * 8);
+      }
+      ctx.stroke();
+      if (Math.random() < 0.002) this.fx.flash = Math.max(this.fx.flash, 0.25);
+    } else if (kind === 'embers' || kind === 'inferno' || kind === 'fireflies') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const p of this.weather) {
+        const flick = 0.5 + Math.sin(this.now * 5 + p.ph * 3) * 0.5;
+        ctx.globalAlpha = (kind === 'fireflies' ? 0.6 : 0.8) * flick;
+        ctx.fillStyle = kind === 'fireflies' ? '#d8ff9a' : p.s > 0.6 ? '#ffcf7a' : '#ff7a2e';
+        ctx.beginPath();
+        ctx.arc(p.x, kind === 'fireflies' ? v.h * 0.55 + (p.y % (v.h * 0.4)) : p.y, 1 + p.s * 1.6, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    } else if (kind === 'dust') {
+      ctx.fillStyle = 'rgba(240,200,150,0.35)';
+      for (const p of this.weather) ctx.fillRect(p.x, p.y, 1 + p.s * 2, 1 + p.s);
+    } else if (kind === 'sandstorm') {
+      // Ochre veil, rolling dust banks and streaking grit.
+      const gust = Math.max(0, Math.sin(this.now * 0.35));
+      ctx.fillStyle = `rgba(196,132,66,${0.1 + gust * 0.08})`;
+      ctx.fillRect(0, 0, v.w, v.h);
+      for (let i = 0; i < 4; i++) {
+        const span = v.w * 1.8;
+        const x = (((this.now * (90 + i * 45) - this.cam.x * (0.3 + i * 0.15)) % span) + span) % span - v.w * 0.4;
+        const y = v.h * (0.3 + i * 0.17);
+        const g = ctx.createRadialGradient(x, y, 20, x, y, 420);
+        g.addColorStop(0, `rgba(214,160,96,${0.2 + gust * 0.1})`);
+        g.addColorStop(1, 'rgba(214,160,96,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x - 420, y - 160, 840, 320);
+      }
+      ctx.strokeStyle = 'rgba(236,196,140,0.42)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (const p of this.weather) {
+        const len = 8 + p.s * 20;
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - len, p.y - len * 0.06);
+      }
+      ctx.stroke();
+    }
+  }
+
+  drawGrade(ctx, game) {
+    const v = this.view;
+    const grade = game.grade;
+    const g = ctx.createLinearGradient(0, 0, 0, v.h);
+    g.addColorStop(0, grade.top);
+    g.addColorStop(0.6, 'rgba(0,0,0,0)');
+    g.addColorStop(1, grade.bottom);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, v.w, v.h);
+    if (!this.vignette || this.vignette.w !== v.w) {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 256;
+      const vc = c.getContext('2d');
+      const vg = vc.createRadialGradient(256, 128, 60, 256, 128, 300);
+      vg.addColorStop(0, 'rgba(0,0,0,0)');
+      vg.addColorStop(1, 'rgba(0,0,0,0.5)');
+      vc.fillStyle = vg;
+      vc.fillRect(0, 0, 512, 256);
+      this.vignette = { c, w: v.w };
+    }
+    ctx.drawImage(this.vignette.c, 0, 0, v.w, v.h);
+  }
+
+  // ---------------------------------------------------------------- minimap
+
+  drawMinimap(mctx, game, w, h) {
+    mctx.clearRect(0, 0, w, h);
+    const sx = w / game.width;
+    mctx.fillStyle = 'rgba(10,14,16,0.75)';
+    mctx.fillRect(0, 0, w, h);
+    mctx.fillStyle = 'rgba(255,255,255,0.08)';
+    mctx.fillRect(0, h * 0.62, w, h * 0.38);
+    for (const m of game.mines) {
+      mctx.fillStyle = m.gold > 0 ? '#f2c14e' : '#555';
+      mctx.fillRect(m.x * sx - 2, h * 0.55, 4, 4);
+    }
+    for (const teamId of ['player', 'enemy']) {
+      const f = game.teams[teamId].fortress;
+      if (!f) continue;
+      mctx.fillStyle = f.alive ? teamColors(this.game, teamId).accent : '#444';
+      mctx.fillRect(f.x * sx - 5, h * 0.18, 10, h * 0.62);
+    }
+    for (const u of game.units) {
+      if (u.sheltered) continue;
+      mctx.fillStyle = u.team === 'player' ? (u.type === 'miner' ? '#9ff6ea' : '#2fd8c4') : u.type === 'miner' ? '#ffb39f' : '#ff5233';
+      const big = u.type === 'brute' || u.type === 'warlord';
+      mctx.fillRect(u.x * sx - (big ? 2 : 1), h * (0.35 + u.z * 0.3), big ? 4 : 2, big ? 5 : 3);
+    }
+    const team = game.teams.player;
+    if (team.stance === 'hold' && team.holdX != null) {
+      mctx.fillStyle = '#ffffff';
+      mctx.fillRect(team.holdX * sx - 0.5, 2, 1, h - 4);
+    }
+    mctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    mctx.lineWidth = 1;
+    mctx.strokeRect(Math.max(0.5, this.cam.x * sx), 0.5, this.view.w * sx, h - 1);
+  }
+}

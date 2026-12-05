@@ -2,126 +2,411 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101b20">
-  <meta name="description" content="Ridgefront is a real-time strategy game about holding the high ground.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0b12">
+  <meta name="description" content="Ridgefront: a hand-inked stick-figure war in the deserts of a legendary Arabia. Raise swordsmen, archers, camel riders and fire throwers, ride with the commanders of the early conquests, and break the armies of Persia and Rome.">
   <title>Ridgefront</title>
+  <link rel="preload" href="./assets/art/logo.webp" as="image">
+  <link rel="preload" href="./assets/fonts/reem-kufi-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./src/styles.css">
 </head>
 <body>
-  <header class="masthead">
-    <div class="masthead-inner">
-      <a class="wordmark" href="./" aria-label="Ridgefront home">
-        <span class="crest" aria-hidden="true"><i></i><i></i><i></i></span>
-        Ridgefront
-      </a>
-      <div class="masthead-actions">
-        <button class="text-button" id="help-button" type="button">Field guide</button>
-        <button class="text-button audio-button" id="mute-button" type="button" aria-pressed="false"><span class="audio-dot" aria-hidden="true"></span><span id="audio-label">Sound on</span></button>
-        <button class="text-button pause-button" id="pause-button" type="button" disabled>Pause <kbd>P</kbd></button>
-      </div>
-    </div>
-  </header>
+  <svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
+    <symbol id="i-lamp" viewBox="0 0 48 48"><g fill="currentColor"><path d="M8 29C8 25 13 23 19 23C24 23 27 24 30 25L39 19.5C40.5 19 41.5 20.5 40.5 21.5L33 28.5C32 32.5 26 35 19 35C12 35 8 33 8 29Z"/><path d="M14 23.5C14 20 16.5 18 19 18S24 20 24 23.5Z"/><circle cx="19" cy="16.4" r="1.6"/><path d="M14 35h10l1.6 3H12.4Z"/></g><path d="M9 26C4 25 3 30.5 8.5 31" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><g fill="#ff9a3c"><path d="M40 18.5C37.5 16 38 12.5 40.5 10C40.6 12.6 43.5 13.6 42.6 16.4C42.2 17.6 41.2 18.4 40 18.5Z"/></g></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 2.5 1.5 21h21Z" fill="#ff7a52"/><path d="M12 9.5v5.5M12 18v.2" stroke="#1b1210" stroke-width="2.4" stroke-linecap="round" fill="none"/></symbol>
+  </svg>
+  <div class="app" id="app" data-screen="loading">
+    <div class="stage-wrap" id="stage-wrap">
+      <canvas id="stage" aria-label="Battlefield"></canvas>
 
-  <main class="game" aria-label="Ridgefront battlefield and commands">
-    <section class="battle" aria-label="Battlefield">
-      <header class="battle-bar">
-        <div class="stronghold player-stronghold">
-          <span class="faction-symbol" aria-hidden="true"></span>
-          <div class="stronghold-body">
-            <div class="stronghold-label"><span>Home keep</span><strong id="player-health-label">100%</strong></div>
-            <div class="stronghold-track" role="meter" aria-label="Home keep health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="player-health"></i></div>
-          </div>
+      <!-- In-battle overlays that sit on the battlefield -->
+      <header class="topbar hud-only" id="topbar">
+        <div class="fort-meter player" id="fort-player">
+          <span class="fort-name">Your citadel</span>
+          <div class="meter"><i></i><b></b></div>
         </div>
-        <div class="battle-location"><span class="location-name" id="battle-map">The Long Ridge</span><time id="battle-time" datetime="PT0S">00:00</time></div>
-        <div class="stronghold enemy-stronghold">
-          <span class="faction-symbol" aria-hidden="true"></span>
-          <div class="stronghold-body">
-            <div class="stronghold-label"><span>Enemy keep</span><strong id="enemy-health-label">100%</strong></div>
-            <div class="stronghold-track" role="meter" aria-label="Enemy keep health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="enemy-health"></i></div>
+        <div class="topbar-center">
+          <button class="icon-btn" id="pause-btn" type="button" aria-label="Pause (P)" title="Pause (P)"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+          <div class="clock-block">
+            <span class="battle-name" id="battle-name">Red Wadi</span>
+            <time id="clock">0:00</time>
+            <span class="cheat-badge" id="cheat-badge" title="Cheats used: this battle will not be recorded" hidden><svg aria-hidden="true"><use href="#i-lamp"/></svg>Cheats used</span>
           </div>
+          <button class="icon-btn" id="sound-btn" type="button" aria-label="Mute (M)" title="Mute (M)"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke-width="2"/></svg></button>
+        </div>
+        <div class="fort-meter enemy" id="fort-enemy">
+          <span class="fort-name">Enemy stronghold</span>
+          <div class="meter"><i></i><b></b></div>
         </div>
       </header>
+      <canvas class="minimap hud-only" id="minimap" width="300" height="44" aria-label="Minimap. Click to move the camera."></canvas>
 
-      <div class="field" id="field">
-        <canvas class="battlefield-canvas" id="battlefield" aria-label="Animated battle. Owned outposts can also be selected from the rally controls."></canvas>
-        <div class="cover" id="cover">
-          <div class="cover-panel">
-            <h1>Hold the<br>high ground.</h1>
-            <p>Raise an army, seize the outposts, and break the enemy keep.</p>
-            <div class="launch-actions">
-              <button class="action action-primary" id="tutorial-button" type="button">Start tutorial</button>
-              <button class="action action-secondary" id="skirmish-button" type="button">Skirmish</button>
-            </div>
-            <div class="setup">
-              <label>Map <select id="map-select" aria-describedby="map-description"></select></label>
-              <label>Difficulty <select id="difficulty-select"></select></label>
-            </div>
-            <p class="sr-only" id="map-description"></p>
+      <div class="announce" id="announce" aria-live="assertive"></div>
+      <div class="toasts" id="toasts" aria-live="polite"></div>
+      <div class="train-tray hud-only" id="train-tray" aria-label="Units in training" aria-live="polite"></div>
+
+      <aside class="tip-card" id="tip" hidden>
+        <span class="tip-kicker">Field orders</span>
+        <h3 id="tip-title"></h3>
+        <p id="tip-text"></p>
+        <button class="link-btn" id="tip-close" type="button">Got it</button>
+      </aside>
+
+      <aside class="command-card hud-only" id="command" hidden>
+        <span class="medallion"><canvas class="command-portrait" id="command-portrait" width="64" height="64"></canvas></span>
+        <div class="command-body">
+          <div class="command-title"><strong id="command-name">Swordsman</strong><span>Commanding · +40% damage</span></div>
+          <div class="meter small"><i id="command-hp"></i></div>
+          <div class="command-ability"><span id="command-ability">Dust Devil</span><kbd>F</kbd><div class="cd"><i id="command-cd"></i></div></div>
+          <p class="command-keys"><kbd>A</kbd><kbd>D</kbd> move · <kbd>Space</kbd>/click strike · <kbd>Esc</kbd> release</p>
+        </div>
+        <div class="touch-pad" id="touch-pad">
+          <button type="button" data-touch="left" aria-label="Move left">◀</button>
+          <button type="button" data-touch="attack" aria-label="Attack">⚔</button>
+          <button type="button" data-touch="ability" aria-label="Ability">✦</button>
+          <button type="button" data-touch="right" aria-label="Move right">▶</button>
+          <button type="button" data-touch="release" aria-label="Release">✕</button>
+        </div>
+      </aside>
+
+      <div class="hover-tag" id="hover-tag" hidden></div>
+    </div>
+
+    <!-- Command dock -->
+    <footer class="dock hud-only" id="dock">
+      <div class="purse">
+        <div class="gold"><span class="coin" aria-hidden="true"></span><strong id="gold">0</strong></div>
+        <div class="purse-row"><span title="Army size" class="pop"><svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="3"/><path d="M12 10v6M8 22l4-6 4 6M7 12h10" fill="none" stroke-width="2"/></svg><b id="pop">0/30</b></span><span class="income" id="income" title="Gold per minute">+0/m</span></div>
+        <div class="purse-row miners-row"><span title="Miners at work">⛏ <b id="miner-count">0</b></span></div>
+      </div>
+      <div class="cards" id="cards" role="toolbar" aria-label="Train units"></div>
+      <div class="orders">
+        <div class="stance" role="radiogroup" aria-label="Army orders">
+          <button type="button" class="order" data-stance="defend" role="radio" title="Defend (Q): gather in front of the citadel"><svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/></svg><span>Defend</span><kbd>Q</kbd></button>
+          <button type="button" class="order" data-stance="hold" role="radio" title="Hold (W): form up at the banner. Right-click the field to move it."><svg viewBox="0 0 24 24"><path d="M6 2v20M6 3h12l-3 4 3 4H6" fill="none" stroke-width="2.2" stroke-linejoin="round"/></svg><span>Hold</span><kbd>W</kbd></button>
+          <button type="button" class="order" data-stance="attack" role="radio" title="Attack (E): march on the enemy"><svg viewBox="0 0 24 24"><path d="M4 3l9 9-2 2-9-9V3zM20 3v2l-9 9-2-2 9-9zM6 15l3 3-3 3-2-1-1-2zM18 15l-3 3 3 3 2-1 1-2z"/></svg><span>Attack</span><kbd>E</kbd></button>
+        </div>
+        <div class="order-row">
+          <button type="button" class="tool" id="miners-btn" title="Miners (R): send them to work or shelter them in the citadel, where they man the tower"><span id="miners-label">Mining</span><kbd>R</kbd></button>
+          <button type="button" class="tool" id="forge-btn" title="Forge (G): research upgrades"><span>Forge</span><kbd>G</kbd><i class="forge-progress" id="forge-progress"></i></button>
+          <button type="button" class="tool" id="control-btn" title="Command a soldier (C), or click one on the field"><span>Command</span><kbd>C</kbd></button>
+        </div>
+      </div>
+      <div class="forge-panel" id="forge" hidden>
+        <header><h3>The Forge</h3><p>One project at a time. Upgrades last for the whole battle.</p></header>
+        <div class="forge-list" id="forge-list"></div>
+      </div>
+    </footer>
+
+    <!-- Menus -->
+    <section class="screen title-screen" id="screen-title" aria-label="Main menu">
+      <div class="corner tl"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M2 64V2h62"/><path d="M9 52V9h43"/><path d="M2 2l22 22"/><path d="M24 24l7-7 7 7-7 7z"/><circle cx="9" cy="9" r="3.2"/><path d="M16 2c0 9 5 14 14 14M2 16c9 0 14 5 14 14"/><path d="M52 9l6-4M9 52l-4 6"/></svg></div><div class="corner tr"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M2 64V2h62"/><path d="M9 52V9h43"/><path d="M2 2l22 22"/><path d="M24 24l7-7 7 7-7 7z"/><circle cx="9" cy="9" r="3.2"/><path d="M16 2c0 9 5 14 14 14M2 16c9 0 14 5 14 14"/><path d="M52 9l6-4M9 52l-4 6"/></svg></div><div class="corner bl"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M2 64V2h62"/><path d="M9 52V9h43"/><path d="M2 2l22 22"/><path d="M24 24l7-7 7 7-7 7z"/><circle cx="9" cy="9" r="3.2"/><path d="M16 2c0 9 5 14 14 14M2 16c9 0 14 5 14 14"/><path d="M52 9l6-4M9 52l-4 6"/></svg></div><div class="corner br"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M2 64V2h62"/><path d="M9 52V9h43"/><path d="M2 2l22 22"/><path d="M24 24l7-7 7 7-7 7z"/><circle cx="9" cy="9" r="3.2"/><path d="M16 2c0 9 5 14 14 14M2 16c9 0 14 5 14 14"/><path d="M52 9l6-4M9 52l-4 6"/></svg></div>
+      <div class="title-sound"><button class="icon-btn" id="title-sound" type="button" aria-label="Mute" title="Mute"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke-width="2"/></svg></button></div>
+      <div class="title-inner">
+        <div class="logo-wrap"><img class="logo" src="./assets/art/logo.webp" alt="Ridgefront" width="1056" height="456"><div class="logo-shine"></div></div>
+        <p class="tagline">Sand · Steel · Legend</p>
+        <nav class="menu" aria-label="Main menu">
+          <button type="button" class="menu-btn primary" data-go="campaign"><i class="ico"><svg viewBox="0 0 40 40"><path d="M7 33 29 11l1-5-5 1L3 29"/><path d="M33 33 11 11l-1-5 5 1 22 22"/><path d="M5 27l8 8M35 27l-8 8"/></svg></i><span>Campaign</span><small id="campaign-progress">8 battles</small><b class="chev">›</b></button>
+          <button type="button" class="menu-btn" data-go="skirmish"><i class="ico"><svg viewBox="0 0 40 40"><path d="M11 36V5"/><circle cx="11" cy="4" r="1.6"/><path d="M11 7h20l-5 6 5 6H11"/><path d="M20 10.5l2.4 2.5-2.4 2.5-2.4-2.5z"/></svg></i><span>Skirmish</span><small>Against Persia, Rome or the outlaws</small><b class="chev">›</b></button>
+          <button type="button" class="menu-btn" data-go="survival"><i class="ico"><svg viewBox="0 0 40 40"><path d="M11 35V15h18v20"/><path d="M9 15v-5h3v3h3.5v-3h3v3h3v-3h3v3H28v-3h3v5"/><path d="M17 35v-7a3 3 0 0 1 6 0v7"/><path d="M18.5 19.5h3M6 35h28"/></svg></i><span>Last Stand</span><small id="survival-best">Endless waves</small><b class="chev">›</b></button>
+          <button type="button" class="menu-btn muster locked" data-go="muster" id="muster-btn"><i class="ico"><svg viewBox="0 0 40 40"><path d="M9 36V6M31 36V6"/><path d="M9 8h12l-3 4 3 4H9M31 8H19l3 4-3 4h12"/><path d="M14 30h12M20 24v12"/></svg></i><span>Grand Muster</span><small id="muster-note">Win the campaign to unlock</small><b class="chev">›</b></button>
+          <div class="menu-tiles">
+            <button type="button" class="menu-tile" data-go="history"><i class="tile-ico" aria-hidden="true"></i><span>History</span><small>The commanders of the conquests</small></button>
+            <button type="button" class="menu-tile armoury-tile" data-go="armoury"><i class="tile-ico" aria-hidden="true"></i><span>Armoury</span><small id="armoury-note">Achievements and colours</small></button>
+          </div>
+          <div class="menu-minor">
+            <button type="button" class="link-btn" data-go="howto">How to play</button>
+            <button type="button" class="link-btn" data-go="settings">Settings</button>
+            <button type="button" class="link-btn" data-go="credits">Credits</button>
+            <button type="button" class="link-btn cheat-link cheat-only" data-act="cheats" hidden><svg class="ico" aria-hidden="true"><use href="#i-lamp"/></svg>Cheats</button>
+          </div>
+        </nav>
+      </div>
+      <p class="title-foot"><span class="lore">Arabia, early in the seventh century: between two empires, and a fire in the black lava fields.</span><span class="hint">Click anywhere to enable sound · Best with keyboard and mouse</span></p>
+    </section>
+
+    <section class="screen panel-screen" id="screen-campaign" aria-label="Campaign">
+      <div class="panel wide">
+        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Campaign</h2><span class="stars-total" id="stars-total"></span></header>
+        <div class="campaign">
+          <ol class="levels" id="levels"></ol>
+          <article class="level-detail" id="level-detail"></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen panel-screen" id="screen-skirmish" aria-label="Skirmish setup">
+      <div class="panel wide">
+        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Skirmish</h2></header>
+        <h4 class="label">Battlefield</h4>
+        <div class="maps" id="maps" role="radiogroup" aria-label="Battlefield"></div>
+        <h4 class="label">Enemy</h4>
+        <div class="diffs factions" id="factions" role="radiogroup" aria-label="Enemy army"></div>
+        <h4 class="label">Enemy commander</h4>
+        <div class="diffs" id="diffs" role="radiogroup" aria-label="Difficulty"></div>
+        <footer class="panel-foot"><span class="record" id="skirmish-record"></span><button type="button" class="cta" id="skirmish-start">To battle</button></footer>
+      </div>
+    </section>
+
+    <section class="screen panel-screen" id="screen-survival" aria-label="Last Stand">
+      <div class="panel">
+        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Last Stand</h2></header>
+        <p class="lead">No enemy stronghold, no retreat. The Sa'alik outlaws come in waves out of the lava fields, each larger than the last, with Ghuls every fifth wave and the Ifrit of their tales every tenth. The mines never run dry. How long can you hold the wells?</p>
+        <h4 class="label">Battlefield</h4>
+        <div class="maps" id="survival-maps" role="radiogroup" aria-label="Battlefield"></div>
+        <footer class="panel-foot"><span class="record" id="survival-record"></span><button type="button" class="cta" id="survival-start">Hold the line</button></footer>
+      </div>
+    </section>
+
+    <section class="screen panel-screen" id="screen-howto" aria-label="How to play">
+      <div class="panel wide scroll">
+        <header class="panel-head"><button type="button" class="back" data-go="back">‹ Back</button><h2>How to play</h2></header>
+        <div class="howto">
+          <div class="howto-col">
+            <h4 class="label">The war in one minute</h4>
+            <ol class="steps">
+              <li><b>Mine gold.</b> Miners dig the gold veins and carry it home. More miners, more army.</li>
+              <li><b>Train an army</b> with the cards at the bottom (keys <kbd>1</kbd>–<kbd>7</kbd>). Right-click a card to cancel.</li>
+              <li><b>Give orders.</b> <kbd>Q</kbd> Defend, <kbd>W</kbd> Hold at the banner, <kbd>E</kbd> Attack. Right-click the field to plant the banner.</li>
+              <li><b>Take command.</b> Click one of your soldiers (or press <kbd>C</kbd>) to fight as that soldier: <kbd>A</kbd>/<kbd>D</kbd> to move, <kbd>Space</kbd> or click to strike, <kbd>F</kbd> for its ability. Commanded soldiers hit 40% harder and take less damage.</li>
+              <li><b>Break their stronghold</b> before they break your citadel.</li>
+            </ol>
+            <h4 class="label">More controls</h4>
+            <ul class="keys">
+              <li><kbd>R</kbd> Shelter miners in the citadel. Each three sheltered miners add an arrow to the tower.</li>
+              <li><kbd>G</kbd> Forge: research upgrades with spare gold.</li>
+              <li>Scroll, drag, <kbd>←</kbd><kbd>→</kbd> or the minimap to look around. <kbd>Space</kbd> jumps to the front.</li>
+              <li><kbd>P</kbd> pause · <kbd>M</kbd> mute · <kbd>Esc</kbd> release / pause</li>
+            </ul>
+          </div>
+          <div class="howto-col">
+            <h4 class="label">Your army</h4>
+            <div class="roster" id="roster"></div>
           </div>
         </div>
-        <aside class="tutorial-tip" id="tutorial-tip" aria-live="polite" hidden>
-          <div class="lesson-meta" id="lesson-step"></div>
-          <h2 id="lesson-title"></h2>
-          <p id="lesson-description"></p>
-          <button class="text-button" id="lesson-skip" type="button">Next tip <span aria-hidden="true">›</span></button>
-        </aside>
-        <div class="toast" id="toast" role="status" hidden></div>
-      </div>
-
-      <footer class="field-strip">
-        <div class="supply"><i class="supply-icon" aria-hidden="true"></i><span>Supply</span><strong id="supply-value">150</strong><span class="income" id="supply-income">+3.1/s</span></div>
-        <div class="rally-controls" aria-label="Rally and outpost status">
-          <span class="rally-label">Rally</span>
-          <div id="rally-buttons" class="rally-buttons"></div>
-        </div>
-        <div class="army"><i class="army-icon" aria-hidden="true"></i><span>Army</span><strong id="army-count">0</strong></div>
-      </footer>
-    </section>
-
-    <section class="command-deck" aria-label="Battle commands">
-      <div class="recruit-panel">
-        <div class="section-head">
-          <h2>Recruit</h2>
-          <div class="recruit-queue"><span>Queue</span><div class="queue-slots" id="queue-slots" aria-label="Recruitment queue"></div></div>
-        </div>
-        <div class="recruit-cards" id="recruit-cards"></div>
-      </div>
-      <div class="order-panel">
-        <div class="section-head"><h2>Army order</h2></div>
-        <div class="orders" id="orders"></div>
-        <p class="order-description" id="order-description"></p>
       </div>
     </section>
-  </main>
 
-  <dialog class="modal" id="help-dialog" aria-labelledby="help-title">
-    <div class="modal-content">
-      <div class="modal-head"><h2 id="help-title">Field guide</h2><button class="text-button dialog-close" id="help-close" type="button" aria-label="Close field guide">×</button></div>
-      <p>Bring down the enemy keep and protect your own. Supply arrives automatically, and each captured outpost increases your income.</p>
-      <dl>
-        <div><dt><kbd>1</kbd>–<kbd>4</kbd> Recruit</dt><dd>Spend supply to add a unit to the queue. A filled slot shows how close its recruit is to deploying.</dd></div>
-        <div><dt><kbd>Q</kbd> Advance</dt><dd>Move the army into enemy territory. Troops capture an outpost by staying near its flag with no enemies nearby.</dd></div>
-        <div><dt><kbd>W</kbd> Hold</dt><dd>Stop marching and fight from your current position.</dd></div>
-        <div><dt><kbd>E</kbd> Retreat</dt><dd>Fall back and regroup at the home keep.</dd></div>
-        <div><dt>Rally</dt><dd>Select an owned outpost on the battlefield or in the rally bar to deploy new units there. Losing it sends recruits back to the keep.</dd></div>
-        <div><dt><kbd>P</kbd> or <kbd>Esc</kbd> Pause</dt><dd>Freeze the match and open the pause menu.</dd></div>
-      </dl>
-    </div>
-  </dialog>
+    <section class="screen panel-screen" id="screen-settings" aria-label="Settings">
+      <div class="panel wide settings-panel">
+        <header class="panel-head"><button type="button" class="back" data-go="back">‹ Back</button><h2>Settings</h2><span class="head-note">Saved on this device</span></header>
+        <form class="settings" id="settings" onsubmit="return false">
+          <fieldset class="set-group">
+            <legend><i class="set-ico set-sound"></i>Sound</legend>
+            <label class="slider"><span>Master volume</span><input type="range" min="0" max="100" name="master"><output></output></label>
+            <label class="slider"><span>Music</span><input type="range" min="0" max="100" name="music"><output></output></label>
+            <label class="slider"><span>Sound effects</span><input type="range" min="0" max="100" name="sfx"><output></output></label>
+            <label class="toggle"><span><b>Mute everything</b><small>Also on the <kbd>M</kbd> key</small></span><input type="checkbox" name="muted"><i class="switch"></i></label>
+          </fieldset>
+          <fieldset class="set-group">
+            <legend><i class="set-ico set-display"></i>Battlefield</legend>
+            <label class="toggle"><span><b>Screen shake</b><small>On heavy blows, collapses and explosions</small></span><input type="checkbox" name="shake"><i class="switch"></i></label>
+            <label class="toggle"><span><b>Ink splatter</b><small>Splashes and stains when soldiers fall</small></span><input type="checkbox" name="gore"><i class="switch"></i></label>
+            <label class="toggle"><span><b>Weather</b><small>Dust, sandstorms, snow, rain and embers</small></span><input type="checkbox" name="weather"><i class="switch"></i></label>
+            <label class="toggle"><span><b>Name tags</b><small>Names over heroes and enemy commanders</small></span><input type="checkbox" name="tags"><i class="switch"></i></label>
+            <label class="toggle"><span><b>Always show health bars</b><small>Otherwise only when a unit is hurt</small></span><input type="checkbox" name="bars"><i class="switch"></i></label>
+          </fieldset>
+          <fieldset class="set-group">
+            <legend><i class="set-ico set-controls"></i>Play</legend>
+            <div class="segmented" role="radiogroup" aria-label="Battle speed"><span class="seg-label"><b>Battle speed</b><small>How fast time runs in battle</small></span>
+              <label><input type="radio" name="speed" value="0.75"><i>Steady</i></label>
+              <label><input type="radio" name="speed" value="1"><i>Normal</i></label>
+              <label><input type="radio" name="speed" value="1.25"><i>Swift</i></label>
+            </div>
+            <label class="toggle"><span><b>Scroll at screen edges</b><small>Move the camera with the mouse at the edges</small></span><input type="checkbox" name="edge"><i class="switch"></i></label>
+            <label class="toggle"><span><b>Field tips</b><small>Hints in the early campaign battles</small></span><input type="checkbox" name="tips"><i class="switch"></i></label>
+          </fieldset>
+          <fieldset class="set-group">
+            <legend><i class="set-ico set-data"></i>Saved data</legend>
+            <p class="set-note" id="save-summary"></p>
+            <div class="set-actions">
+              <button type="button" class="ghost danger" id="reset-progress">Reset campaign progress</button>
+              <button type="button" class="ghost danger" id="reset-armoury">Reset achievements and Armoury</button>
+            </div>
+          </fieldset>
+        </form>
+      </div>
+    </section>
 
-  <dialog class="modal match-modal" id="match-dialog" aria-labelledby="match-title">
-    <div class="modal-content">
-      <h2 id="match-title"></h2>
-      <p id="match-description"></p>
-      <div class="modal-actions">
-        <button class="action action-primary" id="resume-button" type="button">Resume</button>
-        <button class="action action-secondary" id="restart-button" type="button">Restart battle</button>
-        <button class="text-button" id="lobby-button" type="button">Back to setup</button>
+    <section class="screen panel-screen" id="screen-muster" aria-label="Grand Muster">
+      <div class="panel wide muster-panel">
+        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Grand Muster</h2><span class="head-note">Any unit from any side, in the lineup you choose</span></header>
+        <div class="muster-grid">
+          <div class="muster-army">
+            <h4 class="label">Your lineup <span id="muster-count"></span></h4>
+            <div class="muster-slots" id="muster-slots"></div>
+            <h4 class="label">Muster from</h4>
+            <div class="muster-pool" id="muster-pool"></div>
+          </div>
+          <div class="muster-field">
+            <h4 class="label">Battlefield</h4>
+            <div class="maps compact" id="muster-maps" role="radiogroup" aria-label="Battlefield"></div>
+            <h4 class="label">Enemy</h4>
+            <div class="diffs factions" id="muster-factions" role="radiogroup" aria-label="Enemy army"></div>
+            <h4 class="label">Enemy commander</h4>
+            <div class="diffs" id="muster-diffs" role="radiogroup" aria-label="Difficulty"></div>
+          </div>
+        </div>
+        <footer class="panel-foot"><span class="record">Hotkeys follow your lineup order.</span><button type="button" class="cta" id="muster-start">March out</button></footer>
+      </div>
+    </section>
+
+    <section class="screen panel-screen" id="screen-history" aria-label="History">
+      <div class="panel wide history-panel">
+        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>History</h2><span class="head-note">The commanders of the early conquests</span></header>
+        <div class="history-tabs" id="history-tabs" role="tablist"></div>
+        <div class="history">
+          <div class="history-list" id="history-list"></div>
+          <article class="history-detail" id="history-detail"></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen panel-screen" id="screen-armoury" aria-label="Armoury">
+      <div class="panel wide">
+        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Armoury</h2><span class="head-note">Earn achievements to unlock colours, emblems and banners</span></header>
+        <div class="armoury">
+          <div class="armoury-dress">
+            <div class="armoury-previews"><canvas class="armoury-preview" id="armoury-preview"></canvas><canvas class="armoury-preview small" id="armoury-preview-2"></canvas></div>
+            <h4 class="label">Army colour</h4>
+            <div class="swatches" id="palettes"></div>
+            <h4 class="label">Banner emblem</h4>
+            <div class="swatches" id="emblems"></div>
+            <h4 class="label">Banner style</h4>
+            <div class="swatches" id="banners"></div>
+            <h4 class="label">Head cloth</h4>
+            <div class="swatches" id="cloths"></div>
+            <h4 class="label">Mount coat</h4>
+            <div class="swatches" id="coats"></div>
+          </div>
+          <div class="armoury-feats">
+            <h4 class="label">Achievements <span id="achievement-count"></span></h4>
+            <ul class="achievements" id="achievements"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen panel-screen" id="screen-credits" aria-label="Credits">
+      <div class="panel">
+        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Credits</h2></header>
+        <div class="credits">
+          <p><b>Ridgefront</b> is an original stick-figure war game set in a legendary Arabia of caravan roads, oases and djinn. Its tribes and outlaw bands are fictional; the Sa'alik, the kahins, the ghul and the Ifrit come from the history and folklore of pre-Islamic Arabia. Soldiers, camels and engines are drawn and animated in code with forward and inverse kinematics, and fall as verlet ragdolls.</p>
+          <p><b>Painted art:</b> the desert citadel, the logo and the Red Wadi and Taurus Snows backdrops were generated for this project with Higgsfield (GPT Image). The Reed Marshes, Juniper Heights and Harrat of Embers backdrops were generated earlier in the project with OpenAI image generation.</p>
+          <p><b>History:</b> the History notes were researched with OpenAI Codex from the Encyclopaedia of Islam, Encyclopaedia Iranica, al-Tabari and modern historians; the sources are listed with each entry. The game's battles are inspired by these events, not a record of them.</p>
+          <p><b>Scenery, the Persian and Roman fortresses, the Euphrates, Ctesiphon and Damascus backdrops, emblems, ornaments and History portraits:</b> generated for this project with OpenAI image generation through Codex. The portraits never show a face.</p>
+          <p><b>The first version</b> of Ridgefront is preserved at <a href="./archived/">ridgefront/archived</a>.</p>
+          <p><b>Type:</b> Reem Kufi by Khaled Hosny and the Reem Kufi Project Authors, under the SIL Open Font License 1.1.</p>
+          <p><b>Music and sound:</b> synthesised live in your browser with the Web Audio API: oud, qanun, ney, zurna, darbuka, daf and riq playing in the Hijaz and Bayati maqamat. There are no audio files.</p>
+          <p><b>Code:</b> vanilla JavaScript and Canvas 2D, no libraries.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Modals -->
+    <div class="modal" id="modal-cheats" hidden>
+      <div class="modal-card cheats-card">
+        <header class="cheats-head">
+          <span class="cheats-seal" aria-hidden="true">
+            <svg class="lamp" viewBox="0 0 48 48"><g class="lamp-body"><path d="M8 29C8 25 13 23 19 23C24 23 27 24 30 25L39 19.5C40.5 19 41.5 20.5 40.5 21.5L33 28.5C32 32.5 26 35 19 35C12 35 8 33 8 29Z"/><path d="M14 23.5C14 20 16.5 18 19 18S24 20 24 23.5Z"/><circle cx="19" cy="16.4" r="1.6"/><path d="M14 35h10l1.6 3H12.4Z"/></g><path class="lamp-handle" d="M9 26C4 25 3 30.5 8.5 31"/><g class="lamp-flame"><path d="M40 18.5C37.5 16 38 12.5 40.5 10C40.6 12.6 43.5 13.6 42.6 16.4C42.2 17.6 41.2 18.4 40 18.5Z"/></g></svg>
+          </span>
+          <div>
+            <h2>Cheats</h2>
+            <p class="cheats-sub">The djinn's bargain: whatever you wish for, nothing you can keep.</p>
+          </div>
+        </header>
+        <div class="cheat-warning" role="note">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-warn"/></svg>
+          <div>
+            <strong>Using any cheat forfeits that battle's rewards</strong>
+            <ul>
+              <li>No stars, best times or Last Stand records</li>
+              <li>No achievements, so no Armoury unlocks from them</li>
+              <li>No progress toward tallies such as Elephant Hunter</li>
+            </ul>
+            <small>Unlocks on this device only open things to play with. They never count as earned.</small>
+          </div>
+        </div>
+        <p class="cheat-status" id="cheat-status"></p>
+        <div class="cheat-grid">
+          <section class="cheat-group battle-cheats">
+            <h4 class="label">This battle</h4>
+            <div class="cheat-buttons">
+              <button type="button" class="ghost" data-cheat="gold">+1,000 gold</button>
+              <button type="button" class="ghost" data-cheat="army">+50 army limit</button>
+              <button type="button" class="ghost" data-cheat="research">Finish every upgrade</button>
+              <button type="button" class="ghost" data-cheat="heroes">Summon the Mobile Guard</button>
+              <button type="button" class="ghost" data-cheat="smite">Smite the enemy army</button>
+              <button type="button" class="ghost" data-cheat="ghul">Send in a Ghul</button>
+              <button type="button" class="ghost" data-cheat="elephant">Send in a war elephant</button>
+              <button type="button" class="ghost" data-cheat="win">Win now</button>
+              <button type="button" class="ghost danger" data-cheat="lose">Lose now</button>
+            </div>
+            <p class="cheat-note menu-note">Start a battle to use these.</p>
+          </section>
+          <section class="cheat-group battle-cheats">
+            <h4 class="label">Battle switches</h4>
+            <label class="toggle"><span><b>Bottomless treasury</b><small>Gold never runs out</small></span><input type="checkbox" data-cheat-toggle="gold"><i class="switch"></i></label>
+            <label class="toggle"><span><b>Instant training</b><small>Units are ready almost at once</small></span><input type="checkbox" data-cheat-toggle="train"><i class="switch"></i></label>
+            <label class="toggle"><span><b>Instant research</b><small>The Forge finishes at once</small></span><input type="checkbox" data-cheat-toggle="research"><i class="switch"></i></label>
+            <label class="toggle"><span><b>Unbreakable citadel</b><small>Your walls take no damage</small></span><input type="checkbox" data-cheat-toggle="citadel"><i class="switch"></i></label>
+            <label class="toggle"><span><b>Triple speed</b><small>Fast-forward the battle</small></span><input type="checkbox" data-cheat-speed><i class="switch"></i></label>
+          </section>
+          <section class="cheat-group">
+            <h4 class="label">Unlocks on this device</h4>
+            <label class="toggle"><span><b>Open every campaign battle</b><small>Play any battle in any order</small></span><input type="checkbox" data-cheat-flag="levels"><i class="switch"></i></label>
+            <label class="toggle"><span><b>Open the Grand Muster</b><small>Without winning the campaign</small></span><input type="checkbox" data-cheat-flag="muster"><i class="switch"></i></label>
+            <label class="toggle"><span><b>Open the whole Armoury</b><small>Every colour, emblem, banner, cloth and coat</small></span><input type="checkbox" data-cheat-flag="armoury"><i class="switch"></i></label>
+            <button type="button" class="link-btn danger" id="cheats-lock">Hide the cheat menu again</button>
+          </section>
+        </div>
+        <div class="modal-actions"><button type="button" class="cta" data-act="close-cheats">Done</button></div>
       </div>
     </div>
-  </dialog>
 
+    <div class="modal" id="modal-pause" hidden>
+      <div class="modal-card">
+        <h2>Paused</h2>
+        <div class="modal-actions vertical">
+          <button type="button" class="cta" data-act="resume">Resume</button>
+          <button type="button" class="ghost" data-act="howto">How to play</button>
+          <button type="button" class="ghost" data-act="settings">Settings</button>
+          <button type="button" class="ghost cheat-only cheat-pause" data-act="cheats" hidden><svg class="ico" aria-hidden="true"><use href="#i-lamp"/></svg>Cheats</button>
+          <button type="button" class="ghost" data-act="restart">Restart battle</button>
+          <button type="button" class="ghost" data-act="quit">Leave battle</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal" id="modal-result" hidden>
+      <div class="modal-card result">
+        <p class="result-kicker" id="result-kicker">Campaign · The Caravan Road</p>
+        <h2 class="result-title" id="result-title">Victory</h2>
+        <div class="stars" id="result-stars"></div>
+        <dl class="stats" id="result-stats"></dl>
+        <p class="result-note" id="result-note"></p>
+        <div class="modal-actions">
+          <button type="button" class="ghost" data-act="quit">Menu</button>
+          <button type="button" class="ghost" data-act="restart">Retry</button>
+          <button type="button" class="cta" data-act="next" id="result-next">Next battle</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal" id="modal-brief" hidden>
+      <div class="modal-card brief">
+        <p class="result-kicker" id="brief-kicker">Battle 1</p>
+        <h2 id="brief-title">The Caravan Road</h2>
+        <p id="brief-text"></p>
+        <div class="brief-unlock" id="brief-unlock"></div>
+        <div class="modal-actions">
+          <button type="button" class="cta" data-act="begin">Begin</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="loading" id="loading"><div class="spinner"></div><p>Preparing the battlefield…</p></div>
+  </div>
   <script type="module" src="./src/main.mjs"></script>
 </body>
 </html>

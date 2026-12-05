@@ -67,6 +67,11 @@ const CAPTURE_RADIUS = 53;
 const WORLD_EDGE = 1200;
 const ARMY_LIMIT = 25;
 const QUEUE_LIMIT = 5;
+const ENEMY_PLANS = [
+  { id: 'raiders', name: 'Flag raiders', description: 'Fast Runners take the flags early. Guards can stop the rush.', runners: 3, slingers: 1, breakers: 1, opening: -4 },
+  { id: 'screen', name: 'Sling screen', description: 'Guards protect a line of Slingers. Send Runners when the shield line breaks.', runners: 1, slingers: 3, breakers: 1, opening: 2 },
+  { id: 'siege', name: 'Siege column', description: 'Breakers march behind an escort. Ranged support can wear them down.', runners: 1, slingers: 1, breakers: 2, opening: 5 },
+];
 const SETTINGS = {
   tutorial: { income: 1.95, opening: 44, baseHp: 1500, aggression: 4, forwardRally: false, enemySupply: 60 },
   scout: { income: 2.55, opening: 22, baseHp: 3720, aggression: 5, forwardRally: false, enemySupply: 72 },
@@ -96,10 +101,12 @@ function side(team, supply, baseHp) {
 }
 
 export class Game {
-  constructor({ mapId, difficulty = 'veteran', tutorial = false, seed = 0x81d5a } = {}) {
+  constructor({ mapId, difficulty = 'veteran', tutorial = false, seed } = {}) {
     const map = MAPS.find((entry) => entry.id === mapId) ?? MAPS[0];
     const difficultyId = Object.hasOwn(SETTINGS, difficulty) && difficulty !== 'tutorial' ? difficulty : 'veteran';
     this.settings = SETTINGS[tutorial ? 'tutorial' : difficultyId];
+    const matchSeed = seed ?? (tutorial ? 0x81d5a : Math.floor(Math.random() * 0x100000000));
+    this.entropy = (Number(matchSeed) >>> 0) || 1;
     this.sides = {
       [HUMAN]: side(HUMAN, 150, 4160),
       [RIVAL]: side(RIVAL, this.settings.enemySupply, this.settings.baseHp),
@@ -107,13 +114,18 @@ export class Game {
     this.state = {
       map, difficulty: difficultyId, tutorial, tutorialStep: 0, time: 0, status: 'playing',
       resources: 150, income: 3.1, order: 'hold', rally: null,
+      holdX: this.sides[HUMAN].holdAt,
+      workers: { count: 0, limit: 3, cost: 65, bonus: 1.1 },
+      horn: { remaining: 0, cooldown: 0, duration: 8, recharge: 45 },
+      stats: { recruited: 0, captures: 0, defeated: 0, supplyEarned: 0 },
+      enemyPlan: ENEMY_PLANS[tutorial ? 1 : this.entropy % ENEMY_PLANS.length],
       units: [], projectiles: [], events: [],
       outposts: map.outposts.map((x) => ({ x, team: null, progress: 0 })),
       bases: { [HUMAN]: this.sides[HUMAN].base, [RIVAL]: this.sides[RIVAL].base },
       queue: this.sides[HUMAN].queue, queueLimit: QUEUE_LIMIT, armyLimit: ARMY_LIMIT,
     };
     this.elapsedRemainder = 0;
-    this.entropy = (Number(seed) >>> 0) || 1;
+    this.supplyEarned = 0;
     this.nextId = 1;
     this.enemyDecisionAt = 1.5;
     this.enemyRetreatUntil = 0;
@@ -146,6 +158,34 @@ export class Game {
     this.command(HUMAN, orderId);
     if (orderId === 'advance') this.flags.advanced = true;
     this.updateTutorial();
+    return true;
+  }
+
+  hireWorker() {
+    const { workers } = this.state;
+    const home = this.sides[HUMAN];
+    if (this.state.status !== 'playing' || workers.count >= workers.limit || home.supply < workers.cost) return false;
+    home.supply -= workers.cost;
+    workers.count++;
+    workers.cost += 25;
+    this.state.resources = Math.floor(home.supply);
+    this.state.income = Math.round((this.state.income + workers.bonus) * 10) / 10;
+    this.state.events.push({ type: 'worker', team: HUMAN, x: home.base.x });
+    return true;
+  }
+
+  soundHorn() {
+    const { horn } = this.state;
+    if (this.state.status !== 'playing' || horn.cooldown > 0) return false;
+    horn.remaining = horn.duration;
+    horn.cooldown = horn.recharge;
+    this.state.events.push({ type: 'horn', team: HUMAN });
+    return true;
+  }
+
+  holdAt(x) {
+    if (this.state.status !== 'playing' || !Number.isFinite(x)) return false;
+    this.command(HUMAN, 'hold', clamp(x, 25, WORLD_EDGE - 25));
     return true;
   }
 
@@ -197,16 +237,19 @@ export class Game {
 
   command(team, order, holdAt) {
     const side = this.sides[team];
-    if (order === 'hold' && (holdAt !== undefined || side.order !== 'hold')) {
+    const previousAnchor = side.holdAt;
+    if (holdAt !== undefined) {
+      side.holdAt = holdAt;
+    } else if (order === 'hold' && side.order !== 'hold') {
       const troops = this.state.units.filter((unit) => unit.team === team && unit.type !== 'slinger');
       const positions = troops.map((unit) => unit.x).sort((a, b) => a - b);
-      const anchor = positions[Math.floor(positions.length / 2)] ?? side.base.x + 70 * DIRECTION[team];
-      side.holdAt = holdAt ?? anchor;
+      side.holdAt = positions[Math.floor(positions.length / 2)] ?? side.base.x + 70 * DIRECTION[team];
     }
-    if (side.order === order) return;
+    if (side.order === order && side.holdAt === previousAnchor) return;
     side.order = order;
     if (team === HUMAN) {
       this.state.order = order;
+      this.state.holdX = order === 'hold' ? side.holdAt : null;
       this.state.events.push({ type: 'order', team, order });
     }
   }
@@ -232,10 +275,14 @@ export class Game {
     for (const team of playerActsFirst ? SIDES : [RIVAL, HUMAN]) {
       const rivals = troops[OPPOSITE[team]];
       for (const unit of troops[team]) this.updateUnit(unit, rivals, dt);
+      this.spaceRanks(troops[team], DIRECTION[team], dt);
       this.defendBase(team, rivals, dt);
     }
 
     this.updateProjectiles(dt);
+    for (const key of ['remaining', 'cooldown']) {
+      state.horn[key] = state.horn[key] <= dt + 1e-9 ? 0 : state.horn[key] - dt;
+    }
     state.units = state.units.filter((unit) => unit.hp > 0);
     for (let index = 0; index < state.outposts.length; index++) this.updateOutpost(index, dt);
     if (state.bases[RIVAL].hp <= 0) this.finish('won');
@@ -245,9 +292,13 @@ export class Game {
   updateEconomy(team, dt) {
     const side = this.sides[team];
     const captured = this.state.outposts.filter((post) => post.team === team).length;
-    const income = (team === HUMAN ? 3.1 : this.settings.income) + captured * 0.9;
-    side.supply = Math.min(1200, side.supply + income * dt);
+    const { workers } = this.state;
+    const income = (team === HUMAN ? 3.1 + workers.count * workers.bonus : this.settings.income) + captured * 0.9;
+    const earned = Math.min(1200 - side.supply, income * dt);
+    side.supply += earned;
     if (team === HUMAN) {
+      this.supplyEarned += earned;
+      this.state.stats.supplyEarned = Math.floor(this.supplyEarned + 1e-8);
       this.state.resources = Math.floor(side.supply);
       this.state.income = Math.round(income * 10) / 10;
     }
@@ -261,6 +312,7 @@ export class Game {
     const x = (forward ? post.x : side.base.x) + DIRECTION[team] * (forward ? -16 : 39);
     this.spawn(team, first.type, x + (this.random() - 0.5) * 14);
     side.queue.shift();
+    if (team === HUMAN) this.state.stats.recruited++;
     this.state.events.push({ type: 'recruit', team, x, unitType: first.type, forward });
     if (team === HUMAN && forward) {
       this.flags.reinforced = true;
@@ -269,7 +321,7 @@ export class Game {
   }
 
   updateEnemy() {
-    const { outposts, units, time, bases } = this.state;
+    const { outposts, units, time, bases, enemyPlan } = this.state;
     const enemy = this.sides[RIVAL];
     const opposition = units.filter((unit) => unit.team === HUMAN);
     const army = units.filter((unit) => unit.team === RIVAL);
@@ -291,9 +343,9 @@ export class Game {
       const guardThreat = opposition.filter((unit) => unit.type === 'guard').length;
       const heavyThreat = opposition.filter((unit) => unit.type === 'breaker').length;
       let preferred = 'guard';
-      if (vulnerable && trained.runner < 2 && !homeExposed) preferred = 'runner';
-      else if (trained.guard >= 2 && trained.slinger < Math.max(1, heavyThreat + 1)) preferred = 'slinger';
-      else if (trained.guard >= 2 && trained.breaker < Math.max(1, Math.ceil(guardThreat / 2))) preferred = 'breaker';
+      if (vulnerable && trained.runner < enemyPlan.runners && !homeExposed) preferred = 'runner';
+      else if (trained.guard >= 2 && trained.slinger < Math.max(enemyPlan.slingers, heavyThreat)) preferred = 'slinger';
+      else if (trained.guard >= 2 && trained.breaker < Math.max(enemyPlan.breakers, Math.ceil(guardThreat / 2))) preferred = 'breaker';
       else if (trained.guard >= 3 && this.random() < 0.45) preferred = 'slinger';
 
       const mustDefend = homeExposed || army.length < 2;
@@ -310,7 +362,7 @@ export class Game {
 
     if (homeExposed) {
       this.command(RIVAL, 'hold', enemy.base.x - 74);
-    } else if (time < this.settings.opening) {
+    } else if (time < this.settings.opening + enemyPlan.opening) {
       this.command(RIVAL, 'hold', 1030);
     } else if (frontExposed && army.length < opposition.length + 2 && !vulnerable && !this.state.tutorial) {
       this.command(RIVAL, 'hold', forward.x + 22);
@@ -326,14 +378,16 @@ export class Game {
     unit.moving = false;
     unit.attack = Math.max(0, unit.attack - dt);
     unit.hit = Math.max(0, unit.hit - dt);
-    unit.cooldown = Math.max(0, unit.cooldown - dt);
+    const inspired = unit.team === HUMAN && this.state.horn.remaining > 0;
+    unit.cooldown = Math.max(0, unit.cooldown - dt * (inspired ? 1.35 : 1));
     const type = TYPES[unit.type];
+    const speed = type.speed * (inspired ? 1.3 : 1);
     const side = this.sides[unit.team];
     const direction = DIRECTION[unit.team];
     const rivalBase = this.sides[OPPOSITE[unit.team]].base;
     if (side.order === 'retreat') {
       const home = side.base.x + direction * (60 + unit.lane * 10);
-      if (Math.abs(unit.x - home) > 3) this.move(unit, home, type.speed * 1.24, dt);
+      if (Math.abs(unit.x - home) > 3) this.move(unit, home, speed * 1.24, dt);
       else this.tryAttack(unit, type, this.pickTarget(unit, rivals, type));
       return;
     }
@@ -351,9 +405,9 @@ export class Game {
 
     if (side.order === 'hold') {
       const offset = unit.type === 'slinger' ? -44 : unit.type === 'runner' ? 14 : 0;
-      this.move(unit, side.holdAt + direction * (offset - unit.lane * 9), type.speed, dt);
+      this.move(unit, side.holdAt + direction * (offset - unit.lane * 9), speed, dt);
     } else {
-      this.move(unit, rivalBase.x, type.speed, dt);
+      this.move(unit, rivalBase.x, speed, dt);
     }
   }
 
@@ -373,11 +427,26 @@ export class Game {
   }
 
   move(unit, destination, speed, dt) {
-    const delta = destination - unit.x;
+    const delta = clamp(destination, 25, WORLD_EDGE - 25) - unit.x;
     if (Math.abs(delta) < 1) return;
-    unit.x = clamp(unit.x + Math.sign(delta) * Math.min(Math.abs(delta), speed * dt), 25, WORLD_EDGE - 25);
+    unit.x += Math.sign(delta) * Math.min(Math.abs(delta), speed * dt);
     unit.moving = true;
     unit.facing = Math.sign(delta);
+  }
+
+  spaceRanks(troops, direction, dt) {
+    // Keep each rank readable and leave room for a second melee fighter to engage.
+    troops.sort((a, b) => (b.x - a.x) * direction);
+    const laneFront = [];
+    for (const unit of troops) {
+      if (unit.hp <= 0) continue;
+      const ahead = laneFront[unit.lane];
+      if (ahead !== undefined) {
+        const gap = (ahead - unit.x) * direction;
+        if (gap < 12) unit.x = clamp(unit.x - direction * Math.min(12 - gap, 62 * dt), 25, WORLD_EDGE - 25);
+      }
+      laneFront[unit.lane] = unit.x;
+    }
   }
 
   tryAttack(unit, type, target) {
@@ -437,6 +506,7 @@ export class Game {
   damage(target, amount) {
     if (target.hp <= 0) return;
     target.hp = Math.max(0, target.hp - amount);
+    if (!target.hp && target.type && target.team === RIVAL) this.state.stats.defeated++;
     target.hit = 0.18;
   }
 
@@ -463,6 +533,7 @@ export class Game {
     post.team = captured;
     this.state.events.push({ type: 'capture', team: captured, x: post.x, index });
     if (captured === HUMAN) {
+      this.state.stats.captures++;
       this.flags.captured = true;
       this.updateTutorial();
     }

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b20">
+  <meta name="description" content="Ridgefront is a real-time strategy game about holding the high ground.">
+  <title>Ridgefront</title>
+  <link rel="stylesheet" href="./src/styles.css">
+</head>
+<body data-screen="setup">
+  <div style="position:relative;z-index:50;padding:6px 14px;background:#1b1621;color:#f3ead8;font:600 13px/1.4 system-ui,sans-serif;text-align:center;border-bottom:1px solid rgba(240,193,75,.45)">
+    You are playing the archived first version of Ridgefront. <a href="../" style="color:#f0c14b">Play the current game</a>
+  </div>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="wordmark" href="./" aria-label="Ridgefront home">
+        <span class="crest" aria-hidden="true"><i></i><i></i><i></i></span>
+        Ridgefront
+      </a>
+      <div class="masthead-actions">
+        <button class="text-button" id="help-button" type="button">Field guide</button>
+        <button class="text-button audio-button" id="mute-button" type="button" aria-pressed="false"><span class="audio-dot" aria-hidden="true"></span><span id="audio-label">Sound on</span></button>
+        <button class="text-button pause-button" id="pause-button" type="button" disabled>Pause <kbd>P</kbd></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="game" aria-label="Ridgefront battlefield and commands">
+    <section class="battle" aria-label="Battlefield">
+      <header class="battle-bar">
+        <div class="stronghold player-stronghold">
+          <span class="faction-symbol" aria-hidden="true"></span>
+          <div class="stronghold-body">
+            <div class="stronghold-label"><span>Home keep</span><strong id="player-health-label">100%</strong></div>
+            <div class="stronghold-track" role="meter" aria-label="Home keep health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="player-health"></i></div>
+          </div>
+        </div>
+        <div class="battle-location"><span class="location-name" id="battle-map">The Long Ridge</span><time id="battle-time" datetime="PT0S">00:00</time></div>
+        <div class="stronghold enemy-stronghold">
+          <span class="faction-symbol" aria-hidden="true"></span>
+          <div class="stronghold-body">
+            <div class="stronghold-label"><span>Enemy keep</span><strong id="enemy-health-label">100%</strong></div>
+            <div class="stronghold-track" role="meter" aria-label="Enemy keep health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="enemy-health"></i></div>
+          </div>
+        </div>
+      </header>
+
+      <div class="field" id="field">
+        <canvas class="battlefield-canvas" id="battlefield" aria-label="Animated battle. Owned outposts can also be selected from the rally controls."></canvas>
+        <div class="cover" id="cover">
+          <div class="cover-panel">
+            <h1>Ridgefront</h1>
+            <p>Command the ridge. Capture its outposts and lead your army to the enemy keep.</p>
+            <div class="launch-actions">
+              <button class="action action-primary" id="tutorial-button" type="button">Start tutorial</button>
+              <button class="action action-secondary" id="configure-button" type="button">Set up skirmish</button>
+            </div>
+          </div>
+        </div>
+        <aside class="tutorial-tip" id="tutorial-tip" aria-live="polite" hidden>
+          <div class="lesson-meta" id="lesson-step"></div>
+          <h2 id="lesson-title"></h2>
+          <p id="lesson-description"></p>
+          <button class="text-button" id="lesson-skip" type="button">Next tip <span aria-hidden="true">›</span></button>
+        </aside>
+        <div class="toast" id="toast" role="status" hidden></div>
+        <div class="position-picker" id="position-picker" hidden>
+          <label for="position-slider">Choose a hold point</label>
+          <p>Tap the field or place the marker with the slider.</p>
+          <input type="range" id="position-slider" min="80" max="1120" step="10" value="600" aria-label="Hold position">
+          <div><button type="button" id="confirm-position">Hold here</button><button type="button" id="cancel-position">Cancel</button></div>
+        </div>
+      </div>
+
+      <footer class="field-strip">
+        <div class="supply"><i class="supply-icon" aria-hidden="true"></i><span>Supply</span><strong id="supply-value">150</strong><span class="income" id="supply-income">+3.1/s</span></div>
+        <div class="rally-controls" aria-label="Rally and outpost status">
+          <span class="rally-label">Rally</span>
+          <div id="rally-buttons" class="rally-buttons"></div>
+        </div>
+        <div class="army"><i class="army-icon" aria-hidden="true"></i><span>Army</span><strong id="army-count">0</strong></div>
+      </footer>
+    </section>
+
+    <section class="command-deck" aria-label="Battle commands">
+      <div class="recruit-panel">
+        <div class="section-head">
+          <h2 id="roster-heading">Meet your army</h2>
+          <div class="recruit-queue"><span>Queue</span><div class="queue-slots" id="queue-slots" aria-label="Recruitment queue"></div></div>
+        </div>
+        <div class="recruit-cards" id="recruit-cards"></div>
+      </div>
+      <div class="order-panel">
+        <div class="section-head"><h2>Army order</h2></div>
+        <div class="orders" id="orders"></div>
+        <p class="order-description" id="order-description"></p>
+        <div class="tactics">
+          <button class="tactic" id="worker-button" type="button" aria-keyshortcuts="R"><span>Hire worker <kbd>R</kbd></span><small id="worker-status"></small></button>
+          <button class="tactic" id="horn-button" type="button" aria-keyshortcuts="F"><span>Battle horn <kbd>F</kbd></span><small id="horn-status"></small></button>
+          <button class="tactic" id="position-button" type="button" aria-keyshortcuts="T" aria-controls="position-picker" aria-expanded="false"><span>Hold point <kbd>T</kbd></span><small>Place on field</small></button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="modal setup-modal" id="setup-dialog" aria-labelledby="setup-title">
+    <div class="map-preview" id="map-preview"></div>
+    <div class="modal-content">
+      <div class="modal-head"><h2 id="setup-title">Skirmish</h2><button class="text-button dialog-close" id="setup-close" type="button" aria-label="Close skirmish setup">×</button></div>
+      <div class="setup"><label>Battlefield <select id="map-select" aria-describedby="map-description"></select></label><label>Difficulty <select id="difficulty-select" aria-describedby="difficulty-description"></select></label></div>
+      <p id="map-description"></p><p id="difficulty-description"></p><p id="personal-best" hidden></p>
+      <button class="action action-primary" id="skirmish-button" type="button">Start skirmish</button>
+    </div>
+  </dialog>
+  <dialog class="modal unit-modal" id="unit-dialog" aria-labelledby="detail-name">
+    <div class="unit-sheet"><img alt="" id="detail-image"><div class="unit-bio"><p id="detail-role"></p><h2 id="detail-name"></h2><p id="detail-text"></p><dl class="metric-grid" id="detail-stats"></dl><button class="action action-secondary" type="button" id="unit-close">Back to army</button></div></div>
+  </dialog>
+
+  <dialog class="modal" id="help-dialog" aria-labelledby="help-title">
+    <div class="modal-content">
+      <div class="modal-head"><h2 id="help-title">Field guide</h2><button class="text-button dialog-close" id="help-close" type="button" aria-label="Close field guide">×</button></div>
+      <p>Bring down the enemy keep and protect your own. Supply arrives automatically, and each captured outpost increases your income.</p>
+      <dl>
+        <div><dt><kbd>1</kbd>–<kbd>4</kbd> Recruit</dt><dd>Spend supply to add a unit to the queue. A filled slot shows how close its recruit is to deploying.</dd></div>
+        <div><dt><kbd>Q</kbd> Advance</dt><dd>Move into enemy territory. Keep more capture strength near a flag than the enemy. Runners capture fastest.</dd></div>
+        <div><dt><kbd>W</kbd> Hold</dt><dd>Stop marching and fight from your current position.</dd></div>
+        <div><dt><kbd>E</kbd> Retreat</dt><dd>Fall back and regroup at the home keep.</dd></div>
+        <div><dt>Rally</dt><dd>Select an owned outpost on the battlefield or in the rally bar to deploy new units there. Losing it sends recruits back to the keep.</dd></div>
+        <div><dt><kbd>R</kbd> Hire worker</dt><dd>Trade supply now for a higher income through the rest of the battle.</dd></div>
+        <div><dt><kbd>F</kbd> Battle horn</dt><dd>Sound the horn to briefly increase your army’s movement and attack speed. Watch the cooldown before committing to another push.</dd></div>
+        <div><dt><kbd>T</kbd> Hold point</dt><dd>Tap a spot on the battlefield or use the slider and choose Hold here to set your defensive line.</dd></div>
+        <div><dt><kbd>P</kbd> or <kbd>Esc</kbd> Pause</dt><dd>Freeze the match and open the pause menu.</dd></div>
+      </dl>
+    </div>
+  </dialog>
+
+  <dialog class="modal match-modal" id="match-dialog" aria-labelledby="match-title">
+    <div class="modal-content">
+      <h2 id="match-title"></h2>
+      <p id="match-description"></p>
+      <dl class="metric-grid" id="match-stats"></dl>
+      <p id="match-intel"></p>
+      <div class="modal-actions">
+        <button class="action action-primary" id="resume-button" type="button">Resume</button>
+        <button class="action action-secondary" id="restart-button" type="button">Restart battle</button>
+        <button class="text-button" id="lobby-button" type="button">Back to setup</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="./src/main.mjs"></script>
+</body>
+</html>
