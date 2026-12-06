@@ -4,7 +4,7 @@ import { Game } from '../src/sim/game.mjs';
 import { CAMPAIGN, DRILLS } from '../src/data.mjs';
 import { campaignStars, honourProgress, reliefText } from '../src/honours.mjs';
 
-const KINDS = ['fort', 'time', 'minersLost', 'soldiersLost', 'braced', 'elephants', 'ghuls', 'commanders', 'duels', 'chargeKills', 'fireKills', 'siege', 'relief', 'ifrit'];
+const KINDS = ['fort', 'time', 'minersLost', 'soldiersLost', 'escortsLost', 'objectiveTime', 'braced', 'elephants', 'ghuls', 'commanders', 'duels', 'chargeKills', 'fireKills', 'siege', 'relief', 'ifrit'];
 
 test('every campaign battle has two honours of known kinds, with text', () => {
   for (const l of CAMPAIGN) {

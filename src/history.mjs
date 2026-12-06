@@ -520,6 +520,180 @@ export const HISTORY = [
         "url": "https://islamansiklopedisi.org.tr/yermuk-savasi"
       }
     ]
+  },
+  {
+    "id": "abdallah-sad",
+    "name": "Abdallah ibn Sa'd ibn Abi Sarh",
+    "side": "muslim",
+    "title": "Egyptian governor and commander at Dongola",
+    "years": "d. 656-657?; reports differ",
+    "summary": "Governor of Egypt who led the expedition against Dongola conventionally dated 652. Fighting ended in an agreement remembered as the Baqt, while Makuria retained its independence. He is distinct from Sa'd ibn Abi Waqqas.",
+    "deeds": [
+      "Led the Egyptian expedition to Dongola in 652",
+      "Concluded an agreement with the Nubian ruler"
+    ],
+    "anecdote": "Biographical tradition pairs the Nubian delivery of enslaved people with Egyptian food and clothing. The agreement should not be reduced to a bloodless exchange of gifts.",
+    "battles": [
+      "dongola"
+    ],
+    "sources": [
+      {
+        "title": "Mustafa Fayda, 'Abdullah b. Sa'd b. Ebu Serh', TDV (1988)",
+        "url": "https://islamansiklopedisi.org.tr/abdullah-b-sad-b-ebu-serh"
+      },
+      {
+        "title": "Sylvie Denoix, 'Islamic Historiography on Early Muslim Relations with Nubia' (2022), pp. 103-130",
+        "url": "https://doi.org/10.1017/9781009170031.005"
+      }
+    ]
+  },
+  {
+    "id": "qalidurut",
+    "name": "Qalidurut",
+    "side": "nubian",
+    "title": "Makurian king associated with the Baqt",
+    "years": "fl. c. 651-652; full reign unknown",
+    "summary": "Arabic tradition names Qalidurut as the Makurian ruler opposing Abdallah ibn Sa'd and associated with the settlement following the siege of Dongola. His personal biography is sparse; his presence in the earlier expedition around 642 is not established.",
+    "deeds": [
+      "Ruled Makuria around the siege of Dongola",
+      "Associated with the settlement that preserved Makurian independence"
+    ],
+    "anecdote": "His name survives in Arabic accounts; it does not supply a reliable portrait, speech, or complete regnal chronology. The game's costume and personal manner are reconstruction.",
+    "battles": [
+      "dongola"
+    ],
+    "sources": [
+      {
+        "title": "Medieval Nubia, Kings (following Welsby 2002, pp. 259-261)",
+        "url": "https://www.medievalnubia.info/dev/index.php/Kings"
+      },
+      {
+        "title": "P. L. Shinnie, 'Christian Nubia', Cambridge History of Africa II, pp. 564-567",
+        "url": "https://sahistory.org.za/sites/default/files/archive-files3/j._d._fage_the_cambridge_history_of_africa_volubook4you.pdf#page=583"
+      }
+    ]
+  },
+  {
+    "id": "theodore-egypt",
+    "name": "Theodore of Egypt",
+    "side": "byzantine",
+    "title": "Senior Byzantine commander in Egypt",
+    "years": "fl. 640-642; life dates uncertain",
+    "summary": "Theodore appears in narratives of Egypt's defense and the withdrawal of imperial forces. Butler distinguishes his wider command from the local command at Babylon. He must not be merged with the game's Syrian commanders named Theodore.",
+    "deeds": [
+      "Held senior command during the defense of Egypt",
+      "Participated in the final Byzantine withdrawal from Egypt"
+    ],
+    "anecdote": "Butler places him at Babylon before Heliopolis, then probably at Alexandria. A battle link here means involvement in the wider campaign, not proven presence throughout Babylon's siege.",
+    "battles": [
+      "babylon"
+    ],
+    "sources": [
+      {
+        "title": "Alfred J. Butler, The Arab Conquest of Egypt (1902), especially pp. 209-214, 249-274",
+        "url": "https://archive.org/stream/arabconquestofeg00butl/arabconquestofeg00butl_djvu.txt"
+      }
+    ]
+  },
+  {
+    "id": "george-babylon",
+    "name": "George of Babylon (identification uncertain)",
+    "side": "byzantine",
+    "title": "Garrison commander in the Babylon tradition",
+    "years": "fl. 640-641; life dates unknown",
+    "summary": "Butler identifies the garrison officer called al-A'raj in Arabic accounts as probably George. His reconstruction makes George a defender and negotiator at Babylon; the identification is tentative, not a secure independent biography.",
+    "deeds": [
+      "Directed Babylon's garrison in Butler's reconstruction",
+      "Offered capitulation with protection for the soldiers"
+    ],
+    "anecdote": "The surrender account allows the garrison to retire by river. This supports an evacuation ending; the game's orderly exit should not imply that every reported episode of the surrender was humane.",
+    "battles": [
+      "babylon"
+    ],
+    "sources": [
+      {
+        "title": "Alfred J. Butler, The Arab Conquest of Egypt (1902), especially pp. 209-214, 249-274",
+        "url": "https://archive.org/stream/arabconquestofeg00butl/arabconquestofeg00butl_djvu.txt"
+      }
+    ]
+  },
+  {
+    "id": "hashim",
+    "name": "Hashim ibn Utba",
+    "side": "muslim",
+    "title": "Commander in the Jalula tradition",
+    "years": "d. 657",
+    "summary": "A Zuhri commander active in Syria and Iraq, usually named as the Muslim field commander at Jalula. Other command attributions survive, so the game's selection follows the dominant tradition rather than a settled muster roll.",
+    "deeds": [
+      "Served in the Syrian and Iraqi conquests",
+      "Led the Muslim army at Jalula in the usual account"
+    ],
+    "anecdote": "Biographical tradition explains the nickname al-Mirqal through his rapid movement in battle. Such a reputation suits mobile play, but proves no particular maneuver at Jalula.",
+    "battles": [
+      "jalula"
+    ],
+    "sources": [
+      {
+        "title": "Asri Cubukcu, 'Hasim b. Utbe', TDV (1997)",
+        "url": "https://islamansiklopedisi.org.tr/hasim-b-utbe"
+      },
+      {
+        "title": "Al-Baladhuri, trans. Hitti (1916), pp. 420-421",
+        "url": "https://en.wikisource.org/wiki/Page:Baladhuri-Hitti1916.djvu/436"
+      }
+    ]
+  },
+  {
+    "id": "khurrazad",
+    "name": "Khurrazad (Jalula attribution)",
+    "side": "persian",
+    "title": "Sasanian commander in al-Baladhuri's account",
+    "years": "fl. 630s; identification and fate uncertain",
+    "summary": "Al-Baladhuri names Khurrazad, described as Rostam's brother, as the Persian leader at Jalula. Other traditions name Mihran Razi. These competing names should not be converted into a confidently reconstructed joint command.",
+    "deeds": [
+      "Led the Persian army at Jalula in al-Baladhuri's version",
+      "Defended an entrenched position receiving reinforcements from the Iranian uplands"
+    ],
+    "anecdote": "The chronicle describes trenches and a determined defense. Its dramatic language about unbending resolve is literary testimony, not evidence of an army incapable of orderly withdrawal.",
+    "battles": [
+      "jalula"
+    ],
+    "sources": [
+      {
+        "title": "Al-Baladhuri, Origins of the Islamic State, trans. Hitti (1916), p. 420",
+        "url": "https://en.wikisource.org/wiki/Page:Baladhuri-Hitti1916.djvu/436"
+      },
+      {
+        "title": "Klaus Klier, Jalula, Encyclopaedia Iranica (2008): alternative command attribution",
+        "url": "https://www.iranicaonline.org/articles/jalula/"
+      }
+    ]
+  },
+  {
+    "id": "hudhayfa",
+    "name": "Hudhayfa ibn al-Yaman",
+    "side": "muslim",
+    "title": "Commander after Nu'man at Nahavand",
+    "years": "d. 656",
+    "summary": "An Absi commander and governor associated with al-Mada'in. Traditions give him command after Nu'man's death at Nahavand and connect him with the subsequent settlement of the town.",
+    "deeds": [
+      "Took command after Nu'man fell at Nahavand",
+      "Made terms for Nahavand in the conquest tradition"
+    ],
+    "anecdote": "Al-Baladhuri's account says he carried the standard after Nu'man's death. The succession offers a way to preserve the historical loss without making an immortal hero survive it.",
+    "battles": [
+      "nahavand"
+    ],
+    "sources": [
+      {
+        "title": "Selman Basaran, 'Huzeyfe b. Yeman', TDV (1998)",
+        "url": "https://islamansiklopedisi.org.tr/huzeyfe-b-yeman"
+      },
+      {
+        "title": "Al-Baladhuri, trans. Hitti (1916), pp. 474-476",
+        "url": "https://en.wikisource.org/wiki/Page:Baladhuri-Hitti1916.djvu/490"
+      }
+    ]
   }
 ];
 
@@ -587,5 +761,37 @@ export const BATTLES = [
     "place": "Near Nahavand, northern Zagros, south of Hamadan, Iran",
     "summary": "Nu'man ibn Muqrin's army defeated a Sasanian concentration near Nahavand; Nu'man died during the fighting. Traditions name Mardanshah or emphasize Firuzan in the opposing command. The game follows the conventional date 642, though earlier chronologies exist. Resistance across Iran continued afterward.",
     "sides": "Rashidun army vs Sasanian Persia"
+  },
+  {
+    "id": "pelusium",
+    "name": "Pelusium (al-Farama)",
+    "year": 640,
+    "place": "Tell el-Farama, northeastern Nile Delta / North Sinai, Egypt",
+    "summary": "Amr ibn al-As took the fortified eastern gateway to Egypt, conventionally early in 640. Later accounts describe repeated sallies and a gate seized while defenders withdrew. The duration and exact capture sequence are uncertain; no named local Byzantine commander is secure here.",
+    "sides": "Muslim expedition from Palestine vs Byzantine garrison"
+  },
+  {
+    "id": "babylon",
+    "name": "Siege of Babylon Fortress (Qasr al-Sham')",
+    "year": 641,
+    "place": "Roman Babylon, Old Cairo, east bank of the Nile, Egypt; not Babylon in Iraq",
+    "summary": "Amr's army besieged the fortress during 640-641 and secured its surrender in spring 641. Butler reconstructs an investment from September and evacuation on 9 April, with 6 April an inferred assault date. The defenders evacuated; Alexandria's later surrender was a separate event.",
+    "sides": "Muslim army under Amr ibn al-As vs Byzantine fortress garrison"
+  },
+  {
+    "id": "dongola",
+    "name": "Nubian campaigns and Dongola",
+    "year": 652,
+    "place": "Nubian Nile frontier (c. 642); Old Dongola / Tungul, Makuria, Sudan (651-652)",
+    "summary": "An early Muslim expedition, conventionally around 642, met effective Nubian resistance and withdrew; its location at Dongola is unproven. Abdallah ibn Sa'd besieged Dongola in 651-652. Fighting ended with the agreement remembered as the Baqt, involving enslaved people and Egyptian goods. Makuria remained independent.",
+    "sides": "Muslim forces based in Egypt vs Nubian defenders, including Makuria in 652"
+  },
+  {
+    "id": "jalula",
+    "name": "Jalula",
+    "year": 637,
+    "place": "Middle Diyala valley, northeastern Iraq, on the road toward Khanaqin and Hulwan",
+    "summary": "Conventionally a Muslim victory in late 637 after Ctesiphon's fall, over Persian forces defending the northeastern approaches to the Sawad. Hashim's command and entrenched defenses belong to disputed conquest traditions. Al-Baladhuri names Khurrazad, others Mihran Razi; dates and tactical detail remain uncertain.",
+    "sides": "Muslim army, usually under Hashim ibn Utba, vs Sasanian forces"
   }
 ];

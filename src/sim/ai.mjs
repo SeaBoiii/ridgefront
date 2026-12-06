@@ -3,7 +3,7 @@
 // apart from the configurable income multiplier on higher difficulties.
 //
 // Each enemy side also fights to a recognisable plan, announced by your scouts before it
-// commits so you have time to answer it:
+// commits so you have time to answer it (the Makurians mass their archers behind spearmen):
 //  - the Sa'alik raid: a few fast swordsmen and riders slip round to cut down your miners,
 //    then withdraw before your army can catch them;
 //  - the Persians screen: spearmen form up in front of the war elephants, and the whole line
@@ -12,7 +12,7 @@
 //    reach your walls, then holds there while the stones fall.
 // The AI sees your army's make-up only every few seconds, like a scout's report, and never
 // reads what you are training.
-import { UNITS, COMBAT_TYPES, AI_TRAINABLE } from '../data.mjs';
+import { UNITS, COMBAT_TYPES, AI_TRAINABLE, RESEARCH } from '../data.mjs';
 
 // Which unit types beat a given unit type.
 export const COUNTERS = {
@@ -31,7 +31,6 @@ export const COUNTERS = {
 
 const BASE_MIX = { blade: 1.0, archer: 0.85, shield: 0.55, lancer: 0.5, storm: 0.4, catapult: 0.22, elephant: 0.3, mubariz: 0.25 };
 const AI_TYPES = [...COMBAT_TYPES, ...AI_TRAINABLE];
-const RESEARCH_ORDER = ['steel', 'picks', 'armor', 'bodkin', 'walls', 'barracks', 'focus', 'fire'];
 
 const power = (list) => list.reduce((sum, u) => sum + u.def.power * Math.max(0.2, u.hp / u.maxHp), 0);
 
@@ -55,8 +54,9 @@ function effPower(list, vs) {
 }
 
 // The plan each side fights to (see the top of this file).
-export const PLANS = { ember: 'raid', persian: 'screen', byzantine: 'siege' };
+export const PLANS = { ember: 'raid', persian: 'screen', byzantine: 'siege', nubian: 'volley' };
 const PLAN_MIX = {
+  volley: { archer: 1.7, shield: 1.35 },
   raid: { blade: 1.2, lancer: 1.3 },
   screen: { shield: 1.45, elephant: 1.4 },
   siege: { shield: 1.4, catapult: 1.7 },
@@ -128,24 +128,32 @@ export class AIController {
       g.train(this.id, 'miner');
     }
 
-    // Production.
-    if (!this.plan) this.plan = this.choose(army);
-    if (this.plan) {
+    // The Forge. Now and then, with a steady army and nothing at the gates, set coin aside for
+    // a project (it would otherwise spend every coin on soldiers), and buy it once it is saved.
+    // A threat or a long wait calls the saving off.
+    if (this.saving && (threats.length || g.time > this.saving.until || team.research.active)) this.saving = null;
+    if (!this.saving && !team.research.active && army.length >= 5 && !threats.length && g.time > 60 && g.time > (this.forgeNext ?? 0)) {
+      this.forgeNext = g.time + 20;
+      if (g.rng.chance(this.cfg.research ?? 0.5)) {
+        const id = this.pickResearch(army);
+        if (id) this.saving = { id, until: g.time + 30 };
+      }
+    }
+    let saving = false;
+    if (this.saving) {
+      const res = g.research(this.id, this.saving.id);
+      if (res.ok || res.reason !== 'gold') this.saving = null;
+      else saving = true;
+    }
+
+    // Production (paused while saving for the Forge).
+    if (!this.plan && !saving) this.plan = this.choose(army);
+    if (this.plan && !saving) {
       const res = g.train(this.id, this.plan);
       if (res.ok || res.reason === 'pop' || res.reason === 'locked' || res.reason === 'queue' || res.reason === 'unavailable') {
         this.plan = null;
       } else if (res.reason === 'gold' && threatPower > myPower && UNITS[this.plan].cost > 200 && team.allowed.has('blade')) {
         this.plan = 'blade';
-      }
-    }
-
-    // Research when rich and safe.
-    if (!team.research.active && team.gold > 480 && army.length >= 4 && !threats.length && g.rng.chance(this.cfg.research ?? 0.5)) {
-      for (const id of RESEARCH_ORDER) {
-        if (g.canResearch(this.id, id).ok) {
-          g.research(this.id, id);
-          break;
-        }
       }
     }
 
@@ -181,7 +189,29 @@ export class AIController {
     else if (team.stance === 'attack' && myPower >= foePower * 0.8 && army.length >= 3) stance = 'attack';
     else if (myPower < foePower * 0.9 || army.length < 3) stance = 'defend';
     else stance = 'hold';
-    if (!regrouping && g.popUsed(this.id) >= team.popCap - 2 && army.length >= 6 && !threats.length) stance = 'attack';
+    // No dent in their walls for a long while: stop trading blows at the centre and commit to a
+    // push on the walls, as long as the army is not clearly outmatched. (Long matches used to
+    // stall for half an hour with both citadels untouched.)
+    if (this.foeFortHp == null || (foeFort && foeFort.hp < this.foeFortHp - 1)) this.lastDent = g.time;
+    this.foeFortHp = foeFort?.hp ?? null;
+    // Campaign battles are paced by their scripts, so their commanders wait longer before forcing it.
+    const patience = (g.mode === 'campaign' ? 240 : 150) - (g.siege?.stage ? 60 : 0);
+    // Missions (hold, escort, protect...) have their own pacing and objectives: not there.
+    const stuck = !g.objective && g.time > 150 && g.time - (this.lastDent ?? 0) > patience;
+    // A cautious commander (Recruit) still wants an edge before forcing it; a bold one does not.
+    const forceAt = Math.max(0.75, (this.cfg.attackRatio ?? 1.3) * 0.8);
+    if (stuck && !threats.length && army.length >= minArmy && myPower >= foePower * forceAt) {
+      stance = 'attack';
+      this.regroupUntil = 0;
+    }
+    const full = g.popUsed(this.id) >= team.popCap - 2 || (team.soldierCap != null && g.soldierPop(this.id) >= team.soldierCap - 1);
+    if (!regrouping && full && army.length >= (team.soldierCap != null ? 4 : 6) && !threats.length) stance = 'attack';
+    // A mission objective overrides the usual plan (see sim/objectives.mjs).
+    const ov = threats.length && this.id === 'enemy' ? null : this.objectiveStance(team, army, myPower, foePower, home);
+    if (ov) {
+      stance = ov.stance;
+      if (ov.holdX != null) this.planHoldX = ov.holdX;
+    }
 
     if (stance !== team.stance) {
       if (this.vote === stance) this.votes++;
@@ -220,6 +250,61 @@ export class AIController {
     }
   }
 
+  // How a commander plays a mission objective. The enemy contests a position you must hold;
+  // the player's side (the autoplayer used in tests and the title screen) plays every kind.
+  objectiveStance(team, army, myPower, foePower, home) {
+    const g = this.game;
+    const st = g.objective;
+    if (!st || st.done || st.failed) return null;
+    const o = st.def;
+    const mid = st.zone ? (st.zone[0] + st.zone[1]) / 2 : null;
+    if (this.id === 'enemy') {
+      if (st.kind === 'hold' && team.stance !== 'attack') return { stance: 'hold', holdX: mid + 60 };
+      // A feigned retreat works on a commander who sees a beaten foe: when the other side falls
+      // back to its walls, he comes out after it.
+      if (st.kind === 'lure' && st.phase === 0) {
+        if (st.provoked && army.length >= 6 && g.teams[team.foe].stance === 'defend') return { stance: 'attack' };
+        const ef = team.fortress;
+        return ef?.alive ? { stance: 'hold', holdX: g.frontX(ef) - team.dir * 220 } : null;
+      }
+      return null;
+    }
+    const strong = myPower >= foePower * 0.8 && army.length >= 3;
+    const mine = (pred) => g.units.filter((u) => u.team === this.id && !u.dead && pred(u));
+    switch (st.kind) {
+      case 'hold':
+        return strong ? { stance: 'hold', holdX: mid } : null;
+      case 'escort': {
+        const escorts = mine((u) => u.def.objective);
+        if (o.to === 'enemy') {
+          const lead = escorts.length ? Math.max(...escorts.map((u) => u.x)) : home;
+          return myPower >= foePower * 1.1 ? { stance: 'attack' } : { stance: 'hold', holdX: lead + 140 };
+        }
+        const far = escorts.length ? Math.max(...escorts.map((u) => u.x)) : st.fromX;
+        return { stance: 'hold', holdX: Math.max(far + 150, home + 380) };
+      }
+      case 'rescue': {
+        if (st.phase === 0) return strong ? { stance: 'hold', holdX: st.x + 110 } : null;
+        const freed = mine((u) => u.type === 'captive');
+        const far = freed.length ? Math.max(...freed.map((u) => u.x)) : home;
+        return { stance: 'hold', holdX: Math.max(far + 150, home + 380) };
+      }
+      case 'protect': {
+        const wagons = mine((u) => u.type === 'wagon');
+        const far = wagons.length ? Math.max(...wagons.map((u) => u.x)) : home;
+        return { stance: 'hold', holdX: far + 150 };
+      }
+      case 'survive':
+        return { stance: 'defend' };
+      case 'lure':
+        // Show yourself before their works with a strong enough army, then fall back.
+        if (st.phase === 0 && !st.provoked) return army.length >= 10 ? { stance: 'attack' } : { stance: 'defend' };
+        return st.phase === 0 ? { stance: 'defend' } : { stance: 'attack' };
+      default:
+        return null;
+    }
+  }
+
   // The siege line: where the shield wall must stand for its mangonels to reach the walls.
   siegeLine(team) {
     const g = this.game;
@@ -251,6 +336,23 @@ export class AIController {
       // Form the screen part-way out and wait for the moment.
       this.planStance = 'hold';
       this.planHoldX = home + (g.width / 2 - home) * 0.55;
+      return true;
+    }
+    if (this.style === 'volley') {
+      // The Makurian archers mass behind their spearmen, out of reach, and only come on once
+      // the arrows have done their work.
+      const ready = count('archer') >= 6 && count('shield') >= 2;
+      if (!ready) return false;
+      if (!this.committed) {
+        this.committed = true;
+        this.announce('volley', 'The Makurian archers have formed their line. Their arrows will find you at long range.');
+      }
+      if (myPower >= foePower * ratio * 1.1) {
+        this.planStance = 'attack';
+        return true;
+      }
+      this.planStance = 'hold';
+      this.planHoldX = home + (g.width / 2 - home) * 0.6;
       return true;
     }
     if (this.style === 'siege') {
@@ -285,6 +387,17 @@ export class AIController {
   // The outlaws' raids on the miners: pick a few fast fighters, send them, then pull them back.
   raid(team, army, theirs, threats) {
     const g = this.game;
+    // A raid is seen gathering before it rides: the scouts warn, and six seconds later the riders
+    // go (if they are still fit and free), so there is time to shelter the miners or meet them.
+    if (this.raidPrep) {
+      if (g.time < this.raidPrep.at) return;
+      const party = this.raidPrep.ids.map((id) => g.unitMap.get(id)).filter((u) => u && !u.dead && !u.order && u.hp > u.maxHp * 0.5);
+      this.raidPrep = null;
+      if (party.length < 2 || threats.length) return;
+      for (const u of party) u.order = { kind: 'raid', until: g.time + 28 };
+      this.announce('raid', 'The raiders ride for your miners!');
+      return;
+    }
     const out = g.units.some((u) => u.team === this.id && !u.dead && u.order);
     if (out || g.time < this.nextRaid || threats.length || team.stance === 'attack') return;
     const working = theirs.filter((u) => u.type === 'miner' && !u.sheltered);
@@ -293,9 +406,42 @@ export class AIController {
       .filter((u) => (u.type === 'blade' || u.type === 'lancer') && u.target == null && !u.order && u.hp > u.maxHp * 0.7)
       .slice(0, 4);
     if (party.length < 2) return;
-    for (const u of party) u.order = { kind: 'raid', until: g.time + 28 };
+    this.raidPrep = { at: g.time + 6, ids: party.map((u) => u.id) };
     this.nextRaid = g.time + 80 + g.rng.range(0, 40);
-    this.announce('raid', 'Outlaw raiders are slipping round to strike your miners.');
+    this.announce('raidSoon', 'Scouts: outlaw riders are gathering to slip round and strike your miners.');
+  }
+
+  // The Forge project that helps most now: upgrades for the soldiers that make up most of the
+  // army's strength, the War Camp when the army is near its limit, ramparts when the walls are
+  // hurt, and the economy early on. Like the player, it can only afford a few in a battle.
+  pickResearch(army) {
+    const g = this.game;
+    const team = g.teams[this.id];
+    const weight = {};
+    let total = 0;
+    for (const u of army) {
+      weight[u.type] = (weight[u.type] ?? 0) + u.def.power;
+      total += u.def.power;
+    }
+    const fort = team.fortress;
+    let best = null;
+    let bestScore = 0.12;
+    for (const r of RESEARCH) {
+      if (!g.canResearch(this.id, r.id).ok) continue;
+      let score = 0;
+      for (const t of r.for ?? []) score += (weight[t] ?? 0) / (total || 1);
+      if (r.id === 'barracks') score = g.popUsed(this.id) >= team.popCap - 4 ? 0.9 : 0.1;
+      if (r.id === 'walls') score = fort ? (1 - fort.hp / fort.maxHp) * 1.2 : 0;
+      if (r.id === 'watch') score = fort && fort.hp / fort.maxHp < 0.8 ? 0.35 : 0.08;
+      if (r.id === 'picks') score = g.time < 150 ? 0.5 : 0.15;
+      // A little cheaper is a little better; ties go to the earlier entry.
+      score *= 1 + (400 - r.cost) / 2000;
+      if (score > bestScore) {
+        bestScore = score;
+        best = r.id;
+      }
+    }
+    return best;
   }
 
   choose(army) {

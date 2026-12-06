@@ -17,7 +17,15 @@ export function honourProgress(h, game) {
     case 'fort': return { met: fortFrac >= h.n, have: Math.round(fortFrac * 100), need: Math.round(h.n * 100), unit: '%' };
     case 'time': return { met: t <= h.n, have: time(t), need: time(h.n) };
     case 'minersLost': return { met: st.minersLost <= h.n, have: st.minersLost, need: h.n, at: 'most' };
-    case 'soldiersLost': return { met: st.lost - st.minersLost <= h.n, have: st.lost - st.minersLost, need: h.n, at: 'most' };
+    case 'soldiersLost': {
+      const n = st.lost - st.minersLost - (st.escortsLost ?? 0);
+      return { met: n <= h.n, have: n, need: h.n, at: 'most' };
+    }
+    case 'escortsLost': return { met: (st.escortsLost ?? 0) <= h.n, have: st.escortsLost ?? 0, need: h.n, at: 'most' };
+    case 'objectiveTime': {
+      const o = game.objective;
+      return { met: !!o?.done && t <= h.n, have: time(t), need: time(h.n) };
+    }
     case 'braced': return { met: st.braced >= h.n, have: st.braced, need: h.n };
     case 'elephants': return { met: st.elephants >= h.n, have: st.elephants, need: h.n };
     case 'ghuls': return { met: st.ghuls >= h.n, have: st.ghuls, need: h.n };

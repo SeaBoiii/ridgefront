@@ -16,6 +16,23 @@ const SETS = {
   snow: ['snowfir', 'snowrocks', 'snowfir', 'snowdead', 'milestone', 'snowfir', 'watchpost', 'snowrocks'],
   river: ['datepalms', 'palm', 'noria', 'shaduf', 'reeds', 'tamarisk', 'palm', 'hut'],
   orchard: ['olive', 'cypress', 'pomegranate', 'olive', 'terrace', 'column', 'cypress', 'olive'],
+  nile: ['papyrus', 'palm', 'sycamore', 'mudbrick-house', 'felucca', 'papyrus', 'datepalms', 'shaduf'],
+  nubia: ['doumpalm', 'nubian-rocks', 'acacia', 'nubian-house', 'doumpalm', 'nubian-rocks', 'palm'],
+  zagros: ['poplar', 'oak', 'stonewall', 'poplar', 'oak', 'granite', 'poplar'],
+};
+
+// The little camp beside the player's citadel, per scenery set.
+const CAMP = {
+  snow: ['tent', 'snowrocks', 'snowfir'],
+  marsh: ['hut', 'reeds', 'reedstack'],
+  highland: ['tent', 'juniper', 'sheepfold'],
+  orchard: ['tent', 'olive', 'well', 'tent'],
+  persian: ['tent', 'datepalms', 'well', 'tent'],
+  river: ['tent', 'palm', 'shaduf', 'tent'],
+  nile: ['tent', 'palm', 'papyrus', 'tent'],
+  nubia: ['tent', 'doumpalm', 'tent'],
+  zagros: ['tent', 'oak', 'stonewall'],
+  default: ['tent', 'palm', 'palm', 'tent'],
 };
 
 // Painted sprites (generated with OpenAI image generation through Codex). Each kind has a
@@ -60,10 +77,22 @@ export const SPRITES = {
   milestone: { file: 'milestone.webp', h: 30 },
   watchpost: { file: 'watchpost.webp', h: 66 },
   snowdead: { file: 'snowdead.webp', h: 62 },
+  doumpalm: { file: 'doumpalm.webp', h: 100 },
+  felucca: { file: 'felucca.webp', h: 36 },
+  'mudbrick-house': { file: 'mudbrick-house.webp', h: 42 },
+  'nubian-house': { file: 'nubian-house.webp', h: 44 },
+  'nubian-rocks': { file: 'nubian-rocks.webp', h: 30 },
+  oak: { file: 'oak.webp', h: 72 },
+  papyrus: { file: 'papyrus.webp', h: 54 },
+  poplar: { file: 'poplar.webp', h: 100 },
+  stonewall: { file: 'stonewall.webp', h: 22 },
+  sycamore: { file: 'sycamore.webp', h: 80 },
 };
 const sprites = {};
-export function loadSprites(base) {
-  return Promise.all(Object.entries(SPRITES).map(([kind, spec]) => new Promise((resolve) => {
+const spriteLoads = {};
+// Load the scenery sprites for the given kinds (all by default); each is fetched once.
+export function loadSprites(base, kinds = Object.keys(SPRITES)) {
+  return Promise.all(kinds.filter((k) => SPRITES[k]).map((kind) => (spriteLoads[kind] ??= new Promise((resolve) => {
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => {
@@ -71,14 +100,19 @@ export function loadSprites(base) {
       resolve();
     };
     img.onerror = () => resolve();
-    img.src = new URL(spec.file, base).href;
-  })));
+    img.src = new URL(SPRITES[kind].file, base).href;
+  }))));
+}
+// The sprites a map's scenery set and the camps beside the citadels can use.
+export function propKindsFor(set) {
+  return [...new Set([...(SETS[set] ?? SETS.desert), ...(CAMP[set] ?? CAMP.default), 'brazier', 'tent', 'palm'])];
 }
 
 // Width of the patch of shade under each kind of prop, as a fraction of its scale.
 const SHADE = {
   palm: 30, acacia: 46, tent: 52, hut: 44, juniper: 34, olive: 40, spire: 22, rock: 30, brazier: 12, well: 30, reeds: 18, shrub: 16, deadtree: 16, rack: 22, standard: 6,
   hoodoo: 17, redrocks: 19, tamarisk: 27, bones: 15, cairn: 9, 'ruin-arch': 41, 'ruin-pillar': 11, datepalms: 41, noria: 22, shaduf: 27, cypress: 12, pomegranate: 19, terrace: 27, column: 15, reedboat: 18, buffalo: 19, reedstack: 11, 'juniper-tall': 24, granite: 25, sheepfold: 23, lavarock: 21, charred: 30, vent: 23, snowfir: 20, snowrocks: 19, milestone: 6, watchpost: 15, snowdead: 20,
+  doumpalm: 35, felucca: 19, 'mudbrick-house': 26, 'nubian-house': 20, 'nubian-rocks': 22, oak: 36, papyrus: 16, poplar: 19, stonewall: 38, sycamore: 35,
 };
 
 // A soft contact shadow so every prop sits on the ground.
@@ -189,14 +223,7 @@ export function buildBackProps(game, r, groundTop) {
   }
   if (pf != null && kind !== 'lava') {
     const d = game.teams.player.dir;
-    const camp = {
-      snow: ['tent', 'snowrocks', 'snowfir'],
-      marsh: ['hut', 'reeds', 'reedstack'],
-      highland: ['tent', 'juniper', 'sheepfold'],
-      orchard: ['tent', 'olive', 'well', 'tent'],
-      persian: ['tent', 'datepalms', 'well', 'tent'],
-      river: ['tent', 'palm', 'shaduf', 'tent'],
-    }[kind] ?? ['tent', 'palm', 'palm', 'tent'];
+    const camp = CAMP[kind] ?? CAMP.default;
     let x = pf + d * 250;
     camp.forEach((k, i) => {
       const half = k === 'tent' || k === 'hut' || k === 'sheepfold' || k === 'shaduf' ? 45 : 22;

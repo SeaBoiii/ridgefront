@@ -31,6 +31,15 @@ const DRONE = { D: [38, 45, 50], G: [43, 50, 55], C: [36, 43, 48], F: [41, 48, 5
 const DRONE_A = ['D', 'D', 'D', 'D', 'G', 'G', 'C', 'D'];
 const DRONE_B = ['G', 'G', 'D', 'D', 'C', 'C', 'A', 'D'];
 const HIJAZ = [62, 63, 66, 67, 69, 70, 72, 74, 75, 78, 79];
+// Each front has its own colour of the battle score: the same phrases moved to another key and
+// pace, and against Makuria the qanun ripples on a pentatonic line rather than Hijaz.
+const PENTA = [62, 64, 66, 69, 71, 74, 76, 78, 81, 83, 86];
+const VOICES = {
+  ember: { tr: 0, tempo: 112, scale: HIJAZ },
+  persian: { tr: -2, tempo: 104, scale: HIJAZ },
+  byzantine: { tr: 3, tempo: 118, scale: HIJAZ },
+  nubian: { tr: 5, tempo: 110, scale: PENTA },
+};
 
 const MELODY_A = [
   [[0, 69, 4], [4, 70, 2], [6, 69, 2], [8, 66, 4], [12, 67, 2], [14, 66, 2]],
@@ -116,11 +125,21 @@ export class AudioEngine {
     this.sfxBus.connect(this.master);
     this.musicBus.connect(this.master);
     this.ambBus.connect(this.master);
+    // Each category has its own reverb return into its own bus, so the Music and Effects
+    // sliders (and the music ducking) take the echo down with the dry sound.
+    const impulse = this.impulse(2.6, 2.4);
     this.reverb = ctx.createConvolver();
-    this.reverb.buffer = this.impulse(2.6, 2.4);
+    this.reverb.buffer = impulse;
     this.reverbSend = ctx.createGain();
-    this.reverbSend.gain.value = 0.9;
-    this.reverbSend.connect(this.reverb).connect(this.master);
+    // Send levels keep the default mix as it was when the echo bypassed the sliders
+    // (effects at 0.85, music at 0.44 by default).
+    this.reverbSend.gain.value = 1.05;
+    this.reverbSend.connect(this.reverb).connect(this.sfxBus);
+    this.musicReverb = ctx.createConvolver();
+    this.musicReverb.buffer = impulse;
+    this.musicSend = ctx.createGain();
+    this.musicSend.gain.value = 2.0;
+    this.musicSend.connect(this.musicReverb).connect(this.musicBus);
     // Music layers.
     this.layers = {};
     for (const name of ['pad', 'pulse', 'taiko', 'perc', 'lead', 'harp', 'sting']) {
@@ -129,7 +148,7 @@ export class AudioEngine {
       g.connect(this.musicBus);
       const send = ctx.createGain();
       send.gain.value = name === 'taiko' || name === 'perc' ? 0.12 : 0.35;
-      g.connect(send).connect(this.reverbSend);
+      g.connect(send).connect(this.musicSend);
       this.layers[name] = g;
     }
     this.layers.sting.gain.value = 1;
@@ -187,7 +206,7 @@ export class AudioEngine {
     const t = this.ctx.currentTime;
     this.master.gain.setTargetAtTime(this.muted ? 0 : this.vol.master, t, 0.05);
     this.sfxBus.gain.setTargetAtTime(this.vol.sfx, t, 0.05);
-    this.ambBus.gain.setTargetAtTime(this.vol.sfx * 0.6, t, 0.05);
+    this.ambBus.gain.setTargetAtTime((this.vol.amb ?? 0.7) * 0.85, t, 0.05);
     this.musicBus.gain.setTargetAtTime(this.vol.music * 0.8, t, 0.05);
   }
 
@@ -212,7 +231,7 @@ export class AudioEngine {
     if (wet > 0) {
       const s = ctx.createGain();
       s.gain.value = wet;
-      node.connect(s).connect(this.reverbSend);
+      node.connect(s).connect(dest === this.musicBus ? this.musicSend : this.reverbSend);
     }
     return g;
   }
@@ -610,8 +629,10 @@ export class AudioEngine {
     const busy = this.voices > 110;
     const minor = new Set(['swing', 'hit', 'shoot', 'arrowStick', 'arrowStickFort', 'dig', 'death', 'arrowHit']);
     for (const e of events) {
-      if (busy && minor.has(e.type) && Math.random() < 0.7) continue;
       const { pan, vol: v0 } = this.spatial(e.x ?? listener.x);
+      // Busy: keep the small sounds near the camera (and the soldier you command) and drop the
+      // distant ones, instead of dropping at random; alerts and big moments are never minor.
+      if (busy && minor.has(e.type) && v0 < 0.75 && e.id !== opts.controlled) continue;
       const vol = v0 * quiet;
       switch (e.type) {
         case 'swing':
@@ -749,6 +770,20 @@ export class AudioEngine {
         case 'withdraw':
           this.horn([[57, 0.4], [55, 0.4], [50, 1.2]], 0.4, pan, 0.6);
           break;
+        case 'ramArrive':
+          this.sample('gate_impact', pan, vol * 0.8, { rate: 0.85 }) || this.stone(pan, vol, true);
+          break;
+        case 'freed':
+        case 'wagonsRoll':
+          this.horn([[62, 0.25], [66, 0.25], [69, 0.9]], 0.4, pan, 0.5);
+          break;
+        case 'arrive':
+          if (this.gate('arrive', 0.5)) this.ui('ready');
+          break;
+        case 'ambush':
+          this.sample('war_horn', pan, 0.7, { jitter: 0, wet: 0.4 }) || this.horn([[50, 0.3], [57, 1.2]], 0.55, pan, 0.6);
+          for (let i = 0; i < 4; i++) this.sample('war_drum', pan, 0.6, { delay: 0.15 + i * 0.25, wet: 0.2 });
+          break;
         case 'lunge':
           this.whoosh(pan, vol, true);
           this.clang(pan, vol * 0.9, 0.85);
@@ -783,6 +818,21 @@ export class AudioEngine {
           break;
         case 'researchDone':
           if (e.team === 'player' && !opts.attract) this.ui('chime');
+          break;
+        case 'plan':
+          // A raid gathering: two short horn notes from the enemy's side.
+          if (!opts.attract && e.team === 'enemy' && e.kind === 'raidSoon') this.horn([[57, 0.18], [57, 0.4]], 0.3, 0.5, 0.5);
+          break;
+        case 'siegeSoon':
+          // Distant war drums: the siege hour is coming.
+          if (!opts.attract) for (let i = 0; i < 4; i++) this.sample('war_drum', 0, 0.35, { delay: i * 0.55, wet: 0.35 });
+          break;
+        case 'siegeHour':
+          // A low horn call over pounding drums.
+          if (!opts.attract) {
+            this.horn([[50, 0.5], [50, 0.25], [57, 1.2]], 0.4, 0, 0.55);
+            for (let i = 0; i < 6; i++) this.sample('war_drum', 0, 0.55, { delay: 0.2 + i * 0.3, wet: 0.25 });
+          }
           break;
         case 'underAttack':
           if (e.team === 'player' && !opts.attract) {
@@ -1155,7 +1205,8 @@ export class AudioEngine {
     m.mode = mode;
     const t = this.now;
     if (mode === 'menu' || mode === 'battle') {
-      m.tempo = mode === 'menu' ? 84 : 112;
+      m.voice = mode === 'battle' ? VOICES[this.faction] ?? VOICES.ember : null;
+      m.tempo = mode === 'menu' ? 84 : m.voice.tempo;
       m.step = 0;
       m.bar = 0;
       m.section = 0;
@@ -1262,7 +1313,9 @@ export class AudioEngine {
     }
     // Battle. Layers that are currently silent schedule nothing.
     const sectionB = m.section % 3 === 2;
-    const root = DRONE[(sectionB ? DRONE_B : DRONE_A)[bar % 8]];
+    const tr = m.voice?.tr ?? 0;
+    const scale = m.voice?.scale ?? HIJAZ;
+    const root = DRONE[(sectionB ? DRONE_B : DRONE_A)[bar % 8]].map((n) => n + tr);
     if (step === 0) {
       this.drone(root, t, stepDur * 16, L.pad, 900 + m.intensity * 700);
       if (phraseEnd) this.cymbal(t + stepDur * 8, stepDur * 8, L.perc);
@@ -1270,7 +1323,7 @@ export class AudioEngine {
     if (on('harp') && step % 2 === 0) {
       const k = (step / 2 + bar * 2) % 12;
       const idx = k < 6 ? k : 12 - k;
-      this.qanun(midi(HIJAZ[idx] + 12), t, L.harp, 0.3, 0.7);
+      this.qanun(midi(scale[idx] + 12 + tr), t, L.harp, 0.3, 0.7);
     }
     if (on('pulse')) {
       for (const [s, off] of sectionB ? OUD_B : OUD_A) if (s === step) this.oud(midi(root[0] + 12 + off), t, L.pulse, s % 4 === 0 ? 0.24 : 0.16, 0.32);
@@ -1287,7 +1340,7 @@ export class AudioEngine {
     }
     if (on('lead')) {
       const mel = sectionB ? MELODY_B : MELODY_A;
-      for (const [s, n, len] of mel[bar % 8]) if (s === step) this.zurna(midi(n), t, len * stepDur, L.lead, 0.55);
+      for (const [s, n, len] of mel[bar % 8]) if (s === step) this.zurna(midi(n + tr), t, len * stepDur, L.lead, 0.55);
     }
   }
 

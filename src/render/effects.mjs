@@ -41,6 +41,7 @@ export class Ragdoll {
 
   update(dt) {
     this.age += dt;
+    if (this.settled > 0.3) this.rest = Math.min(1, (this.rest ?? 0) + dt / 1.6);
     if (this.settled > 1.4) return;
     const g = 980;
     const step = (p, damp = 0.985) => {
@@ -99,7 +100,9 @@ export class Ragdoll {
   draw(ctx) {
     const fade = this.age > this.life ? Math.max(0, 1 - (this.age - this.life) / 1.5) : 1;
     if (fade <= 0) return;
-    ctx.globalAlpha = fade;
+    // Once a body has come to rest it sinks back into the ground (down to 55%), so the fallen
+    // read as part of the field and the living stay the darkest, sharpest shapes in a melee.
+    ctx.globalAlpha = fade * (1 - 0.45 * (this.rest ?? 0));
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     const P = this.pts;
@@ -293,7 +296,60 @@ export class Corpse {
   }
 }
 
+// ---------------------------------------------------------------- soft puffs
+
+// Smoke and dust are drawn as soft, lumpy puffs instead of flat discs: each puff is a few
+// overlapping radial blobs pre-rendered once per colour (three shapes each) and stamped with
+// drawImage, so a burning wall gives off billows that thin out as they rise.
+const PUFF = 64;
+const puffCache = new Map();
+// The same colour at zero alpha, so a pale dust puff does not fade through black at its edge.
+function clearOf(color) {
+  if (color.startsWith('#')) {
+    const h = color.length === 4 ? color.slice(1).split('').map((c) => c + c).join('') : color.slice(1, 7);
+    return `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},0)`;
+  }
+  const m = color.match(/rgba?\(([^,]+),([^,]+),([^,)]+)/);
+  return m ? `rgba(${m[1]},${m[2]},${m[3]},0)` : 'rgba(0,0,0,0)';
+}
+function puffSprites(color) {
+  let set = puffCache.get(color);
+  if (set) return set;
+  set = [];
+  for (let v = 0; v < 3; v++) {
+    const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(PUFF, PUFF) : Object.assign(document.createElement('canvas'), { width: PUFF, height: PUFF });
+    const g = c.getContext('2d');
+    let seed = v * 7919 + 17;
+    const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const blobs = 5 + v;
+    for (let i = 0; i < blobs; i++) {
+      const a = r() * TAU;
+      const d = i === 0 ? 0 : (0.12 + r() * 0.16) * PUFF;
+      const cx = PUFF / 2 + Math.cos(a) * d;
+      const cy = PUFF / 2 + Math.sin(a) * d * 0.8;
+      const rad = (i === 0 ? 0.36 : 0.2 + r() * 0.12) * PUFF;
+      const grad = g.createRadialGradient(cx, cy - rad * 0.2, 0, cx, cy, rad);
+      grad.addColorStop(0, color);
+      grad.addColorStop(0.55, color);
+      grad.addColorStop(1, clearOf(color));
+      g.globalAlpha = i === 0 ? 0.75 : 0.5;
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(cx, cy, rad, 0, TAU);
+      g.fill();
+    }
+    set.push(c);
+  }
+  puffCache.set(color, set);
+  return set;
+}
+// Grey that smoke thins into as it climbs.
+const SMOKE_LIGHT = 'rgb(120,112,104)';
+
 // ---------------------------------------------------------------- particles & co
+
+const MAX_PARTS = 1400;
+const MAX_ADD = 900;
 
 export class Effects {
   constructor() {
@@ -321,11 +377,22 @@ export class Effects {
     this.flash = 0;
   }
 
+  // Shake adds up, but only so far in one frame and never past a cap, so a volley of hits or a
+  // collapsing wall does not turn the whole screen to jelly.
   shake(amount) {
-    this.trauma = Math.min(1, this.trauma + amount);
+    const add = Math.min(amount, Math.max(0, 0.45 - (this.frameShake ?? 0)));
+    this.frameShake = (this.frameShake ?? 0) + add;
+    this.trauma = Math.min(0.85, this.trauma + add);
   }
 
   emit(kind, x, y, n, o = {}) {
+    // Nothing new is born while time stands still (paused, or the battle report showing), and
+    // the particle lists have a ceiling so one burning crowd cannot swamp a slow machine.
+    if (this.frozen) return;
+    const list = o.additive ? this.add : this.parts;
+    const room = Math.floor((o.additive ? MAX_ADD : MAX_PARTS) * (this.budget ?? 1)) - list.length;
+    if (room <= 0) return;
+    n = Math.min(n, room);
     for (let i = 0; i < n; i++) {
       const a = o.angle != null ? o.angle + rand(-(o.spread ?? 0.6), o.spread ?? 0.6) : rand(0, TAU);
       const sp = rand(o.speed?.[0] ?? 40, o.speed?.[1] ?? 160);
@@ -379,7 +446,23 @@ export class Effects {
     this.texts.push({ x, y, str, color, size, age: 0, life: 1.1 });
   }
 
+  // A gold gain (+16). Gains of the same kind landing close together, such as several miners
+  // unloading at the gate at once, add up into one number that pops, instead of being drawn on
+  // top of each other.
+  gain(x, y, amount, color, size = 13, kind = 'gold') {
+    const t = this.texts.find((o) => o.kind === kind && o.age < 0.6 && Math.abs(o.x - x) < 46);
+    if (t) {
+      t.amount += amount;
+      t.str = `+${Math.round(t.amount)}`;
+      t.age = Math.min(t.age, 0.12);
+      t.pop = 1;
+      return;
+    }
+    this.texts.push({ x, y, str: `+${Math.round(amount)}`, amount, kind, color, size, age: 0, life: 1.1, pop: 0 });
+  }
+
   update(dt) {
+    this.frameShake = 0;
     this.trauma = Math.max(0, this.trauma - dt * 1.4);
     this.flash = Math.max(0, this.flash - dt * 3);
     const upd = (list) => {
@@ -424,7 +507,10 @@ export class Effects {
     this.bolts = this.bolts.filter((b) => b.age < b.life);
     for (const r of this.rings) r.age += dt;
     this.rings = this.rings.filter((r) => r.age < r.life);
-    for (const t of this.texts) t.age += dt;
+    for (const t of this.texts) {
+      t.age += dt;
+      if (t.pop) t.pop = Math.max(0, t.pop - dt * 5);
+    }
     this.texts = this.texts.filter((t) => t.age < t.life);
   }
 
@@ -478,18 +564,45 @@ export class Effects {
       const t = p.age / p.life;
       const a = 1 - t;
       if (p.kind === 'dust' || p.kind === 'smoke') {
-        ctx.globalAlpha = a * (p.kind === 'smoke' ? 0.45 : 0.35);
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, TAU);
-        ctx.fill();
+        // Fade in quickly, then thin out; smoke also pales from soot to grey as it rises.
+        const env = Math.min(1, t / 0.12) * (1 - t) ** 1.2;
+        const smoke = p.kind === 'smoke';
+        const rad = p.size * 1.45;
+        const v = p.variant ?? (p.variant = Math.floor(Math.random() * 3));
+        ctx.globalAlpha = env * (smoke ? 0.62 : 0.48);
+        ctx.drawImage(puffSprites(p.color)[v], p.x - rad, p.y - rad, rad * 2, rad * 2);
+        if (smoke && t > 0.25) {
+          ctx.globalAlpha = env * 0.35 * Math.min(1, (t - 0.25) / 0.4);
+          ctx.drawImage(puffSprites(SMOKE_LIGHT)[(v + 1) % 3], p.x - rad * 1.05, p.y - rad * 1.05, rad * 2.1, rad * 2.1);
+        }
       } else if (p.kind === 'debris') {
         ctx.globalAlpha = Math.min(1, a * 3);
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
+        // An irregular chip of stone with a dark edge and a lit face, not a flat square.
+        const sz = p.size;
+        const k = p.shape ?? (p.shape = [0.7 + Math.random() * 0.5, 0.5 + Math.random() * 0.5, 0.8 + Math.random() * 0.4]);
+        ctx.beginPath();
+        ctx.moveTo(-sz * k[0], sz * 0.2);
+        ctx.lineTo(-sz * 0.3, -sz * 0.6 * k[1] - sz * 0.2);
+        ctx.lineTo(sz * k[2], -sz * 0.35);
+        ctx.lineTo(sz * 0.6, sz * 0.55);
+        ctx.closePath();
         ctx.fillStyle = p.color;
-        ctx.fillRect(-p.size, -p.size * 0.6, p.size * 2, p.size * 1.2);
+        ctx.fill();
+        if (sz > 1.6) {
+          ctx.lineWidth = 0.7;
+          ctx.strokeStyle = 'rgba(20,14,10,0.7)';
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(255,240,215,0.18)';
+          ctx.beginPath();
+          ctx.moveTo(-sz * 0.3, -sz * 0.6 * k[1] - sz * 0.2);
+          ctx.lineTo(sz * k[2], -sz * 0.35);
+          ctx.lineTo(0, 0);
+          ctx.closePath();
+          ctx.fill();
+        }
         ctx.restore();
       } else if (p.kind === 'ink') {
         ctx.globalAlpha = Math.min(1, a * 2.5);
@@ -565,7 +678,7 @@ export class Effects {
     for (const t of this.texts) {
       const k = t.age / t.life;
       ctx.globalAlpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
-      ctx.font = `700 ${t.size}px "Trebuchet MS", system-ui, sans-serif`;
+      ctx.font = `700 ${Math.round(t.size * (1 + (t.pop ?? 0) * 0.35))}px "Reem Kufi", "Trebuchet MS", system-ui, sans-serif`;
       const y = t.y - k * 26;
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(10,10,12,0.8)';
