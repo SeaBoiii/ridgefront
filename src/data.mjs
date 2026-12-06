@@ -37,6 +37,13 @@ export const FACTIONS = {
     colors: { faction: 'byzantine', accent: '#e8343c', light: '#ffb4ac', dark: '#6a1016', bolt: '#ffd6a0', glow: 'rgba(255, 90, 70, 0.55)', veil: null },
     blurb: 'Crested spearmen behind great oval shields, archers and cataphracts.',
   },
+  nubian: {
+    id: 'nubian', name: 'Makurian Nubians', fort: 'Makurian fortress', art: 'fort-nubian.webp',
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer'],
+    names: { miner: 'Makurian Miner', blade: 'Makurian Swordsman', archer: 'Makurian Archer', shield: 'Makurian Spearman', lancer: 'Makurian Horseman' },
+    colors: { faction: 'nubian', accent: '#2fb36b', light: '#c9f2d6', dark: '#0f5a33', bolt: '#e8ffd0', glow: 'rgba(60, 200, 120, 0.5)', veil: null },
+    blurb: 'Archers of the kingdom on the Middle Nile, famed for their aim, behind cowhide-shielded spearmen.',
+  },
 };
 
 export const TEAM_COLORS = {
@@ -69,9 +76,14 @@ export const DAMAGE = {
 // Damage multiplier for a braced Spearman hit from the front.
 export const BRACE = { slash: 0.55, pierce: 0.2, spear: 0.6, magic: 0.8, crush: 0.6, fire: 1 };
 
-export const ROW_OFFSET = { shield: 0, brute: 0, warlord: 0, elephant: 12, cataphract: 56, bahman: 30, mubariz: 14, hormozd: 60, rostam: 60, theodore: 60, vahan: 60, jabalah: 60, blade: 24, lancer: 50, archer: 130, storm: 190, catapult: 285 };
+export const ROW_OFFSET = { shield: 0, brute: 0, warlord: 0, elephant: 12, cataphract: 56, bahman: 30, mubariz: 14, hormozd: 60, rostam: 60, theodore: 60, vahan: 60, jabalah: 60, george: 60, qalidurut: 60, khurrazad: 60, mardanshah: 60, blade: 24, lancer: 50, archer: 130, storm: 190, catapult: 285 };
 
 export const UNITS = {
+  // Mission objective units: not trained, not fighters. Enemies go for them.
+  column: { id: 'column', name: 'Retreating column', role: 'Escort them home', cost: 0, train: 0, pop: 0, objective: true, hp: 420, speed: 50, armor: 'medium', height: 52, hw: 16, scale: 1, power: 0, desc: 'Soldiers withdrawing in order. Cover them until they are home.' },
+  wagon: { id: 'wagon', name: 'Supply wagon', role: 'Protect it', cost: 0, train: 0, pop: 0, objective: true, hp: 800, speed: 36, armor: 'siege', height: 50, hw: 30, scale: 1, power: 0, desc: 'A camel cart of food and water. Lose it and the army starves.' },
+  captive: { id: 'captive', name: 'Captive', role: 'Free them', cost: 0, train: 0, pop: 0, objective: true, hp: 240, speed: 60, armor: 'light', height: 50, hw: 10, scale: 1, power: 0, desc: 'Prisoners held under guard. Break the guard, then bring them home.' },
+  ram: { id: 'ram', name: 'Battering ram', role: 'Escort it to the walls', cost: 0, train: 0, pop: 0, objective: true, hp: 1500, speed: 28, armor: 'siege', height: 58, hw: 34, scale: 1, power: 0, batter: 70, desc: 'A roofed ram on wheels. Arrows barely scratch it; fire and stones break it.' },
   miner: {
     id: 'miner', name: 'Miner', role: 'Economy', hotkey: '1', cost: 50, train: 3.2, pop: 1,
     hp: 90, speed: 80, armor: 'light', height: 52, hw: 9, scale: 1,
@@ -150,7 +162,7 @@ export const UNITS = {
     desc: 'A fire djinn crowned in flame, risen from the lava fields. Cleaves through lines with a great curved blade.',
   },
   elephant: {
-    id: 'elephant', name: 'War Elephant', role: 'War beast', cost: 520, train: 14, pop: 4, aiOnly: true,
+    id: 'elephant', name: 'War Elephant', role: 'War beast', cost: 600, train: 14, pop: 4, aiOnly: true,
     hp: 1700, speed: 44, armor: 'beast', height: 118, hw: 34, scale: 1, combat: true, mass: 5,
     atk: { type: 'crush', dmg: 46, cd: 1.9, range: 62, windup: 0.55, dur: 1.2, cleave: true, knock: 240 },
     howdah: { dmg: 13, cd: 1.6, range: 380 },
@@ -203,6 +215,66 @@ export const UNITS = {
   },
   // Heroes ride to the player's aid in scripted campaign battles. They cannot be trained,
   // commanded or killed.
+  // Enemy commanders of the later campaigns.
+  george: {
+    id: 'george', name: 'George of Babylon', role: 'Roman garrison commander', cost: 0, train: 0, pop: 0, enemyOnly: true, commander: true, mount: 'horse',
+    hp: 2800, speed: 110, armor: 'mounted', height: 92, hw: 24, scale: 1, combat: true, mass: 3,
+    atk: { type: 'slash', dmg: 46, cd: 1.0, range: 50, windup: 0.25, dur: 0.64, cleave: true, knock: 170 },
+    ability: { id: 'warcry', name: 'Rally', cd: 16, auto: true, desc: 'Rallies nearby soldiers.' },
+    desc: 'A commander of the garrison of Babylon Fortress in Egypt; his name and role are uncertain in the sources.',
+  },
+  qalidurut: {
+    id: 'qalidurut', name: 'Qalidurut', role: 'King of Makuria', cost: 0, train: 0, pop: 0, enemyOnly: true, commander: true, mount: 'horse',
+    hp: 3200, speed: 112, armor: 'mounted', height: 92, hw: 24, scale: 1, combat: true, mass: 3,
+    atk: { type: 'slash', dmg: 50, cd: 0.95, range: 50, windup: 0.24, dur: 0.62, cleave: true, knock: 170 },
+    ability: { id: 'warcry', name: 'Rally', cd: 15, auto: true, desc: 'Rallies nearby soldiers.' },
+    desc: 'The Makurian king remembered for agreeing the Baqt, the treaty that kept Nubia independent.',
+  },
+  khurrazad: {
+    id: 'khurrazad', name: 'Khurrazad', role: 'Persian commander', cost: 0, train: 0, pop: 0, enemyOnly: true, commander: true, mount: 'horse',
+    hp: 2700, speed: 116, armor: 'mounted', height: 90, hw: 24, scale: 1, combat: true, mass: 3,
+    atk: { type: 'slash', dmg: 44, cd: 1.0, range: 50, windup: 0.25, dur: 0.65, cleave: true, knock: 160 },
+    ability: { id: 'warcry', name: 'Rally', cd: 16, auto: true, desc: 'Rallies nearby soldiers.' },
+    desc: 'The Persian commander al-Baladhuri names at Jalula, behind the earthworks on the Diyala road.',
+  },
+  mardanshah: {
+    id: 'mardanshah', name: 'Mardanshah', role: 'Persian commander', cost: 0, train: 0, pop: 0, enemyOnly: true, commander: true, mount: 'horse',
+    hp: 3400, speed: 112, armor: 'mounted', height: 92, hw: 24, scale: 1, combat: true, mass: 3,
+    atk: { type: 'slash', dmg: 52, cd: 0.95, range: 52, windup: 0.24, dur: 0.62, cleave: true, knock: 180 },
+    ability: { id: 'warcry', name: 'Rally', cd: 15, auto: true, desc: 'Rallies nearby soldiers.' },
+    desc: 'A Persian commander of the army that held the approaches to Nahavand.',
+  },
+  // Heroes of the later campaigns.
+  amr: {
+    id: 'amr', name: 'Amr ibn al-As', role: 'Commander', cost: 0, train: 0, pop: 0, hero: true, immortal: true, mount: 'horse',
+    hp: 2800, speed: 165, armor: 'mounted', height: 94, hw: 26, scale: 1, combat: true, mass: 3,
+    atk: { type: 'slash', dmg: 64, cd: 0.85, range: 50, windup: 0.22, dur: 0.6, cleave: true, knock: 210 },
+    desc: 'The commander who led the conquest of Egypt, from Pelusium to Babylon and Alexandria.',
+  },
+  abdallah: {
+    id: 'abdallah', name: "Abdallah ibn Sa'd", role: 'Commander', cost: 0, train: 0, pop: 0, hero: true, immortal: true, mount: 'horse',
+    hp: 2600, speed: 165, armor: 'mounted', height: 94, hw: 26, scale: 1, combat: true, mass: 3,
+    atk: { type: 'slash', dmg: 56, cd: 0.85, range: 50, windup: 0.22, dur: 0.6, cleave: true, knock: 200 },
+    desc: 'Governor of Egypt who led the expedition to Dongola in 652 and agreed the Baqt with Makuria.',
+  },
+  hashim: {
+    id: 'hashim', name: 'Hashim ibn Utba', role: 'Commander', cost: 0, train: 0, pop: 0, hero: true, immortal: true, mount: 'horse',
+    hp: 2600, speed: 168, armor: 'mounted', height: 94, hw: 26, scale: 1, combat: true, mass: 3,
+    atk: { type: 'slash', dmg: 60, cd: 0.85, range: 50, windup: 0.22, dur: 0.6, cleave: true, knock: 200 },
+    desc: 'The commander the sources place at the head of the army at Jalula.',
+  },
+  numan: {
+    id: 'numan', name: "Nu'man ibn Muqrin", role: 'Commander', cost: 0, train: 0, pop: 0, hero: true, immortal: true, mount: 'horse',
+    hp: 2600, speed: 164, armor: 'mounted', height: 94, hw: 26, scale: 1, combat: true, mass: 3,
+    atk: { type: 'slash', dmg: 58, cd: 0.85, range: 50, windup: 0.22, dur: 0.6, cleave: true, knock: 200 },
+    desc: 'Who commanded the army at Nahavand and fell there; Hudhayfa ibn al-Yaman took up the command.',
+  },
+  hudhayfa: {
+    id: 'hudhayfa', name: 'Hudhayfa ibn al-Yaman', role: 'Commander', cost: 0, train: 0, pop: 0, hero: true, immortal: true, mount: 'horse',
+    hp: 2800, speed: 166, armor: 'mounted', height: 94, hw: 26, scale: 1, combat: true, mass: 3,
+    atk: { type: 'slash', dmg: 62, cd: 0.85, range: 50, windup: 0.22, dur: 0.6, cleave: true, knock: 210 },
+    desc: "Who carried the army forward at Nahavand after Nu'man ibn Muqrin fell.",
+  },
   khalid: {
     id: 'khalid', name: 'Khalid ibn al-Walid', role: 'Commander', cost: 0, train: 0, pop: 0, hero: true, immortal: true, mount: 'horse',
     hp: 3000, speed: 170, armor: 'mounted', height: 94, hw: 26, scale: 1, combat: true, mass: 3,
@@ -251,8 +323,8 @@ export const UNITS = {
 
 // Types the AI may train beyond the player's roster.
 export const AI_TRAINABLE = ['elephant'];
-export const HERO_TYPES = ['khalid', 'qaqa', 'khawlah', 'dirar', 'muthanna'];
-export const COMMANDER_TYPES = ['hormozd', 'bahman', 'rostam', 'theodore', 'vahan', 'jabalah'];
+export const HERO_TYPES = ['khalid', 'qaqa', 'khawlah', 'dirar', 'muthanna', 'amr', 'abdallah', 'hashim', 'numan', 'hudhayfa'];
+export const COMMANDER_TYPES = ['hormozd', 'bahman', 'rostam', 'theodore', 'vahan', 'jabalah', 'george', 'qalidurut', 'khurrazad', 'mardanshah'];
 
 export const TRAINABLE = ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'];
 export const COMBAT_TYPES = ['blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'];
@@ -262,19 +334,35 @@ export const MUSTER_POOL = ['blade', 'archer', 'shield', 'lancer', 'storm', 'cat
 export const MUSTER_SLOTS = 7;
 
 for (const def of Object.values(UNITS)) {
+  if (!def.atk) continue; // the mission objective units do not fight
   const dps = def.atk.dmg / def.atk.cd * (def.atk.splash || def.atk.cleave ? 1.6 : 1) * (def.atk.chain ? 1.8 : 1);
   def.power = Math.sqrt(def.hp * dps) * (def.ranged ? 1.25 : 1);
 }
 
+// The Forge: projects that last the whole battle. The smiths work on one at a time and one more
+// can wait behind it. Each project names the soldiers it touches (`for`, shown as portraits and
+// as a badge on their cards) and only appears when one of them (`needs`) can be trained.
+// Effects: `team` multiplies (or switches on) a side-wide modifier, `unit` multiplies one kind
+// of soldier's stats, `pop` raises the army limit, `fort` strengthens the citadel, and `looks`
+// changes how the soldiers are drawn (mail shirts, longer spears, fire arrows...).
+const FORGE_ARMY = ['blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'];
+const lookAll = (types, tag) => Object.fromEntries(types.map((t) => [t, [tag]]));
 export const RESEARCH = [
-  { id: 'steel', name: 'Crucible Steel', cost: 300, time: 25, needs: 'blade', desc: 'Melee damage +20%.' },
-  { id: 'armor', name: 'Mail Coats', cost: 380, time: 30, needs: 'blade', desc: 'Combat unit health +20%.' },
-  { id: 'picks', name: 'Prospector Picks', cost: 220, time: 20, needs: 'miner', desc: 'Miners carry 50% more and dig faster.' },
-  { id: 'bodkin', name: 'Bodkin Arrows', cost: 280, time: 22, needs: 'archer', desc: 'Archer and tower arrows deal 25% more damage.' },
-  { id: 'fire', name: 'Naphtha Arrows', cost: 420, time: 30, needs: 'archer', after: 'bodkin', desc: 'Arrows set targets ablaze.' },
-  { id: 'focus', name: 'Refined Naphtha', cost: 400, time: 30, needs: 'storm', desc: 'Glazed pots of distilled naphtha: fire leaps to two more targets and burns 20% hotter.' },
-  { id: 'walls', name: 'Mud-Brick Ramparts', cost: 350, time: 30, needs: 'miner', desc: 'Fortress health +40% and repairs 30%.' },
-  { id: 'barracks', name: 'War Camp', cost: 300, time: 25, needs: 'miner', desc: 'Army size limit +12.' },
+  // Camp and citadel.
+  { id: 'picks', brief: 'miners carry 50% more', group: 'camp', name: 'Prospector Picks', cost: 220, time: 22, needs: ['miner'], for: ['miner'], desc: 'Miners carry 50% more and dig 25% faster.', team: { carry: 1.5, mineSpeed: 1.25 }, looks: { miner: ['picks'] } },
+  { id: 'barracks', brief: 'army limit +12', group: 'camp', name: 'War Camp', cost: 280, time: 25, needs: ['miner'], for: [], desc: 'Room in camp for twelve more soldiers.', pop: 12 },
+  { id: 'watch', brief: 'the tower shoots faster and further', group: 'camp', name: 'Watchmen', cost: 300, time: 25, needs: ['miner'], for: [], desc: 'The tower shoots 40% faster and 20% further.', team: { turretRate: 0.71, turretRange: 1.2 } },
+  { id: 'walls', brief: 'citadel health +40%', group: 'camp', name: 'Mud-Brick Ramparts', cost: 380, time: 30, needs: ['miner'], for: [], desc: 'Citadel health +40%, and 30% of it repaired.', fort: { hp: 1.4, repair: 0.3 } },
+  // The army.
+  { id: 'steel', brief: 'melee hits 20% harder', group: 'army', name: 'Crucible Steel', cost: 320, time: 28, needs: ['blade', 'shield', 'lancer', 'mubariz'], for: ['blade', 'shield', 'lancer', 'mubariz'], desc: 'Swords, spears and lances hit 20% harder.', team: { melee: 1.2 }, looks: lookAll(['blade', 'shield', 'lancer', 'mubariz'], 'steel') },
+  { id: 'armor', brief: 'every soldier +20% health', group: 'army', name: 'Mail Coats', cost: 400, time: 32, needs: FORGE_ARMY, for: FORGE_ARMY, desc: 'Every soldier +20% health, those fighting too.', team: { hp: 1.2 }, looks: lookAll(FORGE_ARMY, 'armor') },
+  { id: 'bodkin', brief: 'arrows hit 25% harder', group: 'army', name: 'Bodkin Arrows', cost: 280, time: 24, needs: ['archer'], for: ['archer'], desc: 'Archers and the tower hit 25% harder.', team: { arrow: 1.25, turret: 1.25 }, looks: { archer: ['bodkin'] } },
+  { id: 'fire', brief: 'arrows set foes ablaze', group: 'army', name: 'Naphtha Arrows', cost: 380, time: 30, needs: ['archer'], after: 'bodkin', for: ['archer'], desc: 'Archers and the tower set foes ablaze.', team: { fire: true }, looks: { archer: ['bodkin', 'fire'] } },
+  { id: 'spears', brief: 'Spearmen reach 40% further', group: 'army', name: 'Long Spears', cost: 300, time: 26, needs: ['shield'], for: ['shield'], desc: 'Spearmen reach 40% further and impale riders twice as hard.', unit: { shield: { range: 1.4 } }, team: { impale: 2 }, looks: { shield: ['spears'] } },
+  { id: 'barding', brief: 'Camel Riders +30% health', group: 'army', name: 'Camel Barding', cost: 340, time: 28, needs: ['lancer'], for: ['lancer'], desc: 'Camel Riders +30% health; charges hit 20% harder.', unit: { lancer: { hp: 1.3, charge: 1.2 } }, looks: { lancer: ['barding'] } },
+  { id: 'focus', brief: 'naphtha burns hotter and leaps further', group: 'army', name: 'Refined Naphtha', cost: 380, time: 30, needs: ['storm'], for: ['storm'], desc: 'Naffat fire burns 20% hotter and leaps to 2 more.', team: { chain: 2, magic: 1.2 }, looks: { storm: ['focus'] } },
+  { id: 'firepots', brief: 'Mangonel stones burst into flame', group: 'army', name: 'Fire Pots', cost: 360, time: 30, needs: ['catapult'], for: ['catapult'], desc: 'Mangonel stones burn and splash 25% wider.', unit: { catapult: { splash: 1.25 } }, team: { boulderFire: true }, looks: { catapult: ['firepots'] } },
+  { id: 'oath', brief: 'Mubarizun +35% health', group: 'army', name: "Champions' Oath", cost: 320, time: 28, needs: ['mubariz'], for: ['mubariz'], desc: 'Mubarizun +35% health; Challenge 40% sooner.', unit: { mubariz: { hp: 1.35, abilityCd: 0.6 } }, looks: { mubariz: ['oath'] } },
 ];
 
 export const MAPS = [
@@ -329,6 +417,24 @@ MAPS.push(
     ground: { top: '#b0723c', mid: '#87552c', low: '#452a16', fleck: '#e2bb86', grass: '#8fa058', path: '#a87444' },
     grade: { top: 'rgba(60, 70, 40, 0.06)', bottom: 'rgba(16, 18, 8, 0.34)' }, haze: '#a9ad8c', props: 'orchard',
   },
+  {
+    id: 'nile', name: 'Nile Delta', art: 'nile-delta.webp', horizon: 0.724, width: 3200, weather: 'mist',
+    blurb: 'Papyrus, palms and flooded fields on a branch of the Nile, below a Roman frontier town.',
+    ground: { top: '#c98f55', mid: '#a06c3a', low: '#553719', fleck: '#f0c690', grass: '#9a9a52', path: '#b9834c' },
+    grade: { top: 'rgba(255, 200, 120, 0.05)', bottom: 'rgba(30, 20, 8, 0.32)' }, haze: '#d6c6a4', props: 'nile',
+  },
+  {
+    id: 'dongola', name: 'Dongola on the Nile', art: 'dongola.webp', horizon: 0.724, width: 3200, weather: 'dust',
+    blurb: 'Granite boulders in the river and a town of mud brick and stone on the ridge: the heart of Makuria.',
+    ground: { top: '#e8a556', mid: '#bf8139', low: '#64401c', fleck: '#ffd79a', grass: '#b0944a', path: '#d29a55' },
+    grade: { top: 'rgba(255, 190, 100, 0.06)', bottom: 'rgba(50, 26, 8, 0.32)' }, haze: '#e6c9a0', props: 'nubia',
+  },
+  {
+    id: 'nahavand', name: 'Valley of Nahavand', art: 'nahavand.webp', horizon: 0.72, width: 3200, weather: 'mist',
+    blurb: 'A green upland valley in the Zagros, poplars along the river and snow on the far peaks.',
+    ground: { top: '#8f7638', mid: '#6c5829', low: '#332a13', fleck: '#d8c48a', grass: '#8a9a4a', path: '#9a8040' },
+    grade: { top: 'rgba(200, 220, 255, 0.05)', bottom: 'rgba(16, 18, 10, 0.32)' }, haze: '#b9bfae', props: 'zagros',
+  },
 );
 
 export const DIFFICULTIES = [
@@ -356,9 +462,10 @@ export const CAMPAIGN = [
   },
   {
     id: 2, act: 'The Wells', name: 'The Ridge Road', map: 'iron-ridge', width: 2800, par: 480,
-    honours: [{ kind: 'soldiersLost', n: 10, text: 'Lose no more than 10 soldiers' }, { kind: 'time', n: 480, text: 'Win within 8:00' }],
+    honours: [{ kind: 'objectiveTime', n: 120, text: 'Take the spring within 2:00' }, { kind: 'soldiersLost', n: 10, text: 'Lose no more than 10 soldiers' }],
+    objective: { kind: 'hold', zone: [0.43, 0.53], seconds: 60, label: 'Hold the spring', place: 'The spring', summary: 'Hold the ridge spring for 60 seconds: keep more of your fighters there than theirs.' },
     units: ['miner', 'blade', 'archer'], unlock: 'archer',
-    brief: 'The outlaws who fled the wadi hold the high road. Archers hit hard from behind a wall of Swordsmen. Plant a Hold banner where you want to fight.',
+    brief: 'The outlaws who fled the wadi hold the high road and the only spring on it. Take the spring and keep it: plant a Hold banner there (right-click) and hold the ground for a full minute. Their archers hit hard from behind a wall of Swordsmen.',
     player: { gold: 350, miners: 3 },
     enemy: { faction: 'ember', difficulty: 'recruit', units: ['miner', 'blade', 'archer'], fortressHp: 1800, gold: 150, miners: 3, incomeMult: 0.8 },
     tips: ['archer', 'hold'],
@@ -368,11 +475,11 @@ export const CAMPAIGN = [
     honours: [{ kind: 'braced', n: 30, text: 'Block 30 arrows with braced Spearmen' }, { kind: 'elephants', n: 1, text: 'Bring down the war elephant' }],
     units: ['miner', 'blade', 'archer', 'shield'], unlock: 'shield',
     brief: 'North to Iraq, where the tribes raid the frontier of the Persian empire. Persian spearmen and archers hold the reed beds. Spearmen brace against arrows: hold near your walls, then push.',
-    player: { gold: 450, miners: 3 },
+    player: { gold: 550, miners: 3 },
     enemy: {
-      faction: 'persian', difficulty: 'recruit', units: ['miner', 'blade', 'archer', 'shield'], fortressHp: 2200, gold: 200, miners: 3, incomeMult: 0.85, attackRatio: 1.45,
+      faction: 'persian', difficulty: 'recruit', units: ['miner', 'blade', 'archer', 'shield'], fortressHp: 1800, gold: 200, miners: 3, incomeMult: 0.8, attackRatio: 1.45,
       script: [
-        { t: 70, spawn: ['blade', 'blade', 'blade', 'blade', 'archer', 'archer'], msg: 'A Persian war band wades out of the reeds!' },
+        { t: 70, spawn: ['blade', 'blade', 'blade', 'archer', 'archer'], msg: 'A Persian war band wades out of the reeds!' },
         { t: 165, spawn: ['lancer', 'lancer'], stance: 'attack', msg: 'Persian horsemen are charging your line!' },
         { t: 250, spawn: ['elephant'], msg: 'A war elephant! Spears and arrows will bring it down.' },
       ],
@@ -399,23 +506,24 @@ export const CAMPAIGN = [
       hero: 'khalid', msg: 'Khalid ibn al-Walid!', sub: 'He crosses the desert with the Mobile Guard. The Persian line breaks!', rout: true,
     }],
     tips: ['lancer', 'control'],
-    note: 'Hold above half health until help arrives for the third star.',
+    note: 'Keep your walls above 45% until Khalid arrives for the second star.',
   },
   {
     id: 5, act: 'The Persian Front', name: 'The Bridge', map: 'euphrates', width: 3200, par: 660,
-    honours: [{ kind: 'commanders', n: 1, text: 'Drive Bahman Jadhuyih from the field' }, { kind: 'fort', n: 0.5, text: 'Keep your citadel above half health' }],
+    honours: [{ kind: 'escortsLost', n: 1, text: 'Bring at least five of the six columns home' }, { kind: 'elephants', n: 2, text: 'Bring down both war elephants' }],
+    objective: { kind: 'escort', from: 'field', fromAt: 0.55, groups: 6, need: 4, every: 26, start: 12, unit: 'column', label: 'Cover the withdrawal', summary: 'Six columns are falling back across the bridge of boats. Bring at least four of them home.' },
     units: ['miner', 'blade', 'archer', 'shield', 'lancer'],
-    brief: 'The army has crossed the Euphrates on a bridge of boats, and Bahman Jadhuyih waits on the far bank with his war elephants. Horses shy from the beasts: lead with Spearmen and archers. Al-Muthanna ibn Haritha is close behind.',
+    brief: 'The battle at the bridge of boats is lost: Bahman Jadhuyih’s elephants broke the line, and the army is falling back across the Euphrates in columns. Hold the far bank long enough for them to cross. Al-Muthanna ibn Haritha is holding the bridge with the Banu Shayban and will ride to cover the retreat.',
     player: { gold: 650, miners: 4 },
     enemy: {
       faction: 'persian', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'elephant'], fortressHp: 3800, gold: 350, miners: 4, incomeMult: 1.05,
       script: [
-        { t: 80, spawn: ['elephant', 'elephant'], msg: 'Elephants cross the plain!' },
-        { t: 200, spawn: ['bahman', 'shield', 'shield', 'archer', 'archer'], msg: 'Bahman Jadhuyih rides into battle on his war elephant!', boss: true },
+        { t: 60, spawn: ['elephant', 'elephant'], msg: 'Elephants cross the plain!' },
+        { t: 120, spawn: ['bahman', 'shield', 'shield'], msg: 'Bahman Jadhuyih rides after the retreat on his war elephant!', boss: true },
       ],
     },
     allies: [{
-      t: 360, playerHp: 0.5, spawn: ['muthanna', 'rider', 'rider', 'rider', 'rider', 'rider', 'rider'],
+      t: 110, playerHp: 0.5, spawn: ['muthanna', 'rider', 'rider', 'rider', 'rider', 'rider', 'rider'],
       hero: 'muthanna', msg: 'al-Muthanna ibn Haritha!', sub: 'The Banu Shayban ride to hold the bridge',
     }],
     tips: ['elephant'],
@@ -477,9 +585,10 @@ export const CAMPAIGN = [
   },
   {
     id: 10, act: 'The Byzantine Front', name: "Khawlah's Charge", map: 'damascus', width: 3200, par: 720,
-    honours: [{ kind: 'chargeKills', n: 6, text: 'Camel Riders fell 6 enemies at the charge' }, { kind: 'soldiersLost', n: 14, text: 'Lose no more than 14 soldiers' }],
+    honours: [{ kind: 'escortsLost', n: 0, text: 'Bring every captive home' }, { kind: 'chargeKills', n: 6, text: 'Camel Riders fell 6 enemies at the charge' }],
+    objective: { kind: 'rescue', at: 0.56, captives: 3, need: 2, guards: ['shield', 'shield', 'blade', 'blade', 'archer', 'archer'], label: 'Free the captives', summary: 'Break the guard on the Roman camp, free Dirar and the other captives, and bring at least two home.' },
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'],
-    brief: 'Roman cataphracts have broken out of the orchards of Damascus and taken prisoners, Dirar among them. Their counter-attack will fall on your walls. Hold the citadel: his sister Khawlah bint al-Azwar has sworn to ride to the rescue.',
+    brief: 'Roman cataphracts have broken out of the orchards of Damascus and taken prisoners, Dirar among them, to a guarded camp in the olive groves. Cut through the guard, free the captives and cover them all the way home. His sister Khawlah bint al-Azwar has sworn to ride to the rescue.',
     player: { gold: 750, miners: 4 },
     enemy: {
       faction: 'byzantine', difficulty: 'veteran', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'catapult'], fortressHp: 4200, gold: 350, miners: 4, incomeMult: 1.05,
@@ -489,19 +598,24 @@ export const CAMPAIGN = [
       ],
     },
     allies: [{
-      t: 300, playerHp: 0.5, spawn: ['khawlah', 'rider', 'rider', 'rider', 'rider', 'rider', 'rider'],
+      t: 200, playerHp: 0.5, spawn: ['khawlah', 'rider', 'rider', 'rider', 'rider', 'rider', 'rider'],
       hero: 'khawlah', msg: 'Khawlah bint al-Azwar!', sub: 'Veiled in black, she cuts through the Roman lines',
     }],
   },
   {
     id: 11, act: 'The Byzantine Front', name: 'The Winter Pass', map: 'frostmere', width: 3200, par: 780, weather: 'blizzard',
-    honours: [{ kind: 'soldiersLost', n: 25, text: 'Lose no more than 25 soldiers' }, { kind: 'time', n: 780, text: 'Win within 13:00' }],
+    honours: [{ kind: 'escortsLost', n: 0, text: 'Lose none of the wagons' }, { kind: 'soldiersLost', n: 20, text: 'Lose no more than 20 soldiers' }],
+    objective: { kind: 'protect', at: 0.2, wagons: 3, need: 2, until: 300, label: 'Guard the wagons', summary: 'Keep at least two of the three supply wagons safe until the pass opens at 5:00, then bring them home.' },
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'],
-    brief: 'A raid deep into the Taurus mountains goes wrong as winter closes the passes. The Roman frontier fort stands between you and home, and no help is coming. Win this one on your own.',
+    brief: 'A raid deep into the Taurus mountains goes wrong as winter closes the passes. The army’s food and water are in three supply wagons, and Roman riders will come for them. Keep at least two safe until the pass opens at five minutes, then bring them home. No help is coming.',
     player: { gold: 800, miners: 5 },
     enemy: {
       faction: 'byzantine', difficulty: 'veteran', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'catapult'], fortressHp: 4600, turret: 1.3, gold: 400, miners: 5, incomeMult: 1.15, research: 0.9,
-      script: [{ t: 200, spawn: ['lancer', 'lancer', 'lancer', 'archer', 'archer', 'archer'], msg: 'Cataphracts come down out of the snow!' }],
+      script: [
+        { t: 90, spawn: ['lancer', 'lancer'], raid: true, raidFor: 40, msg: 'Roman riders are going for the wagons!' },
+        { t: 200, spawn: ['lancer', 'lancer', 'lancer', 'archer', 'archer', 'archer'], msg: 'Cataphracts come down out of the snow!' },
+        { t: 250, spawn: ['lancer', 'lancer', 'blade'], raid: true, raidFor: 40, msg: 'Another raid on the wagons!' },
+      ],
     },
   },
   {
@@ -540,6 +654,7 @@ export const CAMPAIGN = [
   },
   {
     id: 14, act: 'The Ifrit', name: 'Throne of the Ifrit', map: 'cinder', width: 3400, par: 900, weather: 'inferno', grade: { top: 'rgba(120, 20, 10, 0.16)', bottom: 'rgba(30, 4, 4, 0.45)' },
+    epilogue: 'The Ifrit is sealed and the wells run clear. Ridgefront stands.',
     honours: [{ kind: 'ifrit', n: 120, text: 'Defeat the Ifrit within 2 minutes of its arrival' }, { kind: 'time', n: 900, text: 'Win within 15:00' }],
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'],
     brief: 'Deep in the harrat, the outlaws\' greatest kahin has bound an Ifrit, a fire djinn of the old tales. Break the outlaws, survive their champion and end the fire for good.',
@@ -553,25 +668,148 @@ export const CAMPAIGN = [
       ],
     },
   },
+  {
+    id: 15, act: 'The Road to Nahavand', name: 'The Trenches of Jalula', map: 'ctesiphon', width: 3300, par: 780,
+    honours: [{ kind: 'escortsLost', n: 0, text: 'Bring all three groups home' }, { kind: 'commanders', n: 1, text: 'Drive Khurrazad from the field' }],
+    objective: { kind: 'rescue', at: 0.6, captives: 3, need: 2, guards: ['shield', 'shield', 'shield', 'archer', 'archer', 'archer', 'blade', 'blade'], label: 'Free the tribesmen', summary: 'Break the guard by the Persian earthworks, free the three captive groups and bring at least two of them home.' },
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'],
+    brief: 'North-east up the Diyala road, where Iraq rises toward the mountains. The Persian army has dug in behind ditches and earthworks at Jalula, and every gap in them draws arrows. Three groups of tribesmen taken in a skirmish are held under guard beside the Persian camp. Break a path, free them and bring them back through your line. Hashim ibn Utba is bringing the main army up the road.',
+    epilogue: 'The rescue is the game’s invention. Jalula is remembered as a hard-won victory in 637 that opened the road into the Iranian highlands, though the accounts disagree about its commanders and its course.',
+    player: { gold: 800, miners: 5 },
+    enemy: {
+      faction: 'persian', difficulty: 'veteran', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'elephant'], fortressHp: 4800, turret: 1.3, gold: 400, miners: 5, incomeMult: 1.1, research: 0.8,
+      script: [
+        { t: 80, spawn: ['archer', 'archer', 'archer', 'shield', 'shield'], msg: 'Persian archers line the earthworks!' },
+        { t: 160, spawn: ['khurrazad', 'shield', 'shield', 'lancer', 'lancer'], msg: 'Khurrazad leads a sortie out of the trenches.', boss: true },
+        { t: 320, spawn: ['elephant', 'lancer', 'lancer', 'blade', 'blade'], msg: 'The Persians throw in their reserve!' },
+      ],
+    },
+    allies: [{
+      t: 240, playerHp: 0.5, spawn: ['hashim', 'rider', 'rider', 'rider', 'rider', 'rider', 'rider'],
+      hero: 'hashim', msg: 'Hashim ibn Utba!', sub: 'The main army comes up the Diyala road',
+    }],
+  },
+  {
+    id: 16, act: 'The Road to Nahavand', name: 'Nahavand', map: 'nahavand', width: 3400, par: 840,
+    honours: [{ kind: 'objectiveTime', n: 420, text: 'Break their army within 7:00' }, { kind: 'commanders', n: 1, text: 'Drive Mardanshah from the field' }],
+    objective: {
+      kind: 'lure', line: 0.42, lure: 8, kills: 30, label: 'Draw them out',
+      summary: 'Advance on their works until they see you, then fall back and draw at least eight of their soldiers past the marker. Then turn and break their army: 30 of them.',
+      ambush: { spawn: ['hudhayfa', 'guard', 'guard', 'guard', 'guard', 'guard', 'guard', 'guard', 'guard'], hero: 'hudhayfa', msg: 'Hudhayfa ibn al-Yaman!', sub: 'He takes up the banner: the army turns and strikes' },
+      ambushMsg: 'The retreat was a trap!',
+      handover: { from: 'numan', msg: "Nu'man ibn Muqrin has fallen", sub: 'Hudhayfa ibn al-Yaman takes up the command' },
+    },
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'],
+    meets: ['numan'],
+    brief: "The Persian army has gathered in the Zagros valleys before Nahavand and will not come out from behind its works. Nu'man ibn Muqrin commands. The conquest stories tell of his answer: fall back as if beaten, draw the defenders out after you, then turn at the rally point. Show yourself before their works, then give ground without scattering, bring at least eight of them past the marker, and strike.",
+    epilogue: "Nu'man ibn Muqrin fell at Nahavand in 642, and Hudhayfa ibn al-Yaman carried the army forward. The Persian field army broke; al-Baladhuri reports that its commander was killed, not that he withdrew. Resistance in Iran went on for years.",
+    player: { gold: 800, miners: 5, start: ['numan', 'guard', 'guard', 'guard'] },
+    enemy: {
+      faction: 'persian', difficulty: 'veteran', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'elephant'], fortressHp: 5600, fortFloor: 0.6, floorMsg: 'The Persian works are too strong to storm. Fall back and draw their army out.', turret: 1.4, gold: 450, miners: 5, incomeMult: 1.15, research: 0.8,
+      start: ['shield', 'shield', 'shield', 'shield', 'archer', 'archer', 'archer', 'blade', 'blade'],
+      script: [
+        { t: 40, spawn: ['mardanshah', 'shield', 'shield', 'archer', 'archer'], msg: 'Mardanshah commands the Persian army behind its works.', boss: true },
+        { t: 200, spawn: ['elephant', 'elephant', 'lancer', 'lancer'], msg: 'War elephants come down the valley!' },
+      ],
+    },
+  },
+  {
+    id: 17, act: 'The Nile', name: 'The Gate of Egypt', map: 'nile', width: 3200, par: 720,
+    honours: [{ kind: 'objectiveTime', n: 360, text: 'Hold the gate road within 6:00' }, { kind: 'soldiersLost', n: 18, text: 'Lose no more than 18 soldiers' }],
+    objective: { kind: 'hold', zone: [0.55, 0.65], seconds: 90, label: 'Hold the gate road', place: 'The gate road', summary: 'Take the road before the gate of Pelusium and hold it for 90 seconds: keep more of your fighters there than theirs.' },
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'],
+    brief: 'West across Sinai to Pelusium, the fortress at the edge of the Nile Delta. Amr ibn al-As has laid siege to it, but the garrison keeps sallying out of its gates. Catch them on the open road before the gate and hold it while the army comes forward. Brace your Spearmen: Roman archers shoot from the walls.',
+    epilogue: 'The gate fight is the game’s fiction. Pelusium fell to Amr ibn al-As after a siege of about a month in early 640, and the road into Egypt lay open.',
+    player: { gold: 800, miners: 5 },
+    enemy: {
+      faction: 'byzantine', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'catapult'], fortressHp: 5000, turret: 1.4, gold: 400, miners: 5, incomeMult: 1.1, research: 0.8,
+      script: [
+        { t: 45, spawn: ['blade', 'blade', 'blade', 'shield', 'shield', 'archer', 'archer'], msg: 'The garrison sallies out of the gate!' },
+        { t: 200, spawn: ['lancer', 'lancer', 'lancer', 'shield', 'shield'], msg: 'Roman horsemen ride out to clear the road!' },
+        { t: 330, spawn: ['shield', 'shield', 'shield', 'archer', 'archer', 'archer', 'blade', 'blade'], msg: 'Another sally from the gate!' },
+      ],
+    },
+    allies: [{
+      t: 240, playerHp: 0.5, spawn: ['amr', 'rider', 'rider', 'rider', 'rider', 'rider', 'rider'],
+      hero: 'amr', msg: 'Amr ibn al-As!', sub: 'The army comes up from Sinai',
+    }],
+  },
+  {
+    id: 18, act: 'The Nile', name: 'The Walls of Babylon', map: 'nile', width: 3400, par: 840,
+    honours: [{ kind: 'escortsLost', n: 0, text: 'Lose none of the rams' }, { kind: 'commanders', n: 1, text: 'Drive George from the field' }],
+    objective: { kind: 'escort', to: 'enemy', groups: 3, need: 2, every: 35, start: 70, unit: 'ram', terms: true, label: 'Bring the rams to the gate', summary: 'Three roofed rams roll out from your lines. Get at least two to the walls of Babylon: when they batter the gate, the garrison asks for terms.' },
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'],
+    brief: 'Babylon, the great Roman fortress where the Nile meets the Delta, its moat fed by the river and its boats beyond your reach. Amr’s army has sat before it for months. Roll roofed rams down the open approach and keep the garrison’s sorties off them. The rams are the game’s invention; the fortress was worn down, not battered in.',
+    epilogue: 'No ram broke Babylon. The fortress held out for months and surrendered on terms in the spring of 641, and its garrison left by the river. Alexandria followed the next year.',
+    player: { gold: 850, miners: 5 },
+    enemy: {
+      faction: 'byzantine', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer'], fortressHp: 5600, fortFloor: 0.45, floorMsg: 'The walls of Babylon are too thick to break: get the rams to the gate.', turret: 1.5, gold: 350, miners: 5, incomeMult: 1.0, research: 0.8,
+      script: [
+        { t: 110, spawn: ['lancer', 'lancer'], msg: 'Roman riders sally out against the rams!' },
+        { t: 150, spawn: ['george', 'shield', 'shield', 'blade', 'blade'], msg: 'George, commander of the garrison, leads a sortie.', boss: true },
+        { t: 300, spawn: ['catapult', 'shield', 'shield', 'archer', 'archer'], msg: 'The garrison brings up a mangonel!' },
+      ],
+    },
+    allies: [{
+      t: 170, playerHp: 0.5, spawn: ['amr', 'rider', 'rider', 'rider', 'rider', 'rider', 'rider'],
+      hero: 'amr', msg: 'Amr ibn al-As!', sub: 'He presses the siege',
+    }],
+  },
+  {
+    id: 19, act: 'The Nile', name: 'The Archers of Dongola', map: 'dongola', width: 3200, par: 300,
+    honours: [{ kind: 'braced', n: 40, text: 'Block 40 arrows with braced Spearmen' }, { kind: 'fort', n: 0.6, text: 'Keep your citadel above 60% health' }],
+    objective: { kind: 'survive', until: 300, label: 'Hold the camp', summary: 'Hold out before Dongola for five minutes, until the fighting gives way to talks. Its walls will not fall.' },
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'],
+    brief: "South up the Nile into Makuria. Ten years ago the Nubian archers, the 'pupil-smiters', drove an expedition back down the river. Now Abdallah ibn Sa'd has brought an army and mangonels to the walls of Dongola, and King Qalidurut's archers line every rise. You cannot take the city: hold your ground until both sides are ready to talk.",
+    epilogue: 'Neither side could break the other. Abdallah ibn Sa’d and King Qalidurut agreed the Baqt: Makuria sent a yearly tribute of enslaved people (360 or 300, by different accounts) and Egypt sent grain, cloth and wine in return. Makuria stayed independent for more than six centuries.',
+    player: { gold: 900, miners: 5, fortressHp: 2800 },
+    enemy: {
+      faction: 'nubian', difficulty: 'warlord', units: ['miner', 'blade', 'archer', 'shield', 'lancer'], fortressHp: 7000, fortFloor: 0.35, floorMsg: 'The walls of Dongola hold. Hold out for terms.', turret: 1.5,
+      gold: 500, miners: 5, incomeMult: 1.3, research: 0.9,
+      script: [
+        { t: 60, spawn: ['archer', 'archer', 'archer', 'archer', 'archer', 'archer', 'shield', 'shield'], msg: 'Makurian archers come down to the river!' },
+        { t: 130, spawn: ['qalidurut', 'lancer', 'lancer', 'lancer', 'shield', 'shield'], stance: 'attack', msg: 'King Qalidurut leads his horsemen out of Dongola.', boss: true },
+        { t: 220, spawn: ['archer', 'archer', 'archer', 'archer', 'archer', 'archer', 'blade', 'blade', 'blade'], stance: 'attack', msg: 'More archers fill the riverbank!' },
+        { t: 235, spawn: ['shield', 'shield', 'shield', 'lancer', 'lancer', 'lancer', 'archer', 'archer', 'archer', 'archer'], stance: 'attack', msg: 'A last assault before the talks: hold the camp!' },
+      ],
+    },
+    allies: [{
+      t: 230, playerHp: 0.35, spawn: ['abdallah', 'guard', 'guard', 'guard', 'guard'],
+      hero: 'abdallah', msg: "Abdallah ibn Sa'd!", sub: 'The governor of Egypt brings up his guard',
+    }],
+  },
 ];
 
+// The campaign's acts, in order, for the campaign screen. The first four are the original
+// campaign (the Grand Muster and "The Long Road" ask for those); the rest came later.
+export const ACTS = [
+  { name: 'The Wells', map: 'sunscar', core: true, blurb: 'Outlaws hold the wells of the Red Wadi.' },
+  { name: 'The Persian Front', map: 'fogfen', core: true, blurb: 'North into Iraq, against the armies of Sasanian Persia.' },
+  { name: 'The Byzantine Front', map: 'damascus', core: true, blurb: 'West into Syria, against the Roman empire.' },
+  { name: 'The Ifrit', map: 'cinder', core: true, blurb: 'Home again, where the wells are burning.' },
+  { name: 'The Road to Nahavand', map: 'nahavand', blurb: 'Up the Diyala road into the Zagros mountains.' },
+  { name: 'The Nile', map: 'nile', blurb: 'Into Egypt, and south to the kingdom of Makuria.' },
+].map((a) => ({ ...a, levels: CAMPAIGN.filter((l) => l.act === a.name).map((l) => l.id) }));
+export const CORE_LEVELS = ACTS.filter((a) => a.core).flatMap((a) => a.levels);
+
 export const TIPS = {
-  intro: { title: 'Dig in', text: 'Press 1 (or click the Miner card) to train another Miner. Gold pays for everything.' },
-  blade: { title: 'Raise Swordsmen', text: 'Press 2 to train Swordsmen. They gather in front of your citadel while you Defend.' },
-  attack: { title: 'Take the fight to them', text: 'With five or more Swordsmen, press E to Attack. Press Q to fall back and Defend.' },
-  control: { title: 'Lead from the front', text: 'Click one of your soldiers, or press C, to command it yourself. Commanded soldiers hit 40% harder, move 18% faster and take 30% less damage. Esc releases.' },
+  intro: { title: 'Dig in', text: 'Press [train1] (or click the Miner card) to train another Miner. Gold pays for everything.', touch: 'Tap the Miner card to train another Miner. Gold pays for everything.' },
+  blade: { title: 'Raise Swordsmen', text: 'Press [train2] to train Swordsmen. They gather in front of your citadel while you Defend.', touch: 'Tap the Swordsman card to train Swordsmen. They gather in front of your citadel while you Defend.' },
+  attack: { title: 'Take the fight to them', text: 'With five or more Swordsmen, press [attack] to Attack. Press [defend] to fall back and Defend.', touch: 'With five or more Swordsmen, tap Attack (the crossed swords). Tap Defend (the shield) to fall back.' },
+  control: { title: 'Lead from the front', text: 'Click one of your soldiers, or press [command], to command it yourself. Commanded soldiers hit 40% harder, move 18% faster and take 30% less damage. Esc releases.', touch: 'Tap one of your soldiers, or Command, to lead it yourself: hold the pad to move and tap the field to strike. Commanded soldiers hit 40% harder, move 18% faster and take 30% less damage. Tap Command again to let go.' },
   archer: { title: 'Archers', text: 'Archers stay behind the front rank. Protect them. They die quickly up close.' },
-  hold: { title: 'Plant a banner', text: 'Right-click the battlefield (or press W) to Hold a line exactly where you want to fight.' },
-  shield: { title: 'Shield wall', text: 'Spearmen brace automatically when arrows fly. Commanded, press F to toggle the wall.' },
+  hold: { title: 'Plant a banner', text: 'Right-click the battlefield (or press [hold]) to Hold a line exactly where you want to fight.', touch: 'Tap Hold (the flag), then tap the battlefield to plant the banner exactly where you want to fight.' },
+  shield: { title: 'Shield wall', text: 'Spearmen brace automatically when arrows fly. Commanded, press [ability] to toggle the wall.', touch: 'Spearmen brace automatically when arrows fly. Commanding one, tap the ability button to toggle the wall.' },
   lancer: { title: 'Camel riders', text: 'Camel Riders charge from a full gallop for huge damage. Send them past the front line to hit archers and mangonels.' },
   storm: { title: 'Naffatun', text: 'Fire pots burst and leap between packed enemies, setting them alight. Naffatun loose a Naphtha Barrage on big crowds by themselves.' },
   mubariz: { title: 'Mubarizun', text: 'Champions deal double damage to commanders, Ghuls and elephants, and leap at the strongest foe nearby by themselves. Send them after the enemy general.' },
   elephant: { title: 'War elephants', text: 'Elephants trample whole ranks and carry archers on their backs. Spears and arrows hurt them most; swords barely scratch them.' },
   catapult: { title: 'Siege', text: 'Mangonels out-range the enemy tower and shell the walls whenever nothing else is in range. Keep riders away from them.' },
-  forge: { title: 'The Forge', text: 'Spare gold? Open the Forge (G). An upgrade costs as much as a few soldiers but lasts the whole battle: worth it once your line is safe, not while it is breaking.' },
-  shelter: { title: 'Raiders at the veins!', text: 'Press R to shelter your miners. Inside the walls they are safe, add an arrow to the tower for every three, and keep earning from the inner vein. Press R again once the raiders are gone.' },
+  siegeNudge: { title: 'Bring up a Mangonel', text: 'Their walls have not been touched. A Mangonel throws further than their tower reaches and hits walls hardest of all: keep a line in front of it and riders away from it.' },
+  forge: { title: 'The Forge', text: 'Spare gold? Open the Forge ([forge]). Each upgrade shows the soldiers it improves, costs as much as two or three of them and lasts the whole battle: worth it once your line is safe, not while it is breaking. Pick a second and it waits its turn.', touch: 'Spare gold? Tap Forge. Each upgrade shows the soldiers it improves, costs as much as two or three of them and lasts the whole battle: worth it once your line is safe, not while it is breaking. Pick a second and it waits its turn.' },
+  shelter: { title: 'Raiders at the veins!', text: 'Press [miners] to shelter your miners. Inside the walls they are safe, add an arrow to the tower for every three, and keep earning from the inner vein. Press [miners] again once the raiders are gone.', touch: 'Tap Mining to shelter your miners. Inside the walls they are safe, add an arrow to the tower for every three, and keep earning from the inner vein. Tap it again once the raiders are gone.' },
   vein: { title: 'Safe income', text: 'Sheltered miners still earn: see "vein" under your gold. Enemies who fall in your own third of the field leave spoils too, so holding the gate pays for your counter-attack.' },
-  holdArchers: { title: 'Out of their reach', text: 'Their archers outrange your swordsmen. Right-click the field (or press W) to plant a Hold banner where your line gathers safely, then push through together, or let your own archers answer.' },
+  holdArchers: { title: 'Out of their reach', text: 'Their archers outrange your swordsmen. Right-click the field (or press [hold]) to plant a Hold banner where your line gathers safely, then push through together, or let your own archers answer.', touch: 'Their archers outrange your swordsmen. Tap Hold (the flag), then tap the field to plant a banner where your line gathers safely, then push through together, or let your own archers answer.' },
   brace: { title: 'Brace for the charge', text: 'Riders are coming. Spearmen in the front rank brace by themselves and impale a charging horse or camel. Keep them in front of your archers.' },
 };
 

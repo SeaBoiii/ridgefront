@@ -14,7 +14,13 @@ The top five recommendations below are implemented:
 4. **Teaching by doing:** tips stay until dismissed and can be replayed; shelter, Hold and brace lessons fire when their situation first happens; battle 1 sends a small raid on the miners and battle 3 a cavalry charge; the Forge compares each upgrade's cost with Swordsmen; the double-click instruction is fixed; and three practice drills live in How to Play.
 5. **Faction plans:** Sa'alik raids on miners, Persian spear screens committing with their elephants, and a Roman shield wall stepping forward to bring its mangonels into range, each announced by scouts. The AI also reads your army through periodic scout reports, weighs counters when judging strength, and regroups on an intermediate line.
 
-Not yet addressed: mission objectives beyond destroying the fort (§3.2), late-match stalemates once the deposits run dry (§1.2), and the remaining UX, audio and accessibility items.
+A later round added more:
+
+6. **Mission objectives (§3.2):** a data-driven objective engine (`src/sim/objectives.mjs`) with Hold, Escort, Rescue, Survive, Protect and Lure, objective units (columns, wagons, captives, roofed rams), a progress strip under the clock, and AI on both sides that plays them. Four existing battles were converted (2, 5, 10, 11) and five new ones added in two acts, the Road to Nahavand and the Nile, with a new faction (Makuria), new heroes and commanders, Codex-researched History entries and Codex art. The campaign screen now groups battles by act.
+7. **Readability (§4, in part):** status symbols over units (braced, ready to charge, burning, panicking), team markers at the feet, and a screen-shake strength slider with a cap on accumulated shake. Health bars already showed only for hurt, commanded and priority units.
+9. **Seeded challenges (§3.3, in part):** four rule presets for skirmish and a daily challenge from the UTC date, ruleset version and seed, with the last week replayable, local records and cosmetic-only rewards. Replay files of recorded commands are not done.
+
+Not yet addressed: late-match stalemates once the deposits run dry (§1.2), command replays, and the remaining UX, audio and accessibility items.
 
 ## Executive summary
 

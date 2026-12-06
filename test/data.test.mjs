@@ -17,7 +17,7 @@ test('every painted asset and font the game loads is in the repository', async (
 });
 
 test('every map names a scenery set and the campaign visits every map and faction', () => {
-  const sets = ['desert', 'persian', 'marsh', 'highland', 'lava', 'snow', 'river', 'orchard'];
+  const sets = ['desert', 'persian', 'marsh', 'highland', 'lava', 'snow', 'river', 'orchard', 'nile', 'nubia', 'zagros'];
   for (const m of MAPS) assert.ok(sets.includes(m.props), `${m.name} has no scenery set`);
   const used = new Set(CAMPAIGN.map((l) => l.map));
   for (const m of MAPS) assert.ok(used.has(m.id), `${m.name} is never fought over in the campaign`);
@@ -49,7 +49,7 @@ test('trainable units have unique hotkeys and research prerequisites exist', () 
   const keys = TRAINABLE.map((t) => UNITS[t].hotkey);
   assert.equal(new Set(keys).size, keys.length);
   for (const r of RESEARCH) {
-    if (r.needs) assert.ok(UNITS[r.needs], `${r.id} needs unknown unit ${r.needs}`);
+    for (const t of r.needs ?? []) assert.ok(UNITS[t], `${r.id} needs unknown unit ${t}`);
     if (r.after) assert.ok(RESEARCH.some((x) => x.id === r.after), `${r.id} follows unknown research ${r.after}`);
   }
 });

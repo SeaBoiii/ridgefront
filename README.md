@@ -8,12 +8,12 @@
   <a href="https://seaboiii.github.io/ridgefront/"><img alt="Play in your browser" src="https://img.shields.io/badge/%E2%96%B6%20Play-in%20your%20browser-f0c14b?style=for-the-badge&labelColor=17120d"></a>
   <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-none-5fd39a?style=for-the-badge&labelColor=17120d">
   <img alt="Vanilla JavaScript and Canvas 2D" src="https://img.shields.io/badge/vanilla%20JS-Canvas%202D-4aa3ff?style=for-the-badge&labelColor=17120d">
-  <img alt="14 campaign battles" src="https://img.shields.io/badge/campaign-14%20battles-c96b3c?style=for-the-badge&labelColor=17120d">
+  <img alt="19 campaign battles" src="https://img.shields.io/badge/campaign-19%20battles-c96b3c?style=for-the-badge&labelColor=17120d">
 </p>
 
 Put miners to work in the gold veins, raise an army of hand-inked soldiers, and break the enemy stronghold before they break your citadel. At any moment you can take command of a single soldier and fight in the front rank yourself.
 
-The campaign crosses the Persian front in Iraq and the Byzantine front in Syria, where famous commanders of the early conquests ride to your aid. It ends against the Sa'alik, the outlaw raiders of pre-Islamic Arabian history and poetry, whose soothsayers (kahins) claimed djinn familiars; their final champion is an Ifrit of folklore. Your side, the Free Tribes, and the outlaw confederacy are fictional; the battles are inspired by history, not a record of it.
+The campaign crosses the Persian front in Iraq and the Byzantine front in Syria, where famous commanders of the early conquests ride to your aid, then turns against the Sa'alik, the outlaw raiders of pre-Islamic Arabian history and poetry, whose soothsayers (kahins) claimed djinn familiars; their final champion is an Ifrit of folklore. Two later acts follow the road up the Diyala to Nahavand, and the Nile from Pelusium to the walls of Dongola, where the Nubian kingdom of Makuria turned the invasion back. Your side, the Free Tribes, and the outlaw confederacy are fictional; the battles are inspired by history, not a record of it.
 
 > **Depicting people:** soldiers and commanders are faceless ink figures, and the Chronicle's portraits never show a face. No prophet, caliph or member of the Prophet's family appears. Persian and Byzantine commanders are shown as able opponents; beaten, they withdraw from the field rather than die on it.
 
@@ -40,11 +40,12 @@ The campaign crosses the Persian front in Iraq and the Byzantine front in Syria,
 
 ## Modes
 
-- **Campaign:** fourteen battles in four acts: the Wells, the Persian front, the Byzantine front and the Ifrit. Each introduces a unit, a commander or a hero. A victory earns a star, and each battle has two **honours** worth a star each, built around what that battle is about: hold out until Khalid arrives without your walls failing, block 30 arrows with braced spearmen, bring down four war elephants, let your Mubarizun duel Theodore, break the Roman walls to bring Khalid in early. Honours from different attempts add up. When a hero is coming to the rescue, the briefing says when, and a countdown under the clock tracks it.
+- **Campaign:** nineteen battles in six acts: the Wells, the Persian front, the Byzantine front, the Ifrit, the Road to Nahavand and the Nile. Each introduces a unit, a commander, a hero or a new kind of mission. Not every battle is won by breaking the stronghold: see **Mission objectives** below. The campaign screen groups the battles by act, with each act's stars and progress, opens on the next battle to fight, and answers to the arrow keys. A victory earns a star, and each battle has two **honours** worth a star each, built around what that battle is about: hold out until Khalid arrives without your walls failing, block 30 arrows with braced spearmen, bring down four war elephants, let your Mubarizun duel Theodore, break the Roman walls to bring Khalid in early. Honours from different attempts add up. When a hero is coming to the rescue, the briefing says when, and a countdown under the clock tracks it.
 - **Practice drills:** three short battles in How to Play, each built around one decision: shelter your miners from raiders, plant a Hold banner against archers, and brace spearmen against a cavalry charge. They record nothing.
-- **Skirmish:** any of eight battlefields against the Sa'alik outlaws, the Sasanian Persians or the Byzantine Romans, led by a Recruit, Soldier, Veteran or Conqueror commander. The AI uses the same commands as you do.
+- **Skirmish:** any of eleven battlefields against the Sa'alik outlaws, the Sasanian Persians, the Byzantine Romans or the Makurian Nubians, led by a Recruit, Soldier, Veteran or Conqueror commander, under standard rules or a challenge rule: **No cavalry**, **Small vanguard** (soldiers may fill only 12 army places), **Costly siege** (mangonels cost double, the enemy walls are half again as strong) or **Depleted veins** (your home mines are nearly dug out). The AI uses the same commands as you do.
+- **Daily challenge:** one battlefield, enemy, commander, rule and random seed for everyone each UTC day, built from the date and the ruleset version; the seed is shown, the last seven days can be replayed, and your best result for each day is kept. Rewards are cosmetic only.
 - **Last Stand:** no enemy stronghold and no end. Outlaw waves grow without limit, with Ghuls every fifth wave and the Ifrit every tenth.
-- **Grand Muster** (unlocked by winning the whole campaign): choose up to seven units from any side, including the Persian war elephant, the Roman cataphract and the Ghul of outlaw legend, and take your own lineup into battle. Hotkeys follow your lineup order.
+- **Grand Muster** (unlocked by winning the first four acts): choose up to seven units from any side, including the Persian war elephant, the Roman cataphract and the Ghul of outlaw legend, and take your own lineup into battle. Hotkeys follow your lineup order.
 
 ## Your army and its heroes
 
@@ -71,30 +72,76 @@ In some campaign battles help arrives when your walls are failing or the enemy's
 | 9. Ajnadayn | Dirar ibn al-Azwar | The champion throws off his armour and charges |
 | 10. Khawlah's Charge | Khawlah bint al-Azwar | She cuts through the Roman lines |
 | 12. The Yarmouk | Khalid ibn al-Walid | The Mobile Guard charges into the gap |
+| 15. The Trenches of Jalula | Hashim ibn Utba | The main army comes up the Diyala road |
+| 16. Nahavand | Nu'man ibn Muqrin, then Hudhayfa ibn al-Yaman | Nu'man commands from the start; when the feigned retreat springs its ambush he falls, and Hudhayfa takes up the command |
+| 17. The Gate of Egypt, 18. The Walls of Babylon | Amr ibn al-As | The army comes up from Sinai and presses the siege |
+| 19. The Archers of Dongola | Abdallah ibn Sa'd | The governor of Egypt brings up his guard |
 
-The Forge researches upgrades during a battle, and you can see each one on the field: Crucible Steel curves your Swordsmen's blades, Mail Coats put your army in mail and turban-wrapped helmets, Mud-Brick Ramparts add a stone apron to your walls, and the War Camp pitches tents behind the line. Riders thrust and cut while they stand as well as at the charge, and their mounts rear into the blow.
+## The Forge
+
+Press `G` (or the Forge button) for upgrades that last the whole battle. It is a short list rather than a tree, so it can be read and used in a few seconds mid-battle:
+
+- **Every project names the soldiers it improves.** Their portraits sit on its tile, and once it is done a badge on their unit cards (and the hover card) shows it. Only projects for soldiers you can train in this battle appear: six in the first battle, thirteen with the whole army.
+- **One project at a time, and one more can wait.** The header shows what is being forged and what is next; the dock button counts down even when the Forge is closed. `×`, a right-click or `Delete` calls a project off for every coin back.
+- **A few purchases a battle.** Each costs two or three soldiers' worth of gold, so a battle affords three to five: the choice is which soldiers to invest in, and when, rather than whether to buy everything.
+- **You see it on the field.** Crucible Steel broadens blades and spear heads, Mail Coats put the army in mail, Bodkin and Naphtha Arrows change the arrows, Long Spears lengthen the Spearmen's spears, Camel Barding sews iron plates on the camels, Champions' Oath ties a red band on the Mubarizun, Fire Pots set a burning pot on the Mangonel and its stones alight, Mud-Brick Ramparts add a stone apron to your walls, and the War Camp pitches tents behind the line. The card portraits change too.
+
+| For | Projects |
+|---|---|
+| Swordsmen, Spearmen, Camel Riders, Mubarizun | Crucible Steel (melee +20%) |
+| Every soldier | Mail Coats (+20% health) |
+| Archers and the tower | Bodkin Arrows (+25%), then Naphtha Arrows (set foes ablaze) |
+| Spearmen | Long Spears (+40% reach, impale riders twice as hard) |
+| Camel Riders | Camel Barding (+30% health, charge +20%) |
+| Naffatun | Refined Naphtha (+20% heat, fire leaps to two more) |
+| Mangonels | Fire Pots (burning stones, +25% splash) |
+| Mubarizun | Champions' Oath (+35% health, Challenge 40% sooner) |
+| Miners, camp and citadel | Prospector Picks, War Camp (+12 army), Watchmen (tower faster and further), Mud-Brick Ramparts (+40% walls, 30% repaired) |
+
+The enemy commander uses the same Forge: when its line is steady it saves up for a project that strengthens what its army is made of, the War Camp when it is near its limit, or ramparts when its walls are hurt. Why the Forge took this shape is written up in [research/forge.md](research/forge.md).
+
+Riders thrust and cut while they stand as well as at the charge, and their mounts rear into the blow.
+
+## Mission objectives
+
+Eight battles ask for something other than breaking the stronghold, and a strip under the clock tracks how far along you are. Losing your citadel always loses the battle.
+
+| Objective | Battles | What it asks |
+| --- | --- | --- |
+| Hold | 2. The Ridge Road, 17. The Gate of Egypt | Keep more of your fighters than theirs in a marked zone for a total time |
+| Escort | 5. The Bridge, 18. The Walls of Babylon | Bring columns home across the bridge; roll roofed rams to the Roman gate |
+| Rescue | 10. Khawlah's Charge, 15. The Trenches of Jalula | Clear the guarded camp, free the captives, cover them all the way home |
+| Protect | 11. The Winter Pass | Keep the supply wagons alive until the pass opens, then bring them home |
+| Lure | 16. Nahavand | Advance until they see you, fall back past the marker, then turn on the pursuit |
+| Survive | 19. The Archers of Dongola | Hold out for five minutes; the walls of Dongola never fall |
+
+Where a mission is the game's invention, the briefing says so, and once a later battle is won the campaign screen tells what really happened: Babylon surrendered on terms rather than to a ram, Nu'man fell at Nahavand, and Dongola ended in the Baqt treaty, not a conquest.
 
 ## The enemy
 
 <p align="center"><img src="docs/readme/foes.webp" alt="The Persian, Roman and outlaw armies, each in its own gear, with their commanders and monsters" width="80%"></p>
 
-- **Sasanian Persia:** wicker-shield spearmen, Savaran cavalry and war elephants with archers in a tower on their backs, led by Hormozd, Bahman Jadhuyih and Rostam Farrokhzad.
-- **The Roman Empire:** spearmen in bronze Spartan-style helmets behind great oval shields; swordsmen, archers and cataphracts in the segmented helmets of the period, led by Theodore, Vahan and Jabalah ibn al-Aiham.
+- **Sasanian Persia:** wicker-shield spearmen, Savaran cavalry and war elephants with archers in a tower on their backs, led by Hormozd, Bahman Jadhuyih, Rostam Farrokhzad, Khurrazad and Mardanshah.
+- **The Roman Empire:** spearmen in bronze Spartan-style helmets behind great oval shields; swordsmen, archers and cataphracts in the segmented helmets of the period, led by Theodore, Vahan, Jabalah ibn al-Aiham and George of Babylon.
+- **The kingdom of Makuria:** Nubian archers, the "pupil-smiters" of the Arabic sources, behind cowhide-shielded spearmen, led by King Qalidurut. Their arrows hit a quarter harder, and they mass a volley line before they advance.
 - **The Sa'alik:** outlaw raiders of the lava fields. Their kahins claim djinn familiars, and the Ghul and the Ifrit of their tales fight with them.
 
 Each side fights to its own plan, and your scouts warn you just before it commits. The Sa'alik **raid**: a few fast swordsmen and riders slip round to cut down your miners, then ride home before your army can catch them. The Persians **screen**: spearmen form up in front of the war elephants, and the whole line comes on together once the screen is ready. The Romans **besiege**: a braced shield wall walks forward in steps until their mangonels reach your walls, then holds there while the stones fall. The enemy commander sees your army only through periodic scout reports, never what you are training, weighs strength by who counters whom, and regroups on a line part-way home instead of running back to the walls.
 
-## Eight battlefields
+## Eleven battlefields
 
-<p align="center"><img src="docs/readme/maps.webp" alt="The eight battlefields: Red Wadi, Reed Marshes, Juniper Heights, Harrat of Embers, Taurus Snows, Euphrates Crossing, Plain of Ctesiphon and Orchards of Damascus" width="100%"></p>
+<p align="center"><img src="docs/readme/maps.webp" alt="The eleven battlefields: Red Wadi, Reed Marshes, Juniper Heights, Harrat of Embers, Taurus Snows, Euphrates Crossing, Plain of Ctesiphon, Orchards of Damascus, Nile Delta, Dongola on the Nile and Valley of Nahavand" width="100%"></p>
 
-Every battlefield has its own painted backdrop and its own scenery along the far edge of the lane: sandstone hoodoos and camel bones in the Red Wadi; reed houses, reed boats and water buffalo in the marshes; granite, cairns and a shepherd's fold among the junipers of the Sarawat heights; charred acacias, glowing basalt and smoking vents on the Harrat; snow-laden firs and a Roman milestone in the Taurus; a waterwheel and well-sweep on the Euphrates; Sasanian brick ruins and date palms at Ctesiphon; and cypresses, pomegranates and a fallen Roman column in the orchards of Damascus. Each map also has its own weather and recorded ambience.
+Every battlefield has its own painted backdrop and its own scenery along the far edge of the lane: sandstone hoodoos and camel bones in the Red Wadi; reed houses, reed boats and water buffalo in the marshes; granite, cairns and a shepherd's fold among the junipers of the Sarawat heights; charred acacias, glowing basalt and smoking vents on the Harrat; snow-laden firs and a Roman milestone in the Taurus; a waterwheel and well-sweep on the Euphrates; Sasanian brick ruins and date palms at Ctesiphon; cypresses, pomegranates and a fallen Roman column in the orchards of Damascus; papyrus, sycamores and feluccas in the Nile Delta; doum palms, granite and Nubian houses at Dongola; and poplars, oaks and stone walls in the valley of Nahavand. Each map also has its own weather and recorded ambience.
 
 ## Strongholds that crack, burn and fall
 
 <p align="center"><img src="docs/readme/forts.webp" alt="Your desert citadel, the Persian fortress, the Roman fortress and the outlaw stronghold" width="100%"></p>
 
 A fortress shows its health. At 80, 60, 40 and 20% it cracks, burns, is breached and starts to give way: the damage is cut from each fortress's own painting, so cracks, soot, broken battlements and breaches sit on the masonry, and fires and smoke rise from them. When the walls give out they split into pieces that slump into a cloud of dust and stone, leaving a smoking stump on the field.
+
+**The siege hour.** A battle still undecided at 8:00 turns on the walls (announced by war drums 30 seconds ahead): towers shoot slower, walls take half as much again from every blow, and the defender's safe income (spoils at the gate and the sheltered miners' inner vein) is halved; at 12:00 walls take double and safe income drops to a fifth. Commanders who have not dented the enemy walls for a while stop trading blows at the centre and commit to a push. Battles that used to stall for half an hour now end, usually within 4 to 9 minutes. Missions with their own clock (Hold, Escort, Rescue, Protect, Survive, Lure) are not affected, and in those the objective is the way to win: the enemy walls hold at 15% until it is done, so a relief force cannot win the battle for you. Relief fights at your line and joins your attack; only Khalid's rout at the Sword Arrives sweeps on by itself.
+
 
 ## Holding the gate
 
@@ -123,8 +170,8 @@ The Chronicle collects your army, the enemy's troops and the commanders of the c
 
 <p align="center"><img src="docs/readme/ui-title.webp" alt="The title screen over the orchards of Damascus" width="70%"></p>
 
-- **Armoury:** fifteen achievements unlock army colours, banner emblems, banner styles, head-cloth colours and mount coats. Your choices show on your soldiers, mounts, the Hold banner and the citadel's banners.
-- **Settings:** sound levels and mute; screen shake, ink splatter, weather, name tags and health bars; battle speed (Steady, Normal, Swift), edge scrolling and field tips; and a summary of your saved progress with reset buttons.
+- **Armoury:** nineteen achievements unlock army colours, banner emblems, banner styles, head-cloth colours and mount coats. Your choices show on your soldiers, mounts, the Hold banner and the citadel's banners.
+- **Settings:** sound levels and mute; screen-shake strength (capped, so a volley never turns the screen to jelly), ink splatter, weather, name tags, health bars, status symbols over units (braced, ready to charge, burning, panicking) and team markers at their feet; battle speed (Steady, Normal, Swift), edge scrolling and field tips; and a summary of your saved progress with reset buttons. Reading and comfort: text size, Calm flashes (no white flash or red pulse), Reduce motion (no shake or camera jumps, fewer particles; on by default if your system asks for less motion) and an Ambience volume. Keys: every battle key can be remapped, and the hints on cards, buttons and tips follow. Saved data: export your progress as a file and restore it, and a warning appears if the browser refuses to save.
 - **Cheats:** a hidden menu, for testing and for fun. To reveal it, click the logo on the title screen five times quickly, then type `ridge`; `` ` `` opens it during a battle. Any cheat marks the battle "Cheats used", and it then records nothing: no stars, best times, records, achievements or tallies. The unlock switches open campaign battles, the Grand Muster and the Armoury on this device without marking anything as earned.
 
 ## Controls
@@ -166,6 +213,8 @@ Open the URL printed by the preview server. `npm run build` stages the static si
 
 The battle simulation in `src/sim/` is headless and deterministic for a given seed, so the tests play full AI-versus-AI battles and every campaign level in Node in a few seconds.
 
+`node scripts/balance.mjs [seeds] [cap] [difficulties] [factions]` plays seeded skirmishes with the autoplayer for every enemy faction and difficulty and prints wins, stalls, median length, when a citadel is first hit and Forge use; `node scripts/balance.mjs campaign` does the same for every campaign battle. Use it before and after a balance change.
+
 | Path | Contents |
 | --- | --- |
 | `src/data.mjs` | Units, factions, heroes, damage table, research, maps, difficulties, campaign and tips |
@@ -175,8 +224,9 @@ The battle simulation in `src/sim/` is headless and deterministic for a given se
 | `src/sim/` | Fixed-step simulation, seeded RNG and the AI commander with its faction plans |
 | `src/render/rig.mjs` | Procedural stick-figure rigs: forward and inverse kinematics, keyframed attacks, speed-blended walk, run and camel gaits, and the costumes |
 | `src/render/props.mjs` | Each map's scenery: painted sprites with ink-drawn fallbacks, and the War Camp |
+| `src/render/art.mjs` | Loader for the painted gold deposits (three stages of working), foreground clumps and siege vehicles; each falls back to an ink drawing until it loads |
 | `src/render/fortdamage.mjs` | Staged fortress damage and the collapse, cut from each fortress's own sprite |
-| `src/render/effects.mjs` | Verlet ragdolls, particles, decals, lightning and shockwaves |
+| `src/render/effects.mjs` | Verlet ragdolls (the fallen settle back into the ground), soft smoke and dust puffs, stone shards, decals, merged gold pop-ups, lightning and shockwaves |
 | `src/render/renderer.mjs` | Camera, parallax backdrop, fortresses, weather (including sandstorms), colour grading and minimap |
 | `src/audio.mjs` | Recorded and synthesised sound effects, ambience and adaptive music |
 | `src/main.mjs` | Menus, the Chronicle, HUD, input and the frame loop |
@@ -189,7 +239,7 @@ The battle simulation in `src/sim/` is headless and deterministic for a given se
 
 Soldiers, horses, camels, elephants, mangonels, ragdolls and effects are drawn in code. The painted art is in `assets/art/`.
 
-- Generated with OpenAI image generation through Codex: every map's scenery sprites in `props/`, the emblems in `emblems/`, the ornaments in `ui/`, the `reed-marshes.webp`, `juniper-heights.webp`, `harrat-of-embers.webp`, `euphrates.webp`, `ctesiphon.webp` and `damascus.webp` backdrops, the portraits in `portraits/` (every figure is seen from behind or with the face hidden), `fort-persian.webp`, `fort-roman.webp`, `fort-outlaw.webp`, and this page's banner.
+- Generated with OpenAI image generation through Codex: every map's scenery sprites in `props/`, the emblems in `emblems/`, the ornaments in `ui/`, the `reed-marshes.webp`, `juniper-heights.webp`, `harrat-of-embers.webp`, `euphrates.webp`, `ctesiphon.webp` and `damascus.webp` backdrops, the portraits in `portraits/` (every figure is seen from behind or with the face hidden), `fort-persian.webp`, `fort-roman.webp`, `fort-outlaw.webp`, the gold deposits in `deposits/` (four kinds of rock, each full, half worked and spent), the foreground clumps in `foreground/`, the ram shed and supply cart in `siege/`, the Forge's project icons and workshop painting in `forge/`, and this page's banner.
 - Generated with Higgsfield (GPT Image 2.6): `fort-player.webp` (the desert citadel), `logo.webp`, `sunscar.webp` (Red Wadi) and `frostmere.webp` (Taurus Snows).
 
 The display type is [Reem Kufi](https://github.com/aliftype/reem-kufi) by Khaled Hosny and the Reem Kufi Project Authors, under the SIL Open Font License 1.1 (`assets/fonts/OFL.txt`).
@@ -203,6 +253,10 @@ Shared direction for the Codex art: an original side-view 2D strategy game set i
 - `juniper-heights.webp`: the high Sarawat mountains of western Arabia in the evening: steep granite ridges, dark rounded juniper woodland, ancient dry-stone farming terraces, a winding ridge road, distant stone watchtowers, mist in the valleys, a copper and amber sky; a flat stony ochre foreground plain.
 - `harrat-of-embers.webp`: a black basalt lava field at dusk with a fantasy edge: fissured basalt and old lava flows, dark cinder cones, a smouldering crater with a red-orange glow and a thin column of ash, a few dead acacias, a sky of smoke grey and ember orange; a flat ash-grey foreground plain.
 - Scenery: red sandstone hoodoo, red rocks, tamarisk, camel bones, caravan cairn (Red Wadi); Sasanian brick arch and pillar ruins, date-palm grove (Ctesiphon); waterwheel (noria) and well-sweep (shaduf) (Euphrates); cypresses, pomegranate tree, vine terrace, fallen Roman column (Damascus); reeds, reed boat, water buffalo, reed stack (marshes); tall Arabian juniper, granite outcrop, shepherd's fold (Juniper Heights); ember-cracked lava rocks, charred acacia, fumarole vent (Harrat); snow-laden fir, snowy rocks, milestone, timber watch post, frosted dead tree (Taurus).
+- `deposits/`: painted gold deposits that miners dig at, wider than tall, in neutral warm grey-brown rock so they sit on any map: `boulders` (four weathered boulders with gold veins), `seam` (a low shelf of stratified rock with a broad gold seam), `quartz` (milky quartz boulders with gold-bearing crystals) and `rich` (a big lode with thick veins and gold crystals). Each in three stages made by editing the first, so the rocks line up: `full`; `worked` (half the gold chipped out, pale chisel scars, chips at the foot); `spent` (no gold, cracks, rubble, a worn pickaxe leaning on the rock).
+- `foreground/`: low, wide clumps drawn right in front of the camera along the bottom of the field, their bases cut straight as if they continue below the screen: dry desert grass and saltbush, red sandstone, river reeds, green grass with wildflowers, lichened granite stones, black basalt with ash, snow-capped rocks, frosted winter grass, Nile cataract granite, purple thistles, papyrus.
+- `siege/`: drawn without wheels, people or animals (the game draws turning wheels, the pushers and the camel): `ram-shed` (the timber frame of a battering ram under a roof of stitched wet ox hides, open sides) and `cart-bed` (a plank cart loaded with sacks and jars under a canvas awning, with shafts reaching forward).
+- `forge/`: upgrade icons in one set: one object (or two or three related ones) at a slight three-quarter angle on a transparent square, bold enough to read at 48 pixels: a watered-steel blade over a crucible, a riveted mail coat, bundled bodkin arrows, a burning arrow, a leaf-bladed spear before a round shield, quilted lamellar camel barding, a glazed naphtha grenade, a burning pitch-wrapped stone, a champion's helmet with a red band, a pickaxe on a gold vein, a black goat-hair tent with a spear rack, a mud-brick watchtower with a brazier, a mud-brick rampart with a basket of bricks; and `header.webp`, the dim interior of an army forge at night (anvil, glowing hearth, bellows, hanging tongs, racks of blades), darker on the right for text.
 - README banner: a side-view desert battle at golden hour; a sandstone citadel with indigo falcon banners, faceless stick-figure soldiers with round shields, spears, swords and bows, a camel rider and a horse rider; the enemy host with tall oval shields and a war elephant with a tower; arrows over red sandstone arches.
 - `fort-player.webp`: Production game sprite for an original side-view 2D strategy game set in a fantasy ancient Arabian desert. A hand-painted desert citadel seen exactly from the side (orthographic side elevation), facing right: one tall square watchtower on the left built of sun-baked mud brick and pale sandstone, with stepped triangular Arabian crenellations, narrow arched windows, rows of protruding palm-wood beam ends and a shaded wooden lookout platform with a striped awning on top; a lower crenellated curtain wall in the middle; a squat gatehouse on the right with a tall horseshoe-arched wooden gate studded with bronze nails. Two long indigo-blue cloth banners with a simple gold falcon emblem hang from the tower, a few date palm fronds peek over the wall, brass lanterns beside the gate, weathered ochre plaster with cracks and patches of exposed brick. Layered ink and gouache painting with crisp dark ink outlines, warm sand, ochre and terracotta palette with indigo and turquoise accents, soft light from the upper left. The whole structure fully visible, centered, standing on a flat base with a thin strip of sandy ground and a few stones. Isolated on a fully transparent background. No people, no text, no writing, no religious symbols, no domes, no minarets, no frame, no shadow box.
 - `logo.webp`: Title logo wordmark for an original 2D strategy video game set in a fantasy ancient Arabian desert. The single word RIDGEFRONT spelled exactly R-I-D-G-E-F-R-O-N-T in bold, wide, chiseled capital Latin letters with subtle angular serifs inspired by Kufic calligraphy, hammered antique gold and warm brass with a thick dark ink outline and a deep lapis-blue inner bevel, hand-inked with crisp edges. Behind the word: a low silhouette of a rocky desert ridge with two crossed straight double-edged swords rising above the centre, and a thin band of interlaced geometric arabesque ornament under the letters. Clean and readable at small sizes, centered composition, isolated on a fully transparent background. No other text, no tagline, no Arabic script, no religious symbols, no crescent, no stars, no frame, no background scene.

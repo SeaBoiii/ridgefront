@@ -1,6 +1,8 @@
-import { cp, mkdir } from 'node:fs/promises';
+import { cp, mkdir, rm } from 'node:fs/promises';
 
 const site = new URL('../dist/', import.meta.url);
+// Start clean, so files removed from the project do not linger in the site.
+await rm(site, { recursive: true, force: true });
 await mkdir(site, { recursive: true });
 
 // archived/ holds the earlier prototype, served at /ridgefront/archived/.

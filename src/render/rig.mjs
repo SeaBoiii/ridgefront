@@ -700,10 +700,60 @@ function feltCap(ctx, J, color, curl) {
   });
 }
 
+// Makurian (Nubian) linen cap with a coloured band.
+function linenCap(ctx, J, band) {
+  const h = J.head;
+  ctx.save();
+  ctx.fillStyle = '#efe8d8';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.ellipse(h.x, h.y - 2.2, 5.9, 4.6, 0, Math.PI, TAU);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = band;
+  ctx.fillRect(h.x - 5.9, h.y - 2.6, 11.8, 1.9);
+  ctx.restore();
+}
+
+// A cowhide shield: an oval of pale hide with dark patches, laced to a wooden frame.
+function hideShield(ctx, c, rx, ry, tilt = 0) {
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  ctx.rotate(tilt);
+  ctx.beginPath();
+  ctx.ellipse(0, 0, rx, ry, 0, 0, TAU);
+  ctx.fillStyle = '#e6dcc4';
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = '#5a3a22';
+  for (const [px, py, r] of [[-0.35, -0.4, 0.38], [0.3, 0.15, 0.32], [-0.2, 0.55, 0.26]]) {
+    ctx.beginPath();
+    ctx.ellipse(px * rx, py * ry, r * rx, r * ry * 0.7, 0.4, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = INK;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, rx, ry, 0, 0, TAU);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(0, -ry + 1);
+  ctx.lineTo(0, ry - 1);
+  ctx.strokeStyle = '#7a5a36';
+  ctx.stroke();
+  ctx.restore();
+}
+
 // Head gear for an infantryman of any faction.
 function footHelm(ctx, J, col, kind) {
   const armour = has(col, 'armor');
-  if (col.faction === 'byzantine') {
+  if (col.faction === 'nubian') {
+    linenCap(ctx, J, kind === 'archer' ? col.light : col.accent);
+  } else if (col.faction === 'byzantine') {
     // Only the spearmen wear the classic crested bronze helmet.
     if (kind === 'shield') crestedHelmet(ctx, J, col.accent);
     else byzantineHelmet(ctx, J, col.accent);
@@ -982,6 +1032,7 @@ function drawBlade(ctx, J, p, u, col, w, vis) {
   // Shield on the far hand: a buckler for the tribes, oval for Romans, round for Persians.
   if (col.faction === 'byzantine') ovalShield(ctx, { x: J.hF.x + 2, y: J.hF.y - 1 }, 6, 10, col, J.lean * 0.5);
   else if (col.faction === 'persian') roundShield(ctx, { x: J.hF.x + 1.5, y: J.hF.y }, 7.5, col, J.lean, 0.7);
+  else if (col.faction === 'nubian') hideShield(ctx, { x: J.hF.x + 2, y: J.hF.y - 1 }, 5.5, 10, J.lean * 0.5);
   else roundShield(ctx, { x: J.hF.x + 1.5, y: J.hF.y }, 6.4, { dark: LEATHER, accent: col.dark }, J.lean, 0.8);
   footHelm(ctx, J, col, 'blade');
   // Crucible steel: the tribes carry curved blades, the empires longer gilded ones.
@@ -1000,6 +1051,18 @@ function drawMubariz(ctx, J, p, u, col, w, vis) {
   sash(ctx, J, '#a3242a');
   roundShield(ctx, { x: J.hF.x + 1.5, y: J.hF.y }, 7.2, { dark: col.dark, accent: GOLD }, J.lean, 0.8);
   turbanHelmet(ctx, J, '#f1ece0', col.accent);
+  // Champions' Oath (the Forge): a red band of the sworn champions, its ends streaming behind.
+  if (has(col, 'oath')) {
+    inHead(ctx, J, (r) => {
+      ctx.fillStyle = '#b3262c';
+      ctx.fillRect(-r * 1.02, -r * 0.62, r * 2.04, r * 0.34);
+      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = INK;
+      ctx.strokeRect(-r * 1.02, -r * 0.62, r * 2.04, r * 0.34);
+      const sway = Math.sin(J.head.x * 0.3 + J.head.y * 0.2) * 1.5;
+      line(ctx, [{ x: -r * 1.0, y: -r * 0.45 }, { x: -r * 1.9, y: -r * 0.2 + sway }, { x: -r * 2.6, y: r * 0.25 + sway }], 1.6, '#b3262c');
+    });
+  }
   const steel = has(col, 'steel');
   vis.tip = sword(ctx, J.hN, p.w ?? 0.4, 27, steel, GOLD);
   nearArm(ctx, J, w);
@@ -1165,12 +1228,13 @@ function drawShield(ctx, J, p, u, col, w) {
   const sy = J.sh.y + (p.sy ?? -2) + 8;
   if (col.faction === 'byzantine') ovalShield(ctx, { x: sx + 1, y: sy - 2 }, 9, 17, col, J.lean * 0.4);
   else if (col.faction === 'persian') wickerShield(ctx, { x: sx + 1, y: sy - 3 }, 11, 34, J.lean * 0.4);
+  else if (col.faction === 'nubian') hideShield(ctx, { x: sx + 1, y: sy - 3 }, 10, 22, J.lean * 0.4);
   else roundShield(ctx, { x: sx + 1, y: sy - 2 }, 14, col, J.lean * 0.4, 0.62);
   // Spear; steel upgrade gives a broad leaf blade.
   const ang = p.spear ?? -0.18;
   const back = 14;
   const base = { x: J.hN.x - Math.sin(ang) * back, y: J.hN.y + Math.cos(ang) * back };
-  const tip = weapon(ctx, base, ang, 48, 1.8, WOOD);
+  const tip = weapon(ctx, base, ang, has(col, 'spears') ? 64 : 48, 1.8, WOOD);
   ctx.beginPath();
   const tx = Math.sin(ang);
   const ty = -Math.cos(ang);
@@ -1617,6 +1681,43 @@ function drawCamel(ctx, H, col) {
     const tx = -12 + i * 4.2;
     line(ctx, [{ x: tx, y: y0 + 6 }, { x: tx - H.g * 1.5, y: y0 + 10 }], 1.3, GOLD);
   }
+  // Camel Barding (the Forge): a quilted red blanket sewn with rows of iron plates over the
+  // chest and flank.
+  if (has(col, 'barding')) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(-19, y0 + 1);
+    ctx.quadraticCurveTo(-18, y0 + 9, -10, y0 + 10);
+    ctx.lineTo(16, y0 + 10);
+    ctx.quadraticCurveTo(22, y0 + 6, 21, y0 - 3);
+    ctx.lineTo(13, y0 - 6);
+    ctx.lineTo(-17, y0 - 4);
+    ctx.closePath();
+    ctx.fillStyle = '#8f2a24';
+    ctx.fill();
+    ctx.clip();
+    ctx.fillStyle = '#8d949c';
+    ctx.strokeStyle = 'rgba(20,14,10,0.75)';
+    ctx.lineWidth = 0.6;
+    for (let r = 0; r < 3; r++) {
+      for (let k = 0; k < 11; k++) {
+        const px = -19 + k * 3.8 + (r % 2) * 1.9;
+        const py = y0 - 4 + r * 4.2;
+        ctx.fillRect(px, py, 3.2, 3.6);
+        ctx.strokeRect(px, py, 3.2, 3.6);
+      }
+    }
+    ctx.restore();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = INK;
+    ctx.beginPath();
+    ctx.moveTo(-19, y0 + 1);
+    ctx.quadraticCurveTo(-18, y0 + 9, -10, y0 + 10);
+    ctx.lineTo(16, y0 + 10);
+    ctx.quadraticCurveTo(22, y0 + 6, 21, y0 - 3);
+    ctx.stroke();
+    line(ctx, [{ x: -10, y: y0 + 10.5 }, { x: 16, y: y0 + 10.5 }], 1.4, GOLD);
+  }
   // Saddle posts.
   line(ctx, [{ x: -9, y: y0 - 16 }, { x: -11, y: y0 - 23 }], 2.4, WOOD);
   line(ctx, [{ x: 5, y: y0 - 16 }, { x: 7, y: y0 - 23 }], 2.4, WOOD);
@@ -1829,6 +1930,11 @@ const HERO_LOOK = {
   khawlah: { coat: INK, mane: '#2a2420', cloth: '#1a1714', trim: '#c9973f', tassels: true, head: 'shroud', cloth2: '#141210', band: '#c9973f', armour: false, cloak: '#141210', lining: '#5a1414', weapon: 'sword', majestic: true },
   dirar: { coat: '#6b4a2c', coatFar: '#4e3520', mane: INK, cloth: '#a3242a', trim: GOLD, head: 'turban', cloth2: '#e9e1cf', band: '#a3242a', armour: false, cloak: '#a3242a', lining: '#4a0f12', weapon: 'sword', majestic: true },
   muthanna: { coat: '#4a3020', coatFar: '#36231a', mane: INK, cloth: '#1d3f7c', trim: GOLD, tassels: true, head: 'turbanHelmet', cloth2: '#3b2c1c', band: GOLD, armour: true, cloak: '#2a4a6a', lining: '#122233', weapon: 'lance', pennant: GOLD, majestic: true },
+  amr: { coat: '#8a5a32', coatFar: '#66421f', mane: INK, cloth: '#1d3f7c', trim: GOLD, tassels: true, head: 'turbanHelmet', cloth2: '#f1ece0', band: GOLD, armour: true, cloak: '#c9a14a', lining: '#5a3c10', weapon: 'sword', majestic: true },
+  abdallah: { coat: '#e2dccd', coatFar: '#b9b2a2', mane: '#7a7266', cloth: '#1d3f7c', trim: GOLD, head: 'turban', cloth2: '#f1ece0', band: '#1d3f7c', armour: false, cloak: '#2b2420', lining: '#7a1418', weapon: 'lance', pennant: GOLD, majestic: true },
+  hashim: { coat: INK, mane: '#2a2420', cloth: '#5a2a14', trim: GOLD, tassels: true, head: 'turbanHelmet', cloth2: '#2b2420', band: GOLD, armour: true, cloak: '#7a3a14', lining: '#2a1208', weapon: 'sword', majestic: true },
+  numan: { coat: '#6b4a2c', coatFar: '#4e3520', mane: INK, cloth: '#1d3f7c', trim: GOLD, tassels: true, head: 'turbanHelmet', cloth2: '#efe7d6', band: '#9e2a2a', armour: true, cloak: '#7a2a24', lining: '#3e1210', weapon: 'sword', majestic: true },
+  hudhayfa: { coat: '#5b3a22', coatFar: '#43291a', mane: INK, cloth: '#1d3f7c', trim: GOLD, tassels: true, head: 'turbanHelmet', cloth2: '#e9e1cf', band: '#1d3f7c', armour: true, cloak: '#245a8a', lining: '#0f2a44', weapon: 'sword', majestic: true },
 };
 
 // Enemy commanders: distinct mounts, cloaks and helmets.
@@ -1838,6 +1944,10 @@ const COMMANDER_LOOK = {
   theodore: { coat: '#5b3a22', coatFar: '#43291a', mane: INK, barding: '#8a9099', cloth: '#e8343c', trim: GOLD, head: 'byzGilded', armour: true, cloak: '#7a1418', lining: '#c9973f', weapon: 'sword' },
   vahan: { coat: INK, mane: '#2a2420', barding: '#a3a9b0', cloth: '#6a1016', trim: GOLD, tassels: true, head: 'byzGilded', armour: true, cloak: '#c9973f', lining: '#7a1418', weapon: 'sword' },
   jabalah: { cloth: '#7a1418', trim: GOLD, head: 'turbanHelmet', cloth2: '#c9973f', band: '#7a1418', armour: true, cloak: '#7a1418', weapon: 'sword' },
+  george: { coat: '#6b4a2c', coatFar: '#4e3520', mane: INK, barding: '#8a9099', cloth: '#e8343c', trim: GOLD, head: 'byz', armour: true, cloak: '#a3242a', lining: '#c9973f', weapon: 'sword' },
+  qalidurut: { coat: '#f0ebe0', coatFar: '#c9c2b2', mane: '#8a7f6c', cloth: '#2fb36b', trim: GOLD, tassels: true, head: 'turban', cloth2: '#f1ece0', band: GOLD, armour: false, cloak: '#0f5a33', lining: '#c9a14a', weapon: 'sword' },
+  khurrazad: { coat: '#3b2a20', coatFar: '#2b1f18', mane: INK, barding: '#46195e', cloth: '#b552e6', trim: GOLD, tassels: true, head: 'mailveil', armour: true, cloak: '#46195e', weapon: 'sword' },
+  mardanshah: { coat: '#2b1f18', coatFar: '#1d1512', mane: INK, barding: '#6a2a7a', cloth: '#d07ae8', trim: GOLD, tassels: true, head: 'mailveil', armour: true, cloak: '#2a0f3a', lining: '#c9973f', weapon: 'sword' },
 };
 
 function riderLook(u, col) {
@@ -1848,10 +1958,11 @@ function riderLook(u, col) {
   if (u.type === 'rider') return { cloth: col.accent, trim: GOLD, head: 'turban', cloth2: col.accent, band: GOLD, armour: false, weapon: 'lance', pennant: col.accent };
   if (col.faction === 'byzantine') return { coat: '#5b3a22', coatFar: '#43291a', mane: INK, barding: '#8a9099', cloth: col.accent, trim: GOLD, head: 'byz', armour: true, weapon: 'lance', pennant: col.accent };
   if (col.faction === 'persian') return { coat: '#3b2a20', coatFar: '#2b1f18', mane: INK, barding: col.dark, cloth: col.accent, trim: GOLD, tassels: true, head: 'mailveil', armour: true, weapon: 'lance', pennant: col.accent };
+  if (col.faction === 'nubian') return { coat: '#7a5232', coatFar: '#5c3c24', mane: INK, cloth: col.accent, trim: BRASS, head: 'turban', cloth2: '#efe8d8', band: col.accent, armour: false, weapon: 'lance', pennant: col.accent };
   return { cloth: col.accent, trim: GOLD, head: has(col, 'armor') ? 'turbanHelmet' : 'turban', cloth2: col.cloth ?? col.accent, band: GOLD, armour: has(col, 'armor'), weapon: 'lance', pennant: col.accent, veil: col.veil, coat: col.coat };
 }
 
-const mountOf = (u, col) => u.def.mount ?? (empire(col) ? 'horse' : 'camel');
+const mountOf = (u, col) => u.def.mount ?? (empire(col) || col.faction === 'nubian' ? 'horse' : 'camel');
 
 function riderRig(u, vis, now, mount, look) {
   const H = mount === 'camel' ? camelRig(u, vis, now) : horseRig(u, vis, now);
@@ -2338,6 +2449,37 @@ function drawCatapult(ctx, p, u, col, w, vis, now) {
     line(ctx, [{ x: x1, y: y1 }, { x: x2, y: y2 }], wd + 2, INK);
     line(ctx, [{ x: x1, y: y1 }, { x: x2, y: y2 }], wd, color);
   };
+  // Fire Pots (the Forge): a clay pot of burning pitch rides on the frame, ready to light the stone.
+  if (has(col, 'firepots')) {
+    const fx = -24;
+    const fy = by - 2;
+    ctx.beginPath();
+    ctx.moveTo(fx - 5, fy - 9);
+    ctx.quadraticCurveTo(fx - 7, fy, fx - 3, fy + 1);
+    ctx.lineTo(fx + 3, fy + 1);
+    ctx.quadraticCurveTo(fx + 7, fy, fx + 5, fy - 9);
+    ctx.closePath();
+    ctx.fillStyle = '#7a4a2a';
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    const fl = Math.sin(now * 11 + u.id) * 1.5;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(255,140,40,0.85)';
+    ctx.beginPath();
+    ctx.moveTo(fx - 4, fy - 9);
+    ctx.quadraticCurveTo(fx - 3, fy - 16, fx + fl, fy - 20);
+    ctx.quadraticCurveTo(fx + 3, fy - 15, fx + 4, fy - 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,220,120,0.8)';
+    ctx.beginPath();
+    ctx.ellipse(fx, fy - 11, 1.8, 3.5, 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
   // Pullers stand under the short arm; walk beside the engine when it rolls.
   const S = speedOf(u, vis);
   const crewXs = [20, 30];
@@ -2741,8 +2883,9 @@ export function stepVis(vis, u, dt) {
 // Draw a unit at (x, y) on screen. Returns world-space joints (for ragdolls, scarf and effects).
 export function drawUnit(ctx, u, vis, x, y, scale, now, game, opts = {}) {
   const base = game ? teamColors(game, u.team) : TEAM_COLORS[u.team];
-  const done = game?.teams?.[u.team]?.research?.done;
-  const col = done && done.size ? { ...base, up: done } : base;
+  // Forge upgrades this kind of soldier wears (a mail shirt, a longer spear, fire arrows...).
+  const looks = game?.teams?.[u.team]?.looks?.[u.type];
+  const col = looks?.size ? { ...base, up: looks } : base;
   const s = scale * (u.def.scale ?? 1);
   const facing = u.facing || 1;
   const w = 3.3;

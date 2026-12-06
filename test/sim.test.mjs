@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Game, STEP } from '../src/sim/game.mjs';
-import { CAMPAIGN, DIFFICULTIES, MAPS, UNITS } from '../src/data.mjs';
+import { CAMPAIGN, DIFFICULTIES, MAPS, RESEARCH, UNITS } from '../src/data.mjs';
 
 function run(game, seconds, dt = 0.1) {
   for (let t = 0; t < seconds && game.status === 'playing'; t += dt) game.tick(dt);
@@ -154,16 +154,63 @@ test('a charging lancer hits much harder, but impales itself on a braced wall', 
   assert.ok(rider.hp < rider.maxHp);
 });
 
-test('research takes time and upgrades the army', () => {
+test('the Forge works one project at a time, lines up one more and refunds a cancelled one', () => {
   const g = quietGame();
-  g.teams.player.gold = 2000;
+  const team = g.teams.player;
+  team.gold = 3000;
   const blade = g.spawn('player', 'blade', 600);
   assert.equal(g.research('player', 'armor').ok, true);
-  assert.equal(g.research('player', 'steel').reason, 'busy');
-  run(g, 31, STEP);
-  assert.ok(g.teams.player.research.done.has('armor'));
+  const next = g.research('player', 'steel');
+  assert.equal(next.ok, true);
+  assert.equal(next.queued, true);
+  assert.equal(g.research('player', 'picks').reason, 'busy');
+  run(g, 33, STEP);
+  assert.ok(team.research.done.has('armor'));
   assert.ok(Math.abs(blade.maxHp - UNITS.blade.hp * 1.2) < 0.01);
+  // The waiting project starts by itself; calling it off gives every coin back.
+  assert.equal(team.research.active?.id, 'steel');
+  const gold = team.gold;
+  assert.equal(g.cancelResearch('player', 'steel'), true);
+  assert.equal(team.gold, gold + RESEARCH.find((r) => r.id === 'steel').cost);
+  assert.equal(team.research.active, null);
+  // Naphtha Arrows need Bodkin Arrows, but may wait behind them.
   assert.equal(g.research('player', 'fire').reason, 'requires');
+  assert.equal(g.research('player', 'bodkin').ok, true);
+  assert.equal(g.research('player', 'fire').queued, true);
+  // Calling off the Bodkin Arrows also calls off what was waiting on them.
+  const before = team.gold;
+  g.cancelResearch('player', 'bodkin');
+  assert.equal(team.research.active, null);
+  assert.equal(team.research.queued, null);
+  assert.equal(team.gold, before + 280 + 380);
+});
+
+test('a unit upgrade reaches soldiers in the field and those trained later, on one side only', () => {
+  const g = quietGame();
+  const team = g.teams.player;
+  team.gold = 3000;
+  const old = g.spawn('player', 'shield', 600);
+  const rider = g.spawn('player', 'lancer', 640);
+  g.research('player', 'spears');
+  g.research('player', 'barding');
+  run(g, 60, STEP);
+  assert.ok(team.research.done.has('spears') && team.research.done.has('barding'));
+  const reach = UNITS.shield.atk.range * 1.4;
+  assert.ok(Math.abs(old.def.atk.range - reach) < 0.01);
+  assert.ok(Math.abs(g.spawn('player', 'shield', 700).def.atk.range - reach) < 0.01);
+  assert.ok(Math.abs(rider.maxHp - UNITS.lancer.hp * 1.3) < 0.01);
+  assert.equal(g.spawn('enemy', 'shield', 2000).def.atk.range, UNITS.shield.atk.range);
+  assert.equal(UNITS.shield.atk.range, 46);
+  assert.ok(team.looks.shield.has('spears'));
+  assert.equal(team.mods.impale, 2);
+});
+
+test('the enemy commander spends at the Forge on what its army is made of', () => {
+  const g = new Game({ mode: 'skirmish', difficulty: 'veteran', seed: 5, autoplayer: true });
+  run(g, 420);
+  const done = [...g.teams.enemy.research.done];
+  assert.ok(done.length >= 1, 'the enemy should finish at least one project');
+  for (const id of done) assert.ok(RESEARCH.some((r) => r.id === id));
 });
 
 test('a commanded unit follows input and hits harder', () => {
@@ -294,6 +341,19 @@ test('nobody fights from behind their own wall', () => {
   assert.ok(archer.x > g2.door('player'));
   run(g2, 3, STEP);
   assert.ok(archer.x >= g2.wallX(g2.teams.player) - 4);
+  // A commanded archer is held to the same rule: no shooting from behind the wall.
+  const g3 = quietGame();
+  const wall3 = g3.wallX(g3.teams.player);
+  const held = g3.spawn('player', 'archer', wall3 - 70);
+  g3.spawn('enemy', 'blade', wall3 + 140);
+  g3.control('player', held.id);
+  g3.setInput('player', { move: 0, attack: true, aimX: wall3 + 140 });
+  let shots = 0;
+  for (let t = 0; t < 4; t += STEP) {
+    g3.tick(STEP);
+    for (const e of g3.drainEvents()) if (e.type === 'shoot' && e.team === 'player' && e.kind !== 'turret') shots++;
+  }
+  assert.equal(shots, 0);
 });
 
 test('cheats mark the battle, and Win now ends it at once', () => {
@@ -385,4 +445,52 @@ test('arrows turned by a braced spearman are counted, and champions get credit f
   g2.damage(theo, 100, 'slash', champ);
   g2.damage(theo, theo.hp + 50, 'slash', g2.spawn('player', 'blade', 1480));
   assert.equal(g2.teams.player.stats.duels, 1);
+});
+
+test('the siege hour weakens walls and safe income from 8:00, more at 12:00', () => {
+  const g = quietGame();
+  assert.ok(g.siege, 'skirmish has a siege hour');
+  const fort = g.teams.enemy.fortress;
+  const hit = () => {
+    const before = fort.hp;
+    g.damage(fort, 100, 'crush', null, {});
+    return before - fort.hp;
+  };
+  const base = hit();
+  let events = [];
+  while (g.time < 481) {
+    g.step(STEP);
+    events.push(...g.drainEvents());
+  }
+  assert.ok(events.some((e) => e.type === 'siegeSoon'));
+  assert.ok(events.some((e) => e.type === 'siegeHour' && e.stage === 1));
+  assert.ok(Math.abs(hit() / base - 1.5) < 0.01);
+  while (g.time < 721) g.step(STEP);
+  assert.equal(g.siege.stage, 2);
+  assert.ok(Math.abs(hit() / base - 2) < 0.01);
+  // Missions keep their own clocks.
+  assert.equal(new Game({ mode: 'campaign', level: 2, seed: 1 }).siege, null);
+});
+
+test('a mission is won by its objective: relief cannot flatten the walls instead', () => {
+  const g = new Game({ mode: 'campaign', level: 2, seed: 1 });
+  g.ai = {};
+  assert.equal(g.objective.kind, 'hold');
+  const fort = g.teams.enemy.fortress;
+  for (let i = 0; i < 200; i++) g.damage(fort, 500, 'crush', null, {});
+  assert.ok(fort.alive);
+  assert.ok(Math.abs(fort.hp - fort.maxHp * 0.15) < 1);
+  assert.ok(g.drainEvents().some((e) => e.type === 'script' && /walls hold/.test(e.msg)));
+});
+
+test('relief heroes fight at your line unless the relief routs the enemy', () => {
+  const g = new Game({ mode: 'campaign', level: 12, seed: 1 });
+  g.ai = {};
+  g.reinforce(g.level.allies[0]);
+  const khalid = g.units.find((u) => u.type === 'khalid');
+  assert.ok(khalid.leash, 'a relief that does not rout stays leashed');
+  const g4 = new Game({ mode: 'campaign', level: 4, seed: 1 });
+  g4.ai = {};
+  g4.reinforce(g4.level.allies[0]);
+  assert.ok(!g4.units.find((u) => u.type === 'khalid').leash, 'the rout at the Sword Arrives sweeps on');
 });
