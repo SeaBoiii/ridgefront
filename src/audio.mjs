@@ -1,7 +1,23 @@
-// Procedural audio: every sound effect and the adaptive score are synthesised live
-// with the Web Audio API, so the game ships with no audio files and no licences.
+// Audio: the adaptive score (in maqam Hijaz and Bayati) is synthesised live with the Web
+// Audio API. Battle sounds layer real recordings (steel, bows, hooves, camels, elephants,
+// drums, a natural horn, collapsing stone and map ambiences, all CC0 or CC BY; see
+// assets/audio/CREDITS.md) over synthesised bodies, and fall back to pure synthesis while
+// the recordings load or if they cannot be fetched.
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+// Recorded one-shots, by name and number of takes (assets/audio/<name>_<n>.mp3).
+const SAMPLES = {
+  sword_clash: 3, sword_hit_flesh: 3, shield_block: 2, spear_thrust: 1, swing_whoosh: 2, bow_release: 3, arrow_flyby: 1,
+  arrow_impact_wood: 2, arrow_impact_body: 2, body_fall: 2, death_grunt: 3, horse_neigh: 1, camel_grunt: 3,
+  elephant_trumpet: 1, war_drum: 3, war_horn: 1, catapult_launch: 1, stone_impact: 3, fire_whoosh: 1, fire_crackle: 1,
+  pickaxe_rock: 3, coins: 3, gate_impact: 1, wall_collapse: 1, crowd_cheer: 1, oud_pluck: 3,
+};
+// A recorded ambience bed for each battlefield, under the synthesised wind.
+const AMBIENCE = {
+  sunscar: 'desert_wind', fogfen: 'marsh', 'iron-ridge': 'mountain_wind', cinder: 'lava', frostmere: 'snow_wind',
+  euphrates: 'river', ctesiphon: 'desert_wind', damascus: 'orchard',
+};
+const AUDIO_BASE = new URL('../assets/audio/', import.meta.url);
 const rand = (a, b) => a + Math.random() * (b - a);
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 const MIN = 0.0001;
@@ -67,6 +83,9 @@ export class AudioEngine {
     this.voices = 0;
     this.music = { mode: 'off', step: 0, bar: 0, next: 0, intensity: 0, target: 0, section: 0, timer: null, tempo: 104 };
     this.ambienceKind = null;
+    this.buffers = {};
+    this.ambBuffers = {};
+    this.faction = null; // the enemy side, so riders get the right mount's voice
   }
 
   // Browsers only allow audio after a user gesture.
@@ -76,6 +95,7 @@ export class AudioEngine {
       if (!AC) return;
       this.ctx = new AC({ latencyHint: 'interactive' });
       this.build();
+      this.loadSamples();
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
   }
@@ -255,6 +275,49 @@ export class AudioEngine {
     node.onended = () => {
       this.voices--;
     };
+  }
+
+  // ------------------------------------------------------------------ recordings
+
+  loadSamples() {
+    for (const [name, takes] of Object.entries(SAMPLES)) {
+      for (let i = 1; i <= takes; i++) {
+        this.fetchBuffer(`${name}_${i}.mp3`).then((buf) => {
+          if (buf) (this.buffers[name] ??= []).push(buf);
+        });
+      }
+    }
+  }
+
+  async fetchBuffer(file) {
+    try {
+      const res = await fetch(new URL(file, AUDIO_BASE));
+      if (!res.ok) return null;
+      return await this.ctx.decodeAudioData(await res.arrayBuffer());
+    } catch {
+      return null;
+    }
+  }
+
+  // Play a random take of a recording, slightly re-pitched so repeats never sound identical.
+  // Returns false if it has not loaded, so the caller can fall back to a synthesised sound.
+  sample(name, pan, vol, { rate = 1, jitter = 0.07, wet = 0.08, delay = 0, offset = 0, dur } = {}) {
+    const list = this.buffers[name];
+    if (!list?.length || vol <= 0.01) return false;
+    const s = this.ctx.createBufferSource();
+    s.buffer = list[Math.floor(Math.random() * list.length)];
+    s.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * jitter);
+    s.connect(this.out(pan, vol, this.sfxBus, wet));
+    this.track(s);
+    s.start(this.now + delay, offset, dur);
+    return true;
+  }
+
+  // Riders: camels for the player's army and the Sa'alik, horses for Persia and Rome.
+  mountVoice(team, pan, vol) {
+    const camel = team === 'player' || this.faction === 'ember';
+    if (camel) return this.gate('camel', 3) && this.sample('camel_grunt', pan, vol * 0.5, { rate: 1.05 });
+    return this.gate('neigh', 3.5) && this.sample('horse_neigh', pan, vol * 0.45);
   }
 
   // Throttle repeated sounds so big battles stay readable.
@@ -513,6 +576,7 @@ export class AudioEngine {
     const t = this.now;
     const d = this.out(0, 0.6);
     if (kind === 'click') {
+      if (this.sample('oud_pluck', 0, 0.22, { rate: 2, jitter: 0, dur: 0.6 })) return;
       this.osc({ type: 'triangle', f: 900, f2: 700, t, dur: 0.05, gain: 0.15, dest: d });
       this.noise({ t, dur: 0.02, gain: 0.08, dest: d, filter: { type: 'highpass', f: 3000 } });
     } else if (kind === 'hover') {
@@ -521,9 +585,11 @@ export class AudioEngine {
       this.osc({ type: 'square', f: 140, t, dur: 0.14, gain: 0.08, dest: d, filter: { type: 'lowpass', f: 900 } });
       this.osc({ type: 'square', f: 105, t: t + 0.07, dur: 0.14, gain: 0.08, dest: d, filter: { type: 'lowpass', f: 900 } });
     } else if (kind === 'buy') {
+      if (this.sample('coins', 0, 0.28, { rate: 1.1, dur: 0.45 })) return;
       this.osc({ type: 'sine', f: 520, f2: 380, t, dur: 0.08, gain: 0.25, dest: d });
       this.noise({ t, dur: 0.03, gain: 0.12, dest: d, filter: { type: 'bandpass', f: 1800, q: 2 } });
     } else if (kind === 'ready') {
+      if (this.sample('oud_pluck', 0, 0.3, { rate: 1.5, jitter: 0.02, dur: 0.9 })) return;
       this.osc({ type: 'sine', f: 330, f2: 300, t, dur: 0.12, gain: 0.18, dest: d });
       this.osc({ type: 'triangle', f: 660, t: t + 0.05, dur: 0.12, gain: 0.07, dest: d });
     } else if (kind === 'chime') {
@@ -550,82 +616,135 @@ export class AudioEngine {
       switch (e.type) {
         case 'swing':
           if (e.kind === 'dig') break;
-          if (e.utype === 'brute' || e.utype === 'warlord') this.gate('swingH', 0.1) && this.whoosh(pan, vol, true);
-          else if (e.utype === 'blade' || e.utype === 'shield' || e.utype === 'lancer') this.gate('swing', 0.05) && this.whoosh(pan, vol * 0.55);
+          if (e.utype === 'brute' || e.utype === 'warlord') {
+            if (this.gate('swingH', 0.1)) this.sample('swing_whoosh', pan, vol * 0.55, { rate: 0.7 }) || this.whoosh(pan, vol, true);
+          } else if (e.utype === 'blade' || e.utype === 'shield' || e.utype === 'lancer') {
+            if (this.gate('swing', 0.06)) this.sample('swing_whoosh', pan, vol * 0.32, { rate: 1.1 }) || this.whoosh(pan, vol * 0.55);
+          }
           break;
         case 'hit':
-          if (e.blocked) this.gate('clang', 0.06) && this.clang(pan, vol * 0.8, e.dtype === 'pierce' ? 1.5 : 1);
-          else if (e.dtype === 'crush') this.gate('crush', 0.05) && this.thud(pan, vol * 0.7);
-          else if (e.dtype === 'pierce') this.gate('pierce', 0.05) && this.thunk(pan, vol * 0.7);
-          else if (e.dtype === 'magic') this.gate('zap', 0.05) && this.zap(pan, vol);
-          else if (Math.random() < 0.25 && this.gate('clang', 0.12)) this.clang(pan, vol * 0.45);
-          else this.gate('hit', 0.04) && this.thwack(pan, vol * 0.7, e.heavy);
+          if (e.blocked) {
+            if (this.gate('clang', 0.06)) {
+              this.sample('shield_block', pan, vol * 0.75) || this.clang(pan, vol * 0.8, e.dtype === 'pierce' ? 1.5 : 1);
+              if (Math.random() < 0.3) this.sample('sword_clash', pan, vol * 0.3, { rate: 1.1 });
+            }
+          } else if (e.dtype === 'crush') {
+            if (this.gate('crush', 0.05)) {
+              this.thud(pan, vol * 0.6);
+              this.sample('body_fall', pan, vol * 0.35, { rate: 1.2, dur: 0.35 });
+            }
+          } else if (e.dtype === 'pierce') {
+            if (this.gate('pierce', 0.05)) this.sample('arrow_impact_body', pan, vol * 0.5) || this.thunk(pan, vol * 0.7);
+          } else if (e.dtype === 'magic') {
+            this.gate('zap', 0.05) && this.zap(pan, vol);
+          } else if (Math.random() < 0.35 && this.gate('clang', 0.1)) {
+            this.sample('sword_clash', pan, vol * 0.5) || this.clang(pan, vol * 0.45);
+          } else if (this.gate('hit', 0.045)) {
+            this.sample('sword_hit_flesh', pan, vol * (e.heavy ? 0.7 : 0.5), { rate: e.heavy ? 0.85 : 1 }) || this.thwack(pan, vol * 0.7, e.heavy);
+          }
           break;
         case 'death':
           if (e.utype === 'catapult') this.gate('wood', 0.1) && this.stone(pan, vol, true);
-          else if (e.utype === 'brute' || e.utype === 'warlord') this.thud(pan, vol, 1.8);
-          else if (e.utype === 'lancer') this.gate('death', 0.06) && this.thud(pan, vol * 0.8, 1.4);
-          else this.gate('death', 0.06) && this.thud(pan, vol * 0.45);
+          else if (e.utype === 'brute' || e.utype === 'warlord') {
+            this.thud(pan, vol, 1.8);
+            this.sample('body_fall', pan, vol * 0.8, { rate: 0.75 });
+          } else if (this.gate('death', 0.07)) {
+            const rider = e.utype === 'lancer' || e.utype === 'cataphract';
+            this.sample('body_fall', pan, vol * (rider ? 0.7 : 0.45), { rate: rider ? 0.85 : 1 }) || this.thud(pan, vol * (rider ? 0.8 : 0.45), rider ? 1.4 : 1);
+            if (Math.random() < 0.4 && this.gate('grunt', 0.35)) this.sample('death_grunt', pan, vol * 0.32, { rate: 0.95 });
+            if (rider && Math.random() < 0.5) this.mountVoice(e.team, pan, vol);
+          }
           break;
         case 'shoot':
-          if (this.gate(`bow${e.kind}`, e.kind === 'turret' ? 0.08 : 0.045)) this.bow(pan, vol * 0.65, e.kind === 'turret');
+          if (this.gate(`bow${e.kind}`, e.kind === 'turret' ? 0.08 : 0.05)) {
+            this.sample('bow_release', pan, vol * 0.5, { rate: e.kind === 'turret' ? 0.85 : 1 }) || this.bow(pan, vol * 0.65, e.kind === 'turret');
+            if (Math.random() < 0.18 && this.gate('flyby', 0.5)) this.sample('arrow_flyby', pan * 0.5, vol * 0.22, { delay: 0.15 });
+          }
           break;
         case 'arrowHit':
-          if (e.blocked && this.gate('ping', 0.05)) this.clang(pan, vol * 0.35, 1.8);
+          if (e.blocked && this.gate('ping', 0.05)) this.sample('shield_block', pan, vol * 0.3, { rate: 1.3 }) || this.clang(pan, vol * 0.35, 1.8);
+          else if (!e.blocked && this.gate('arrowBody', 0.09)) this.sample('arrow_impact_body', pan, vol * 0.28, { rate: 1.15 });
           break;
         case 'arrowStick':
-          if (this.gate('stick', 0.07)) this.thunk(pan, vol * 0.25);
+          if (this.gate('stick', 0.07)) this.sample('arrow_impact_wood', pan, vol * 0.22, { rate: 1.2 }) || this.thunk(pan, vol * 0.25);
           break;
         case 'arrowStickFort':
-          if (this.gate('stickF', 0.08)) this.thunk(pan, vol * 0.3);
+          if (this.gate('stickF', 0.08)) this.sample('arrow_impact_wood', pan, vol * 0.3) || this.thunk(pan, vol * 0.3);
           break;
         case 'lightning':
           if (e.fire) {
-            if (this.gate('fire', 0.06)) this.firePot(pan, vol * 0.8, e.pts.length > 3);
+            if (this.gate('fire', 0.06)) {
+              this.firePot(pan, vol * 0.6, e.pts.length > 3);
+              if (this.gate('fireRec', 0.2)) this.sample('fire_whoosh', pan, vol * 0.45, { rate: 1.15, dur: 0.9 });
+            }
           } else if (this.gate('bolt', 0.05)) this.crackle(pan, vol * 0.75, e.pts.length > 3);
           break;
         case 'strike':
           if (e.fire) {
-            if (this.gate('firestrike', 0.1)) this.firePot(pan, vol, true);
+            if (this.gate('firestrike', 0.1)) {
+              this.firePot(pan, vol * 0.7, true);
+              this.sample('fire_whoosh', pan, vol * 0.75);
+            }
           } else if (this.gate('thunder', 0.12)) this.thunder(pan, vol);
           break;
         case 'tempest':
           if (!e.fire) this.rumble(pan, vol * 0.7, 2.6);
-          else this.whoosh(pan, vol * 0.7, true);
+          else this.sample('fire_whoosh', pan, vol * 0.8, { rate: 0.8 }) || this.whoosh(pan, vol * 0.7, true);
           break;
         case 'launch':
-          this.gate('launch', 0.1) && this.creak(pan, vol * 0.8);
+          if (this.gate('launch', 0.1)) this.sample('catapult_launch', pan, vol * 0.7) || this.creak(pan, vol * 0.8);
           break;
         case 'boulderImpact':
-          this.gate('boom', 0.06) && this.boom(pan, vol, e.heavy);
+          if (this.gate('boom', 0.06)) {
+            this.boom(pan, vol * 0.6, e.heavy);
+            this.sample('stone_impact', pan, vol * 0.8, { rate: e.heavy ? 0.75 : 0.9 });
+          }
           break;
         case 'fortHit':
-          if (this.gate(`fort${e.team}`, e.dtype === 'crush' ? 0.05 : 0.15)) this.stone(pan, vol * 0.7, e.dtype === 'crush');
+          if (e.dtype === 'crush') {
+            if (this.gate(`fort${e.team}`, 0.05)) this.sample('stone_impact', pan, vol * 0.75, { rate: 0.8 }) || this.stone(pan, vol * 0.7, true);
+          } else if (e.dtype !== 'pierce' && this.gate(`fortm${e.team}`, 0.3)) {
+            this.sample('gate_impact', pan, vol * 0.4, { rate: 1.1, dur: 0.7 }) || this.stone(pan, vol * 0.7, false);
+          }
+          if ((e.stage ?? 0) >= 2 && this.gate(`burn${e.team}`, 5.5)) this.sample('fire_crackle', pan, vol * 0.3, { jitter: 0.02 });
+          break;
+        case 'fortStage':
+          // Masonry breaking away: a crack, a heavy stone and a low rumble.
+          this.sample('wall_collapse', pan, vol * (0.35 + e.stage * 0.08), { rate: 1.1, dur: 1.6 }) || this.stone(pan, vol, true);
+          this.rumble(pan, vol * (0.4 + e.stage * 0.12), 1.4);
           break;
         case 'fortDestroyed':
           this.collapse(pan);
+          this.sample('wall_collapse', pan, 1, { rate: 0.85, jitter: 0, wet: 0.25 });
+          if (e.team === 'enemy' && !opts.attract) this.sample('crowd_cheer', 0, 0.45, { delay: 1.1, jitter: 0, wet: 0.3 });
           break;
         case 'deposit':
-          if (e.team === 'player' && !opts.attract && this.gate('coin', 0.08)) this.coins(pan, vol);
+          if (e.team === 'player' && !opts.attract && this.gate('coin', 0.08)) this.sample('coins', pan, vol * 0.4, { dur: 0.6 }) || this.coins(pan, vol);
+          break;
+        case 'spoils':
+          if (e.team === 'player' && !opts.attract && this.gate('spoils', 0.12)) this.sample('coins', pan, vol * 0.3, { rate: 1.15, dur: 0.5 }) || this.coins(pan, vol * 0.6);
           break;
         case 'dig':
-          if (vol > 0.5 && this.gate('dig', 0.09)) this.clink(pan, vol * 0.7, e.rich);
+          if (vol > 0.5 && this.gate('dig', 0.09)) this.sample('pickaxe_rock', pan, vol * 0.4, { rate: e.rich ? 1.1 : 1 }) || this.clink(pan, vol * 0.7, e.rich);
           break;
         case 'smash':
           this.boom(pan, vol * 0.8, e.utype === 'warlord');
-          if ((e.utype === 'elephant' || e.utype === 'bahman') && this.gate('trumpet', 2.5)) this.trumpet(pan, vol);
+          if ((e.utype === 'elephant' || e.utype === 'bahman') && this.gate('trumpet', 2.5)) this.sample('elephant_trumpet', pan, vol * 0.7) || this.trumpet(pan, vol);
           break;
         case 'spawn':
-          if ((e.utype === 'elephant' || e.utype === 'bahman') && e.team === 'enemy' && this.gate('trumpet', 2.5)) this.trumpet(pan, vol * 0.8);
+          if ((e.utype === 'elephant' || e.utype === 'bahman') && e.team === 'enemy' && this.gate('trumpet', 2.5)) this.sample('elephant_trumpet', pan, vol * 0.6) || this.trumpet(pan, vol * 0.8);
           break;
         case 'panic':
-          if (this.gate('trumpet', 0.6)) this.trumpet(pan, vol, true);
+          if (this.gate('trumpet', 0.6)) this.sample('elephant_trumpet', pan, vol * 0.8, { rate: 1.2 }) || this.trumpet(pan, vol, true);
           break;
         case 'heroes':
-          // Fanfare, kettle drums and the thunder of hooves.
-          this.horn([[62, 0.22], [66, 0.22], [69, 0.22], [74, 1.1]], 0.55, -0.4, 0.5);
+          // Fanfare, the war horn, kettle drums and the thunder of hooves.
+          this.horn([[62, 0.22], [66, 0.22], [69, 0.22], [74, 1.1]], 0.45, -0.4, 0.5);
+          this.sample('war_horn', -0.4, 0.6, { jitter: 0, wet: 0.4 });
           for (let i = 0; i < 6; i++) this.naqqara(this.now + 0.12 + i * 0.16, 0.6 + i * 0.06, this.out(-0.3, 0.8, this.sfxBus, 0.2), i % 2 === 1);
+          for (let i = 0; i < 3; i++) this.sample('war_drum', -0.3, 0.6, { delay: 0.1 + i * 0.32, wet: 0.2 });
           for (let i = 0; i < 4; i++) setTimeout(() => this.ctx && this.hooves(-0.5, 0.8, 6), i * 300);
+          setTimeout(() => this.ctx && this.sample('horse_neigh', -0.5, 0.55), 700);
           break;
         case 'withdraw':
           this.horn([[57, 0.4], [55, 0.4], [50, 1.2]], 0.4, pan, 0.6);
@@ -636,10 +755,12 @@ export class AudioEngine {
           break;
         case 'charge':
           this.gate('hooves', 0.2) && this.hooves(pan, vol, 5);
-          this.gate('charge', 0.15) && this.thwack(pan, vol, true);
+          this.gate('charge', 0.15) && (this.sample('sword_hit_flesh', pan, vol * 0.8, { rate: 0.8 }) || this.thwack(pan, vol, true));
+          if (Math.random() < 0.35) this.mountVoice(e.team, pan, vol);
           break;
         case 'gallop':
           this.hooves(pan, vol, 6);
+          this.mountVoice(e.team, pan, vol * 1.2);
           break;
         case 'impale':
           this.clang(pan, vol, 0.7);
@@ -647,32 +768,41 @@ export class AudioEngine {
           break;
         case 'warcry':
           this.roar(pan, vol);
+          for (let i = 0; i < 2; i++) this.sample('war_drum', pan, vol * 0.6, { delay: i * 0.28, wet: 0.2 });
           break;
         case 'brace':
           if (this.gate('brace', 0.08)) {
-            this.thunk(pan, vol * 0.6);
-            this.clang(pan, vol * 0.25, 0.6);
+            this.sample('shield_block', pan, vol * 0.5, { rate: 0.9 }) || this.thunk(pan, vol * 0.6);
+            this.clang(pan, vol * 0.2, 0.6);
           }
           break;
         case 'trained':
           if (e.team === 'player' && !opts.attract && this.gate('trained', 0.15)) this.ui('ready');
+          if (e.team === 'player' && !opts.attract && (e.utype === 'lancer' || e.utype === 'cataphract')) this.mountVoice(e.utype === 'lancer' ? 'player' : 'enemy', pan, vol * 0.8);
+          if (e.team === 'player' && !opts.attract && e.utype === 'elephant' && this.gate('trumpet', 2.5)) this.sample('elephant_trumpet', pan, vol * 0.6);
           break;
         case 'researchDone':
           if (e.team === 'player' && !opts.attract) this.ui('chime');
           break;
         case 'underAttack':
-          if (e.team === 'player' && !opts.attract) this.horn([[57, 0.35], [62, 0.9]], 0.32, pan);
+          if (e.team === 'player' && !opts.attract) {
+            this.horn([[57, 0.35], [62, 0.9]], 0.28, pan);
+            this.sample('war_drum', pan, 0.4, { wet: 0.2 });
+          }
           break;
         case 'wave':
-          this.horn([[38, 0.5], [45, 1.4]], 0.55, 0.4, 0.6);
+          this.sample('war_horn', 0.4, 0.55, { rate: 0.9, jitter: 0, wet: 0.45 }) || this.horn([[38, 0.5], [45, 1.4]], 0.55, 0.4, 0.6);
           this.taikoHit(this.now, 1, this.out(0.4, 0.8, this.sfxBus, 0.3));
+          this.sample('war_drum', 0.4, 0.6, { delay: 0.2, wet: 0.25 });
           break;
         case 'script':
-          this.horn([[41, 0.4], [38, 1.3]], 0.5, 0.5, 0.6);
+          this.sample('war_horn', 0.5, 0.5, { rate: 0.95, jitter: 0, wet: 0.45 }) || this.horn([[41, 0.4], [38, 1.3]], 0.5, 0.5, 0.6);
           break;
         case 'boss':
-          this.horn([[38, 0.6], [39, 0.3], [38, 1.6]], 0.6, 0.5, 0.6);
+          this.horn([[38, 0.6], [39, 0.3], [38, 1.6]], 0.5, 0.5, 0.6);
+          this.sample('war_horn', 0.5, 0.6, { rate: 0.8, jitter: 0, wet: 0.5 });
           this.rumble(0.4, 0.7, 2);
+          for (let i = 0; i < 3; i++) this.sample('war_drum', 0.5, 0.65, { delay: 0.3 + i * 0.3, rate: 0.9, wet: 0.25 });
           break;
         case 'control':
           if (e.team === 'player') this.blip(true);
@@ -692,9 +822,10 @@ export class AudioEngine {
 
   // ------------------------------------------------------------------ ambience
 
-  setAmbience(kind) {
-    if (!this.ctx || kind === this.ambienceKind) return;
-    this.ambienceKind = kind;
+  setAmbience(kind, mapId = null) {
+    const key = `${kind}|${mapId}`;
+    if (!this.ctx || key === this.ambienceKind) return;
+    this.ambienceKind = key;
     const t = this.now;
     if (this.amb) {
       const old = this.amb;
@@ -735,7 +866,7 @@ export class AudioEngine {
       s.start(0, Math.random() * 2);
       srcs.push(s);
     };
-    const wind = { snow: 0.35, blizzard: 0.8, dust: 0.4, sandstorm: 0.95, mist: 0.28, fireflies: 0.18, embers: 0.25, inferno: 0.3, rain: 0.15 }[kind] ?? 0.25;
+    const wind = ({ snow: 0.35, blizzard: 0.8, dust: 0.4, sandstorm: 0.95, mist: 0.28, fireflies: 0.18, embers: 0.25, inferno: 0.3, rain: 0.15 }[kind] ?? 0.25) * (AMBIENCE[mapId] ? 0.55 : 1);
     const howl = kind === 'blizzard' || kind === 'sandstorm';
     layer(this.brownBuf, [{ type: 'bandpass', f: howl ? 620 : 380, q: 0.6 }], wind, 0.09, howl ? 320 : 160);
     // Sand grit hissing over the ground.
@@ -743,7 +874,27 @@ export class AudioEngine {
     if (kind === 'rain') layer(this.noiseBuf, [{ type: 'highpass', f: 1800 }, { type: 'lowpass', f: 7000 }], 0.22);
     if (kind === 'embers' || kind === 'inferno') layer(this.brownBuf, [{ type: 'lowpass', f: 160 }], kind === 'inferno' ? 0.6 : 0.4);
     gain.gain.setTargetAtTime(1, t, 1.2);
-    this.amb = { gain, srcs };
+    const amb = { gain, srcs };
+    this.amb = amb;
+    // The recorded bed for this battlefield fades in under the wind once it has loaded.
+    const bed = AMBIENCE[mapId];
+    if (bed) {
+      const ready = this.ambBuffers[bed] ?? (this.ambBuffers[bed] = this.fetchBuffer(`amb-${bed}.mp3`));
+      ready.then((buf) => {
+        if (!buf || this.amb !== amb) return;
+        const s = ctx.createBufferSource();
+        s.buffer = buf;
+        s.loop = true;
+        s.loopStart = 0.06; // skip the MP3 encoder's padding so the loop is seamless
+        s.loopEnd = buf.duration - 0.06;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0, this.now);
+        g.gain.setTargetAtTime(0.8, this.now, 1.5);
+        s.connect(g).connect(gain);
+        s.start(0, 0.06 + Math.random() * (buf.duration - 1));
+        srcs.push(s);
+      });
+    }
   }
 
   // ------------------------------------------------------------------ music instruments

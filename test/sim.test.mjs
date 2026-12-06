@@ -302,6 +302,87 @@ test('cheats mark the battle, and Win now ends it at once', () => {
   g.cheat('gold');
   assert.equal(g.cheated, true);
   assert.ok(g.teams.player.gold >= 1000);
+  // Switches that share a name with a one-off button set the switch, not the button.
+  const gold = g.teams.player.gold;
+  g.cheat('gold', true);
+  assert.equal(g.cheats.gold, true);
+  assert.equal(g.teams.player.gold, gold);
+  g.cheat('research', true);
+  assert.equal(g.cheats.research, true);
+  assert.equal(g.teams.player.research.done.size, 0);
   g.cheat('win');
   assert.equal(g.status, 'victory');
+});
+
+test('a besieged side still earns: sheltered miners work the inner vein', () => {
+  const g = quietGame();
+  const team = g.teams.player;
+  g.setMinerMode('player', 'shelter');
+  run(g, 4, STEP); // walk home
+  const miners = g.units.filter((u) => u.team === 'player' && u.type === 'miner' && u.sheltered).length;
+  assert.ok(miners >= 3);
+  const before = team.gold;
+  run(g, 30, STEP);
+  const earned = team.gold - before - team.passive * team.incomeMult * 30;
+  assert.ok(earned > miners * 20, `inner vein paid only ${Math.round(earned)}`);
+  assert.ok(team.stats.vein > 0);
+});
+
+test('enemies who fall on your home ground leave spoils, but not at their own gate', () => {
+  const g = quietGame();
+  const team = g.teams.player;
+  const near = g.spawn('enemy', 'blade', g.wallX(team) + 120);
+  const before = team.gold;
+  g.kill(near, g.spawn('player', 'blade', near.x - 20));
+  assert.equal(Math.round(team.gold - before), Math.round(UNITS.blade.cost * 0.2));
+  const far = g.spawn('enemy', 'blade', g.wallX(g.teams.enemy) - 40);
+  const mid = team.gold;
+  g.kill(far, g.spawn('player', 'blade', far.x - 20));
+  assert.equal(team.gold, mid);
+});
+
+test('a scripted raid rides for the miners, then rides home', () => {
+  const g = new Game({ mode: 'campaign', level: 1, seed: 5 });
+  g.ai = {};
+  run(g, 101, STEP);
+  const raiders = g.units.filter((u) => u.team === 'enemy' && u.order?.kind === 'raid');
+  assert.equal(raiders.length, 2);
+  const start = raiders[0].x;
+  run(g, 6, STEP);
+  assert.ok(raiders[0].x < start - 100, 'raiders head for the miners');
+  run(g, 40, STEP);
+  assert.ok(raiders.every((u) => u.dead || u.order?.kind !== 'raid'), 'the raid ends');
+});
+
+test('each enemy side fights to its own plan', () => {
+  const seen = {};
+  for (const faction of ['ember', 'persian', 'byzantine']) {
+    for (const seed of [1, 2, 3]) {
+      const g = new Game({ mode: 'skirmish', difficulty: 'soldier', seed, faction, autoplayer: true });
+      for (let t = 0; t < 900 && g.status === 'playing'; t += 0.25) {
+        g.tick(0.25);
+        for (const e of g.drainEvents()) if (e.type === 'plan' && e.team === 'enemy') seen[faction] = e.kind;
+      }
+    }
+  }
+  assert.deepEqual(seen, { ember: 'raid', persian: 'screen', byzantine: 'siege' });
+});
+
+test('arrows turned by a braced spearman are counted, and champions get credit for duels', () => {
+  const g = quietGame();
+  const sp = g.spawn('player', 'shield', g.door('player'));
+  g.formation(g.teams.player);
+  sp.x = sp.slotX;
+  g.spawn('enemy', 'archer', sp.x + 260);
+  g.setHoldX('enemy', sp.x + 140, false); // keep the archer's line where it can shoot
+  g.teams.enemy.stance = 'hold';
+  run(g, 8, STEP);
+  assert.ok(g.teams.player.stats.braced >= 1, `braced blocks: ${g.teams.player.stats.braced}`);
+  const g2 = new Game({ mode: 'campaign', level: 9, seed: 1 });
+  g2.ai = {};
+  const theo = g2.spawn('enemy', 'theodore', 1500);
+  const champ = g2.spawn('player', 'mubariz', 1480);
+  g2.damage(theo, 100, 'slash', champ);
+  g2.damage(theo, theo.hp + 50, 'slash', g2.spawn('player', 'blade', 1480));
+  assert.equal(g2.teams.player.stats.duels, 1);
 });

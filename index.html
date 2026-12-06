@@ -30,6 +30,7 @@
           <div class="clock-block">
             <span class="battle-name" id="battle-name">Red Wadi</span>
             <time id="clock">0:00</time>
+            <span class="relief-chip" id="relief-chip" hidden></span>
             <span class="cheat-badge" id="cheat-badge" title="Cheats used: this battle will not be recorded" hidden><svg aria-hidden="true"><use href="#i-lamp"/></svg>Cheats used</span>
           </div>
           <button class="icon-btn" id="sound-btn" type="button" aria-label="Mute (M)" title="Mute (M)"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke-width="2"/></svg></button>
@@ -49,8 +50,10 @@
         <span class="tip-kicker">Field orders</span>
         <h3 id="tip-title"></h3>
         <p id="tip-text"></p>
-        <button class="link-btn" id="tip-close" type="button">Got it</button>
+        <div class="tip-actions"><button class="link-btn" id="tip-prev" type="button" hidden>‹ Earlier orders</button><button class="link-btn" id="tip-close" type="button">Got it</button></div>
       </aside>
+      <button class="tip-replay hud-only" id="tip-replay" type="button" hidden title="Field orders: reopen the tips from this battle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V7"/><path d="M6 3a2 2 0 0 0-2 2v2h3M9 9h7M9 13h7M9 17h4"/></svg><span>Orders</span></button>
+      <div class="inspect" id="inspect" hidden role="tooltip"></div>
 
       <aside class="command-card hud-only" id="command" hidden>
         <span class="medallion"><canvas class="command-portrait" id="command-portrait" width="64" height="64"></canvas></span>
@@ -77,7 +80,7 @@
       <div class="purse">
         <div class="gold"><span class="coin" aria-hidden="true"></span><strong id="gold">0</strong></div>
         <div class="purse-row"><span title="Army size" class="pop"><svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="3"/><path d="M12 10v6M8 22l4-6 4 6M7 12h10" fill="none" stroke-width="2"/></svg><b id="pop">0/30</b></span><span class="income" id="income" title="Gold per minute">+0/m</span></div>
-        <div class="purse-row miners-row"><span title="Miners at work">⛏ <b id="miner-count">0</b></span></div>
+        <div class="purse-row miners-row"><span title="Miners at work">⛏ <b id="miner-count">0</b></span><span class="src vein" id="vein-rate" hidden title="Gold a minute from the inner vein: sheltered miners earn 0.8 a second each, safe inside the walls">vein +0</span><span class="src spoils" id="spoils-rate" hidden title="Gold a minute in spoils: enemies who fall in your own third of the field leave a fifth of their cost">spoils +0</span></div>
       </div>
       <div class="cards" id="cards" role="toolbar" aria-label="Train units"></div>
       <div class="orders">
@@ -111,8 +114,8 @@
           <button type="button" class="menu-btn" data-go="survival"><i class="ico"><svg viewBox="0 0 40 40"><path d="M11 35V15h18v20"/><path d="M9 15v-5h3v3h3.5v-3h3v3h3v-3h3v3H28v-3h3v5"/><path d="M17 35v-7a3 3 0 0 1 6 0v7"/><path d="M18.5 19.5h3M6 35h28"/></svg></i><span>Last Stand</span><small id="survival-best">Endless waves</small><b class="chev">›</b></button>
           <button type="button" class="menu-btn muster locked" data-go="muster" id="muster-btn"><i class="ico"><svg viewBox="0 0 40 40"><path d="M9 36V6M31 36V6"/><path d="M9 8h12l-3 4 3 4H9M31 8H19l3 4-3 4h12"/><path d="M14 30h12M20 24v12"/></svg></i><span>Grand Muster</span><small id="muster-note">Win the campaign to unlock</small><b class="chev">›</b></button>
           <div class="menu-tiles">
-            <button type="button" class="menu-tile" data-go="history"><i class="tile-ico" aria-hidden="true"></i><span>History</span><small>The commanders of the conquests</small></button>
-            <button type="button" class="menu-tile armoury-tile" data-go="armoury"><i class="tile-ico" aria-hidden="true"></i><span>Armoury</span><small id="armoury-note">Achievements and colours</small></button>
+            <button type="button" class="menu-btn half" data-go="history"><i class="ico"><svg viewBox="0 0 40 40"><path d="M20 11c-4-3-9.5-3.4-15-2v23c5.5-1.4 11-1 15 2 4-3 9.5-3.4 15-2V9c-5.5-1.4-11-1-15 2z"/><path d="M20 11v23"/><path d="M9.5 15.5h6M9.5 20.5h6M9.5 25.5h4M24.5 15.5h6M24.5 20.5h6M24.5 25.5h4"/></svg></i><span>Chronicle</span><small id="chronicle-note">Armies and commanders</small></button>
+            <button type="button" class="menu-btn half" data-go="armoury"><i class="ico"><svg viewBox="0 0 40 40"><path d="M20 4.5l12.5 4.5v9.5c0 8.3-5.3 14.4-12.5 17.5C12.8 32.9 7.5 26.8 7.5 18.5V9z"/><path d="M8.2 17.5h23.6"/><path d="M20 22.5l2.6 2.6-2.6 2.6-2.6-2.6z"/><path d="M14 9.5l6-2.2 6 2.2"/></svg></i><span>Armoury</span><small id="armoury-note">Achievements and colours</small></button>
           </div>
           <div class="menu-minor">
             <button type="button" class="link-btn" data-go="howto">How to play</button>
@@ -166,22 +169,31 @@
             <h4 class="label">The war in one minute</h4>
             <ol class="steps">
               <li><b>Mine gold.</b> Miners dig the gold veins and carry it home. More miners, more army.</li>
-              <li><b>Train an army</b> with the cards at the bottom (keys <kbd>1</kbd>–<kbd>7</kbd>). Right-click a card to cancel.</li>
+              <li><b>Train an army</b> with the cards at the bottom (keys <kbd>1</kbd>–<kbd>8</kbd>). Right-click a card to cancel.</li>
               <li><b>Give orders.</b> <kbd>Q</kbd> Defend, <kbd>W</kbd> Hold at the banner, <kbd>E</kbd> Attack. Right-click the field to plant the banner.</li>
               <li><b>Take command.</b> Click one of your soldiers (or press <kbd>C</kbd>) to fight as that soldier: <kbd>A</kbd>/<kbd>D</kbd> to move, <kbd>Space</kbd> or click to strike, <kbd>F</kbd> for its ability. Commanded soldiers hit 40% harder and take less damage.</li>
               <li><b>Break their stronghold</b> before they break your citadel.</li>
             </ol>
             <h4 class="label">More controls</h4>
             <ul class="keys">
-              <li><kbd>R</kbd> Shelter miners in the citadel. Each three sheltered miners add an arrow to the tower.</li>
+              <li><kbd>R</kbd> Shelter miners in the citadel. Each three sheltered miners add an arrow to the tower, and all of them work the inner vein.</li>
               <li><kbd>G</kbd> Forge: research upgrades with spare gold.</li>
               <li>Scroll, drag, <kbd>←</kbd><kbd>→</kbd> or the minimap to look around. <kbd>Space</kbd> jumps to the front.</li>
               <li><kbd>P</kbd> pause · <kbd>M</kbd> mute · <kbd>Esc</kbd> release / pause</li>
             </ul>
           </div>
           <div class="howto-col">
-            <h4 class="label">Your army</h4>
-            <div class="roster" id="roster"></div>
+            <h4 class="label">Holding the gate</h4>
+            <ul class="keys">
+              <li><b>Shelter your miners</b> (<kbd>R</kbd>) when the enemy reaches your walls. Inside, they man the tower and work the citadel's <b>inner vein</b>: slower than the open deposits, but safe.</li>
+              <li><b>Spoils (ghanima):</b> enemies who fall in your own third of the field leave a fifth of their cost behind. Holding the gate pays for the counter-attack.</li>
+              <li><b>Walls tell their health.</b> At 80, 60, 40 and 20% a fortress cracks, burns, is breached and starts to give way.</li>
+            </ul>
+            <h4 class="label">Practice drills</h4>
+            <p class="howto-note">Short battles built around one decision. They record nothing, so try things out.</p>
+            <div class="drills" id="drills"></div>
+            <h4 class="label">Know your enemy</h4>
+            <p class="howto-note">Your units, the enemy's troops and every commander you meet are in the <b>Chronicle</b> on the title screen. Until you unlock or meet them, they wait there as black silhouettes.</p>
           </div>
         </div>
       </div>
@@ -251,9 +263,9 @@
       </div>
     </section>
 
-    <section class="screen panel-screen" id="screen-history" aria-label="History">
+    <section class="screen panel-screen" id="screen-history" aria-label="Chronicle">
       <div class="panel wide history-panel">
-        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>History</h2><span class="head-note">The commanders of the early conquests</span></header>
+        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Chronicle</h2><span class="head-note">The armies and commanders you have met. The rest wait in shadow.</span></header>
         <div class="history-tabs" id="history-tabs" role="tablist"></div>
         <div class="history">
           <div class="history-list" id="history-list"></div>
@@ -292,12 +304,13 @@
         <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Credits</h2></header>
         <div class="credits">
           <p><b>Ridgefront</b> is an original stick-figure war game set in a legendary Arabia of caravan roads, oases and djinn. Its tribes and outlaw bands are fictional; the Sa'alik, the kahins, the ghul and the Ifrit come from the history and folklore of pre-Islamic Arabia. Soldiers, camels and engines are drawn and animated in code with forward and inverse kinematics, and fall as verlet ragdolls.</p>
-          <p><b>Painted art:</b> the desert citadel, the logo and the Red Wadi and Taurus Snows backdrops were generated for this project with Higgsfield (GPT Image). The Reed Marshes, Juniper Heights and Harrat of Embers backdrops were generated earlier in the project with OpenAI image generation.</p>
-          <p><b>History:</b> the History notes were researched with OpenAI Codex from the Encyclopaedia of Islam, Encyclopaedia Iranica, al-Tabari and modern historians; the sources are listed with each entry. The game's battles are inspired by these events, not a record of them.</p>
-          <p><b>Scenery, the Persian and Roman fortresses, the Euphrates, Ctesiphon and Damascus backdrops, emblems, ornaments and History portraits:</b> generated for this project with OpenAI image generation through Codex. The portraits never show a face.</p>
+          <p><b>Painted art:</b> the desert citadel, the logo and the Red Wadi and Taurus Snows backdrops were generated for this project with Higgsfield (GPT Image).</p>
+          <p><b>History:</b> the Chronicle's notes on the commanders were researched with OpenAI Codex from the Encyclopaedia of Islam, Encyclopaedia Iranica, al-Tabari and modern historians; the sources are listed with each entry. The game's battles are inspired by these events, not a record of them.</p>
+          <p><b>Each map's scenery, the Persian, Roman and outlaw fortresses, the Reed Marshes, Juniper Heights, Harrat of Embers, Euphrates, Ctesiphon and Damascus backdrops, emblems, ornaments and History portraits:</b> generated for this project with OpenAI image generation through Codex. The portraits never show a face.</p>
           <p><b>The first version</b> of Ridgefront is preserved at <a href="./archived/">ridgefront/archived</a>.</p>
           <p><b>Type:</b> Reem Kufi by Khaled Hosny and the Reem Kufi Project Authors, under the SIL Open Font License 1.1.</p>
-          <p><b>Music and sound:</b> synthesised live in your browser with the Web Audio API: oud, qanun, ney, zurna, darbuka, daf and riq playing in the Hijaz and Bayati maqamat. There are no audio files.</p>
+          <p><b>Music:</b> synthesised live in your browser with the Web Audio API: oud, qanun, ney, zurna, darbuka, daf and riq playing in the Hijaz and Bayati maqamat.</p>
+          <p><b>Sound:</b> battle sounds layer recordings from <a href="https://freesound.org/" target="_blank" rel="noopener">freesound.org</a> over synthesised sound, all CC0 or CC BY and trimmed, normalised and re-pitched for the game. CC BY recordings by -GeorgeDiamond-, 221098HariPotter, 32cheeseman32, Aris621, Benboncan, Erdie, Glaneur de sons, Goten151, InspectorJ, J.Zazvurek, KrystianPawlowski, Trashcan_Studios, bigal13, iainmccurdy, juskiddink, marb7e, sgossner, sonically_sound and straget. Every recording, its author and licence is listed in <a href="https://github.com/SeaBoiii/ridgefront/blob/main/assets/audio/CREDITS.md" target="_blank" rel="noopener">assets/audio/CREDITS.md</a>.</p>
           <p><b>Code:</b> vanilla JavaScript and Canvas 2D, no libraries.</p>
         </div>
       </div>
@@ -339,6 +352,8 @@
               <button type="button" class="ghost" data-cheat="smite">Smite the enemy army</button>
               <button type="button" class="ghost" data-cheat="ghul">Send in a Ghul</button>
               <button type="button" class="ghost" data-cheat="elephant">Send in a war elephant</button>
+              <button type="button" class="ghost" data-cheat="batter">Batter the enemy walls</button>
+              <button type="button" class="ghost danger" data-cheat="batterOwn">Batter your walls</button>
               <button type="button" class="ghost" data-cheat="win">Win now</button>
               <button type="button" class="ghost danger" data-cheat="lose">Lose now</button>
             </div>
@@ -383,6 +398,7 @@
         <p class="result-kicker" id="result-kicker">Campaign · The Caravan Road</p>
         <h2 class="result-title" id="result-title">Victory</h2>
         <div class="stars" id="result-stars"></div>
+        <ul class="honours result-honours" id="result-honours" hidden aria-label="Honours"></ul>
         <dl class="stats" id="result-stats"></dl>
         <p class="result-note" id="result-note"></p>
         <div class="modal-actions">
@@ -398,6 +414,8 @@
         <p class="result-kicker" id="brief-kicker">Battle 1</p>
         <h2 id="brief-title">The Caravan Road</h2>
         <p id="brief-text"></p>
+        <ul class="honours" id="brief-honours" aria-label="Honours: one star each"></ul>
+        <p class="brief-relief" id="brief-relief"></p>
         <div class="brief-unlock" id="brief-unlock"></div>
         <div class="modal-actions">
           <button type="button" class="cta" data-act="begin">Begin</button>
