@@ -5,6 +5,7 @@ import { FORT, STEP } from '../sim/game.mjs';
 import { drawUnit, newVis, stepVis, INK } from './rig.mjs';
 import { buildBackProps, drawBackProps, drawProp, loadSprites } from './props.mjs';
 import { Effects, Ragdoll, Corpse } from './effects.mjs';
+import { FortDamage, drawFire, stageOf } from './fortdamage.mjs';
 
 const TAU = Math.PI * 2;
 const HORIZON_Y = 452;
@@ -134,7 +135,32 @@ export class Renderer {
     }
     const emitters = [];
     for (let i = 0; i < 5; i++) emitters.push({ x: r() * 0.7 + 0.15, y: r() * 0.4 + 0.15, at: 0.7 - i * 0.13, t: 0 });
-    return { cracks, emitters, hitAt: -9, destroyedAt: null };
+    return { cracks, emitters, hitAt: -9, destroyedAt: null, seed, dmg: null, dmgKey: '' };
+  }
+
+  // The staged-damage model for a fortress, built once its sprite has loaded.
+  fortDamage(teamId, img, w, h) {
+    const ff = this.fortFx[teamId];
+    if (!img || !ff) return null;
+    const key = `${img.src}|${Math.round(w)}`;
+    if (ff.dmgKey !== key) {
+      try {
+        ff.dmg = new FortDamage(img, w, h, ff.seed, teamId === 'player' ? 1 : -1);
+      } catch {
+        ff.dmg = null; // e.g. a tainted canvas: fall back to the simple cracks
+      }
+      ff.dmgKey = key;
+    }
+    return ff.dmg;
+  }
+
+  fortBox(game, teamId) {
+    const fort = game.teams[teamId].fortress;
+    const img = this.images[teamId === 'player' ? 'fort-player.webp' : FACTIONS[game.faction]?.art ?? 'fort-enemy.webp'];
+    const aspect = img ? img.width / img.height : 340 / FORT_H;
+    const w = Math.min(FORT_H * aspect, 430);
+    const h = w / aspect;
+    return { img, w, h, x: fort.x - w / 2, y: FORT_BASE - h };
   }
 
   // ---------------------------------------------------------------- static layers
@@ -433,6 +459,21 @@ export class Renderer {
           if (big) fx.shake(0.18 * near(e.x));
           break;
         }
+        case 'fortStage': {
+          // A battlement breaks away: a chunk of masonry tumbles down in a cloud of dust.
+          const box = this.fortBox(this.game, e.team);
+          const dmg = this.fortDamage(e.team, box.img, box.w, box.h);
+          const n = dmg?.notchFor(e.stage);
+          const k = box.w / (dmg?.cw ?? 1);
+          const px = n ? box.x + n.x * k : e.x;
+          const py = n ? box.y + n.y * k : FORT_BASE - 200;
+          const stone = dmg ? `rgb(${dmg.stone.join(',')})` : '#8f8a80';
+          fx.emit('debris', px, py, 14 + e.stage * 4, { color: stone, speed: [60, 240], life: [0.9, 1.6], size: [2, 5.5], g: 760, ground: laneY(Math.random() * 0.3), angle: -Math.PI / 2, spread: 1.5 });
+          fx.emit('dust', px, py, 6, { color: '#a89c8c', speed: [20, 90], life: [1.2, 2.2], size: [10, 20], grow: 20 });
+          fx.emit('dust', px, FORT_BASE - 6, 5, { color: '#a89c8c', speed: [30, 110], life: [1.2, 2], size: [10, 22], grow: 24, angle: -Math.PI / 2, spread: 1.4 });
+          fx.shake(0.3 + e.stage * 0.08);
+          break;
+        }
         case 'fortDestroyed': {
           const ff = this.fortFx[e.team];
           if (ff) ff.destroyedAt = now;
@@ -445,9 +486,26 @@ export class Renderer {
           fx.shake(1);
           break;
         }
+        case 'arrowHit':
+          // A braced Spearman turns an arrow: a bright glint on the shield, so archers that seem
+          // to do nothing are visibly being blocked.
+          if (e.blocked) {
+            const u = this.game.unitMap.get(e.id);
+            const y = laneY(u?.z ?? 0.5) - (e.y ?? 30) * depth(u?.z ?? 0.5);
+            fx.emit('spark', e.x, y, 5, { additive: true, color: '#fff2c0', speed: [60, 180], angle: e.ang + Math.PI, spread: 0.9, life: [0.12, 0.3], size: [0.8, 1.8] });
+            fx.ring(e.x, y, 9, 'rgba(255,240,200,0.8)', 0.22, 1.6);
+          }
+          break;
+        case 'spoils':
+          // Ghanima: a little burst of coin where the enemy fell.
+          if (e.team === 'player' && !this.attract) {
+            fx.text(e.x, laneY(0.3) - 74, `+${e.amount}`, '#ffe9a0', 12);
+            fx.emit('spark', e.x, laneY(0.45) - 14, 7, { additive: true, color: '#ffd76a', speed: [40, 140], angle: -Math.PI / 2, spread: 1.1, life: [0.35, 0.7], size: [1, 2.2], g: 260 });
+          }
+          break;
         case 'deposit':
           if (e.team === 'player' && !this.attract) {
-            fx.text(e.x, laneY(0.3) - 62, `+${e.amount}`, '#ffd76a', 13);
+            fx.text(e.x, laneY(0.3) - 62, `+${e.amount}`, e.vein ? '#ffe6a6' : '#ffd76a', 13);
             fx.emit('spark', e.x, laneY(0.4) - 30, 5, { additive: true, color: '#ffd76a', speed: [20, 80], life: [0.3, 0.6], size: [1, 2] });
           }
           break;
@@ -928,24 +986,36 @@ export class Renderer {
   drawFort(ctx, game, teamId) {
     const fort = game.teams[teamId].fortress;
     if (!fort) return;
-    const img = this.images[teamId === 'player' ? 'fort-player.webp' : FACTIONS[game.faction]?.art ?? 'fort-enemy.webp'];
+    const { img, w, h } = this.fortBox(game, teamId);
     const ff = this.fortFx[teamId];
-    // Wide fortress art is scaled down to fit the walls the battle actually uses.
-    const aspect = img ? img.width / img.height : 340 / FORT_H;
-    const w = Math.min(FORT_H * aspect, 430);
-    const h = w / aspect;
-    let x = fort.x - w / 2;
-    let y = FORT_BASE - h;
+    let { x, y } = this.fortBox(game, teamId);
+    const dmg = this.fortDamage(teamId, img, w, h);
+    const frac = fort.hp / fort.maxHp;
+    const stage = stageOf(frac);
+    if (this.now - ff.hitAt < 0.12) x += rand(-1.5, 1.5) * (1 + stage * 0.4);
+    if (dmg) {
+      if (!fort.alive && ff.destroyedAt != null) {
+        const t = this.now - ff.destroyedAt;
+        dmg.drawCollapse(ctx, x, y, t, FORT_BASE);
+        this.drawRubble(ctx, fort.x, w, teamId, clamp(t / 1.8, 0, 1), dmg.stone);
+        for (const f of dmg.firesAt(4, true)) drawFire(ctx, x + f.u * w, y + f.v * h, this.now, f.size * clamp(1.4 - t / 30, 0.4, 1), f.seed);
+        return;
+      }
+      const flash = this.now - ff.hitAt < 0.09 ? 0.22 : 0;
+      dmg.draw(ctx, x, y, stage, flash);
+      if (teamId === 'player') this.drawCitadelBanners(ctx, x, y, w, h, stage);
+      if (game.teams[teamId].research.done.has('walls')) this.drawRamparts(ctx, x, w, teamId, game);
+      for (const f of dmg.firesAt(stage, false)) drawFire(ctx, x + f.u * w, y + f.v * h, this.now, f.size * (0.7 + (stage - f.stage) * 0.25), f.seed);
+      this.drawStuckArrows(ctx, teamId);
+      return;
+    }
+    // Fallback while the sprite loads (or if it cannot be read): plain drawing and a sink.
     let tilt = 0;
-    let alpha = 1;
     if (!fort.alive && ff.destroyedAt != null) {
-      const t = clamp((this.now - ff.destroyedAt) / 2.6, 0, 1);
-      const e = t * t;
+      const e = clamp((this.now - ff.destroyedAt) / 2.6, 0, 1) ** 2;
       y += e * h * 0.62;
       tilt = e * 0.05 * (teamId === 'player' ? -1 : 1);
-      alpha = 1 - e * 0.15;
     }
-    if (this.now - ff.hitAt < 0.12) x += rand(-1.5, 1.5);
     ctx.save();
     ctx.beginPath();
     ctx.rect(x - 60, -200, w + 120, FORT_BASE + 200 + 4);
@@ -953,42 +1023,23 @@ export class Renderer {
     ctx.translate(x + w / 2, FORT_BASE);
     ctx.rotate(tilt);
     ctx.translate(-(x + w / 2), -FORT_BASE);
-    ctx.globalAlpha = alpha;
     if (img) ctx.drawImage(img, x, y, w, h);
     else this.drawFallbackFort(ctx, x, y, w, h, teamId);
-    if (img && teamId === 'player') this.drawCitadelBanners(ctx, x, y, w, h);
-    // Cracks.
-    const dmg = 1 - fort.hp / fort.maxHp;
-    ctx.lineWidth = 1.8;
-    ctx.strokeStyle = 'rgba(12,10,10,0.75)';
-    for (const c of ff.cracks) {
-      if (1 - dmg > c.at) continue;
-      ctx.beginPath();
-      c.pts.forEach(([cx, cy], i) => (i ? ctx.lineTo(x + cx * w, y + cy * h) : ctx.moveTo(x + cx * w, y + cy * h)));
-      ctx.stroke();
-    }
-    if (fort.alive && game.teams[teamId].research.done.has('walls')) this.drawRamparts(ctx, x, w, teamId, game);
-    if (dmg > 0.5) {
-      ctx.globalAlpha = alpha * (dmg - 0.5) * 0.8;
-      ctx.fillStyle = '#120c0a';
-      ctx.globalCompositeOperation = 'multiply';
-      if (img) ctx.drawImage(img, x, y, w, h);
-      ctx.globalCompositeOperation = 'source-over';
-    }
-    ctx.globalAlpha = 1;
-    // Arrows stuck in the walls.
+    ctx.restore();
+    if (fort.alive) this.drawStuckArrows(ctx, teamId);
+    else this.drawRubble(ctx, fort.x, w, teamId);
+  }
+
+  drawStuckArrows(ctx, teamId) {
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = '#2b241d';
     for (const s of this.stuck[teamId]) {
-      if (!fort.alive) break;
       const len = 11;
-      ctx.lineWidth = 1.2;
-      ctx.strokeStyle = '#2b241d';
       ctx.beginPath();
       ctx.moveTo(s.x, s.y);
       ctx.lineTo(s.x - Math.cos(s.ang) * len, s.y - Math.sin(s.ang) * len);
       ctx.stroke();
     }
-    ctx.restore();
-    if (!fort.alive) this.drawRubble(ctx, fort.x, w, teamId);
   }
 
   // The War Camp upgrade pitches tents, spear racks and standards behind the line.
@@ -1065,15 +1116,17 @@ export class Renderer {
     ctx.strokeRect(x + 20, y + h * 0.5, w - 40, h * 0.5);
   }
 
-  drawRubble(ctx, fx, w, teamId) {
+  drawRubble(ctx, fx, w, teamId, grow = 1, stone = null) {
     const r = seeded(teamId === 'player' ? 5 : 9);
-    ctx.fillStyle = teamId === 'player' ? '#b38a58' : { persian: '#b08656', byzantine: '#77797c' }[this.game?.faction] ?? '#2f2a2a';
+    const base = stone ? `rgb(${stone.map((c) => Math.round(c * 0.72)).join(',')})` : null;
+    ctx.fillStyle = base ?? (teamId === 'player' ? '#b38a58' : { persian: '#b08656', byzantine: '#77797c' }[this.game?.faction] ?? '#2f2a2a');
     ctx.strokeStyle = INK;
     ctx.lineWidth = 1.5;
-    for (let i = 0; i < 26; i++) {
-      const x = fx + (r() - 0.5) * w * 0.9;
-      const y = FORT_BASE - r() * 40 * (1 - Math.abs(x - fx) / w);
-      const s = 6 + r() * 14;
+    const count = Math.round(34 * grow);
+    for (let i = 0; i < count; i++) {
+      const x = fx + (r() - 0.5) * w * 0.95;
+      const y = FORT_BASE + 2 - r() * 46 * grow * (1 - Math.abs(x - fx) / w);
+      const s = 6 + r() * 15;
       ctx.beginPath();
       ctx.moveTo(x - s, y);
       ctx.lineTo(x - s * 0.5, y - s * 0.7);
@@ -1091,6 +1144,36 @@ export class Renderer {
       if (!fort) continue;
       const ff = this.fortFx[teamId];
       const frac = fort.hp / fort.maxHp;
+      const box = this.fortBox(game, teamId);
+      const dmg = this.fortDamage(teamId, box.img, box.w, box.h);
+      if (dmg) {
+        const ruined = !fort.alive && ff.destroyedAt != null;
+        if (ruined) {
+          // Dust and stone as each falling piece hits the ground.
+          for (const u of dmg.landings(this.now - ff.destroyedAt)) {
+            const px = box.x + u * box.w;
+            this.fx.emit('dust', px, FORT_BASE - 10, 10, { color: '#a3978a', speed: [40, 160], life: [1.4, 2.6], size: [14, 30], grow: 30, angle: -Math.PI / 2, spread: 1.5 });
+            this.fx.emit('debris', px, FORT_BASE - 30, 16, { color: `rgb(${dmg.stone.join(',')})`, speed: [80, 300], life: [0.8, 1.5], size: [2, 6], g: 760, ground: laneY(Math.random() * 0.5), angle: -Math.PI / 2, spread: 1.4 });
+            this.fx.shake(0.35);
+          }
+        }
+        ff.smokeT = (ff.smokeT ?? 0) - dt;
+        const fires = dmg.firesAt(ruined ? 4 : stageOf(frac), ruined);
+        if (ff.smokeT <= 0 && fires.length) {
+          ff.smokeT = ruined ? rand(0.12, 0.25) : rand(0.08, 0.18);
+          const f = fires[Math.floor(Math.random() * fires.length)];
+          const px = box.x + f.u * box.w;
+          const py = box.y + f.v * box.h - 14;
+          this.fx.emit('smoke', px + rand(-4, 4), py, 1, { color: '#1b1817', speed: [5, 18], vy: -30, vx: 10, life: [2.2, 3.6], size: [7, 13], grow: 11, drag: 0.4 });
+          if (Math.random() < 0.5) this.fx.emit('spark', px, py + 6, 1, { additive: true, color: '#ffb050', speed: [10, 50], vy: -60, life: [0.6, 1.2], size: [0.8, 1.6] });
+        }
+        if (!ruined && fort.alive && frac < 0.5 && Math.random() < dt * (1.2 - frac) * 1.5) {
+          // Loose stones trickle down the damaged walls.
+          const [px, py] = [box.x + (0.2 + Math.random() * 0.6) * box.w, box.y + box.h * (0.25 + Math.random() * 0.3)];
+          this.fx.emit('debris', px, py, 2, { color: `rgb(${dmg.stone.join(',')})`, speed: [10, 60], life: [0.8, 1.2], size: [1.2, 2.6], g: 700, ground: laneY(Math.random() * 0.3), angle: Math.PI / 2, spread: 0.6 });
+        }
+        continue;
+      }
       const h = FORT_H;
       const w = 360;
       for (const e of ff.emitters) {

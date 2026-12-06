@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { ALL_TRAINABLE, CAMPAIGN, FACTIONS, MAPS, RESEARCH, TIPS, TRAINABLE, UNITS } from '../src/data.mjs';
 
 const art = (name) => new URL(`../assets/art/${name}`, import.meta.url);
@@ -17,7 +17,7 @@ test('every painted asset and font the game loads is in the repository', async (
 });
 
 test('every map names a scenery set and the campaign visits every map and faction', () => {
-  const sets = ['desert', 'marsh', 'highland', 'lava', 'snow', 'river', 'orchard'];
+  const sets = ['desert', 'persian', 'marsh', 'highland', 'lava', 'snow', 'river', 'orchard'];
   for (const m of MAPS) assert.ok(sets.includes(m.props), `${m.name} has no scenery set`);
   const used = new Set(CAMPAIGN.map((l) => l.map));
   for (const m of MAPS) assert.ok(used.has(m.id), `${m.name} is never fought over in the campaign`);
@@ -62,4 +62,19 @@ test('the archived first version ships alongside the game', async () => {
   for (const f of ['src/main.mjs', 'src/engine.mjs', 'src/styles.css']) assert.ok(existsSync(new URL(`../archived/${f}`, import.meta.url)), `missing archived/${f}`);
   const build = await readFile(new URL('../scripts/build.mjs', import.meta.url), 'utf8');
   assert.match(build, /'archived'/, 'the build must copy archived/ into dist/');
+});
+
+test('every scenery sprite and sound recording the game loads is in the repository', async () => {
+  const { SPRITES } = await import('../src/render/props.mjs');
+  for (const [kind, spec] of Object.entries(SPRITES)) {
+    assert.ok(existsSync(new URL(`../assets/art/props/${spec.file}`, import.meta.url)), `missing sprite for ${kind}`);
+  }
+  const src = readFileSync(new URL('../src/audio.mjs', import.meta.url), 'utf8');
+  const samples = JSON.parse(`{${src.match(/const SAMPLES = \{([^}]*)\}/)[1].replace(/(\w+):/g, '"$1":').replace(/,\s*$/, '')}}`);
+  for (const [name, takes] of Object.entries(samples)) {
+    for (let i = 1; i <= takes; i++) assert.ok(existsSync(new URL(`../assets/audio/${name}_${i}.mp3`, import.meta.url)), `missing ${name}_${i}.mp3`);
+  }
+  for (const bed of src.match(/const AMBIENCE = \{([^}]*)\}/)[1].matchAll(/: '([a-z_]+)'/g)) {
+    assert.ok(existsSync(new URL(`../assets/audio/amb-${bed[1]}.mp3`, import.meta.url)), `missing ambience ${bed[1]}`);
+  }
 });

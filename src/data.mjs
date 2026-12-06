@@ -112,7 +112,7 @@ export const UNITS = {
     hp: 170, speed: 66, armor: 'light', height: 58, hw: 9, scale: 1, combat: true, ranged: true,
     atk: { type: 'magic', dmg: 30, cd: 2.6, range: 330, windup: 0.75, dur: 1.2, chain: 3 },
     ability: { id: 'tempest', name: 'Naphtha Barrage', cd: 20, auto: true, desc: 'Three fire pots burst over a packed crowd.' },
-    desc: 'Hurls clay pots of burning naphtha. The fire leaps through packed ranks, sets them alight and ignores armour.',
+    desc: 'Hurls clay pots of burning naphtha. The fire leaps through packed ranks and sets them alight, and it burns hottest against heavy armour.',
   },
   catapult: {
     id: 'catapult', name: 'Mangonel', role: 'Siege', hotkey: '7', cost: 420, train: 10, pop: 3,
@@ -285,22 +285,22 @@ export const MAPS = [
     grade: { top: 'rgba(255, 180, 90, 0.05)', bottom: 'rgba(50, 20, 10, 0.32)' }, haze: '#e2b48d', props: 'desert',
   },
   {
-    id: 'fogfen', name: 'Reed Marshes', art: 'fog-fen.webp', horizon: 0.74, width: 3000, weather: 'fireflies',
+    id: 'fogfen', name: 'Reed Marshes', art: 'reed-marshes.webp', horizon: 0.73, width: 3000, weather: 'fireflies',
     blurb: 'Misty reed beds where the two great rivers meet the sea.',
-    ground: { top: '#6a7a58', mid: '#4a5a40', low: '#232e20', fleck: '#c2cfa0', grass: '#8aa86a', path: '#7a7a5a' },
-    grade: { top: 'rgba(40, 48, 30, 0.10)', bottom: 'rgba(10, 14, 8, 0.35)' }, haze: '#8fa28a', props: 'marsh',
+    ground: { top: '#7d7a3c', mid: '#5c5a2a', low: '#2a2914', fleck: '#d2cc8e', grass: '#8c9c48', path: '#857a48' },
+    grade: { top: 'rgba(255, 220, 170, 0.05)', bottom: 'rgba(16, 20, 8, 0.32)' }, haze: '#c9c2a6', props: 'marsh',
   },
   {
-    id: 'iron-ridge', name: 'Juniper Heights', art: 'iron-pass.webp', horizon: 0.735, width: 3000, weather: 'mist',
-    blurb: 'Juniper forests on the high ridge road, under a copper sky.',
-    ground: { top: '#76735a', mid: '#545240', low: '#2a281e', fleck: '#c0b48e', grass: '#8a8a58', path: '#8a7f62' },
-    grade: { top: 'rgba(60, 40, 20, 0.12)', bottom: 'rgba(14, 10, 6, 0.36)' }, haze: '#8a8f7e', props: 'highland',
+    id: 'iron-ridge', name: 'Juniper Heights', art: 'juniper-heights.webp', horizon: 0.75, width: 3000, weather: 'mist',
+    blurb: 'Juniper woods and old farm terraces on the high Sarawat road, under a copper sky.',
+    ground: { top: '#a8692a', mid: '#87521f', low: '#3e2410', fleck: '#ebb574', grass: '#9a8a40', path: '#b07a3a' },
+    grade: { top: 'rgba(255, 150, 80, 0.06)', bottom: 'rgba(30, 14, 6, 0.34)' }, haze: '#c39478', props: 'highland',
   },
   {
-    id: 'cinder', name: 'Harrat of Embers', art: 'cinder-pass.webp', horizon: 0.74, width: 3200, weather: 'embers',
+    id: 'cinder', name: 'Harrat of Embers', art: 'harrat-of-embers.webp', horizon: 0.725, width: 3200, weather: 'embers',
     blurb: 'Black lava fields where the Ifrit holds court, ash drifting from a smouldering crater.',
-    ground: { top: '#7a6762', mid: '#56484a', low: '#2a2226', fleck: '#e0b49a', grass: '#8f7468', path: '#7a6058' },
-    grade: { top: 'rgba(60, 20, 30, 0.10)', bottom: 'rgba(20, 6, 8, 0.38)' }, haze: '#b08074', props: 'lava',
+    ground: { top: '#4b4142', mid: '#383032', low: '#1a1517', fleck: '#a89490', grass: '#5c4c48', path: '#554848' },
+    grade: { top: 'rgba(255, 90, 40, 0.06)', bottom: 'rgba(14, 6, 6, 0.40)' }, haze: '#8f6a62', props: 'lava',
   },
   {
     id: 'frostmere', name: 'Taurus Snows', art: 'frostmere.webp', horizon: 0.765, width: 3200, weather: 'snow',
@@ -321,7 +321,7 @@ MAPS.push(
     id: 'ctesiphon', name: 'Plain of Ctesiphon', art: 'ctesiphon.webp', horizon: 0.735, width: 3400, weather: 'dust',
     blurb: 'The Tigris plain at dusk, below the great arch of the Persian palace.',
     ground: { top: '#b46d34', mid: '#8a4f26', low: '#472814', fleck: '#e6b07a', grass: '#a08a4a', path: '#a86c3c' },
-    grade: { top: 'rgba(255, 150, 80, 0.06)', bottom: 'rgba(40, 16, 8, 0.36)' }, haze: '#d4a07a', props: 'desert',
+    grade: { top: 'rgba(255, 150, 80, 0.06)', bottom: 'rgba(40, 16, 8, 0.36)' }, haze: '#d4a07a', props: 'persian',
   },
   {
     id: 'damascus', name: 'Orchards of Damascus', art: 'damascus.webp', horizon: 0.74, width: 3200, weather: 'mist',
@@ -343,14 +343,20 @@ export const PLAYER_FORTRESS_HP = 4000;
 export const CAMPAIGN = [
   {
     id: 1, act: 'The Wells', name: 'The Caravan Road', map: 'sunscar', width: 2600, par: 420,
+    honours: [{ kind: 'minersLost', n: 0, text: 'Lose no miners' }, { kind: 'time', n: 420, text: 'Win within 7:00' }],
     units: ['miner', 'blade'], unlock: 'blade',
     brief: 'Sa\'alik outlaws, raiders cast out by their own tribes, have seized the wells of the Red Wadi. Put miners to work, raise a few Swordsmen and burn their camp before it grows.',
     player: { gold: 300, miners: 2 },
-    enemy: { faction: 'ember', difficulty: 'recruit', units: ['miner', 'blade'], fortressHp: 1300, gold: 100, miners: 2, maxMiners: 3, incomeMult: 0.65, attackRatio: 2.2, minArmy: 6 },
+    enemy: {
+      faction: 'ember', difficulty: 'recruit', units: ['miner', 'blade'], fortressHp: 1300, gold: 100, miners: 2, maxMiners: 3, incomeMult: 0.65, attackRatio: 2.2, minArmy: 6,
+      style: 'none', // no raids of its own: this battle sends one scripted raid, to teach sheltering
+      script: [{ t: 100, spawn: ['blade', 'blade'], raid: true, raidFor: 35, msg: 'Raiders are going for your miners!' }],
+    },
     tutorial: true,
   },
   {
     id: 2, act: 'The Wells', name: 'The Ridge Road', map: 'iron-ridge', width: 2800, par: 480,
+    honours: [{ kind: 'soldiersLost', n: 10, text: 'Lose no more than 10 soldiers' }, { kind: 'time', n: 480, text: 'Win within 8:00' }],
     units: ['miner', 'blade', 'archer'], unlock: 'archer',
     brief: 'The outlaws who fled the wadi hold the high road. Archers hit hard from behind a wall of Swordsmen. Plant a Hold banner where you want to fight.',
     player: { gold: 350, miners: 3 },
@@ -359,6 +365,7 @@ export const CAMPAIGN = [
   },
   {
     id: 3, act: 'The Persian Front', name: 'Among the Reeds', map: 'fogfen', width: 2800, par: 540,
+    honours: [{ kind: 'braced', n: 30, text: 'Block 30 arrows with braced Spearmen' }, { kind: 'elephants', n: 1, text: 'Bring down the war elephant' }],
     units: ['miner', 'blade', 'archer', 'shield'], unlock: 'shield',
     brief: 'North to Iraq, where the tribes raid the frontier of the Persian empire. Persian spearmen and archers hold the reed beds. Spearmen brace against arrows: hold near your walls, then push.',
     player: { gold: 450, miners: 3 },
@@ -366,6 +373,7 @@ export const CAMPAIGN = [
       faction: 'persian', difficulty: 'recruit', units: ['miner', 'blade', 'archer', 'shield'], fortressHp: 2200, gold: 200, miners: 3, incomeMult: 0.85, attackRatio: 1.45,
       script: [
         { t: 70, spawn: ['blade', 'blade', 'blade', 'blade', 'archer', 'archer'], msg: 'A Persian war band wades out of the reeds!' },
+        { t: 165, spawn: ['lancer', 'lancer'], stance: 'attack', msg: 'Persian horsemen are charging your line!' },
         { t: 250, spawn: ['elephant'], msg: 'A war elephant! Spears and arrows will bring it down.' },
       ],
     },
@@ -373,6 +381,7 @@ export const CAMPAIGN = [
   },
   {
     id: 4, act: 'The Persian Front', name: 'The Sword Arrives', map: 'sunscar', width: 3000, par: 330,
+    honours: [{ kind: 'relief', by: 'time', text: 'Hold out until Khalid arrives at 5:30, without your walls falling below 45%' }, { kind: 'minersLost', n: 2, text: 'Lose no more than 2 miners' }],
     units: ['miner', 'blade', 'archer', 'shield', 'lancer'], unlock: 'lancer',
     brief: 'Hormozd, the Persian governor of the frontier, marches on the citadel with an army many times the size of yours. You cannot win this alone. Hold the walls for as long as you can: riders have been sent for help.',
     player: { gold: 650, miners: 4 },
@@ -394,6 +403,7 @@ export const CAMPAIGN = [
   },
   {
     id: 5, act: 'The Persian Front', name: 'The Bridge', map: 'euphrates', width: 3200, par: 660,
+    honours: [{ kind: 'commanders', n: 1, text: 'Drive Bahman Jadhuyih from the field' }, { kind: 'fort', n: 0.5, text: 'Keep your citadel above half health' }],
     units: ['miner', 'blade', 'archer', 'shield', 'lancer'],
     brief: 'The army has crossed the Euphrates on a bridge of boats, and Bahman Jadhuyih waits on the far bank with his war elephants. Horses shy from the beasts: lead with Spearmen and archers. Al-Muthanna ibn Haritha is close behind.',
     player: { gold: 650, miners: 4 },
@@ -412,6 +422,7 @@ export const CAMPAIGN = [
   },
   {
     id: 6, act: 'The Persian Front', name: 'Day of the Elephants', map: 'fogfen', width: 3200, par: 720,
+    honours: [{ kind: 'elephants', n: 4, text: 'Bring down 4 war elephants' }, { kind: 'fort', n: 0.5, text: 'Keep your citadel above half health' }],
     units: ['miner', 'blade', 'archer', 'shield', 'lancer'],
     brief: 'Rostam Farrokhzad, the great general of Persia, has brought the whole army and its elephants. Brace your Spearmen, shoot the beasts and hold: al-Qa\'qa\' ibn Amr is on the road from Syria with reinforcements.',
     player: { gold: 700, miners: 4 },
@@ -430,6 +441,7 @@ export const CAMPAIGN = [
   },
   {
     id: 7, act: 'The Persian Front', name: 'The White Palace', map: 'ctesiphon', width: 3400, par: 780,
+    honours: [{ kind: 'siege', n: 0.4, text: 'Let your Mangonels do 40% of the damage to the palace walls' }, { kind: 'time', n: 780, text: 'Win within 13:00' }],
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'catapult'], unlock: 'catapult',
     brief: 'The road ends at the Persian capital on the Tigris. Its walls are thick and its tower never sleeps. Mangonels out-range the tower and crack brick: bring them up behind your Spearmen.',
     player: { gold: 700, miners: 4 },
@@ -440,6 +452,7 @@ export const CAMPAIGN = [
   },
   {
     id: 8, act: 'The Byzantine Front', name: 'The Black City', map: 'cinder', width: 3200, par: 720,
+    honours: [{ kind: 'fireKills', n: 15, text: 'Naffat fire fells 15 enemies' }, { kind: 'fort', n: 0.5, text: 'Keep your citadel above half health' }],
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult'], unlock: 'storm',
     brief: 'West into Syria, to Bosra, the city of black basalt on the Roman frontier. Naffatun hurl pots of burning naphtha that leap through packed ranks. Beware the crested Roman spearmen behind their great shields.',
     player: { gold: 700, miners: 4 },
@@ -448,6 +461,7 @@ export const CAMPAIGN = [
   },
   {
     id: 9, act: 'The Byzantine Front', name: 'Ajnadayn', map: 'iron-ridge', width: 3200, par: 720,
+    honours: [{ kind: 'duels', n: 1, text: 'Let your Mubarizun duel Theodore and drive him from the field' }, { kind: 'time', n: 720, text: 'Win within 12:00' }],
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'], unlock: 'mubariz',
     brief: 'Theodore, brother of the emperor, has gathered a Roman army in the hills. Before the lines met, champions stepped out to duel: train Mubarizun to hunt down his officers. Dirar ibn al-Azwar will not stay out of this fight for long.',
     player: { gold: 750, miners: 4 },
@@ -463,6 +477,7 @@ export const CAMPAIGN = [
   },
   {
     id: 10, act: 'The Byzantine Front', name: "Khawlah's Charge", map: 'damascus', width: 3200, par: 720,
+    honours: [{ kind: 'chargeKills', n: 6, text: 'Camel Riders fell 6 enemies at the charge' }, { kind: 'soldiersLost', n: 14, text: 'Lose no more than 14 soldiers' }],
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'],
     brief: 'Roman cataphracts have broken out of the orchards of Damascus and taken prisoners, Dirar among them. Their counter-attack will fall on your walls. Hold the citadel: his sister Khawlah bint al-Azwar has sworn to ride to the rescue.',
     player: { gold: 750, miners: 4 },
@@ -480,6 +495,7 @@ export const CAMPAIGN = [
   },
   {
     id: 11, act: 'The Byzantine Front', name: 'The Winter Pass', map: 'frostmere', width: 3200, par: 780, weather: 'blizzard',
+    honours: [{ kind: 'soldiersLost', n: 25, text: 'Lose no more than 25 soldiers' }, { kind: 'time', n: 780, text: 'Win within 13:00' }],
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'],
     brief: 'A raid deep into the Taurus mountains goes wrong as winter closes the passes. The Roman frontier fort stands between you and home, and no help is coming. Win this one on your own.',
     player: { gold: 800, miners: 5 },
@@ -490,6 +506,7 @@ export const CAMPAIGN = [
   },
   {
     id: 12, act: 'The Byzantine Front', name: 'The Yarmouk', map: 'sunscar', width: 3400, par: 840, weather: 'sandstorm', grade: { top: 'rgba(200, 120, 50, 0.2)', bottom: 'rgba(60, 24, 8, 0.4)' },
+    honours: [{ kind: 'relief', by: 'assault', text: 'Bring Khalid in early by breaking their walls to 60%' }, { kind: 'commanders', n: 2, text: 'Drive both Vahan and Jabalah from the field' }],
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'],
     brief: 'Vahan has brought the great Roman army south, with Jabalah\'s Ghassanid riders on its flank. A hot wind blows dust into their faces. Grind down their spearmen and break the fortress; when the walls weaken, Khalid will lead the Mobile Guard into the gap.',
     player: { gold: 800, miners: 5 },
@@ -508,6 +525,7 @@ export const CAMPAIGN = [
   },
   {
     id: 13, act: 'The Ifrit', name: 'Out of the Ash', map: 'cinder', width: 3200, par: 720, weather: 'embers', grade: { top: 'rgba(90, 30, 20, 0.2)', bottom: 'rgba(30, 8, 6, 0.42)' },
+    honours: [{ kind: 'ghuls', n: 2, text: 'Bring down two Ghuls' }, { kind: 'fort', n: 0.5, text: 'Keep your citadel above half health' }],
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'],
     brief: 'Back home, the wells are burning. The Sa\'alik have returned from the black lava fields, and their kahins have called up Ghuls out of the old tales. Ghuls shrug off swords: cut them down with arrows, fire and your Mubarizun.',
     player: { gold: 700, miners: 4 },
@@ -522,6 +540,7 @@ export const CAMPAIGN = [
   },
   {
     id: 14, act: 'The Ifrit', name: 'Throne of the Ifrit', map: 'cinder', width: 3400, par: 900, weather: 'inferno', grade: { top: 'rgba(120, 20, 10, 0.16)', bottom: 'rgba(30, 4, 4, 0.45)' },
+    honours: [{ kind: 'ifrit', n: 120, text: 'Defeat the Ifrit within 2 minutes of its arrival' }, { kind: 'time', n: 900, text: 'Win within 15:00' }],
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'],
     brief: 'Deep in the harrat, the outlaws\' greatest kahin has bound an Ifrit, a fire djinn of the old tales. Break the outlaws, survive their champion and end the fire for good.',
     player: { gold: 750, miners: 5 },
@@ -540,7 +559,7 @@ export const TIPS = {
   intro: { title: 'Dig in', text: 'Press 1 (or click the Miner card) to train another Miner. Gold pays for everything.' },
   blade: { title: 'Raise Swordsmen', text: 'Press 2 to train Swordsmen. They gather in front of your citadel while you Defend.' },
   attack: { title: 'Take the fight to them', text: 'With five or more Swordsmen, press E to Attack. Press Q to fall back and Defend.' },
-  control: { title: 'Lead from the front', text: 'Double-click one of your units, or press C, to command it directly. Commanded units hit 40% harder. Esc releases.' },
+  control: { title: 'Lead from the front', text: 'Click one of your soldiers, or press C, to command it yourself. Commanded soldiers hit 40% harder, move 18% faster and take 30% less damage. Esc releases.' },
   archer: { title: 'Archers', text: 'Archers stay behind the front rank. Protect them. They die quickly up close.' },
   hold: { title: 'Plant a banner', text: 'Right-click the battlefield (or press W) to Hold a line exactly where you want to fight.' },
   shield: { title: 'Shield wall', text: 'Spearmen brace automatically when arrows fly. Commanded, press F to toggle the wall.' },
@@ -549,7 +568,61 @@ export const TIPS = {
   mubariz: { title: 'Mubarizun', text: 'Champions deal double damage to commanders, Ghuls and elephants, and leap at the strongest foe nearby by themselves. Send them after the enemy general.' },
   elephant: { title: 'War elephants', text: 'Elephants trample whole ranks and carry archers on their backs. Spears and arrows hurt them most; swords barely scratch them.' },
   catapult: { title: 'Siege', text: 'Mangonels out-range the enemy tower and shell the walls whenever nothing else is in range. Keep riders away from them.' },
-  forge: { title: 'The Forge', text: 'Spare gold? Open the Forge (G) to research upgrades for the rest of the battle.' },
+  forge: { title: 'The Forge', text: 'Spare gold? Open the Forge (G). An upgrade costs as much as a few soldiers but lasts the whole battle: worth it once your line is safe, not while it is breaking.' },
+  shelter: { title: 'Raiders at the veins!', text: 'Press R to shelter your miners. Inside the walls they are safe, add an arrow to the tower for every three, and keep earning from the inner vein. Press R again once the raiders are gone.' },
+  vein: { title: 'Safe income', text: 'Sheltered miners still earn: see "vein" under your gold. Enemies who fall in your own third of the field leave spoils too, so holding the gate pays for your counter-attack.' },
+  holdArchers: { title: 'Out of their reach', text: 'Their archers outrange your swordsmen. Right-click the field (or press W) to plant a Hold banner where your line gathers safely, then push through together, or let your own archers answer.' },
+  brace: { title: 'Brace for the charge', text: 'Riders are coming. Spearmen in the front rank brace by themselves and impale a charging horse or camel. Keep them in front of your archers.' },
 };
+
+// Practice drills: short battles outside the campaign, each built around one decision.
+// They use the campaign's level format, are won by holding out (surviveUntil) or breaking a
+// weak stronghold, and record nothing.
+export const DRILLS = [
+  {
+    id: 'shelter', name: 'Raiders at the Veins', map: 'sunscar', width: 2400, surviveUntil: 150, lesson: 'Shelter',
+    brief: 'Outlaw raiders will ride for your miners again and again. Shelter them (R) when the raiders come, man the tower, keep earning from the inner vein, and send them back out between raids. Hold out for two and a half minutes.',
+    units: ['miner', 'blade', 'archer'],
+    player: { gold: 260, miners: 6 },
+    enemy: {
+      faction: 'ember', difficulty: 'recruit', units: ['blade'], fortressHp: 99999, gold: 0, miners: 0, passive: true,
+      script: [
+        { t: 14, spawn: ['blade', 'blade', 'blade'], raid: true, raidFor: 50, msg: 'Raiders are riding for your miners!' },
+        { t: 70, spawn: ['blade', 'blade', 'lancer', 'lancer'], raid: true, raidFor: 50, msg: 'A second raid!' },
+        { t: 118, spawn: ['lancer', 'lancer', 'lancer', 'blade', 'blade'], raid: true, raidFor: 40, msg: 'The last raid, and the biggest' },
+      ],
+    },
+    tips: ['shelter', 'vein'],
+  },
+  {
+    id: 'hold', name: 'Hold the Line', map: 'iron-ridge', width: 2400, lesson: 'Hold',
+    brief: 'Outlaw archers hold the ridge behind a few spearmen. Plant a Hold banner (right-click, or W) just out of their reach, gather your army there, then break through together and burn their small camp.',
+    units: ['miner', 'blade', 'archer', 'shield'],
+    player: { gold: 900, miners: 3 },
+    enemy: {
+      faction: 'ember', difficulty: 'recruit', units: ['archer', 'shield'], fortressHp: 900, gold: 0, miners: 0, passive: true,
+      script: [
+        { t: 2, spawn: ['shield', 'shield', 'archer', 'archer', 'archer', 'archer'], stance: 'defend' },
+        { t: 75, spawn: ['archer', 'archer', 'archer', 'shield'], msg: 'More archers join their line' },
+      ],
+    },
+    tips: ['holdArchers'],
+  },
+  {
+    id: 'brace', name: 'Brace for the Charge', map: 'euphrates', width: 2400, surviveUntil: 140, lesson: 'Brace',
+    brief: 'Persian horsemen will charge your line again and again. Keep Spearmen in the front rank: they brace by themselves and impale a charge, while your archers shoot over them. Hold out for two minutes and twenty seconds.',
+    units: ['miner', 'archer', 'shield'],
+    player: { gold: 700, miners: 3 },
+    enemy: {
+      faction: 'persian', difficulty: 'recruit', units: ['lancer'], fortressHp: 99999, gold: 0, miners: 0, passive: true,
+      script: [
+        { t: 30, spawn: ['lancer', 'lancer', 'lancer'], stance: 'attack', msg: 'Savaran horsemen are charging!' },
+        { t: 75, spawn: ['lancer', 'lancer', 'lancer', 'lancer'], stance: 'attack', msg: 'Another charge' },
+        { t: 110, spawn: ['lancer', 'lancer', 'lancer', 'lancer', 'lancer'], stance: 'attack', msg: 'The heaviest charge yet' },
+      ],
+    },
+    tips: ['brace'],
+  },
+];
 
 export const SURVIVAL = { firstWave: 35, interval: 48, gold: 500, miners: 3 };

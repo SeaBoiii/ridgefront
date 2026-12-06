@@ -1,18 +1,21 @@
-// Scenery drawn on the far edge of the battlefield, behind the lane: date palms, acacias,
-// black goat-hair tents, reed houses, junipers, basalt spires and braziers. Each map picks
-// a set; the player's citadel always has a small oasis camp beside it.
+// Scenery drawn on the far edge of the battlefield, behind the lane. Each map has its own
+// painted set (sandstone hoodoos in the Red Wadi, reed boats and water buffalo in the
+// marshes, snow-laden firs in the Taurus, cypresses and pomegranates at Damascus, and so
+// on), and the player's citadel has a small camp beside it.
 import { INK } from './rig.mjs';
 
 const TAU = Math.PI * 2;
 
+// Each map draws its own scenery, painted to match its backdrop's light and palette.
 const SETS = {
-  desert: ['palm', 'palm', 'acacia', 'rock', 'shrub', 'palm', 'well'],
-  marsh: ['reeds', 'reeds', 'palm', 'hut', 'reeds', 'palm'],
-  highland: ['juniper', 'juniper', 'rock', 'shrub', 'juniper', 'olive'],
-  lava: ['rock', 'deadtree', 'spire', 'rock', 'spire'],
-  snow: ['rock', 'deadtree', 'rock', 'juniper'],
-  river: ['palm', 'palm', 'reeds', 'acacia', 'well', 'palm', 'hut'],
-  orchard: ['olive', 'olive', 'juniper', 'rock', 'well', 'olive'],
+  desert: ['hoodoo', 'redrocks', 'acacia', 'tamarisk', 'cairn', 'redrocks', 'bones', 'acacia', 'hoodoo'],
+  persian: ['datepalms', 'ruin-pillar', 'palm', 'ruin-arch', 'tamarisk', 'datepalms', 'well', 'ruin-pillar'],
+  marsh: ['reeds', 'reeds', 'reedstack', 'hut', 'buffalo', 'reedboat', 'palm', 'reeds'],
+  highland: ['juniper-tall', 'juniper', 'granite', 'juniper', 'sheepfold', 'cairn', 'juniper-tall', 'granite'],
+  lava: ['lavarock', 'spire', 'charred', 'vent', 'lavarock', 'spire', 'charred'],
+  snow: ['snowfir', 'snowrocks', 'snowfir', 'snowdead', 'milestone', 'snowfir', 'watchpost', 'snowrocks'],
+  river: ['datepalms', 'palm', 'noria', 'shaduf', 'reeds', 'tamarisk', 'palm', 'hut'],
+  orchard: ['olive', 'cypress', 'pomegranate', 'olive', 'terrace', 'column', 'cypress', 'olive'],
 };
 
 // Painted sprites (generated with OpenAI image generation through Codex). Each kind has a
@@ -28,6 +31,35 @@ export const SPRITES = {
   rock: { file: 'rocks.webp', h: 26 },
   brazier: { file: 'brazier.webp', h: 40 },
   well: { file: 'well.webp', h: 56 },
+  hoodoo: { file: 'hoodoo.webp', h: 86 },
+  redrocks: { file: 'redrocks.webp', h: 26 },
+  tamarisk: { file: 'tamarisk.webp', h: 66 },
+  bones: { file: 'bones.webp', h: 16 },
+  cairn: { file: 'cairn.webp', h: 30 },
+  'ruin-arch': { file: 'ruin-arch.webp', h: 58 },
+  'ruin-pillar': { file: 'ruin-pillar.webp', h: 62 },
+  datepalms: { file: 'datepalms.webp', h: 108 },
+  noria: { file: 'noria.webp', h: 64 },
+  shaduf: { file: 'shaduf.webp', h: 50 },
+  cypress: { file: 'cypress.webp', h: 96 },
+  pomegranate: { file: 'pomegranate.webp', h: 52 },
+  terrace: { file: 'terrace.webp', h: 26 },
+  column: { file: 'column.webp', h: 64 },
+  reeds: { file: 'reeds.webp', h: 58 },
+  reedboat: { file: 'reedboat.webp', h: 12 },
+  buffalo: { file: 'buffalo.webp', h: 30 },
+  reedstack: { file: 'reedstack.webp', h: 34 },
+  'juniper-tall': { file: 'juniper-tall.webp', h: 92 },
+  granite: { file: 'granite.webp', h: 46 },
+  sheepfold: { file: 'sheepfold.webp', h: 30 },
+  lavarock: { file: 'lavarock.webp', h: 26 },
+  charred: { file: 'charred.webp', h: 66 },
+  vent: { file: 'vent.webp', h: 26 },
+  snowfir: { file: 'snowfir.webp', h: 92 },
+  snowrocks: { file: 'snowrocks.webp', h: 30 },
+  milestone: { file: 'milestone.webp', h: 30 },
+  watchpost: { file: 'watchpost.webp', h: 66 },
+  snowdead: { file: 'snowdead.webp', h: 62 },
 };
 const sprites = {};
 export function loadSprites(base) {
@@ -44,7 +76,10 @@ export function loadSprites(base) {
 }
 
 // Width of the patch of shade under each kind of prop, as a fraction of its scale.
-const SHADE = { palm: 30, acacia: 46, tent: 52, hut: 44, juniper: 34, olive: 40, spire: 22, rock: 30, brazier: 12, well: 30, reeds: 22, shrub: 16, deadtree: 16, rack: 22, standard: 6 };
+const SHADE = {
+  palm: 30, acacia: 46, tent: 52, hut: 44, juniper: 34, olive: 40, spire: 22, rock: 30, brazier: 12, well: 30, reeds: 18, shrub: 16, deadtree: 16, rack: 22, standard: 6,
+  hoodoo: 17, redrocks: 19, tamarisk: 27, bones: 15, cairn: 9, 'ruin-arch': 41, 'ruin-pillar': 11, datepalms: 41, noria: 22, shaduf: 27, cypress: 12, pomegranate: 19, terrace: 27, column: 15, reedboat: 18, buffalo: 19, reedstack: 11, 'juniper-tall': 24, granite: 25, sheepfold: 23, lavarock: 21, charred: 30, vent: 23, snowfir: 20, snowrocks: 19, milestone: 6, watchpost: 15, snowdead: 20,
+};
 
 // A soft contact shadow so every prop sits on the ground.
 function shade(ctx, p) {
@@ -104,7 +139,35 @@ function sprite(ctx, p, map) {
     ctx.fill();
   }
   if (p.kind === 'brazier') brazierFire(ctx, { ...p, y: p.y + 2 - h * 0.86 }, performance.now() / 1000, w * 0.35);
+  if (p.kind === 'vent' || p.kind === 'lavarock') ventGlow(ctx, p, w, h, performance.now() / 1000);
   return true;
+}
+
+// Lava vents and ember-cracked rocks breathe: a pulsing glow, and wisps of smoke from vents.
+function ventGlow(ctx, p, w, h, now) {
+  const pulse = 0.55 + 0.45 * Math.sin(now * 1.7 + p.seed * 9);
+  const vent = p.kind === 'vent';
+  const cx = p.x;
+  const cy = p.y - h * (vent ? 0.78 : 0.45);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const r = (vent ? w * 0.32 : w * 0.4) * (0.9 + pulse * 0.2);
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+  g.addColorStop(0, `rgba(255,120,40,${(vent ? 0.42 : 0.18) * pulse})`);
+  g.addColorStop(1, 'rgba(255,60,20,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+  if (!vent) return;
+  for (let i = 0; i < 4; i++) {
+    const t = (now * 0.22 + i / 4 + p.seed) % 1;
+    ctx.fillStyle = `rgba(70,62,64,${0.22 * (1 - t)})`;
+    ctx.beginPath();
+    ctx.arc(cx + Math.sin(t * 5 + i) * 5 + t * 10, cy - 4 - t * h * 1.6, 3 + t * 12, 0, TAU);
+    ctx.fill();
+  }
 }
 
 export function buildBackProps(game, r, groundTop) {
@@ -122,19 +185,21 @@ export function buildBackProps(game, r, groundTop) {
     if (!clear(px)) continue;
     out.push({ x: px, y: groundTop + 22 + r() * 9, s: 0.75 + r() * 0.45, kind: k, seed: r(), flip: r() < 0.5 ? -1 : 1 });
     // Palms and reeds grow in clumps.
-    if ((k === 'palm' || k === 'reeds') && r() < 0.6) out.push({ x: px + 26 + r() * 20, y: groundTop + 20 + r() * 7, s: 0.6 + r() * 0.3, kind: k, seed: r(), flip: -1 });
+    if ((k === 'palm' || k === 'reeds' || k === 'cypress' || k === 'snowfir') && r() < 0.6) out.push({ x: px + 26 + r() * 20, y: groundTop + 20 + r() * 7, s: 0.6 + r() * 0.3, kind: k, seed: r(), flip: -1 });
   }
   if (pf != null && kind !== 'lava') {
     const d = game.teams.player.dir;
     const camp = {
-      snow: ['tent', 'rock'],
-      marsh: ['hut', 'reeds', 'palm'],
-      highland: ['tent', 'juniper', 'olive', 'tent'],
+      snow: ['tent', 'snowrocks', 'snowfir'],
+      marsh: ['hut', 'reeds', 'reedstack'],
+      highland: ['tent', 'juniper', 'sheepfold'],
       orchard: ['tent', 'olive', 'well', 'tent'],
+      persian: ['tent', 'datepalms', 'well', 'tent'],
+      river: ['tent', 'palm', 'shaduf', 'tent'],
     }[kind] ?? ['tent', 'palm', 'palm', 'tent'];
     let x = pf + d * 250;
     camp.forEach((k, i) => {
-      const half = k === 'tent' || k === 'hut' ? 45 : 22;
+      const half = k === 'tent' || k === 'hut' || k === 'sheepfold' || k === 'shaduf' ? 45 : 22;
       while (!clear(x, half + 30)) x += d * 12;
       out.push({ x, y: groundTop + 22 + (i % 2) * 6, s: k === 'tent' ? 0.9 : 0.8 + r() * 0.3, kind: k, seed: r(), flip: i % 2 ? -1 : 1 });
       x += d * (half + 30 + r() * 16);
