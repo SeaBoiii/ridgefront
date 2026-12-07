@@ -142,6 +142,8 @@ export class Renderer {
     this.weather = [];
     const fortX = game.teams.player.fortress.x;
     this.attractFocus = null;
+    this.attractHold = 0;
+    this.cam.v = 0;
     this.cam.x = attract ? game.width / 2 - this.view.w / 2 : fortX - 120;
     this.cam.target = this.cam.x;
   }
@@ -749,15 +751,22 @@ export class Renderer {
     const v = this.view;
     const controlled = game.teams.player.controlled != null ? game.unitMap.get(game.teams.player.controlled) : null;
     if (this.attract) {
-      // Title-screen director: watch the fighting, else the army on the move.
-      const fighting = game.units.filter((u) => u.def.combat && u.atk);
-      let focus = null;
-      if (fighting.length >= 2) focus = fighting.reduce((s, u) => s + u.x, 0) / fighting.length;
-      else {
-        const movers = game.units.filter((u) => u.def.combat && u.moving > 10);
-        if (movers.length) focus = movers.reduce((s, u) => s + u.x, 0) / movers.length;
+      // Title-screen director: watch the fighting, else the army on the move. Who is swinging
+      // changes every frame, so the shot is chosen only every few seconds, and only moves when
+      // the action has drifted well away from the middle of the screen.
+      this.attractHold = (this.attractHold ?? 0) - dt;
+      if (this.attractHold <= 0) {
+        this.attractHold = 2.5;
+        const fighting = game.units.filter((u) => u.def.combat && !u.dead && u.atk);
+        let focus = null;
+        if (fighting.length >= 2) focus = fighting.reduce((s, u) => s + u.x, 0) / fighting.length;
+        else {
+          const movers = game.units.filter((u) => u.def.combat && !u.dead && u.moving > 10);
+          if (movers.length) focus = movers.reduce((s, u) => s + u.x, 0) / movers.length;
+        }
+        const centre = this.cam.x + v.w / 2;
+        if (focus != null && (this.attractFocus == null || Math.abs(focus - centre) > v.w * 0.16)) this.attractFocus = focus;
       }
-      if (focus != null) this.attractFocus = focus;
       const f = this.attractFocus ?? game.width / 2;
       this.cam.target = f - v.w / 2 + Math.sin(this.now * 0.13) * 40;
     } else if (controlled) {
@@ -772,7 +781,22 @@ export class Renderer {
     const lo = -60;
     const hi = game.width - v.w + 60;
     this.cam.target = hi < lo ? (game.width - v.w) / 2 : clamp(this.cam.target, lo, hi);
-    const k = 1 - Math.exp(-dt * (this.attract ? 1.2 : controlled ? 6 : 10));
+    if (this.attract) {
+      // A slow dolly: the camera's speed changes only gently (capped acceleration and speed),
+      // so it eases into and out of every move instead of lurching when the shot changes.
+      const gap = this.cam.target - this.cam.x;
+      const want = clamp(gap * 0.9, -260, 260);
+      const v0 = this.cam.v ?? 0;
+      const v1 = v0 + clamp(want - v0, -170 * dt, 170 * dt);
+      this.cam.v = v1;
+      this.cam.x += v1 * dt;
+      if (hi >= lo && (this.cam.x < lo || this.cam.x > hi)) {
+        this.cam.x = clamp(this.cam.x, lo, hi);
+        this.cam.v = 0;
+      }
+      return;
+    }
+    const k = 1 - Math.exp(-dt * (controlled ? 6 : 10));
     this.cam.x += (this.cam.target - this.cam.x) * k;
   }
 
@@ -796,7 +820,8 @@ export class Renderer {
     this.updateWeather(dt, game);
     this.updateFortSmoke(dt, game);
 
-    const shake = Math.max(0, Math.min(1, Number(this.settings.shake) || 0)) * this.fx.trauma * this.fx.trauma;
+    // No shaking behind the menus: the title battle is scenery.
+    const shake = this.attract ? 0 : Math.max(0, Math.min(1, Number(this.settings.shake) || 0)) * this.fx.trauma * this.fx.trauma;
     const sx = shake * rand(-14, 14);
     const sy = shake * rand(-9, 9);
     const k = v.scale * v.dpr;
@@ -907,7 +932,7 @@ export class Renderer {
     this.fx.drawTexts(ctx);
 
     ctx.setTransform(k, 0, 0, k, 0, 0);
-    if (this.fx.flash > 0 && !this.settings.calmFlash) {
+    if (this.fx.flash > 0 && !this.settings.calmFlash && !this.attract) {
       ctx.fillStyle = `rgba(${this.fx.flashColor},${this.fx.flash * 0.6})`;
       ctx.fillRect(0, 0, v.w, v.h);
     }
