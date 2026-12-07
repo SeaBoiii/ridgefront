@@ -10,6 +10,7 @@ import { Game, SIEGE_HOUR } from './sim/game.mjs';
 import { COUNTERS } from './sim/ai.mjs';
 import { Renderer, laneY, depth } from './render/renderer.mjs';
 import { drawPortrait, drawUnit, newVis, stepVis } from './render/rig.mjs';
+import { drawStandard } from './render/banner.mjs';
 import { AudioEngine } from './audio.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -898,6 +899,30 @@ const FEAT_ICONS = {
   perfect: '<path d="M16 3l2.6 5.6 6 .7-4.5 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6-4.5-4.1 6-.7z"/><path d="M7 22l1.3 2.7 3 .4-2.2 2 .6 3-2.7-1.5-2.7 1.5.6-3-2.2-2 3-.4zM25 22l1.3 2.7 3 .4-2.2 2 .6 3-2.7-1.5-2.7 1.5.6-3-2.2-2 3-.4z"/>',
 };
 
+// The army's standard on a small canvas, in the chosen colours and emblem: the same drawing
+// that flies over the battlefield when the army holds at the banner.
+function standard(cvs, style, size) {
+  const dpr = DPR();
+  cvs.width = Math.round(size.w * dpr);
+  cvs.height = Math.round(size.h * dpr);
+  cvs.style.width = `${size.w}px`;
+  cvs.style.height = `${size.h}px`;
+  const ctx = cvs.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const k = size.scale;
+  const emblem = renderer.emblem(progress.cosmetics.emblem ?? 'falcon');
+  if (!emblem) {
+    // The emblem pictures load on first use: draw again once this one has arrived.
+    const img = renderer.emblems?.[progress.cosmetics.emblem];
+    img?.addEventListener('load', () => standard(cvs, style, size), { once: true });
+  }
+  // Centre the whole standard, or (for the small swatches) just its cloth and the pole's top.
+  const [cx, cy] = size.flag ? [21, -64] : [20, -44];
+  ctx.translate(size.w / 2 - cx * k, size.h / 2 - cy * k);
+  ctx.scale(k, k);
+  drawStandard(ctx, { x: 0, y: 0, dir: 1, style, col: TEAM_COLORS_PLAYER(), emblem, t: 0.35, calm: true });
+}
+
 function renderArmoury() {
   const c = progress.cosmetics;
   const pick = (kind, id) => {
@@ -943,8 +968,9 @@ function renderArmoury() {
     b.append(img);
   });
   row($('banners'), BANNERS, 'banner', (b, ban) => {
-    const i = el('i', `banner-shape banner-${ban.id}`);
-    b.append(i);
+    const cvs = el('canvas', 'banner-chip');
+    b.append(cvs);
+    standard(cvs, ban.id, { w: 60, h: 44, scale: 0.78, flag: true });
   });
   row($('cloths'), CLOTHS, 'cloth', (b, cl) => {
     const chip = el('i', 'chip-colour cloth');
@@ -956,8 +982,9 @@ function renderArmoury() {
     chip.style.background = co.color ?? '#15120f';
     b.append(chip);
   });
-  // Preview: a camel rider and a swordsman in the chosen colours.
+  // Preview: a camel rider and a swordsman in the chosen colours, and the army's standard.
   portrait($('armoury-preview'), 'lancer', { w: 150, h: 150 });
+  standard($('armoury-standard'), c.banner, { w: 70, h: 150, scale: 1.35 });
   portrait($('armoury-preview-2'), 'blade', { w: 96, h: 150 });
   const list = $('achievements');
   list.innerHTML = '';

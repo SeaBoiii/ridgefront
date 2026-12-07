@@ -7,6 +7,7 @@ import { buildBackProps, drawBackProps, drawProp, loadSprites, propKindsFor } fr
 import { Effects, Ragdoll, Corpse } from './effects.mjs';
 import { FortDamage, drawFire, stageOf } from './fortdamage.mjs';
 import { drawObjectiveUnit, drawObjectiveField } from './objectives.mjs';
+import { drawStandard, citadelBannerPath } from './banner.mjs';
 import { art, preloadArt, DEPOSIT_STAGES, depositPath, FOREGROUND, foregroundPath } from './art.mjs';
 
 const TAU = Math.PI * 2;
@@ -1374,74 +1375,13 @@ export class Renderer {
       const x = team.holdX;
       const y = laneY(0.05);
       const col = teamColors(this.game, teamId);
-      ctx.lineCap = 'round';
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = INK;
-      ctx.beginPath();
-      ctx.moveTo(x, y + 2);
-      ctx.lineTo(x, y - 78);
-      ctx.stroke();
-      const wave = (k) => Math.sin(this.now * 4 + k * 1.3) * 3 * k;
-      ctx.beginPath();
-      ctx.moveTo(x, y - 76);
-      const dir = team.dir;
-      const style = teamId === 'player' ? this.cosmetics?.banner ?? 'pennant' : 'pennant';
-      for (let k = 0; k <= 4; k++) ctx.lineTo(x + dir * k * 9, y - 76 + wave(k / 4));
-      if (style === 'swallowtail') {
-        ctx.lineTo(x + dir * 36, y - 46 + wave(1));
-        ctx.lineTo(x + dir * 28, y - 54 + wave(0.8));
-        ctx.lineTo(x + dir * 36, y - 40 + wave(1));
-        ctx.lineTo(x, y - 46);
-      } else if (style === 'royal') {
-        ctx.lineTo(x + dir * 36, y - 44 + wave(1));
-        for (let k = 3; k >= 0; k--) ctx.lineTo(x + dir * k * 9 + dir * 4.5, y - (k % 2 ? 38 : 44) + wave(k / 4));
-        ctx.lineTo(x, y - 44);
-      } else {
-        for (let k = 4; k >= 0; k--) ctx.lineTo(x + dir * k * 9, y - 52 + wave(k / 4) + (k === 4 ? -6 : 0));
-      }
-      ctx.closePath();
-      ctx.fillStyle = col.accent;
-      ctx.fill();
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      // The player's chosen emblem, or a gold lozenge, and a fringe of tassels.
-      const ex = x + dir * 18;
-      const ey = y - 64 + wave(0.5);
-      const emb = teamId === 'player' ? this.emblem(this.cosmetics?.emblem ?? 'falcon') : null;
-      if (emb) {
-        ctx.save();
-        ctx.translate(ex, ey);
-        ctx.scale(dir, 1);
-        ctx.drawImage(emb, -9, -9, 18, 18);
-        ctx.restore();
-      }
-      ctx.fillStyle = '#f2c14e';
-      ctx.beginPath();
-      if (emb) ctx.globalAlpha = 0;
-      ctx.moveTo(ex, ey - 7);
-      ctx.lineTo(ex + 5, ey);
-      ctx.lineTo(ex, ey + 7);
-      ctx.lineTo(ex - 5, ey);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = col.dark;
-      ctx.fillRect(ex - 1.6, ey - 1.6, 3.2, 3.2);
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = '#f2c14e';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      for (let k = 0; k <= 4; k++) {
-        const tx = x + dir * k * 9;
-        const ty = y - 52 + wave(k / 4) + (k === 4 ? -6 : 0);
-        ctx.moveTo(tx, ty);
-        ctx.lineTo(tx, ty + 4);
-      }
-      ctx.stroke();
-      // Finial on the pole.
-      ctx.fillStyle = '#c9973f';
-      ctx.beginPath();
-      ctx.arc(x, y - 80, 3, 0, TAU);
-      ctx.fill();
+      const mine = teamId === 'player';
+      drawStandard(ctx, {
+        x, y, dir: team.dir, col, t: this.now,
+        style: mine ? this.cosmetics?.banner ?? 'pennant' : 'pennant',
+        emblem: mine ? this.emblem(this.cosmetics?.emblem ?? 'falcon') : null,
+      });
+      // A faint line across the lane where the army holds.
       ctx.globalAlpha = 0.18;
       ctx.fillStyle = col.accent;
       ctx.fillRect(x - 1, laneY(0) - 4, 2, LANE_DEPTH + 8);
@@ -1462,24 +1402,20 @@ export class Renderer {
   }
 
   // Repaint the citadel's two hanging banners in the player's colour and emblem.
+  // The painting already shows lapis swallowtails with the falcon; anything else is painted over.
   drawCitadelBanners(ctx, x, y, w, h) {
     const c = this.cosmetics;
-    if (!c || (c.palette === 'lapis' && c.emblem === 'falcon')) return;
+    if (!c) return;
+    const style = c.banner ?? 'pennant';
+    if (c.palette === 'lapis' && c.emblem === 'falcon' && style === 'swallowtail') return;
     const k = h / 720;
     const col = TEAM_COLORS.player;
     const emb = this.emblem(c.emblem);
-    for (const [x0, x1] of [[67, 112], [158, 202]]) {
+    for (const [x0, x1] of [[63, 116], [153, 206]]) {
       const bx = x + x0 * k;
       const bw = (x1 - x0) * k;
       const top = y + 368 * k;
-      const bottom = y + 528 * k;
-      ctx.beginPath();
-      ctx.moveTo(bx, top);
-      ctx.lineTo(bx + bw, top);
-      ctx.lineTo(bx + bw, bottom);
-      ctx.lineTo(bx + bw / 2, bottom + 26 * k);
-      ctx.lineTo(bx, bottom);
-      ctx.closePath();
+      const foot = citadelBannerPath(ctx, style, bx, bw, top, k);
       const g = ctx.createLinearGradient(bx, 0, bx + bw, 0);
       g.addColorStop(0, col.dark);
       g.addColorStop(0.5, col.accent);
@@ -1490,6 +1426,17 @@ export class Renderer {
       ctx.strokeStyle = '#d9a83c';
       ctx.stroke();
       if (emb) ctx.drawImage(emb, bx + bw * 0.12, top + 50 * k, bw * 0.76, bw * 0.76);
+      if (style === 'royal') {
+        // A fringe of gold tassels under the royal standard.
+        ctx.strokeStyle = '#f2c14e';
+        ctx.lineWidth = 2.4 * k;
+        ctx.beginPath();
+        for (let i = 1; i < 8; i++) {
+          ctx.moveTo(bx + (bw * i) / 8, foot);
+          ctx.lineTo(bx + (bw * i) / 8, foot + 12 * k);
+        }
+        ctx.stroke();
+      }
     }
   }
 
