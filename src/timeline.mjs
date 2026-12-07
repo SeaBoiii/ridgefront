@@ -1,0 +1,76 @@
+// The war as it happened: every campaign battle placed in time and on the map, for the
+// Chronicle's timeline. Battles that are the game's own tale say so. Dates follow the usual
+// chronology of the conquests; where the sources disagree the line says so.
+//
+// lat/lon place the pin on the painted map (assets/art/ui/warmap.webp), an equirectangular map
+// of longitude 28°E–54°E and latitude 20°N–38°N.
+
+export const WAR_MAP = { lon: [28, 54], lat: [20, 38] };
+
+// In order of time. `level` is the campaign battle; `sort` orders entries within a year.
+export const TIMELINE = [
+  { level: 1, year: null, when: 'Before the conquests', place: 'The Red Wadi, Hijaz', lat: 26.1, lon: 38.1, tale: true,
+    line: 'Where the story begins: outlaws of the desert hold the wells on the caravan road.' },
+  { level: 2, year: null, when: 'Before the conquests', place: 'The Sarawat highlands', lat: 21.4, lon: 40.5, tale: true,
+    line: 'The outlaws flee to the high road and its only spring, among the junipers.' },
+  { level: 20, year: null, when: 'Before the conquests', place: 'The Red Wadi, by night', lat: 26.6, lon: 37.5, tale: true,
+    line: 'A caravan attacked in the dark, and four beacons to light along the wadi.' },
+  { level: 3, year: 633, when: 'Early 633', place: 'The marshes of lower Iraq', lat: 31.0, lon: 47.2,
+    line: 'Before Khalid came, al-Muthanna ibn Haritha and the Banu Shayban raided the Persian frontier in the reed country of lower Iraq.' },
+  { level: 4, year: 633, when: 'Spring 633', place: 'The Iraqi frontier', lat: 29.9, lon: 46.5,
+    line: 'Khalid ibn al-Walid was sent from Arabia to join the war in Iraq, where Hormozd held the frontier for Persia. The siege of your citadel is the game’s.' },
+  { level: 21, year: 633, when: 'April 633', place: 'Kazima, near the head of the Gulf', lat: 29.4, lon: 47.7,
+    line: 'The Battle of Chains opened Khalid’s campaign in Iraq. The chained Persian foot and Khalid’s duel with Hormozd come from Sayf ibn Umar’s account.' },
+  { level: 22, year: 633, when: 'May 633', place: 'Walaja, on the lower Euphrates', lat: 31.7, lon: 45.9,
+    line: 'Khalid held the Persian army on an open plain while hidden cavalry struck its rear: the double envelopment of Walaja.' },
+  { level: 24, year: 634, when: 'Spring 634', place: 'The Samawa desert', lat: 33.0, lon: 39.6,
+    line: 'Khalid led his army across the waterless Samawa from Iraq to Syria. The march home past the burning wells is the game’s tale.' },
+  { level: 8, year: 634, when: 'Mid 634', place: 'Bosra, the black basalt city', lat: 32.5, lon: 36.5,
+    line: 'Bosra, the Roman frontier city of black basalt, opened its gates to the Muslim armies on terms soon after Khalid reached Syria.' },
+  { level: 9, year: 634, when: 'July 634', place: 'Ajnadayn, in Palestine', lat: 31.7, lon: 34.95,
+    line: 'The first great battle with the Romans in Palestine. Some accounts name Theodore, the emperor’s brother, as the Roman commander.' },
+  { level: 5, year: 634, when: 'Autumn 634', place: 'The Euphrates near al-Hira', lat: 32.0, lon: 44.4,
+    line: 'At the Battle of the Bridge Persian elephants broke Abu Ubayd’s army; al-Muthanna held the bridge of boats while the survivors crossed.' },
+  { level: 10, year: 635, when: '634–635', place: 'Damascus', lat: 33.5, lon: 36.3,
+    line: 'The siege of Damascus. Tradition tells of Dirar ibn al-Azwar’s capture and his sister Khawlah’s ride to free him.' },
+  { level: 23, year: 635, when: 'January 635', place: 'Fihl (Pella), in the Jordan valley', lat: 32.45, lon: 35.6,
+    line: 'The Romans flooded the plain from the dikes of Baysan. The Muslim army waited for the ground to dry, and the Roman night attack ended in the mud.' },
+  { level: 12, year: 636, when: 'August 636', place: 'The Yarmouk river', lat: 32.8, lon: 35.95,
+    line: 'Over six days near the Yarmouk the great Roman army of Vahan was broken, and Syria was lost to the empire.' },
+  { level: 6, year: 636, when: 'Late 636', place: 'al-Qadisiyyah', lat: 31.8, lon: 44.3,
+    line: 'Over several days the Persian army of Rostam Farrokhzad and its elephants were defeated; al-Qa’qa’s arrival from Syria is one of the story’s famous moments.' },
+  { level: 25, year: 637, when: '637', place: 'Jerusalem', lat: 31.78, lon: 35.23,
+    line: 'After a long siege the Patriarch Sophronius surrendered the city to the caliph Umar in person, and its people were given a covenant of safety for their lives, property and churches.' },
+  { level: 7, year: 637, when: 'Spring 637', place: 'Ctesiphon, on the Tigris', lat: 33.1, lon: 44.6,
+    line: 'The Persian capital, with its great vaulted palace, fell to the army of Sa’d ibn Abi Waqqas.' },
+  { level: 15, year: 637, when: 'Late 637', place: 'Jalula, in the Diyala valley', lat: 34.3, lon: 45.2,
+    line: 'A hard-won victory that opened the road into the Iranian highlands, though the accounts disagree about its commanders and its course.' },
+  { level: 11, year: 640, when: 'The 640s', place: 'The Taurus passes', lat: 37.4, lon: 35.4,
+    line: 'Raids across the Taurus mountains into Roman Anatolia became a yearly hazard. This raid, and its winter, are the game’s.' },
+  { level: 17, year: 640, when: 'Early 640', place: 'Pelusium, the gate of Egypt', lat: 31.05, lon: 32.55,
+    line: 'Pelusium fell to Amr ibn al-As after a siege of about a month, and the road into Egypt lay open.' },
+  { level: 18, year: 641, when: 'Spring 641', place: 'Babylon fortress, on the Nile', lat: 30.0, lon: 31.25,
+    line: 'The Roman fortress held out for months and surrendered on terms; its garrison left by the river. Alexandria followed the next year.' },
+  { level: 16, year: 642, when: '642', place: 'Nahavand, in the Zagros', lat: 34.2, lon: 48.4,
+    line: 'The “victory of victories”: an-Nu’man ibn Muqrin fell, Hudhayfa ibn al-Yaman carried the army forward, and the Persian field army broke.' },
+  { level: 19, year: 652, when: '652', place: 'Dongola, in Makuria (far to the south)', lat: 18.2, lon: 30.75,
+    line: 'Two campaigns against Makuria could not take Dongola. Abdallah ibn Sa’d and King Qalidurut agreed the Baqt, which held for centuries.' },
+  { level: 13, year: null, when: 'The tale’s ending', place: 'The lava fields', lat: 25.6, lon: 39.9, tale: true,
+    line: 'Home again, where the Ifrit’s outlaws are burning the wells.' },
+  { level: 14, year: null, when: 'The tale’s ending', place: 'The Throne of the Ifrit', lat: 25.2, lon: 40.4, tale: true,
+    line: 'The fire djinn of the old stories, on its throne of ash.' },
+];
+
+// Where a pin goes on the map, as fractions of its width and height (clamped to the edge, with
+// `off` set, for places beyond it).
+// The painting's Levant coast runs about half a degree east of the real one, so places just
+// inland from it are nudged to stay on land.
+const LEVANT = (e) => e.lon > 34.5 && e.lon < 37 && e.lat > 31 && e.lat < 34;
+export function mapPoint(e) {
+  const lon = e.lon + (LEVANT(e) ? 0.45 : 0);
+  const x = (lon - WAR_MAP.lon[0]) / (WAR_MAP.lon[1] - WAR_MAP.lon[0]);
+  const y = (WAR_MAP.lat[1] - e.lat) / (WAR_MAP.lat[1] - WAR_MAP.lat[0]);
+  const cx = Math.min(0.98, Math.max(0.02, x));
+  const cy = Math.min(0.97, Math.max(0.03, y));
+  return { x: cx, y: cy, off: cx !== x || cy !== y };
+}

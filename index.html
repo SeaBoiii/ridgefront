@@ -48,8 +48,23 @@
           <span class="cheat-badge" id="cheat-badge" title="Cheats used: this battle will not be recorded" hidden><svg aria-hidden="true"><use href="#i-lamp"/></svg>Cheats used</span>
         </div>
         <div class="objective-strip" id="objective" hidden aria-live="polite"><span class="obj-badge" id="objective-kind"></span><b id="objective-text"></b><div class="obj-meter"><i id="objective-bar"></i></div></div>
+        <button type="button" class="trap-btn" id="trap-btn" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20c6 0 10-2 14-6l8-8 2 2-8 8c-4 4-6 8-6 14z"/><path d="M4 20l2 6 6 2"/></svg><span><b>Spring the trap</b><small id="trap-sub"></small></span><kbd id="trap-key"></kbd></button>
+        <div class="water-meter" id="water" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3 5 6 8 6 12a6 6 0 0 1-12 0c0-4 3-7 6-12z"/></svg><div class="water-bar"><i id="water-bar"></i></div><span id="water-text"></span></div>
       </div>
 
+      <div class="speech" id="speech" hidden aria-live="polite">
+        <div class="speech-bar top"></div>
+        <div class="speech-band"></div>
+        <div class="speech-card">
+          <div class="speech-portrait" id="speech-portrait"></div>
+          <div class="speech-body">
+            <div class="speech-who"><b id="speech-name"></b><small id="speech-title"></small></div>
+            <p class="speech-native" id="speech-native" dir="auto"></p>
+            <p class="speech-line" id="speech-line"></p>
+          </div>
+        </div>
+        <button type="button" class="speech-skip" id="speech-skip">Skip <kbd>Enter</kbd></button>
+      </div>
       <div class="announce" id="announce" aria-live="assertive"></div>
       <div class="toasts" id="toasts" aria-live="polite"></div>
       <div class="train-tray hud-only" id="train-tray" aria-label="Units in training" aria-live="polite"></div>
@@ -175,11 +190,21 @@
     </section>
 
     <section class="screen panel-screen" id="screen-survival" aria-label="Last Stand">
-      <div class="panel">
-        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Last Stand</h2></header>
-        <p class="lead">No enemy stronghold, no retreat. The Sa'alik outlaws come in waves out of the lava fields, each larger than the last, with Ghuls every fifth wave and the Ifrit of their tales every tenth. The mines never run dry. How long can you hold the wells?</p>
-        <h4 class="label">Battlefield</h4>
-        <div class="maps" id="survival-maps" role="radiogroup" aria-label="Battlefield"></div>
+      <div class="panel wide">
+        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Last Stand</h2><span class="head-note">Endless waves, rising odds</span></header>
+        <div class="stand">
+          <div class="stand-main">
+            <p class="lead">No enemy stronghold, no retreat. The Sa'alik outlaws come in waves out of the lava fields, each larger than the last. The mines never run dry. How long can you hold the wells?</p>
+            <h4 class="label">Battlefield</h4>
+            <div class="maps compact" id="survival-maps" role="radiogroup" aria-label="Battlefield"></div>
+          </div>
+          <aside class="stand-side">
+            <div class="stand-map" id="stand-map"><strong></strong><span></span><em></em></div>
+            <h4 class="label">What comes out of the lava fields</h4>
+            <ol class="stand-waves" id="stand-waves"></ol>
+            <p class="stand-stars" id="stand-stars"></p>
+          </aside>
+        </div>
         <footer class="panel-foot"><span class="record" id="survival-record"></span><button type="button" class="cta" id="survival-start">Hold the line</button></footer>
       </div>
     </section>
@@ -254,6 +279,7 @@
             <label class="toggle"><span><b>Follow big moments</b><small>Turn the camera to arriving heroes and a falling citadel</small></span><input type="checkbox" name="follow"><i class="switch"></i></label>
             <label class="toggle"><span><b>Scroll at screen edges</b><small>Move the camera with the mouse at the edges</small></span><input type="checkbox" name="edge"><i class="switch"></i></label>
             <label class="toggle"><span><b>Field tips</b><small>Hints in the early campaign battles</small></span><input type="checkbox" name="tips"><i class="switch"></i></label>
+            <label class="toggle"><span><b>Commander speeches</b><small>Voiced rallying moments in campaign battles</small></span><input type="checkbox" name="speeches"><i class="switch"></i></label>
           </fieldset>
           <fieldset class="set-group">
             <legend><i class="set-ico set-display"></i>Reading and comfort</legend>
@@ -308,6 +334,21 @@
       <div class="panel wide history-panel">
         <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Chronicle</h2><span class="head-note">The armies and commanders you have met. The rest wait in shadow.</span></header>
         <div class="history-tabs" id="history-tabs" role="tablist"></div>
+        <div class="war" id="war" hidden>
+          <div class="war-left">
+          <div class="war-map" id="war-map">
+            <img src="assets/art/ui/warmap.webp" alt="A painted map of Arabia, Iraq, Syria and Egypt" width="2000" height="1250">
+            <svg class="war-route" id="war-route" viewBox="0 0 1000 625" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <div class="war-pins" id="war-pins"></div>
+            <div class="war-tag" id="war-tag" hidden></div>
+          </div>
+          <div class="war-detail" id="war-detail"></div>
+          </div>
+          <div class="war-side">
+            <div class="war-summary" id="war-summary"></div>
+            <ol class="war-time" id="war-time"></ol>
+          </div>
+        </div>
         <div class="history">
           <div class="history-list" id="history-list"></div>
           <article class="history-detail" id="history-detail"></article>
@@ -320,7 +361,7 @@
         <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Armoury</h2><span class="head-note">Earn achievements to unlock colours, emblems and banners</span></header>
         <div class="armoury">
           <div class="armoury-dress">
-            <div class="armoury-previews"><canvas class="armoury-preview" id="armoury-preview"></canvas><canvas class="armoury-preview small" id="armoury-preview-2"></canvas></div>
+            <div class="armoury-previews"><canvas class="armoury-preview" id="armoury-preview"></canvas><canvas class="armoury-preview standard" id="armoury-standard"></canvas><canvas class="armoury-preview small" id="armoury-preview-2"></canvas></div>
             <h4 class="label">Army colour</h4>
             <div class="swatches" id="palettes"></div>
             <h4 class="label">Banner emblem</h4>
@@ -367,6 +408,7 @@
               <p>Battle sounds layer recordings from <a href="https://freesound.org/" target="_blank" rel="noopener">freesound.org</a> over synthesised sound. All are CC0 or CC BY, and were trimmed, normalised and re-pitched for the game. Recordings used under CC BY are by:</p>
               <p class="credit-chips"><span class="chip">-GeorgeDiamond-</span><span class="chip">221098HariPotter</span><span class="chip">32cheeseman32</span><span class="chip">Aris621</span><span class="chip">Benboncan</span><span class="chip">Erdie</span><span class="chip">Glaneur de sons</span><span class="chip">Goten151</span><span class="chip">InspectorJ</span><span class="chip">J.Zazvurek</span><span class="chip">KrystianPawlowski</span><span class="chip">Trashcan_Studios</span><span class="chip">bigal13</span><span class="chip">iainmccurdy</span><span class="chip">juskiddink</span><span class="chip">marb7e</span><span class="chip">sgossner</span><span class="chip">sonically_sound</span><span class="chip">straget</span></p>
               <p class="credit-links">Every recording, its author and licence: <a href="https://github.com/SeaBoiii/ridgefront/blob/main/assets/audio/CREDITS.md" target="_blank" rel="noopener">assets/audio/CREDITS.md</a></p>
+              <p>The commanders speak in their own languages (Arabic, Persian and Greek), voiced with <a href="https://fish.audio/" target="_blank" rel="noopener">Fish Audio</a>'s official voices and stage directions, and shaped for the field with ffmpeg; the English subtitles follow the voice. The lines were written for the game.</p>
             </article>
             <article class="credit-card">
               <i class="credit-ico" aria-hidden="true"><svg viewBox="0 0 40 40"><ellipse cx="15" cy="27" rx="8" ry="9"/><path d="M21 21 33 7M30 5l5 5M15 27h.01"/></svg></i>

@@ -17,7 +17,7 @@ test('every painted asset and font the game loads is in the repository', async (
 });
 
 test('every map names a scenery set and the campaign visits every map and faction', () => {
-  const sets = ['desert', 'persian', 'marsh', 'highland', 'lava', 'snow', 'river', 'orchard', 'nile', 'nubia', 'zagros'];
+  const sets = ['desert', 'persian', 'marsh', 'highland', 'lava', 'snow', 'river', 'orchard', 'nile', 'nubia', 'zagros', 'plain', 'dunes'];
   for (const m of MAPS) assert.ok(sets.includes(m.props), `${m.name} has no scenery set`);
   const used = new Set(CAMPAIGN.map((l) => l.map));
   for (const m of MAPS) assert.ok(used.has(m.id), `${m.name} is never fought over in the campaign`);
@@ -26,8 +26,11 @@ test('every map names a scenery set and the campaign visits every map and factio
 });
 
 test('campaign levels reference real maps, units and tips', () => {
+  // Ids are save keys: unique, 1..n in some order (the later battles were slotted in among
+  // the first nineteen), and the first battle comes first.
   const ids = CAMPAIGN.map((l) => l.id);
-  assert.deepEqual(ids, ids.map((_, i) => i + 1), 'levels are numbered 1..n');
+  assert.deepEqual([...ids].sort((a, b) => a - b), ids.map((_, i) => i + 1), 'level ids are 1..n, each once');
+  assert.equal(ids[0], 1);
   for (const level of CAMPAIGN) {
     assert.ok(MAPS.some((m) => m.id === level.map), `${level.name}: unknown map ${level.map}`);
     for (const t of level.units) assert.ok(TRAINABLE.includes(t), `${level.name}: ${t} is not trainable`);

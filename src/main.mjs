@@ -1,8 +1,8 @@
 // Ridgefront: menus, HUD, input and the frame loop. The simulation lives in sim/,
 // drawing in render/, and sound in audio.mjs; this file wires them together.
-import { UNITS, TRAINABLE, RESEARCH, MAPS, DIFFICULTIES, CAMPAIGN, ACTS, CORE_LEVELS, TIPS, FACTIONS, HERO_TYPES, COMMANDER_TYPES, MUSTER_POOL, MUSTER_SLOTS, DRILLS, DAMAGE, BRACE, unitName } from './data.mjs';
+import { UNITS, TRAINABLE, RESEARCH, MAPS, DIFFICULTIES, CAMPAIGN, ACTS, CORE_LEVELS, TIPS, FACTIONS, HERO_TYPES, COMMANDER_TYPES, MUSTER_POOL, MUSTER_SLOTS, DRILLS, DAMAGE, BRACE, unitName, levelNo, prevLevel, nextLevel } from './data.mjs';
 import { campaignStars, honourProgress, reliefText } from './honours.mjs';
-import { objectiveStatus, objectiveSummary, OBJECTIVE_NAME } from './sim/objectives.mjs';
+import { objectiveStatus, objectiveSummary, OBJECTIVE_NAME, trapRiders } from './sim/objectives.mjs';
 import { PRESETS, presetOf, dailyChallenge, recentDays, utcDay, recordDaily, dailyRecord, VANGUARD_CAP } from './challenges.mjs';
 import { PALETTES, EMBLEMS, BANNERS, CLOTHS, COATS, ACHIEVEMENTS, rewardOf, unlocked as isUnlocked, checkAchievements, researchAvailable, applyPalette, validCosmetics } from './meta.mjs';
 import { HISTORY, BATTLES } from './history.mjs';
@@ -10,6 +10,11 @@ import { Game, SIEGE_HOUR } from './sim/game.mjs';
 import { COUNTERS } from './sim/ai.mjs';
 import { Renderer, laneY, depth } from './render/renderer.mjs';
 import { drawPortrait, drawUnit, newVis, stepVis } from './render/rig.mjs';
+import { drawStandard } from './render/banner.mjs';
+import { SPEAKERS, speechesFor, speechWords, speechTiming } from './speeches.mjs';
+import { TIMELINE, mapPoint } from './timeline.mjs';
+import { TRIALS, trialOf } from './trials.mjs';
+import { VOICED } from './voice-manifest.mjs';
 import { AudioEngine } from './audio.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -44,7 +49,7 @@ const store = {
 };
 // The save's layout version; backups carry it so an old file can be read by a newer game.
 const SAVE_VERSION = 2;
-const settings = { master: 80, music: 55, sfx: 85, amb: 70, shake: 100, gore: true, bars: false, status: true, markers: true, edge: false, tips: true, follow: true, textScale: 100, calmFlash: false, reduceMotion: false, keys: {}, muted: false, weather: true, tags: true, speed: 1, cheats: false, cheatFlags: {}, ...store.get('settings', {}) };
+const settings = { master: 80, music: 55, sfx: 85, amb: 70, shake: 100, gore: true, bars: false, status: true, markers: true, edge: false, tips: true, speeches: true, follow: true, textScale: 100, calmFlash: false, reduceMotion: false, keys: {}, muted: false, weather: true, tags: true, speed: 1, cheats: false, cheatFlags: {}, ...store.get('settings', {}) };
 if (store.get('settings', {}).reduceMotion === undefined && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) settings.reduceMotion = true;
 const progress = {
   stars: {}, skirmish: {}, survivalBest: 0, seen: {}, lastMap: 'sunscar', lastDiff: 'soldier', lastSurvivalMap: 'sunscar', lastFaction: 'ember',
@@ -77,7 +82,7 @@ const KEY_ACTIONS = [
   ['defend', 'Defend', 'KeyQ'], ['hold', 'Hold at the banner', 'KeyW'], ['attack', 'Attack', 'KeyE'],
   ['miners', 'Shelter or send out the miners', 'KeyR'], ['forge', 'Open the Forge', 'KeyG'], ['command', 'Command a soldier', 'KeyC'],
   ['cycle', 'Command the next soldier', 'Tab'], ['ability', 'Ability, while commanding', 'KeyF'], ['strike', 'Strike, or jump to the front', 'Space'],
-  ['left', 'Move or look left', 'KeyA'], ['right', 'Move or look right', 'KeyD'], ['pause', 'Pause', 'KeyP'], ['mute', 'Mute', 'KeyM'],
+  ['trap', 'Spring the trap (Walaja)', 'KeyT'], ['left', 'Move or look left', 'KeyA'], ['right', 'Move or look right', 'KeyD'], ['pause', 'Pause', 'KeyP'], ['mute', 'Mute', 'KeyM'],
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => [`train${n}`, `Train card ${n}`, `Digit${n}`]),
 ];
 const KEY_DEFAULT = Object.fromEntries(KEY_ACTIONS.map(([a, , k]) => [a, k]));
@@ -294,7 +299,7 @@ document.addEventListener('pointerover', (e) => {
 function renderTitle() {
   const total = Object.values(progress.stars).reduce((a, b) => a + b, 0);
   const done = Object.keys(progress.stars).length;
-  const next = CAMPAIGN.find((l) => (l.id === 1 || (progress.stars[l.id - 1] ?? 0) > 0) && !progress.stars[l.id]);
+  const next = CAMPAIGN.find((l) => unlocked(l) && !progress.stars[l.id]);
   $('campaign-progress').textContent = !done
     ? `${CAMPAIGN.length} battles, from Arabia to the Nile`
     : next ? `Continue: ${next.name} · ${total}★` : `All ${CAMPAIGN.length} battles won · ${total}★`;
@@ -308,8 +313,11 @@ function renderTitle() {
   $('chronicle-note').textContent = `${chron.filter((x) => x.known).length} of ${chron.length} found`;
 }
 
-const unlocked = (lvl) => lvl.id === 1 || (progress.stars[lvl.id - 1] ?? 0) > 0 || !!(settings.cheats && settings.cheatFlags.levels);
+// A battle opens once the one before it in the campaign is won (or it has been won itself:
+// battles added later in the campaign never lock away ones already played).
+const unlocked = (lvl) => !prevLevel(lvl) || (progress.stars[prevLevel(lvl).id] ?? 0) > 0 || (progress.stars[lvl.id] ?? 0) > 0 || !!(settings.cheats && settings.cheatFlags.levels);
 let selectedLevel = null;
+let selectedTrial = null;
 let selectedAct = null;
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 const actOf = (id) => ACTS.findIndex((a) => a.levels.includes(id));
@@ -378,28 +386,59 @@ function renderCampaign(focus = false) {
     b.dataset.id = lvl.id;
     const stars = progress.stars[lvl.id] ?? 0;
     const kind = objKind(lvl);
-    b.innerHTML = `<span class="lthumb" style="background-image:url(assets/art/${map.art})"><b>${lvl.id}</b></span><span class="lbody"><strong></strong><span class="lmeta"><span class="obj-badge obj-${kind}">${OBJECTIVE_NAME[kind]}</span><span class="lmap"></span></span></span><span class="lstars">${starText(stars)}</span>`;
+    b.innerHTML = `<span class="lthumb" style="background-image:url(assets/art/${map.art})"><b>${levelNo(lvl.id)}</b></span><span class="lbody"><strong></strong><span class="lmeta"><span class="obj-badge obj-${kind}">${OBJECTIVE_NAME[kind]}</span><span class="lmap"></span></span></span><span class="lstars">${starText(stars)}</span>`;
     b.querySelector('strong').textContent = lvl.name;
     b.querySelector('.lmap').textContent = `${map.name} · ${FACTIONS[lvl.enemy.faction].name}`;
     b.addEventListener('click', () => {
       audio.ui('click');
       selectedLevel = lvl.id;
+      selectedTrial = null;
       renderCampaign();
     });
     b.addEventListener('dblclick', () => unlocked(lvl) && startBattle({ mode: 'campaign', level: lvl.id }));
     li.append(b);
     list.append(li);
   }
+  // The act's trials: a Heroic battle and a Challenge, once every battle of the act is won.
+  const actDone = act.levels.every((id) => (progress.stars[id] ?? 0) > 0) || !!(settings.cheats && settings.cheatFlags.levels);
+  const trials = TRIALS.filter((t) => t.act === selectedAct);
+  if (!trials.some((t) => t.id === selectedTrial)) selectedTrial = null;
+  if (trials.length) {
+    list.append(Object.assign(el('li', 'trial-head'), { textContent: actDone ? 'Trials of the act' : 'Trials · win every battle of this act to open them' }));
+    for (const t of trials) {
+      const tl = CAMPAIGN.find((l) => l.id === t.level);
+      const tm = MAPS.find((m) => m.id === tl.map);
+      const rec = progress.trials?.[t.id];
+      const li = el('li');
+      const b = el('button', `level trial${t.id === selectedTrial ? ' selected' : ''}`);
+      b.type = 'button';
+      b.disabled = !actDone;
+      b.innerHTML = `<span class="lthumb" style="background-image:url(assets/art/${tm.art})"><b>${t.kind === 'heroic' ? '★' : '✦'}</b></span><span class="lbody"><strong></strong><span class="lmeta"><span class="obj-badge trial-${t.kind}">${t.kind === 'heroic' ? 'Heroic' : 'Challenge'}</span><span class="lmap"></span></span></span><span class="lstars trial-time">${rec ? fmtTime(rec.time) : ''}</span>`;
+      b.querySelector('strong').textContent = t.kind === 'heroic' ? `${tl.name}, Heroic` : t.name;
+      b.querySelector('.lmap').textContent = t.kind === 'heroic' ? tm.name : tl.name;
+      b.addEventListener('click', () => {
+        audio.ui('click');
+        selectedTrial = t.id;
+        renderCampaign();
+      });
+      li.append(b);
+      list.append(li);
+    }
+  }
   if (focus) list.querySelector('.level.selected')?.focus({ preventScroll: true });
   rail.querySelector('.act-tab.selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 
+  if (selectedTrial) {
+    renderTrialDetail(trialOf(selectedTrial), actDone);
+    return;
+  }
   const lvl = CAMPAIGN.find((l) => l.id === selectedLevel);
   const map = MAPS.find((m) => m.id === lvl.map);
   const d = $('level-detail');
   const stars = progress.stars[lvl.id] ?? 0;
   const kind = objKind(lvl);
   d.innerHTML = `
-    <div class="detail-art" style="background-image:url(assets/art/${map.art})"><span class="chip">Act ${ROMAN[selectedAct]} · Battle ${lvl.id} of ${CAMPAIGN.length}</span><span class="detail-stars">${starText(stars)}</span></div>
+    <div class="detail-art" style="background-image:url(assets/art/${map.art})"><span class="chip">Act ${ROMAN[selectedAct]} · Battle ${levelNo(lvl.id)} of ${CAMPAIGN.length}</span><span class="detail-stars">${starText(stars)}</span></div>
     <h3></h3>
     <div class="meta"><span class="chip">${map.name}</span><span class="chip">${FACTIONS[lvl.enemy.faction].name}</span><span class="chip gold">${stars ? `Won · ${stars} ★` : 'Not yet won'}</span></div>
     <p class="detail-objective"><span class="obj-badge obj-${kind}">${OBJECTIVE_NAME[kind]}</span> <span></span></p>
@@ -431,6 +470,27 @@ function renderCampaign(focus = false) {
   cta.addEventListener('click', () => startBattle({ mode: 'campaign', level: lvl.id }));
 }
 
+function renderTrialDetail(t, open) {
+  const lvl = CAMPAIGN.find((l) => l.id === t.level);
+  const map = MAPS.find((m) => m.id === lvl.map);
+  const rec = progress.trials?.[t.id];
+  const d = $('level-detail');
+  const kind = t.kind === 'heroic' ? 'Heroic battle' : 'Challenge';
+  d.innerHTML = `
+    <div class="detail-art" style="background-image:url(assets/art/${map.art})"><span class="chip">Act ${ROMAN[selectedAct]} · ${kind}</span><span class="detail-stars">${rec ? `Best ${fmtTime(rec.time)}` : ''}</span></div>
+    <h3></h3>
+    <div class="meta"><span class="chip">${map.name}</span><span class="chip">${FACTIONS[lvl.enemy.faction].name}</span><span class="chip gold">${rec ? `Won in ${fmtTime(rec.time)}` : 'Not yet won'}</span></div>
+    <p class="detail-objective"><span class="obj-badge trial-${t.kind}">${t.kind === 'heroic' ? 'Heroic' : 'Challenge'}</span> <span></span></p>
+    <p class="brief-text"></p>
+    <div class="detail-foot"><button type="button" class="cta">${open ? 'To battle' : 'Win the act to open'}</button></div>`;
+  d.querySelector('h3').textContent = t.kind === 'heroic' ? `${lvl.name}, Heroic` : `${t.name} · ${lvl.name}`;
+  d.querySelector('.detail-objective span:last-child').textContent = t.rule;
+  d.querySelector('.brief-text').textContent = `${lvl.brief} ${objectiveSummary(lvl) ?? ''}`.trim();
+  const cta = d.querySelector('.cta');
+  cta.disabled = !open;
+  cta.addEventListener('click', () => startBattle({ mode: 'campaign', level: lvl.id, trial: t.id }));
+}
+
 // Up and down move through the act's battles, left and right through the acts, Enter marches.
 function campaignKey(e) {
   if (S.game || S.menu !== 'campaign') return false;
@@ -456,9 +516,11 @@ function campaignKey(e) {
   return true;
 }
 
+// Battlefields offered in Skirmish, Last Stand and the Grand Muster (not the night wadi).
+const PICKABLE_MAPS = MAPS.filter((m) => !m.campaignOnly);
 function mapCards(container, selected, onPick) {
   container.innerHTML = '';
-  for (const m of MAPS) {
+  for (const m of PICKABLE_MAPS) {
     const b = el('button', `map-card${m.id === selected ? ' selected' : ''}`);
     b.type = 'button';
     b.setAttribute('role', 'radio');
@@ -614,13 +676,52 @@ $('skirmish-start').addEventListener('click', () => {
   } else startBattle({ mode: 'skirmish', mapId: progress.lastMap, difficulty: progress.lastDiff, faction: progress.lastFaction, preset: progress.lastPreset });
 });
 
+// What each Last Stand wave brings (from Game.waveGroup), named as the outlaws name their own.
+const outlaw = (type) => unitName(type, { faction: 'ember' }, 'enemy');
+const many = (name) => (/man$/.test(name) ? name.replace(/man$/, 'men') : `${name}s`);
+const STAND_WAVES = [
+  ['1', `${many(outlaw('blade'))}, more every wave`],
+  ['2', `${many(outlaw('archer'))} join`],
+  ['4', `${many(outlaw('shield'))} join`],
+  ['5', `Ghuls, every fifth wave · ${many(outlaw('lancer'))} join`, 'ghul'],
+  ['6', `${many(outlaw('storm'))} call down the storm`],
+  ['8', 'Stone-throwers'],
+  ['10', 'The Ifrit, every tenth wave', 'ifrit'],
+];
+const STAND_STARS = [[3, 1], [8, 2], [15, 3]];
+
 function renderSurvival() {
-  mapCards($('survival-maps'), progress.lastSurvivalMap, (id) => {
-    progress.lastSurvivalMap = id;
+  const id = progress.lastSurvivalMap;
+  const map = MAPS.find((m) => m.id === id) ?? MAPS[0];
+  progress.survivalByMap ??= {};
+  mapCards($('survival-maps'), map.id, (pick) => {
+    progress.lastSurvivalMap = pick;
     saveProgress();
     renderSurvival();
   });
-  $('survival-record').textContent = progress.survivalBest ? `Best: survived to wave ${progress.survivalBest}` : 'No record yet.';
+  // Each card carries its own best, so a new field to conquer is easy to spot.
+  [...$('survival-maps').children].forEach((card, i) => {
+    const best = progress.survivalByMap[PICKABLE_MAPS[i].id];
+    if (best) card.append(Object.assign(el('b', 'map-best'), { textContent: `Wave ${best}` }));
+  });
+  const box = $('stand-map');
+  box.style.backgroundImage = `url(assets/art/${map.art})`;
+  box.querySelector('strong').textContent = map.name;
+  box.querySelector('span').textContent = map.blurb;
+  const here = progress.survivalByMap[map.id];
+  box.querySelector('em').textContent = here ? `Best here: ${here} waves held` : 'Not yet held here';
+  const waves = $('stand-waves');
+  waves.innerHTML = '';
+  for (const [n, text, kind] of STAND_WAVES) {
+    const li = el('li', kind ? `wave-${kind}` : '');
+    li.innerHTML = '<b></b><span></span>';
+    li.querySelector('b').textContent = `Wave ${n}`;
+    li.querySelector('span').textContent = text;
+    waves.append(li);
+  }
+  const best = progress.survivalBest;
+  $('stand-stars').innerHTML = STAND_STARS.map(([w, k]) => `<span class="${best >= w ? 'got' : ''}">${'★'.repeat(k)} ${w} waves</span>`).join('');
+  $('survival-record').textContent = best ? `Best: ${best} waves held` : 'No record yet.';
 }
 $('survival-start').addEventListener('click', () => startBattle({ mode: 'survival', mapId: progress.lastSurvivalMap }));
 
@@ -898,6 +999,30 @@ const FEAT_ICONS = {
   perfect: '<path d="M16 3l2.6 5.6 6 .7-4.5 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6-4.5-4.1 6-.7z"/><path d="M7 22l1.3 2.7 3 .4-2.2 2 .6 3-2.7-1.5-2.7 1.5.6-3-2.2-2 3-.4zM25 22l1.3 2.7 3 .4-2.2 2 .6 3-2.7-1.5-2.7 1.5.6-3-2.2-2 3-.4z"/>',
 };
 
+// The army's standard on a small canvas, in the chosen colours and emblem: the same drawing
+// that flies over the battlefield when the army holds at the banner.
+function standard(cvs, style, size) {
+  const dpr = DPR();
+  cvs.width = Math.round(size.w * dpr);
+  cvs.height = Math.round(size.h * dpr);
+  cvs.style.width = `${size.w}px`;
+  cvs.style.height = `${size.h}px`;
+  const ctx = cvs.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const k = size.scale;
+  const emblem = renderer.emblem(progress.cosmetics.emblem ?? 'falcon');
+  if (!emblem) {
+    // The emblem pictures load on first use: draw again once this one has arrived.
+    const img = renderer.emblems?.[progress.cosmetics.emblem];
+    img?.addEventListener('load', () => standard(cvs, style, size), { once: true });
+  }
+  // Centre the whole standard, or (for the small swatches) just its cloth and the pole's top.
+  const [cx, cy] = size.flag ? [21, -64] : [20, -44];
+  ctx.translate(size.w / 2 - cx * k, size.h / 2 - cy * k);
+  ctx.scale(k, k);
+  drawStandard(ctx, { x: 0, y: 0, dir: 1, style, col: TEAM_COLORS_PLAYER(), emblem, t: 0.35, calm: true });
+}
+
 function renderArmoury() {
   const c = progress.cosmetics;
   const pick = (kind, id) => {
@@ -943,8 +1068,9 @@ function renderArmoury() {
     b.append(img);
   });
   row($('banners'), BANNERS, 'banner', (b, ban) => {
-    const i = el('i', `banner-shape banner-${ban.id}`);
-    b.append(i);
+    const cvs = el('canvas', 'banner-chip');
+    b.append(cvs);
+    standard(cvs, ban.id, { w: 60, h: 44, scale: 0.78, flag: true });
   });
   row($('cloths'), CLOTHS, 'cloth', (b, cl) => {
     const chip = el('i', 'chip-colour cloth');
@@ -956,8 +1082,9 @@ function renderArmoury() {
     chip.style.background = co.color ?? '#15120f';
     b.append(chip);
   });
-  // Preview: a camel rider and a swordsman in the chosen colours.
+  // Preview: a camel rider and a swordsman in the chosen colours, and the army's standard.
   portrait($('armoury-preview'), 'lancer', { w: 150, h: 150 });
+  standard($('armoury-standard'), c.banner, { w: 70, h: 150, scale: 1.35 });
   portrait($('armoury-preview-2'), 'blade', { w: 96, h: 150 });
   const list = $('achievements');
   list.innerHTML = '';
@@ -987,6 +1114,7 @@ const PORTRAITS = new Set(['khalid', 'qaqa', 'khawlah', 'dirar', 'muthanna', 'as
 const FIGURE_UNIT = { khalid: 'khalid', qaqa: 'qaqa', khawlah: 'khawlah', dirar: 'dirar', muthanna: 'muthanna', hormozd: 'hormozd', bahman: 'bahman', rostam: 'rostam', 'theodore-brother': 'theodore', vahan: 'vahan', jabalah: 'jabalah',
   amr: 'amr', 'abdallah-sad': 'abdallah', hashim: 'hashim', numan: 'numan', hudhayfa: 'hudhayfa', 'george-babylon': 'george', qalidurut: 'qalidurut', khurrazad: 'khurrazad', mardanshah: 'mardanshah' };
 const CHRONICLE_TABS = [
+  { id: 'war', name: 'The war' },
   { id: 'army', name: 'Your army' },
   { id: 'enemy', name: 'Enemy forces' },
   { id: 'muslim', name: 'Muslim commanders' },
@@ -996,7 +1124,8 @@ const CHRONICLE_TABS = [
 ];
 progress.met ??= {}; // heroes and commanders met in the campaign, by unit type
 progress.foes ??= {}; // troops met in battle, as "faction:type" ("player:guard" for allies)
-let chronTab = 'army';
+let chronTab = 'war';
+let warPick = null;
 let chronPick = null;
 let stageRaf = 0;
 
@@ -1044,11 +1173,11 @@ function chronicleEntries(tab) {
     const list = TRAINABLE.map((t) => {
       const first = CAMPAIGN.find((l) => l.units.includes(t));
       const known = t === 'miner' || CAMPAIGN.some((l) => unlocked(l) && l.units.includes(t));
-      return { key: t, unit: t, team: 'player', name: UNITS[t].name, sub: UNITS[t].role, known, hint: first ? `Joins your army in Battle ${first.id}: ${first.name}` : 'Joins your army in the campaign' };
+      return { key: t, unit: t, team: 'player', name: UNITS[t].name, sub: UNITS[t].role, known, hint: first ? `Joins your army in Battle ${levelNo(first.id)}: ${first.name}` : 'Joins your army in the campaign' };
     });
     for (const t of ['guard', 'rider']) {
       const first = CAMPAIGN.find((l) => allyHas(l, t));
-      list.push({ key: `ally:${t}`, unit: t, team: 'player', ally: true, name: UNITS[t].name, sub: `${UNITS[t].role} · allies`, known: !!progress.foes[`player:${t}`], hint: first ? `Rides in during Battle ${first.id}: ${first.name}` : 'Rides in with a hero in the campaign' });
+      list.push({ key: `ally:${t}`, unit: t, team: 'player', ally: true, name: UNITS[t].name, sub: `${UNITS[t].role} · allies`, known: !!progress.foes[`player:${t}`], hint: first ? `Rides in during Battle ${levelNo(first.id)}: ${first.name}` : 'Rides in with a hero in the campaign' });
     }
     return list;
   }
@@ -1060,7 +1189,7 @@ function chronicleEntries(tab) {
         const first = CAMPAIGN.find((l) => l.enemy.faction === f && ((l.enemy.units ?? []).includes(t) || scriptHas(l, t)));
         list.push({
           key: `${f}:${t}`, unit: t, team: 'enemy', faction: f, group: fac.name, name: fac.names?.[t] ?? UNITS[t].name, sub: UNITS[t].role,
-          known: !!progress.foes[`${f}:${t}`], hint: first ? `Met in Battle ${first.id}: ${first.name}` : `Met in battle against the ${fac.name}`,
+          known: !!progress.foes[`${f}:${t}`], hint: first ? `Met in Battle ${levelNo(first.id)}: ${first.name}` : `Met in battle against the ${fac.name}`,
         });
       }
     }
@@ -1071,7 +1200,7 @@ function chronicleEntries(tab) {
     const first = CAMPAIGN.find((l) => allyHas(l, unit) || scriptHas(l, unit));
     return {
       key: h.id, unit, figure: h, team: h.side === 'muslim' ? 'player' : 'enemy', faction: h.side === 'muslim' ? null : h.side,
-      name: h.name, sub: h.title, known: !!progress.met[unit], hint: first ? `Appears in Battle ${first.id}: ${first.name}` : 'Appears in the campaign', battle: first,
+      name: h.name, sub: h.title, known: !!progress.met[unit], hint: first ? `Appears in Battle ${levelNo(first.id)}: ${first.name}` : 'Appears in the campaign', battle: first,
     };
   });
 }
@@ -1080,12 +1209,15 @@ function renderHistory() {
   const tabs = $('history-tabs');
   tabs.innerHTML = '';
   for (const t of CHRONICLE_TABS) {
-    const all = chronicleEntries(t.id);
     const b = el('button', `tab${t.id === chronTab ? ' selected' : ''}`);
     b.type = 'button';
     b.innerHTML = '<span></span><small></small>';
     b.querySelector('span').textContent = t.name;
-    b.querySelector('small').textContent = `${all.filter((x) => x.known).length}/${all.length}`;
+    if (t.id === 'war') b.querySelector('small').textContent = `${TIMELINE.filter((e) => progress.stars[e.level] > 0).length}/${TIMELINE.length}`;
+    else {
+      const all = chronicleEntries(t.id);
+      b.querySelector('small').textContent = `${all.filter((x) => x.known).length}/${all.length}`;
+    }
     b.addEventListener('click', () => {
       audio.ui('click');
       chronTab = t.id;
@@ -1093,6 +1225,13 @@ function renderHistory() {
       renderHistory();
     });
     tabs.append(b);
+  }
+  const war = chronTab === 'war';
+  $('war').hidden = !war;
+  document.querySelector('#screen-history .history').hidden = war;
+  if (war) {
+    renderWar();
+    return;
   }
   const entries = chronicleEntries(chronTab);
   if (!entries.some((x) => x.key === chronPick)) chronPick = (entries.find((x) => x.known) ?? entries[0])?.key;
@@ -1127,6 +1266,125 @@ function renderHistory() {
     }
   }
   renderChronicleDetail(entries.find((x) => x.key === chronPick));
+}
+
+// The war: every battle on the painted map and in time, filling in as you win them. The route
+// of your victories is drawn across the map in the order they happened.
+function renderWar(animate = true) {
+  const won = (e) => (progress.stars[e.level] ?? 0) > 0;
+  const lvlOf = (e) => CAMPAIGN.find((l) => l.id === e.level);
+  const done = TIMELINE.filter(won);
+  if (!TIMELINE.some((e) => e.level === warPick)) warPick = (done.at(-1) ?? TIMELINE[0]).level;
+  // Summary: how far the conquest has reached.
+  const regions = [['Iraq', [3, 4, 21, 22, 5, 6, 7, 15]], ['Syria and Palestine', [8, 9, 10, 23, 12, 25]], ['Egypt', [17, 18]], ['Iran', [16]], ['Makuria', [19]]];
+  const reached = regions.filter(([, ids]) => ids.some((id) => progress.stars[id] > 0)).map(([n]) => n);
+  const years = done.map((e) => e.year).filter(Boolean);
+  $('war-summary').innerHTML = `<strong></strong><span></span><div class="meter small"><i style="width:${(done.length / TIMELINE.length) * 100}%"></i></div>`;
+  $('war-summary').querySelector('strong').textContent = `${done.length} of ${TIMELINE.length} battles won`;
+  $('war-summary').querySelector('span').textContent = years.length
+    ? `Your war has reached ${reached.join(', ') || 'beyond Arabia'}, from ${Math.min(...years)} to ${Math.max(...years)}.`
+    : 'Win battles to add them to the map and the chronicle of the war.';
+  // The route of victories, in the order they happened.
+  const pts = done.filter((e) => !e.tale).map((e) => mapPoint(e));
+  const svg = $('war-route');
+  svg.innerHTML = '';
+  if (pts.length > 1) {
+    const d = pts.map((p, i) => `${i ? 'L' : 'M'}${(p.x * 1000).toFixed(1)} ${(p.y * 625).toFixed(1)}`).join(' ');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+    if (animate && !settings.reduceMotion) {
+      const len = path.getTotalLength?.() ?? 2000;
+      path.style.setProperty('--len', len);
+      path.style.strokeDasharray = `${len}`;
+      path.style.strokeDashoffset = `${len}`;
+      path.classList.add('draw');
+      path.addEventListener('animationend', () => {
+        path.style.strokeDasharray = '';
+        path.style.strokeDashoffset = '';
+        path.classList.remove('draw');
+      }, { once: true });
+    }
+  }
+  // Pins.
+  const pins = $('war-pins');
+  pins.innerHTML = '';
+  for (const e of TIMELINE) {
+    const p = mapPoint(e);
+    const lvl = lvlOf(e);
+    const b = el('button', `war-pin${won(e) ? ' won' : unlocked(lvl) ? '' : ' locked'}${e.tale ? ' tale' : ''}${e.level === warPick ? ' selected' : ''}${p.off ? ' off' : ''}`);
+    b.type = 'button';
+    b.style.left = `${p.x * 100}%`;
+    b.style.top = `${p.y * 100}%`;
+    b.textContent = levelNo(e.level);
+    b.title = `${lvl.name} · ${e.place}`;
+    b.addEventListener('click', () => {
+      audio.ui('click');
+      warPick = e.level;
+      renderWar(false);
+      document.querySelector(`.war-entry[data-level="${e.level}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+    pins.append(b);
+  }
+  const sel = TIMELINE.find((e) => e.level === warPick);
+  const tag = $('war-tag');
+  if (sel) {
+    const p = mapPoint(sel);
+    tag.hidden = false;
+    tag.style.left = `${Math.min(88, Math.max(12, p.x * 100))}%`;
+    tag.style.top = `${p.y * 100}%`;
+    tag.innerHTML = '<span></span><small></small>';
+    tag.querySelector('span').textContent = lvlOf(sel).name;
+    tag.querySelector('small').textContent = `${sel.when} · ${sel.place}`;
+  } else tag.hidden = true;
+  // The timeline, year by year.
+  const list = $('war-time');
+  const keep = list.scrollTop;
+  list.innerHTML = '';
+  let year;
+  for (const e of TIMELINE) {
+    const lvl = lvlOf(e);
+    const heading = e.year ?? (e.tale && e.level >= 13 && e.level <= 14 ? 'The tale’s ending' : 'Before the conquests');
+    if (heading !== year) {
+      year = heading;
+      list.append(Object.assign(el('li', 'war-year'), { textContent: String(heading) }));
+    }
+    const open = unlocked(lvl);
+    const li = el('li', `war-entry${won(e) ? ' won' : open ? '' : ' locked'}${e.level === warPick ? ' selected' : ''}`);
+    li.dataset.level = e.level;
+    const map = MAPS.find((m) => m.id === lvl.map);
+    const stars = progress.stars[e.level] ?? 0;
+    li.innerHTML = `<button type="button"><span class="wthumb" style="background-image:url(assets/art/${map.art})"></span><span><strong></strong><small></small></span><span class="wstars">${starText(stars)}</span></button>`;
+    li.querySelector('strong').textContent = `${levelNo(e.level)}. ${lvl.name}`;
+    li.querySelector('small').textContent = `${e.when} · ${e.place}`;
+    li.querySelector('button').addEventListener('click', () => {
+      audio.ui('click');
+      warPick = e.level;
+      renderWar(false);
+    });
+    list.append(li);
+  }
+  list.scrollTop = keep;
+  // The chosen battle's story, under the map.
+  const d = $('war-detail');
+  if (sel) {
+    const lvl = lvlOf(sel);
+    const open = unlocked(lvl);
+    const map = MAPS.find((m) => m.id === lvl.map);
+    d.innerHTML = `<span class="dart" style="background-image:url(assets/art/${map.art})"></span><div><h3></h3><p class="dwhen"></p><p class="dline"></p></div>`;
+    d.querySelector('h3').textContent = `${levelNo(sel.level)}. ${lvl.name}`;
+    d.querySelector('.dwhen').textContent = `${sel.when} · ${sel.place}`;
+    const line = d.querySelector('.dline');
+    if (sel.tale) line.append(Object.assign(el('span', 'tale'), { textContent: 'The game’s tale' }));
+    line.append(document.createTextNode(won(sel) ? sel.line : open ? 'Win this battle to add its story to the chronicle.' : 'Not yet reached in your campaign.'));
+    if (open) {
+      const go = el('button', 'cta small');
+      go.type = 'button';
+      go.textContent = won(sel) ? 'Fight it again' : 'To battle';
+      go.addEventListener('click', () => startBattle({ mode: 'campaign', level: sel.level }));
+      d.querySelector('div').append(go);
+    }
+  }
 }
 
 function renderChronicleDetail(e) {
@@ -1172,7 +1430,7 @@ function renderChronicleDetail(e) {
     const deeds = text('ul', 'deeds', '');
     for (const d of h.deeds) deeds.append(Object.assign(el('li'), { textContent: d }));
     text('blockquote', '', h.anecdote);
-    if (e.battle) text('p', 'met-in', `In the game: Battle ${e.battle.id}, ${e.battle.name}`);
+    if (e.battle) text('p', 'met-in', `In the game: Battle ${levelNo(e.battle.id)}, ${e.battle.name}`);
     text('h4', 'label', 'Battles');
     const chips = text('div', 'battle-chips', '');
     for (const id of h.battles) {
@@ -1439,6 +1697,7 @@ $('reset-progress').addEventListener('click', () => {
   progress.honours = {};
   progress.skirmish = {};
   progress.survivalBest = 0;
+  progress.survivalByMap = {};
   progress.seen = {};
   selectedLevel = null;
   saveProgress();
@@ -1467,7 +1726,7 @@ function startBattle(cfg) {
   S.cfg = cfg;
   const seed = cfg.seed ?? ((Math.random() * 1e9) | 0);
   const levelDef = cfg.mode === 'drill' ? DRILLS.find((d) => d.id === cfg.drill) : undefined;
-  const game = new Game({ mode: cfg.mode, level: cfg.level, levelDef, mapId: cfg.mapId, difficulty: cfg.difficulty, faction: cfg.faction, lineup: cfg.lineup, preset: cfg.preset, seed });
+  const game = new Game({ mode: cfg.mode, level: cfg.level, levelDef, trial: cfg.trial, mapId: cfg.mapId, difficulty: cfg.difficulty, faction: cfg.faction, lineup: cfg.lineup, preset: cfg.preset, seed });
   S.cheatSpeed = 1;
   // The unit bar: the muster lineup, or the trainable units this battle allows, in order.
   S.lineup = game.lineup ?? TRAINABLE.filter((t) => game.teams.player.allowed.has(t));
@@ -1484,6 +1743,7 @@ function startBattle(cfg) {
   // The battle report's timeline: army strength every few seconds, and the moments that mattered.
   S.timeline = [];
   S.moments = [];
+  speechReset();
   S.nextSample = 0;
   S.input = { pan: 0, jump: null };
   S.placing = null;
@@ -1529,7 +1789,8 @@ function startBattle(cfg) {
     S.paused = true;
     S.briefing = true;
     const drill = cfg.mode === 'drill';
-    $('brief-kicker').textContent = drill ? `Practice drill · ${level.lesson}` : `Battle ${level.id} · ${mapName}`;
+    const trial = game.trial;
+    $('brief-kicker').textContent = drill ? `Practice drill · ${level.lesson}` : trial ? `${trial.kind === 'heroic' ? 'Heroic battle' : 'Challenge'} · ${trial.rule}` : `Battle ${levelNo(level.id)} · ${mapName}`;
     $('brief-title').textContent = level.name;
     $('brief-text').textContent = level.brief;
     // Mission honours: the second and third stars, and what is already earned.
@@ -1588,6 +1849,7 @@ function beginAnnounce() {
 }
 
 function leaveBattle() {
+  endSpeech(true, false);
   S.game = null;
   S.paused = false;
   $('modal-pause').hidden = true;
@@ -1645,8 +1907,10 @@ document.addEventListener('click', (e) => {
     if (cfg.mode === 'drill') {
       leaveBattle();
       showMenu('howto');
+    } else if (cfg.trial) {
+      leaveBattle();
     } else if (cfg.mode === 'campaign') {
-      const next = CAMPAIGN.find((l) => l.id === cfg.level + 1);
+      const next = nextLevel(CAMPAIGN.find((l) => l.id === cfg.level));
       if (next) startBattle({ mode: 'campaign', level: next.id });
       else leaveBattle();
     } else if (cfg.mode === 'skirmish') {
@@ -1836,6 +2100,13 @@ function setStance(stance) {
     S.tips?.flag(`stance-${stance}`);
   }
 }
+
+function springTrap() {
+  const g = S.game;
+  if (!g || !g.springTrap('player')) return;
+  audio.ui('click');
+}
+$('trap-btn').addEventListener('click', springTrap);
 
 function toggleMiners() {
   const g = S.game;
@@ -2277,6 +2548,7 @@ $('tip-prev').addEventListener('click', () => {
 function handleUiEvents(events) {
   const g = S.game;
   for (const e of events) {
+    if (S.speechSaid) speechEvent(e);
     switch (e.type) {
       case 'spawn':
         noteEncounter(g, e);
@@ -2332,6 +2604,92 @@ function handleUiEvents(events) {
           S.taught?.add('impaled');
           toast('Impaled! A braced Spearman stops a charge cold', 'gold');
         }
+        break;
+      // The later campaign battles.
+      case 'beaconLit':
+        S.moments?.push({ t: g.time, label: `Beacon ${e.lit} lit`, ally: true });
+        if (e.lit === e.of) announce('The wadi is lit!', 'Nowhere left to hide', 'gold');
+        else toast(`Beacon ${e.n + 1} is burning (${e.lit} of ${e.of})`, 'gold');
+        break;
+      case 'beaconThreat':
+        toast(`Raiders are putting out beacon ${e.n + 1}: strike them!`, 'warn');
+        break;
+      case 'beaconDoused':
+        announce(`Beacon ${e.n + 1} is out`, 'Light it again', 'warn');
+        break;
+      case 'revealed':
+        announce('Ambush!', 'Outlaws waiting in the dark beyond the fire', 'warn');
+        break;
+      case 'chainTired':
+        if (!S.taught?.has('chainTired')) {
+          S.taught?.add('chainTired');
+          announce('The chain turns amber', keyText('They are exhausted: turn and strike ([attack])'), 'gold');
+        } else toast('A chained block is exhausted: strike now!', 'gold');
+        break;
+      case 'chainBroken':
+        S.moments?.push({ t: g.time, label: 'Chain broken', ally: true });
+        toast(`Chain broken: ${g.objective?.progress ?? ''} of ${g.objective?.need ?? ''}${e.tired ? ' (exhausted)' : ''}`, 'gold');
+        break;
+      case 'trapArmed':
+        toast(keyText('The columns are in place: sound the horn ([trap]) when you choose'), 'gold');
+        break;
+      case 'trapReady':
+        announce('Every rider is in place', 'Sound the horn!', 'gold');
+        break;
+      case 'trapSprung':
+        S.moments?.push({ t: g.time, label: 'The trap sprung', ally: true });
+        announce('The trap is sprung!', `${e.n} riders fall on their rear${e.hero ? `, with ${UNITS[e.hero].name}` : ''}`, 'gold');
+        break;
+      case 'floodWarn':
+        announce('The dikes are breaking!', 'Get off the low ground', 'warn');
+        break;
+      case 'flood':
+        S.moments?.push({ t: g.time, label: 'The fields flood' });
+        announce('The fields are flooded', 'Horses and engines can barely move in the mud', 'warn');
+        break;
+      case 'dried':
+        toast('The fields have dried: the ground is firm again', 'gold');
+        break;
+      case 'nightfall':
+        toast('Night falls over the valley', 'warn');
+        break;
+      case 'wellTaken':
+        S.moments?.push({ t: g.time, label: `Well ${e.n + 1} taken`, ally: true });
+        announce(e.held === e.of ? 'The last well is yours' : `Well ${e.n + 1} is yours`, e.held === e.of ? 'Hold it!' : 'Drink, then march on', 'gold');
+        break;
+      case 'wellReinforced':
+        toast('More outlaws come to guard the next well', 'warn');
+        break;
+      case 'thirstWarn':
+        toast('The water skins are running low', 'warn');
+        break;
+      case 'thirst':
+        announce('Out of water', 'Your soldiers falter: reach a well', 'warn');
+        break;
+      case 'sandstorm':
+        if (e.on) toast('A sandstorm sweeps across the Samawa', 'warn');
+        break;
+      case 'postTaken':
+        toast(`${e.name} is yours: the city's hope fades faster`, 'gold');
+        break;
+      case 'postLost':
+        toast(`${e.name} is lost`, 'warn');
+        break;
+      case 'sallyBeaten':
+        toast(`The sally is beaten back: the city's resolve falls to ${Math.ceil(e.resolve)}`, 'gold');
+        break;
+      case 'reliefWarn':
+        announce('A Roman relief is coming', `Up the coast road behind you, in ${e.in} s`, 'warn');
+        break;
+      case 'reliefArrives':
+        S.moments?.push({ t: g.time, label: 'Roman relief' });
+        announce('The relief is here!', 'Turn and break it', 'warn');
+        break;
+      case 'reliefBeaten':
+        announce('The relief is broken', 'The city has no hope left', 'gold');
+        break;
+      case 'surrender':
+        S.moments?.push({ t: g.time, label: 'The city yields', ally: true });
         break;
       case 'script':
         if (e.msg) announce(e.msg, '', 'warn');
@@ -2440,6 +2798,7 @@ function announceAchievements(ids) {
 
 function onBattleEnd(status) {
   const g = S.game;
+  endSpeech(true, false);
   S.endReal = performance.now();
   S.timeScale = 0.3;
   releaseCommand();
@@ -2549,14 +2908,27 @@ function showResult() {
     stars = 0;
     if (cfg.mode === 'campaign') {
       next.hidden = !victory;
-      next.textContent = CAMPAIGN.some((l) => l.id === level.id + 1) ? 'Next battle' : 'Finish';
+      next.textContent = nextLevel(level) ? 'Next battle' : 'Finish';
     } else next.textContent = cfg.mode === 'skirmish' ? 'New skirmish' : 'Try again';
   } else if (cfg.mode === 'drill') {
     $('result-kicker').textContent = `Practice drill · ${level.lesson}`;
     next.textContent = 'Back to drills';
     note = victory ? 'Drill complete. Drills record nothing, so run them as often as you like.' : 'Try again: the drill restarts in a moment with Retry.';
+  } else if (cfg.trial) {
+    // A Heroic battle or Challenge: no stars, but the best time it was won in.
+    const t = trialOf(cfg.trial);
+    $('result-kicker').textContent = `${t.kind === 'heroic' ? 'Heroic battle' : 'Challenge'} · ${t.kind === 'heroic' ? level.name : t.name}`;
+    next.textContent = 'Back to the campaign';
+    progress.trials ??= {};
+    const rec = progress.trials[t.id];
+    if (victory) {
+      stars = 3;
+      if (!rec || score.time < rec.time) progress.trials[t.id] = { time: score.time, at: Date.now() };
+      saveProgress();
+      note = !rec ? `${t.kind === 'heroic' ? 'Heroic battle' : 'Challenge'} won in ${fmtTime(score.time)}.` : score.time < rec.time ? `A new best: ${fmtTime(score.time)} (was ${fmtTime(rec.time)}).` : `Your best stands: ${fmtTime(rec.time)}.`;
+    } else note = g.trialFailed ? `${t.rule}` : objectiveLost(g) ?? defeatHint(g);
   } else if (cfg.mode === 'campaign') {
-    $('result-kicker').textContent = `Battle ${level.id} · ${level.name}`;
+    $('result-kicker').textContent = `Battle ${levelNo(level.id)} · ${level.name}`;
     if (victory) {
       const prev = progress.stars[level.id] ?? 0;
       progress.honours ??= {};
@@ -2565,7 +2937,7 @@ function showResult() {
       stars = 1 + won.now.filter(Boolean).length;
       progress.stars[level.id] = Math.max(prev, won.stars);
       saveProgress();
-      const nextLvl = CAMPAIGN.find((l) => l.id === level.id + 1);
+      const nextLvl = nextLevel(level);
       next.textContent = nextLvl ? 'Next battle' : 'Finish';
       if (nextLvl?.unlock && nextLvl.unlock !== level.unlock && !prev) note = `Unlocked: ${nextLvl.name}, with the ${UNITS[nextLvl.unlock].name}.`;
       if (level.epilogue) note = `${level.epilogue}${note ? ` ${note}` : ''}`;
@@ -2591,11 +2963,13 @@ function showResult() {
     const waves = score.cleared ?? Math.max(0, score.wave - 1);
     $('result-kicker').textContent = `Last Stand · ${g.map.name}`;
     const best = progress.survivalBest;
+    progress.survivalByMap ??= {};
+    if (!g.cheated && waves > (progress.survivalByMap[g.map.id] ?? 0)) progress.survivalByMap[g.map.id] = waves;
     if (waves > best) {
       progress.survivalBest = waves;
-      saveProgress();
       note = best ? `New record! Previous best: wave ${best}.` : 'A new record.';
     } else note = `Your best: wave ${best}.`;
+    saveProgress();
     stars = waves >= 15 ? 3 : waves >= 8 ? 2 : waves >= 3 ? 1 : 0;
     next.textContent = 'Try again';
   }
@@ -2683,6 +3057,11 @@ const H = {
   objectiveText: $('objective-text'),
   objectiveBar: $('objective-bar'),
   objectiveKind: $('objective-kind'),
+  trap: $('trap-btn'),
+  trapSub: $('trap-sub'),
+  water: $('water'),
+  waterBar: $('water-bar'),
+  waterText: $('water-text'),
   veinRate: $('vein-rate'),
   spoilsRate: $('spoils-rate'),
   fortP: document.querySelector('#fort-player .meter i'),
@@ -2803,6 +3182,27 @@ function updateHud(dt) {
     setWidth(H.objectiveBar, Math.max(0, Math.min(1, os.frac)));
     if (H.objective.dataset.state !== os.state) H.objective.dataset.state = os.state;
     setText(H.objectiveKind, OBJECTIVE_NAME[g.objective.kind]);
+  }
+  // Walaja's horn: how many riders are in place behind the Persians.
+  const trapOn = g.objective?.kind === 'trap' && g.objective.phase === 0 && g.status === 'playing';
+  if (H.trap.hidden === trapOn) H.trap.hidden = !trapOn;
+  if (trapOn) {
+    const st = g.objective;
+    const armed = g.time >= (st.def.minAt ?? 30);
+    if (H.trap.disabled === armed) H.trap.disabled = !armed;
+    H.trap.classList.toggle('full', st.charge >= 1);
+    setText(H.trapSub, armed ? `${trapRiders(st)} of ${st.def.max ?? 12} riders in place${st.charge >= 1 ? ' · full strength' : ''}` : `Riders circling round · ready in ${Math.ceil((st.def.minAt ?? 30) - g.time)} s`);
+    setText($('trap-key'), keyLabel(keyOf('trap')));
+  }
+  // The Samawa: water left, and how long it lasts at this army's size.
+  const water = g.feat?.water;
+  if (H.water.hidden === !!water) H.water.hidden = !water;
+  if (water) {
+    setWidth(H.waterBar, water.level / 100);
+    const secs = water.drain > 0 ? Math.round(water.level / water.drain) : 0;
+    setText(H.waterText, water.dry ? 'Out of water: your soldiers falter' : water.refilling ? `Refilling at the well · ${Math.round(water.level)}%` : `Water ${Math.round(water.level)}% · about ${secs} s left`);
+    const state = water.dry ? 'dry' : water.refilling ? 'refill' : water.level < 25 ? 'low' : 'ok';
+    if (H.water.dataset.state !== state) H.water.dataset.state = state;
   }
   // Relief on its way: count down to the hero's arrival.
   const ally = g.level?.allies?.[0];
@@ -3068,6 +3468,12 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (S.resultShown) return;
+  // Enter skips a commander's speech (the rest of the controls stay live while one plays).
+  if (S.speech && code === 'Enter') {
+    e.preventDefault();
+    endSpeech(true);
+    return;
+  }
   if (!$('modal-cheats').hidden) {
     if (code === 'Escape' || code === 'Backquote') closeCheats();
     return;
@@ -3123,6 +3529,9 @@ window.addEventListener('keydown', (e) => {
       return;
     case 'miners':
       if (!e.repeat) toggleMiners();
+      return;
+    case 'trap':
+      if (!e.repeat) springTrap();
       return;
     case 'forge':
       if (!e.repeat) toggleForge();
@@ -3245,6 +3654,128 @@ function listener() {
   return { x: renderer.cam.x + renderer.view.w / 2, w: renderer.view.w };
 }
 
+// ------------------------------------------------------------------ commander speeches
+// Two in each campaign battle (src/speeches.mjs): the field slows, the commander's portrait comes
+// up, the words land with the voice (or at a speaking pace, before a voice is recorded), and
+// the army answers with a roar and a few seconds of extra heart.
+const SP = { el: $('speech'), portrait: $('speech-portrait'), name: $('speech-name'), title: $('speech-title'), line: $('speech-line'), native: $('speech-native') };
+function speechReset() {
+  endSpeech(true, false);
+  S.speechSaid = new Set();
+  S.speechCount = {};
+  S.speechQueue = [];
+}
+function speechAllowed() {
+  return settings.speeches !== false && S.cfg?.mode === 'campaign' && S.game?.status === 'playing';
+}
+// A battle event: does a speech of this battle answer it?
+function speechEvent(e) {
+  if (!speechAllowed()) return;
+  const n = (S.speechCount[e.type] = (S.speechCount[e.type] ?? 0) + 1);
+  const count = e.type === 'beaconLit' ? e.lit : e.type === 'wellTaken' ? e.held : n;
+  for (const sp of speechesFor(S.cfg.level)) {
+    if (sp.on !== e.type || S.speechSaid.has(sp.id)) continue;
+    if (sp.n != null && count !== sp.n) continue;
+    if (sp.utype && e.utype !== sp.utype) continue;
+    queueSpeech(sp);
+  }
+}
+function speechTick(g) {
+  if (S.speech) updateSpeech();
+  if (!speechAllowed() || S.paused || S.briefing) return;
+  const level = S.cfg.level;
+  const fire = (on) => {
+    for (const sp of speechesFor(level)) if (sp.on === on && !S.speechSaid.has(sp.id)) queueSpeech(sp);
+  };
+  if (g.time >= 1.2) fire('start');
+  const pf = g.teams.player.fortress;
+  const ef = g.teams.enemy.fortress;
+  if (pf && pf.hp / pf.maxHp <= 0.5) fire('fortHalf');
+  if (ef && ef.hp / ef.maxHp <= 0.5) fire('enemyHalf');
+  const os = objectiveStatus(g);
+  if (os && os.frac >= 0.5) fire('objectiveHalf');
+  if (!S.speech && S.speechQueue.length) speak(S.speechQueue.shift());
+}
+function queueSpeech(sp) {
+  S.speechSaid.add(sp.id);
+  if (S.speech) {
+    if (S.speechQueue.length < 1) S.speechQueue.push(sp);
+  } else speak(sp);
+}
+function speak(sp) {
+  const who = SPEAKERS[sp.who] ?? SPEAKERS.captain;
+  const words = speechWords(sp.text);
+  const rec = VOICED[sp.id];
+  const timing = rec ? { starts: rec.starts, dur: rec.dur } : speechTiming(words);
+  SP.name.textContent = who.name;
+  SP.title.textContent = who.title;
+  // What is spoken, in the speaker's own language, above the English.
+  SP.native.textContent = sp.native ?? '';
+  SP.native.lang = who.lang ?? '';
+  SP.native.dir = who.lang === 'ar' || who.lang === 'fa' ? 'rtl' : 'ltr';
+  SP.el.classList.toggle('foe', !!who.foe);
+  SP.portrait.className = `speech-portrait${who.portrait ? '' : ' emblem'}`;
+  SP.portrait.style.backgroundImage = who.portrait
+    ? `url(assets/art/portraits/${who.portrait}.webp)`
+    : `url(assets/art/emblems/${progress.cosmetics.emblem ?? 'falcon'}.webp)`;
+  SP.line.innerHTML = '';
+  const spans = words.map((w) => {
+    const span = el('span', w.stress ? 'stress' : '');
+    span.textContent = w.w;
+    SP.line.append(span);
+    return span;
+  });
+  SP.el.hidden = false;
+  requestAnimationFrame(() => SP.el.classList.add('on'));
+  const moment = sp.on !== 'start' && !who.foe;
+  S.speech = { sp, who, spans, timing, t0: performance.now() / 1000, voice: null, shown: 0, slowUntil: moment && !settings.reduceMotion ? performance.now() + 2000 : 0 };
+  audio.speechDuck(true);
+  if (rec) {
+    const sh = S.speech;
+    audio.loadVoice(`assets/voice/${sp.id}.mp3`).then((buf) => {
+      if (S.speech !== sh) return;
+      const v = audio.playVoice(buf);
+      if (v) {
+        sh.voice = v;
+        sh.timing = { starts: rec.starts, dur: v.dur + 0.3 };
+      }
+      sh.t0 = performance.now() / 1000;
+    });
+  }
+}
+function updateSpeech() {
+  const sh = S.speech;
+  // Time from the audio clock when the voice is playing, else from the wall clock.
+  const t = sh.voice ? audio.ctx.currentTime - sh.voice.t0 : performance.now() / 1000 - sh.t0;
+  while (sh.shown < sh.spans.length && t >= sh.timing.starts[sh.shown]) sh.spans[sh.shown++].classList.add('in');
+  if (t >= sh.timing.dur + 0.6) endSpeech(false);
+}
+function endSpeech(skipped, rally = true) {
+  const sh = S.speech;
+  if (!sh) return;
+  S.speech = null;
+  sh.voice?.stop();
+  SP.el.classList.remove('on');
+  setTimeout(() => {
+    if (!S.speech) SP.el.hidden = true;
+  }, 400);
+  audio.speechDuck(false);
+  const g = S.game;
+  if (sh.who?.foe) {
+    // The enemy commander has spoken: his drums answer, not your army.
+    if (rally && g?.status === 'playing') for (let i = 0; i < 3; i++) audio.sample('war_drum', 0.5, 0.6, { delay: i * 0.3, rate: 0.85, wet: 0.3 });
+  } else if (rally && g?.status === 'playing') {
+    // The army answers: a recorded roar if there is one, else the synthesised one.
+    if (VOICED.roars) {
+      audio.loadVoice(`assets/voice/roar-${1 + Math.floor(Math.random() * VOICED.roars)}.mp3`).then((buf) => audio.playVoice(buf));
+      for (let i = 0; i < 3; i++) audio.sample('war_drum', 0, 0.7, { delay: 0.1 + i * 0.2, wet: 0.25 });
+    } else audio.armyRoar(sh.sp.on !== 'start');
+    g.rally('player', sh.sp.on === 'start' ? 4 : 7);
+    if (!skipped) toast('Rallied: your soldiers fight harder for a few seconds', 'gold');
+  }
+}
+$('speech-skip').addEventListener('click', () => endSpeech(true));
+
 function battleFrame(dt) {
   const g = S.game;
   // The clock also holds while a phone is upright (the rotate hint covers the field).
@@ -3256,7 +3787,10 @@ function battleFrame(dt) {
       S.timeScale = since < 1.4 ? 0.3 : Math.min(1, 0.3 + (since - 1.4) * 0.6);
       if (since > 3.8 && !S.resultShown) showResult();
     }
-    g.tick(dt * S.timeScale * (S.game ? settings.speed * (S.cheatSpeed ?? 1) : 1));
+    // A commander's speech slows the field for a breath.
+    const breath = S.speech?.slowUntil > performance.now() ? 0.5 : 1;
+    g.tick(dt * S.timeScale * breath * (S.game ? settings.speed * (S.cheatSpeed ?? 1) : 1));
+    speechTick(g);
     if (g.status === 'playing' && g.time >= S.nextSample) {
       S.nextSample = g.time + 4;
       const power = (team) => g.units.reduce((a, u) => a + (u.team === team && !u.dead && u.def.combat && !u.def.objective ? (u.def.power ?? 0) * (u.hp / u.maxHp) : 0), 0);

@@ -42,6 +42,35 @@ export function honourProgress(h, game) {
       const took = game.ifritAt != null && game.ifritDown != null ? game.ifritDown - game.ifritAt : Infinity;
       return { met: took <= h.n, have: Number.isFinite(took) ? time(took) : '—', need: time(h.n) };
     }
+    // The later campaign battles (sim/features.mjs and the newer objectives).
+    case 'noDouse': {
+      const n = game.objective?.doused ?? 0;
+      return { met: n <= (h.n ?? 0), have: n, need: h.n ?? 0, at: 'most' };
+    }
+    case 'lightKills': return { met: (game.feat?.lightKills ?? 0) >= h.n, have: game.feat?.lightKills ?? 0, need: h.n };
+    case 'tiredBreaks': return { met: (game.objective?.tiredBreaks ?? 0) >= h.n, have: game.objective?.tiredBreaks ?? 0, need: h.n };
+    case 'trapFull': {
+      const s = game.objective?.strength;
+      return { met: s != null && s >= 0.98, have: s == null ? '—' : `${Math.round(s * 100)}%`, need: '100%' };
+    }
+    case 'trapSwift': {
+      const s = game.objective?.swift ?? 0;
+      return { met: s >= h.n, have: Math.round(s * 100), need: Math.round(h.n * 100), unit: '%' };
+    }
+    case 'mudKills': return { met: (game.feat?.mudKills ?? 0) >= h.n, have: game.feat?.mudKills ?? 0, need: h.n };
+    case 'mudLost': {
+      const n = game.feat?.mudLost ?? 0;
+      return { met: n <= h.n, have: n, need: h.n, at: 'most' };
+    }
+    case 'neverDry': return { met: !game.feat?.water?.ever, have: game.feat?.water?.ever ? 'ran dry' : 'never dry', need: 'never dry' };
+    case 'combatTrained': {
+      const n = st.combatTrained ?? 0;
+      return { met: n <= h.n, have: n, need: h.n, at: 'most' };
+    }
+    case 'reliefPosts': {
+      const n = game.objective?.relief?.taken ?? 0;
+      return { met: (game.objective?.relief?.phase ?? 0) >= 2 && n < h.n, have: n, need: h.n - 1, at: 'most' };
+    }
     default: return { met: false };
   }
 }

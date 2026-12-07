@@ -51,5 +51,7 @@ export const FOREGROUND = {
   nile: ['papyrus', 'reeds', 'greengrass'],
   nubia: ['granite', 'drygrass', 'drygrass'],
   zagros: ['greengrass', 'thistle', 'stones'],
+  plain: ['drygrass', 'drygrass', 'stones'],
+  dunes: ['drygrass', 'sandstone', 'stones'],
 };
 export const foregroundPath = (kind) => `foreground/${kind}.webp`;

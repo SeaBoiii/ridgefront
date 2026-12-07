@@ -7,6 +7,8 @@ import { buildBackProps, drawBackProps, drawProp, loadSprites, propKindsFor } fr
 import { Effects, Ragdoll, Corpse } from './effects.mjs';
 import { FortDamage, drawFire, stageOf } from './fortdamage.mjs';
 import { drawObjectiveUnit, drawObjectiveField } from './objectives.mjs';
+import { drawStandard, citadelBannerPath } from './banner.mjs';
+import { drawMissionField, drawMud, drawChains, drawDarkness, drawNightLights, hiddenInDark, mudSplash, drawSurrender } from './features.mjs';
 import { art, preloadArt, DEPOSIT_STAGES, depositPath, FOREGROUND, foregroundPath } from './art.mjs';
 
 const TAU = Math.PI * 2;
@@ -141,6 +143,11 @@ export class Renderer {
     this.weather = [];
     const fortX = game.teams.player.fortress.x;
     this.attractFocus = null;
+    this.floodAt = null;
+    this.weatherOverride = null;
+    this.surrendered = false;
+    this.attractHold = 0;
+    this.cam.v = 0;
     this.cam.x = attract ? game.width / 2 - this.view.w / 2 : fortX - 120;
     this.cam.target = this.cam.x;
   }
@@ -165,6 +172,22 @@ export class Renderer {
   }
 
   // The staged-damage model for a fortress, built once its sprite has loaded.
+  // A point on the painted fortress for a hit the simulation placed in its generic box: carried
+  // on along (dx, dy) in steps until it meets solid paint, or null if it never does. Where the
+  // painting cannot be read, the point stands as it is.
+  wallPoint(teamId, x, y, dx, dy) {
+    const box = this.fortBox(this.game, teamId);
+    const dmg = box.img ? this.fortDamage(teamId, box.img, box.w, box.h) : null;
+    if (!dmg) return { x, y };
+    const k = dmg.cw / box.w;
+    for (let i = 0; i <= 70 && y <= FORT_BASE; i++) {
+      if (dmg.solid((x - box.x) * k, (y - box.y) * k)) return { x, y };
+      x += dx * 4;
+      y += dy * 4;
+    }
+    return null;
+  }
+
   fortDamage(teamId, img, w, h) {
     const ff = this.fortFx[teamId];
     if (!img || !ff) return null;
@@ -434,13 +457,74 @@ export class Renderer {
           this.spawnBody(e);
           break;
         case 'arrowStick':
-          fx.decal({ kind: 'arrow', x: e.x, y: laneY(e.z ?? 0.5) - 1, ang: e.ang, color: '#e9e2d0', life: 14 });
+          // The simulation's angle has y pointing up; the screen's points down.
+          fx.decal({ kind: 'arrow', x: e.x, y: laneY(e.z ?? 0.5) - 1, ang: -e.ang, color: '#e9e2d0', life: 14 });
           fx.emit('dust', e.x, laneY(e.z ?? 0.5), 2, { color: game.map.haze, speed: [5, 20], life: [0.3, 0.6], size: [2, 4], grow: 8 });
           if (e.fire) fx.emit('flame', e.x, laneY(e.z ?? 0.5) - 3, 3, { additive: true, color: 'rgba(255,140,40,0.7)', speed: [5, 30], vy: -30, life: [0.3, 0.7], size: [1.5, 3] });
           break;
+        // The later campaign battles.
+        case 'flood':
+          this.floodAt = now;
+          fx.shake(0.35);
+          for (const [a, b] of e.zones) fx.emit('dust', (a + b) / 2, laneY(0.5), 14, { color: 'rgba(110,130,150,0.7)', speed: [60, 220], vy: -80, life: [0.6, 1.2], size: [4, 9], grow: 10, spread: 1.6 });
+          break;
+        case 'sandstorm':
+          this.weatherOverride = e.on ? 'sandstorm' : null;
+          break;
+        case 'beaconLit':
+          fx.ring(e.x, laneY(0) - 50, 60, 'rgba(255,190,90,0.9)', 0.7, 4);
+          fx.emit('flame', e.x, laneY(0) - 52, 18, { additive: true, color: 'rgba(255,170,60,0.9)', speed: [40, 160], vy: -120, life: [0.4, 0.9], size: [1.5, 3.5] });
+          fx.text(e.x, laneY(0) - 110, `Beacon ${e.lit} of ${e.of}`, '#ffd48a', 15);
+          break;
+        case 'beaconDoused':
+          fx.emit('dust', e.x, laneY(0) - 50, 10, { color: '#5f5f66', speed: [10, 40], vy: -40, life: [1, 1.8], size: [8, 14], grow: 16 });
+          fx.text(e.x, laneY(0) - 110, 'Put out!', '#ff8a6a', 15);
+          break;
+        case 'revealed':
+          fx.text(e.x, laneY(0) - 90, 'Ambush in the dark!', '#ff8a6a', 15);
+          fx.shake(0.15);
+          break;
+        case 'chainTired':
+          fx.text(e.x, laneY(0) - 100, 'Exhausted: strike now!', '#ffc060', 15);
+          break;
+        case 'chainBroken':
+          fx.emit('spark', e.x, laneY(0.5) - 30, 22, { additive: true, color: 'rgba(255,220,150,0.95)', speed: [80, 260], life: [0.3, 0.7], size: [1, 2.2] });
+          fx.ring(e.x, laneY(0.5) - 30, 70, 'rgba(255,220,150,0.8)', 0.5, 3);
+          fx.text(e.x, laneY(0) - 100, e.tired ? 'The chain snaps!' : 'Chain broken!', '#ffe0a0', 17);
+          fx.shake(0.25);
+          break;
+        case 'trapSprung':
+          for (let i = 0; i < 5; i++) fx.emit('dust', e.x + i * 40, laneY(i % 2 ? 0.95 : 0.05), 10, { color: game.map.haze, speed: [40, 140], vy: -120, life: [1.2, 2.2], size: [10, 22], grow: 24, spread: 1.2 });
+          fx.flash = Math.max(fx.flash, 0.25);
+          fx.flashColor = '255,210,140';
+          fx.shake(0.5);
+          break;
+        case 'wellTaken':
+          fx.emit('glow', e.x, laneY(0) - 20, 20, { additive: true, color: 'rgba(120,200,255,0.9)', speed: [30, 120], vy: -100, life: [0.5, 1], size: [1.5, 3] });
+          fx.text(e.x, laneY(0) - 100, 'Water!', '#9fd8ff', 17);
+          break;
+        case 'postTaken':
+          fx.text(e.x, laneY(0) - 120, `${e.name} is yours`, '#cfe6ff', 14);
+          break;
+        case 'postLost':
+          fx.text(e.x, laneY(0) - 120, `${e.name} lost`, '#ff8a6a', 14);
+          break;
+        case 'surrender':
+          this.surrendered = true;
+          break;
         case 'arrowStickFort': {
+          // The hit box is the same for every fortress, but the paintings are not (the outlaw
+          // stronghold is a low palisade): carry the arrow on along its flight until it meets
+          // painted wood or stone, and if there is none, let it fall at the foot of the wall.
+          const ang = -e.ang;
+          const hit = this.wallPoint(e.team, e.x, FORT_BASE - e.y, Math.cos(ang), Math.sin(ang));
+          if (!hit) {
+            const drop = e.x + Math.cos(ang) * 120;
+            fx.decal({ kind: 'arrow', x: drop, y: laneY(0.1 + Math.random() * 0.3) - 1, ang: Math.atan2(Math.max(0.5, Math.abs(Math.sin(ang))), Math.cos(ang)), color: '#e9e2d0', life: 14 });
+            break;
+          }
           const list = this.stuck[e.team];
-          list.push({ x: e.x, y: FORT_BASE - e.y, ang: e.ang });
+          list.push({ x: hit.x, y: hit.y, ang });
           if (list.length > 40) list.shift();
           break;
         }
@@ -496,10 +580,19 @@ export class Renderer {
         case 'fortHit': {
           const ff = this.fortFx[e.team];
           if (ff) ff.hitAt = now;
-          const y = FORT_BASE - (e.y ?? 80);
+          // Chips fly from the painted wall, not from the simulation's generic box: an arrow is
+          // followed along its flight (one that clears a low wall throws up nothing), any other
+          // blow is moved in toward the building, then down onto it.
+          const y0 = FORT_BASE - (e.y ?? 80);
+          const fort = game.teams[e.team]?.fortress;
+          const hit = e.ang != null
+            ? this.wallPoint(e.team, e.x, y0, Math.cos(-e.ang), Math.sin(-e.ang))
+            : this.wallPoint(e.team, e.x, y0, Math.sign((fort?.x ?? e.x) - e.x), 0) ?? this.wallPoint(e.team, e.x, y0, 0, 1) ?? { x: e.x, y: y0 };
+          if (!hit) break;
           const big = e.dtype === 'crush';
-          fx.emit('debris', e.x, y, big ? 9 : 3, { color: e.team === 'player' ? '#8f9699' : '#3a3434', speed: [60, 220], life: [0.6, 1.2], size: [1.2, 3.2], g: 700, ground: laneY(Math.random() * 0.4), angle: e.team === 'player' ? -0.6 : Math.PI + 0.6, spread: 0.9 });
-          fx.emit('dust', e.x, y, big ? 6 : 2, { color: '#a59a8c', speed: [20, 70], life: [0.6, 1.1], size: [5, 10], grow: 14 });
+          const stone = this.fortFx[e.team]?.dmg?.stone;
+          fx.emit('debris', hit.x, hit.y, big ? 9 : 3, { color: stone ? `rgb(${stone.join(',')})` : e.team === 'player' ? '#8f9699' : '#3a3434', speed: [60, 220], life: [0.6, 1.2], size: [1.2, 3.2], g: 700, ground: laneY(Math.random() * 0.4), angle: e.team === 'player' ? -0.6 : Math.PI + 0.6, spread: 0.9 });
+          fx.emit('dust', hit.x, hit.y, big ? 6 : 2, { color: '#a59a8c', speed: [20, 70], life: [0.6, 1.1], size: [5, 10], grow: 14 });
           if (big) fx.shake(0.18 * near(e.x));
           break;
         }
@@ -712,15 +805,22 @@ export class Renderer {
     const v = this.view;
     const controlled = game.teams.player.controlled != null ? game.unitMap.get(game.teams.player.controlled) : null;
     if (this.attract) {
-      // Title-screen director: watch the fighting, else the army on the move.
-      const fighting = game.units.filter((u) => u.def.combat && u.atk);
-      let focus = null;
-      if (fighting.length >= 2) focus = fighting.reduce((s, u) => s + u.x, 0) / fighting.length;
-      else {
-        const movers = game.units.filter((u) => u.def.combat && u.moving > 10);
-        if (movers.length) focus = movers.reduce((s, u) => s + u.x, 0) / movers.length;
+      // Title-screen director: watch the fighting, else the army on the move. Who is swinging
+      // changes every frame, so the shot is chosen only every few seconds, and only moves when
+      // the action has drifted well away from the middle of the screen.
+      this.attractHold = (this.attractHold ?? 0) - dt;
+      if (this.attractHold <= 0) {
+        this.attractHold = 2.5;
+        const fighting = game.units.filter((u) => u.def.combat && !u.dead && u.atk);
+        let focus = null;
+        if (fighting.length >= 2) focus = fighting.reduce((s, u) => s + u.x, 0) / fighting.length;
+        else {
+          const movers = game.units.filter((u) => u.def.combat && !u.dead && u.moving > 10);
+          if (movers.length) focus = movers.reduce((s, u) => s + u.x, 0) / movers.length;
+        }
+        const centre = this.cam.x + v.w / 2;
+        if (focus != null && (this.attractFocus == null || Math.abs(focus - centre) > v.w * 0.16)) this.attractFocus = focus;
       }
-      if (focus != null) this.attractFocus = focus;
       const f = this.attractFocus ?? game.width / 2;
       this.cam.target = f - v.w / 2 + Math.sin(this.now * 0.13) * 40;
     } else if (controlled) {
@@ -735,7 +835,22 @@ export class Renderer {
     const lo = -60;
     const hi = game.width - v.w + 60;
     this.cam.target = hi < lo ? (game.width - v.w) / 2 : clamp(this.cam.target, lo, hi);
-    const k = 1 - Math.exp(-dt * (this.attract ? 1.2 : controlled ? 6 : 10));
+    if (this.attract) {
+      // A slow dolly: the camera's speed changes only gently (capped acceleration and speed),
+      // so it eases into and out of every move instead of lurching when the shot changes.
+      const gap = this.cam.target - this.cam.x;
+      const want = clamp(gap * 0.9, -260, 260);
+      const v0 = this.cam.v ?? 0;
+      const v1 = v0 + clamp(want - v0, -170 * dt, 170 * dt);
+      this.cam.v = v1;
+      this.cam.x += v1 * dt;
+      if (hi >= lo && (this.cam.x < lo || this.cam.x > hi)) {
+        this.cam.x = clamp(this.cam.x, lo, hi);
+        this.cam.v = 0;
+      }
+      return;
+    }
+    const k = 1 - Math.exp(-dt * (controlled ? 6 : 10));
     this.cam.x += (this.cam.target - this.cam.x) * k;
   }
 
@@ -759,7 +874,8 @@ export class Renderer {
     this.updateWeather(dt, game);
     this.updateFortSmoke(dt, game);
 
-    const shake = Math.max(0, Math.min(1, Number(this.settings.shake) || 0)) * this.fx.trauma * this.fx.trauma;
+    // No shaking behind the menus: the title battle is scenery.
+    const shake = this.attract ? 0 : Math.max(0, Math.min(1, Number(this.settings.shake) || 0)) * this.fx.trauma * this.fx.trauma;
     const sx = shake * rand(-14, 14);
     const sy = shake * rand(-9, 9);
     const k = v.scale * v.dpr;
@@ -776,10 +892,12 @@ export class Renderer {
     drawBackProps(ctx, this.props.back, camX, v.w, this.now, game.map);
     this.drawWarCamps(ctx, game);
     this.fx.drawDecals(ctx, camX, camX + v.w);
+    drawMud(ctx, game, this.now, laneY, this.floodAt);
     this.drawMines(ctx, game);
     for (const team of ['player', 'enemy']) this.drawFort(ctx, game, team);
     this.drawBanners(ctx, game);
     drawObjectiveField(ctx, game, this.now, laneY, teamColors);
+    drawMissionField(ctx, game, this.now, laneY, teamColors, this.fx);
 
     // Gather depth-sorted drawables.
     const items = [];
@@ -850,14 +968,18 @@ export class Renderer {
       const J = drawUnit(ctx, u, vis, it.x, fy, s, this.now, game, born < 0.3 ? { alpha: born / 0.3 } : {});
       if (J) vis.joints = J;
       if (u.type === 'blade') this.trackTrail(ctx, u, vis, J);
+      if (game.feat?.mud) mudSplash(game, u, it.x, fy, this.fx);
       if (u.burnT > 0) this.fx.emit('flame', it.x + rand(-6, 6), fy - rand(10, 40) * s, 1, { additive: true, color: 'rgba(255,130,40,0.7)', speed: [5, 20], vy: -40, life: [0.25, 0.5], size: [1.5, 3] });
       if (u.buffT > 0 && Math.random() < 0.3) this.fx.emit('glow', it.x + rand(-6, 6), fy - rand(5, 40) * s, 1, { additive: true, color: 'rgba(255,80,40,0.5)', speed: [5, 15], vy: -30, life: [0.4, 0.7], size: [2, 3] });
     }
 
+    drawChains(ctx, game, this.now, laneY, depth, alpha);
     this.drawProjectiles(ctx, game, alpha);
     this.fx.drawParticles(ctx);
     this.fx.drawAdditive(ctx);
     this.drawForeground(ctx, game, camX, v.w);
+    drawDarkness(ctx, game, camX, v, top, this.now, laneY, this, FORT_BASE);
+    drawNightLights(ctx, game, this.now, laneY, depth, alpha);
 
     // Screen space.
     ctx.setTransform(k, 0, 0, k, 0, 0);
@@ -870,7 +992,7 @@ export class Renderer {
     this.fx.drawTexts(ctx);
 
     ctx.setTransform(k, 0, 0, k, 0, 0);
-    if (this.fx.flash > 0 && !this.settings.calmFlash) {
+    if (this.fx.flash > 0 && !this.settings.calmFlash && !this.attract) {
       ctx.fillStyle = `rgba(${this.fx.flashColor},${this.fx.flash * 0.6})`;
       ctx.fillRect(0, 0, v.w, v.h);
     }
@@ -1144,6 +1266,7 @@ export class Renderer {
       dmg.draw(ctx, x, y, stage, flash);
       if (teamId === 'player') this.drawCitadelBanners(ctx, x, y, w, h, stage);
       if (game.teams[teamId].research.done.has('walls')) this.drawRamparts(ctx, x, w, teamId, game);
+      if (teamId === 'enemy' && this.surrendered) drawSurrender(ctx, { x, y, w, h }, this.now);
       for (const f of dmg.firesAt(stage, false)) drawFire(ctx, x + f.u * w, y + f.v * h, this.now, f.size * (0.7 + (stage - f.stage) * 0.25), f.seed);
       this.drawStuckArrows(ctx, teamId);
       return;
@@ -1338,74 +1461,13 @@ export class Renderer {
       const x = team.holdX;
       const y = laneY(0.05);
       const col = teamColors(this.game, teamId);
-      ctx.lineCap = 'round';
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = INK;
-      ctx.beginPath();
-      ctx.moveTo(x, y + 2);
-      ctx.lineTo(x, y - 78);
-      ctx.stroke();
-      const wave = (k) => Math.sin(this.now * 4 + k * 1.3) * 3 * k;
-      ctx.beginPath();
-      ctx.moveTo(x, y - 76);
-      const dir = team.dir;
-      const style = teamId === 'player' ? this.cosmetics?.banner ?? 'pennant' : 'pennant';
-      for (let k = 0; k <= 4; k++) ctx.lineTo(x + dir * k * 9, y - 76 + wave(k / 4));
-      if (style === 'swallowtail') {
-        ctx.lineTo(x + dir * 36, y - 46 + wave(1));
-        ctx.lineTo(x + dir * 28, y - 54 + wave(0.8));
-        ctx.lineTo(x + dir * 36, y - 40 + wave(1));
-        ctx.lineTo(x, y - 46);
-      } else if (style === 'royal') {
-        ctx.lineTo(x + dir * 36, y - 44 + wave(1));
-        for (let k = 3; k >= 0; k--) ctx.lineTo(x + dir * k * 9 + dir * 4.5, y - (k % 2 ? 38 : 44) + wave(k / 4));
-        ctx.lineTo(x, y - 44);
-      } else {
-        for (let k = 4; k >= 0; k--) ctx.lineTo(x + dir * k * 9, y - 52 + wave(k / 4) + (k === 4 ? -6 : 0));
-      }
-      ctx.closePath();
-      ctx.fillStyle = col.accent;
-      ctx.fill();
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      // The player's chosen emblem, or a gold lozenge, and a fringe of tassels.
-      const ex = x + dir * 18;
-      const ey = y - 64 + wave(0.5);
-      const emb = teamId === 'player' ? this.emblem(this.cosmetics?.emblem ?? 'falcon') : null;
-      if (emb) {
-        ctx.save();
-        ctx.translate(ex, ey);
-        ctx.scale(dir, 1);
-        ctx.drawImage(emb, -9, -9, 18, 18);
-        ctx.restore();
-      }
-      ctx.fillStyle = '#f2c14e';
-      ctx.beginPath();
-      if (emb) ctx.globalAlpha = 0;
-      ctx.moveTo(ex, ey - 7);
-      ctx.lineTo(ex + 5, ey);
-      ctx.lineTo(ex, ey + 7);
-      ctx.lineTo(ex - 5, ey);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = col.dark;
-      ctx.fillRect(ex - 1.6, ey - 1.6, 3.2, 3.2);
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = '#f2c14e';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      for (let k = 0; k <= 4; k++) {
-        const tx = x + dir * k * 9;
-        const ty = y - 52 + wave(k / 4) + (k === 4 ? -6 : 0);
-        ctx.moveTo(tx, ty);
-        ctx.lineTo(tx, ty + 4);
-      }
-      ctx.stroke();
-      // Finial on the pole.
-      ctx.fillStyle = '#c9973f';
-      ctx.beginPath();
-      ctx.arc(x, y - 80, 3, 0, TAU);
-      ctx.fill();
+      const mine = teamId === 'player';
+      drawStandard(ctx, {
+        x, y, dir: team.dir, col, t: this.now,
+        style: mine ? this.cosmetics?.banner ?? 'pennant' : 'pennant',
+        emblem: mine ? this.emblem(this.cosmetics?.emblem ?? 'falcon') : null,
+      });
+      // A faint line across the lane where the army holds.
       ctx.globalAlpha = 0.18;
       ctx.fillStyle = col.accent;
       ctx.fillRect(x - 1, laneY(0) - 4, 2, LANE_DEPTH + 8);
@@ -1426,24 +1488,20 @@ export class Renderer {
   }
 
   // Repaint the citadel's two hanging banners in the player's colour and emblem.
+  // The painting already shows lapis swallowtails with the falcon; anything else is painted over.
   drawCitadelBanners(ctx, x, y, w, h) {
     const c = this.cosmetics;
-    if (!c || (c.palette === 'lapis' && c.emblem === 'falcon')) return;
+    if (!c) return;
+    const style = c.banner ?? 'pennant';
+    if (c.palette === 'lapis' && c.emblem === 'falcon' && style === 'swallowtail') return;
     const k = h / 720;
     const col = TEAM_COLORS.player;
     const emb = this.emblem(c.emblem);
-    for (const [x0, x1] of [[67, 112], [158, 202]]) {
+    for (const [x0, x1] of [[63, 116], [153, 206]]) {
       const bx = x + x0 * k;
       const bw = (x1 - x0) * k;
       const top = y + 368 * k;
-      const bottom = y + 528 * k;
-      ctx.beginPath();
-      ctx.moveTo(bx, top);
-      ctx.lineTo(bx + bw, top);
-      ctx.lineTo(bx + bw, bottom);
-      ctx.lineTo(bx + bw / 2, bottom + 26 * k);
-      ctx.lineTo(bx, bottom);
-      ctx.closePath();
+      const foot = citadelBannerPath(ctx, style, bx, bw, top, k);
       const g = ctx.createLinearGradient(bx, 0, bx + bw, 0);
       g.addColorStop(0, col.dark);
       g.addColorStop(0.5, col.accent);
@@ -1454,6 +1512,17 @@ export class Renderer {
       ctx.strokeStyle = '#d9a83c';
       ctx.stroke();
       if (emb) ctx.drawImage(emb, bx + bw * 0.12, top + 50 * k, bw * 0.76, bw * 0.76);
+      if (style === 'royal') {
+        // A fringe of gold tassels under the royal standard.
+        ctx.strokeStyle = '#f2c14e';
+        ctx.lineWidth = 2.4 * k;
+        ctx.beginPath();
+        for (let i = 1; i < 8; i++) {
+          ctx.moveTo(bx + (bw * i) / 8, foot);
+          ctx.lineTo(bx + (bw * i) / 8, foot + 12 * k);
+        }
+        ctx.stroke();
+      }
     }
   }
 
@@ -1706,6 +1775,7 @@ export class Renderer {
     for (const it of items) {
       const u = it.u;
       if (!u) continue;
+      if (hiddenInDark(game, u)) continue;
       if (this.settings.status !== false) this.drawStatus(ctx, u, it.x);
       if (HERO_TYPES.includes(u.type) || u.def.commander) {
         if (this.settings.tags !== false) this.drawNameTag(ctx, u, it.x);
@@ -1829,7 +1899,7 @@ export class Renderer {
   // ---------------------------------------------------------------- weather & grade
 
   updateWeather(dt, game) {
-    const kind = this.settings.weather === false ? null : game.weather;
+    const kind = this.settings.weather === false ? null : this.weatherOverride ?? game.weather;
     const v = this.view;
     const target = Math.round(({ snow: 130, blizzard: 340, rain: 240, embers: 55, inferno: 120, dust: 60, sandstorm: 300, fireflies: 34, mist: 0 }[kind] ?? 0) * (this.settings.lowFx ? 0.5 : 1));
     while (this.weather.length < target) {
@@ -1878,7 +1948,7 @@ export class Renderer {
   }
 
   drawWeather(ctx, game) {
-    const kind = this.settings.weather === false ? null : game.weather;
+    const kind = this.settings.weather === false ? null : this.weatherOverride ?? game.weather;
     const v = this.view;
     if (kind === 'mist' || kind === 'fireflies' || kind === 'blizzard') {
       for (let i = 0; i < 3; i++) {

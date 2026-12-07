@@ -7,7 +7,9 @@ import {
 import { Rng } from './rng.mjs';
 import { AIController, PLANS } from './ai.mjs';
 import { setupObjective, updateObjective, stepObjectiveUnit } from './objectives.mjs';
+import { setupFeatures, updateFeatures, featureSpeed, featureDealt, featureTaken, canSee, isLit, struck, linkChain, noteDeath } from './features.mjs';
 import { applyPreset } from '../challenges.mjs';
+import { trialOf, trialLevel } from '../trials.mjs';
 
 export const STEP = 1 / 60;
 export const GRAVITY = 620;
@@ -29,7 +31,7 @@ const TURRET_RANGE = 600;
 // walls take more from every blow, more again at 12:00, so field fighting has to become siege
 // progress instead of trading at the centre for half an hour. Announced 30 s ahead.
 // Mission objectives that must be done to win (the enemy walls hold until they are).
-const REQUIRED_OBJECTIVES = ['hold', 'escort', 'rescue', 'protect'];
+const REQUIRED_OBJECTIVES = ['hold', 'escort', 'rescue', 'protect', 'beacons', 'chains', 'trap', 'wells'];
 // The defender's safe income shrinks too (spoils from attackers falling at your gate, and the
 // sheltered miners' inner vein), so sitting behind the walls stops paying.
 export const SIEGE_HOUR = { at: 480, second: 720, warn: 30, wall: [1, 1.5, 2], tower: [1, 1.6, 2.2], safeIncome: [1, 0.5, 0.2] };
@@ -86,6 +88,9 @@ export class Game {
     this.rng = new Rng(seed);
     // A campaign battle by id, or a level written out in full (the practice drills).
     this.level = opts.levelDef ?? (opts.level ? CAMPAIGN.find((l) => l.id === opts.level) ?? null : null);
+    // A Heroic battle or Challenge (src/trials.mjs) plays a changed copy of the level.
+    this.trial = opts.trial ? trialOf(opts.trial) : null;
+    if (this.trial && this.level) this.level = trialLevel(this.level, this.trial);
     const mapId = this.level?.map ?? opts.mapId;
     this.map = MAPS.find((m) => m.id === mapId) ?? MAPS[0];
     this.width = opts.width ?? this.level?.width ?? this.map.width;
@@ -205,6 +210,9 @@ export class Game {
     if (attract || opts.autoplayer) {
       this.ai.player = new AIController(this, 'player', { ...DIFFICULTIES[2], ...(opts.playerAi ?? {}) });
     }
+    if (this.trial?.mods.noForge) this.teams.player.noForge = true;
+    if (this.trial?.mods.popCap) this.teams.player.soldierCap = this.trial.mods.popCap;
+    this.feat = setupFeatures(this);
     this.objective = setupObjective(this);
     // A challenge preset (skirmish only): No cavalry, Small vanguard, Costly siege, Depleted veins.
     this.preset = !lvl && opts.preset && opts.preset !== 'standard' ? opts.preset : null;
@@ -317,6 +325,7 @@ export class Game {
     if (u.gallopT > 0) s *= 1.55;
     if (this.teams[u.team].controlled === u.id) s *= 1.18;
     if (u.braced) s *= 0;
+    if (this.feat || u.rallyT > 0) s *= featureSpeed(this, u);
     return s;
   }
 
@@ -330,6 +339,7 @@ export class Game {
     if (u.buffT > 0) m *= 1.35;
     if (team.controlled === u.id) m *= 1.4;
     if (team.routed) m *= 0.5;
+    if (this.feat || u.rallyT > 0) m *= featureDealt(this, u);
     return m;
   }
 
@@ -405,7 +415,7 @@ export class Game {
   canResearch(teamId, id) {
     const team = this.teams[teamId];
     const r = RESEARCH.find((x) => x.id === id);
-    if (!r || this.status !== 'playing') return { ok: false, reason: 'unavailable' };
+    if (!r || this.status !== 'playing' || team.noForge) return { ok: false, reason: 'unavailable' };
     const R = team.research;
     if (R.done.has(id)) return { ok: false, reason: 'done' };
     if (R.active?.id === id || R.queued?.id === id) return { ok: false, reason: 'working' };
@@ -542,6 +552,8 @@ export class Game {
       if (opt.dtype === 'fire' || src?.type === 'storm') killer.stats.fireKills++;
     }
     if (u.type === 'warlord') this.ifritDown = this.time;
+    if (this.feat) noteDeath(this, u, src, killer?.id ?? null);
+    if (this.objective?.onDeath) this.objective.onDeath(this, u);
     if (team.controlled === u.id) {
       team.controlled = null;
       this.emit({ type: 'controlLost', team: u.team, id: u.id });
@@ -595,7 +607,7 @@ export class Game {
         this.teams[src.team].stats.damage += dmg;
         if (src.type === 'catapult') this.teams[src.team].stats.siegeDmg += dmg;
       }
-      this.emit({ type: 'fortHit', team: target.team, x: opt.x ?? this.frontX(target), y: opt.y ?? this.rng.range(30, 200), dtype, amount: dmg, stage: target.stage });
+      this.emit({ type: 'fortHit', team: target.team, x: opt.x ?? this.frontX(target), y: opt.y ?? this.rng.range(30, 200), ang: opt.ang, dtype, amount: dmg, stage: target.stage });
       this.alertUnderAttack(target.team);
       // Damage stages at 80, 60, 40 and 20% health: walls crack, burn and are breached.
       const stage = Math.min(4, Math.floor((1 - Math.max(0, target.hp) / target.maxHp) * 5 + 1e-6));
@@ -615,6 +627,10 @@ export class Game {
     }
     if (this.teams[target.team].controlled === target.id) mult *= 0.7;
     if (target.panicT > 0) mult *= 1.6;
+    if (this.feat) {
+      mult *= featureTaken(this, target, dtype);
+      struck(this, target, src);
+    }
     const dmg = amount * mult;
     target.hp -= dmg;
     if (src && this.teams[src.team]?.controlled === src.id) this.teams[src.team].stats.blows++;
@@ -636,11 +652,11 @@ export class Game {
         y: opt.y ?? target.def.height * 0.55, dtype, blocked, amount: dmg, heavy: !!opt.heavy, dir: src ? sign(target.x - src.x) : 0, by: src?.id,
       });
     }
-    if (opt.knock && !(blocked && dtype !== 'crush')) {
+    if (opt.knock && !target.chain && !(blocked && dtype !== 'crush')) {
       const mass = target.def.mass ?? (target.def.charge || target.type === 'catapult' ? 2 : target.type === 'shield' ? 1.5 : 1);
       target.kb += opt.knock / mass;
     }
-    if (opt.stun) target.stun = Math.max(target.stun, opt.stun / (target.def.mass ?? 1));
+    if (opt.stun && !target.chain) target.stun = Math.max(target.stun, opt.stun / (target.def.mass ?? 1));
     if (opt.burn) {
       target.burnT = Math.max(target.burnT, opt.burn === true ? 3 : opt.burn);
       if (src && this.teams[src.team]) target.burnBy = src.team;
@@ -744,6 +760,16 @@ export class Game {
       this.scripts();
       const result = updateObjective(this, dt);
       if (result) this.finish(result);
+      // A Challenge's rule: too many soldiers lost and the battle is lost.
+      const cap = this.trial?.mods.maxLost;
+      if (cap != null && this.status === 'playing') {
+        const st = this.teams.player.stats;
+        if (st.lost - st.minersLost - (st.escortsLost ?? 0) > cap) {
+          this.trialFailed = true;
+          this.emit({ type: 'trialFailed', msg: `More than ${cap} soldiers lost` });
+          this.finish('defeat');
+        }
+      }
       // Drills are won by holding out.
       if (this.level?.surviveUntil && this.time >= this.level.surviveUntil && this.teams.player.fortress?.alive) {
         this.status = 'victory';
@@ -758,6 +784,7 @@ export class Game {
       for (const team of Object.values(this.teams)) this.formation(team);
     }
     for (const team of Object.values(this.teams)) if (team.stance === 'attack') this.march(team, dt);
+    if (this.feat) updateFeatures(this, dt, playing);
 
     for (const u of this.units) if (!u.dead) this.updateUnit(u, dt);
     this.updateProjectiles(dt);
@@ -796,6 +823,7 @@ export class Game {
         const x = this.door(team.id) + team.dir * this.rng.range(-6, 10);
         const u = this.spawn(team.id, type, x);
         team.stats.trained++;
+        if (type !== 'miner') team.stats.combatTrained = (team.stats.combatTrained ?? 0) + 1;
         this.emit({ type: 'trained', team: team.id, utype: type, id: u.id, x });
       }
     }
@@ -872,7 +900,16 @@ export class Game {
         const due = (s.t != null && this.time >= s.t) || (s.hp != null && fort && fort.hp / fort.maxHp <= s.hp);
         if (!due) return;
         this.scriptDone.add(i);
-        const group = this.spawnGroup('enemy', s.spawn, s.boss);
+        // A wave can march in from the open plain (`at`, a fraction of the field) rather than out
+        // of the enemy's gate, so an army camped at their walls is caught between the two.
+        const group = s.rear ? this.spawnRear(s.spawn) : s.at != null ? this.spawnAt(s.spawn, this.width * s.at, s.boss) : this.spawnGroup('enemy', s.spawn, s.boss);
+        if (s.chain) linkChain(this, group);
+        if (s.sally) for (const u of group) u.sally = i + 1;
+        if (s.field) for (const u of group) u.field = true;
+        // A column sent across the field at you, whatever the rest of their army does.
+        if (s.advance) for (const u of group) u.order = { kind: 'raid', until: this.time + (s.raidFor ?? 45) };
+        if (s.douse) this.objective?.douse?.(this, group);
+        if (s.rear) for (const u of group) u.order = { kind: 'raid', until: this.time + (s.raidFor ?? 60) };
         // A scripted raid rides straight for the miners (it teaches sheltering them).
         if (s.raid) for (const u of group) u.order = { kind: 'raid', until: this.time + (s.raidFor ?? 40) };
         if (s.stance) this.setStance('enemy', s.stance);
@@ -966,6 +1003,39 @@ export class Game {
     }
     this.emit({ type: 'cheat', action, value });
     return true;
+  }
+
+  spawnAt(types, x0, boss = false) {
+    const group = this.spawnGroup('enemy', types, boss);
+    group.forEach((u, i) => {
+      u.x = u.px = x0 + (i % 8) * 18 + Math.floor(i / 8) * 9;
+    });
+    return group;
+  }
+
+  // An enemy column that comes up the road behind your army, between it and your walls.
+  spawnRear(types) {
+    const x0 = this.door('player') + 420;
+    return types.map((type, i) => {
+      const u = this.spawn('enemy', type, x0 + (i % 6) * 22 + Math.floor(i / 6) * 10);
+      u.scripted = true;
+      u.chargeT = 0.6;
+      return u;
+    });
+  }
+
+  // Spring the trap (Walaja): the columns that have been circling round fall on the enemy's rear.
+  springTrap(teamId = 'player') {
+    const st = this.objective;
+    if (teamId !== 'player' || st?.kind !== 'trap' || st.phase !== 0 || this.time < (st.def.minAt ?? 30)) return false;
+    st.spring(this);
+    return true;
+  }
+
+  // A commander's speech: every soldier of the side fights harder for a while.
+  rally(teamId, seconds = 8) {
+    for (const u of this.units) if (u.team === teamId && !u.dead && u.def.combat) u.rallyT = Math.max(u.rallyT ?? 0, seconds);
+    this.emit({ type: 'rally', team: teamId, t: seconds });
   }
 
   // Allies ride in from behind the player's citadel.
@@ -1128,6 +1198,9 @@ export class Game {
     if (u.abilityCd > 0) u.abilityCd -= dt;
     if (u.buffT > 0) u.buffT -= dt;
     if (u.gallopT > 0) u.gallopT -= dt;
+    if (u.rallyT > 0) u.rallyT -= dt;
+    if (u.encircledT > 0) u.encircledT -= dt;
+    if (u.revealT > 0) u.revealT -= dt;
     u.braceT = clamp(u.braceT + (u.braced ? dt : -dt) * 5, 0, 1);
     if (u.burnT > 0) {
       u.burnT -= dt;
@@ -1553,6 +1626,26 @@ export class Game {
   followOrder(u, team, dt) {
     const o = u.order;
     const def = u.def;
+    if (o.kind === 'sweep') {
+      // Riders loosed on the enemy's rear (Walaja): cut through whatever is nearest, wherever it
+      // stands, until no enemy is left anywhere near.
+      const e = this.nearestEnemy(u, u.x, 900);
+      if (!e || e.isFort) {
+        u.order = null;
+        return false;
+      }
+      u.target = e.id;
+      const reach = def.atk.range * (def.ranged ? 1 : u.engage);
+      if (this.distTo(u, e) <= reach) {
+        u.moving = 0;
+        if (Math.abs(e.x - u.x) > 1) u.facing = sign(e.x - u.x);
+        if (u.cd <= 0) this.startAttack(u, e);
+      } else {
+        this.moveToward(u, e.x, dt);
+        if (def.charge) u.chargeT = u.moving > def.speed * 0.7 ? u.chargeT + dt : 0;
+      }
+      return true;
+    }
     if (o.kind === 'raid') {
       if (this.time > o.until || u.hp < u.maxHp * 0.45) {
         u.order = { kind: 'return' };
@@ -1722,6 +1815,7 @@ export class Game {
       if (e.dead || e.sheltered || e.bound || e.team === u.team) continue;
       const d = Math.abs(e.x - u.x);
       if (d > aggro + (e.def.objective ? 120 : 0)) continue;
+      if (this.feat && !canSee(this, u, e)) continue;
       if (stance === 'defend' && fort && team.dir * (e.x - fort.x) > 900) continue;
       if (stance === 'hold' && team.holdX != null && team.dir * (e.x - team.holdX) > (def.ranged ? def.atk.range : 260)) continue;
       let score = d;
@@ -2029,6 +2123,8 @@ export class Game {
     let bd = reach;
     for (const e of this.units) {
       if (e.dead || e.sheltered || e.team === team.id) continue;
+      // At night the tower too shoots only at what it can see.
+      if (this.feat?.dark && team.id === 'player' && !(e.revealT > 0) && !isLit(this, e.x)) continue;
       const d = team.dir * (e.x - front);
       if (d < -FORT.front - 40 || d > reach) continue;
       const ad = Math.abs(d);
@@ -2085,7 +2181,7 @@ export class Game {
           }
         }
         if (!done && fort?.alive && Math.abs(p.x - fort.x) < FORT.back && p.y < FORT.height && p.y > 0 && sign(p.vx) === -fort.dir) {
-          this.damage(fort, p.dmg, 'pierce', src, { x: p.x, y: p.y });
+          this.damage(fort, p.dmg, 'pierce', src, { x: p.x, y: p.y, ang: Math.atan2(p.vy, p.vx) });
           this.emit({ type: 'arrowStickFort', team: fort.team, x: p.x, y: p.y, ang: Math.atan2(p.vy, p.vx) });
           done = true;
         }
