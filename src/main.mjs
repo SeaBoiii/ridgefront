@@ -457,6 +457,8 @@ function campaignKey(e) {
   return true;
 }
 
+// Battlefields offered in Skirmish, Last Stand and the Grand Muster (not the night wadi).
+const PICKABLE_MAPS = MAPS.filter((m) => !m.campaignOnly);
 function mapCards(container, selected, onPick) {
   container.innerHTML = '';
   for (const m of MAPS) {
@@ -615,13 +617,52 @@ $('skirmish-start').addEventListener('click', () => {
   } else startBattle({ mode: 'skirmish', mapId: progress.lastMap, difficulty: progress.lastDiff, faction: progress.lastFaction, preset: progress.lastPreset });
 });
 
+// What each Last Stand wave brings (from Game.waveGroup), named as the outlaws name their own.
+const outlaw = (type) => unitName(type, { faction: 'ember' }, 'enemy');
+const many = (name) => (/man$/.test(name) ? name.replace(/man$/, 'men') : `${name}s`);
+const STAND_WAVES = [
+  ['1', `${many(outlaw('blade'))}, more every wave`],
+  ['2', `${many(outlaw('archer'))} join`],
+  ['4', `${many(outlaw('shield'))} join`],
+  ['5', `Ghuls, every fifth wave · ${many(outlaw('lancer'))} join`, 'ghul'],
+  ['6', `${many(outlaw('storm'))} call down the storm`],
+  ['8', 'Stone-throwers'],
+  ['10', 'The Ifrit, every tenth wave', 'ifrit'],
+];
+const STAND_STARS = [[3, 1], [8, 2], [15, 3]];
+
 function renderSurvival() {
-  mapCards($('survival-maps'), progress.lastSurvivalMap, (id) => {
-    progress.lastSurvivalMap = id;
+  const id = progress.lastSurvivalMap;
+  const map = MAPS.find((m) => m.id === id) ?? MAPS[0];
+  progress.survivalByMap ??= {};
+  mapCards($('survival-maps'), map.id, (pick) => {
+    progress.lastSurvivalMap = pick;
     saveProgress();
     renderSurvival();
   });
-  $('survival-record').textContent = progress.survivalBest ? `Best: survived to wave ${progress.survivalBest}` : 'No record yet.';
+  // Each card carries its own best, so a new field to conquer is easy to spot.
+  [...$('survival-maps').children].forEach((card, i) => {
+    const best = progress.survivalByMap[PICKABLE_MAPS[i].id];
+    if (best) card.append(Object.assign(el('b', 'map-best'), { textContent: `Wave ${best}` }));
+  });
+  const box = $('stand-map');
+  box.style.backgroundImage = `url(assets/art/${map.art})`;
+  box.querySelector('strong').textContent = map.name;
+  box.querySelector('span').textContent = map.blurb;
+  const here = progress.survivalByMap[map.id];
+  box.querySelector('em').textContent = here ? `Best here: ${here} waves held` : 'Not yet held here';
+  const waves = $('stand-waves');
+  waves.innerHTML = '';
+  for (const [n, text, kind] of STAND_WAVES) {
+    const li = el('li', kind ? `wave-${kind}` : '');
+    li.innerHTML = '<b></b><span></span>';
+    li.querySelector('b').textContent = `Wave ${n}`;
+    li.querySelector('span').textContent = text;
+    waves.append(li);
+  }
+  const best = progress.survivalBest;
+  $('stand-stars').innerHTML = STAND_STARS.map(([w, k]) => `<span class="${best >= w ? 'got' : ''}">${'★'.repeat(k)} ${w} waves</span>`).join('');
+  $('survival-record').textContent = best ? `Best: ${best} waves held` : 'No record yet.';
 }
 $('survival-start').addEventListener('click', () => startBattle({ mode: 'survival', mapId: progress.lastSurvivalMap }));
 
@@ -1466,6 +1507,7 @@ $('reset-progress').addEventListener('click', () => {
   progress.honours = {};
   progress.skirmish = {};
   progress.survivalBest = 0;
+  progress.survivalByMap = {};
   progress.seen = {};
   selectedLevel = null;
   saveProgress();
@@ -2618,11 +2660,13 @@ function showResult() {
     const waves = score.cleared ?? Math.max(0, score.wave - 1);
     $('result-kicker').textContent = `Last Stand · ${g.map.name}`;
     const best = progress.survivalBest;
+    progress.survivalByMap ??= {};
+    if (!g.cheated && waves > (progress.survivalByMap[g.map.id] ?? 0)) progress.survivalByMap[g.map.id] = waves;
     if (waves > best) {
       progress.survivalBest = waves;
-      saveProgress();
       note = best ? `New record! Previous best: wave ${best}.` : 'A new record.';
     } else note = `Your best: wave ${best}.`;
+    saveProgress();
     stars = waves >= 15 ? 3 : waves >= 8 ? 2 : waves >= 3 ? 1 : 0;
     next.textContent = 'Try again';
   }

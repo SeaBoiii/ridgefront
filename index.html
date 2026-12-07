@@ -175,11 +175,21 @@
     </section>
 
     <section class="screen panel-screen" id="screen-survival" aria-label="Last Stand">
-      <div class="panel">
-        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Last Stand</h2></header>
-        <p class="lead">No enemy stronghold, no retreat. The Sa'alik outlaws come in waves out of the lava fields, each larger than the last, with Ghuls every fifth wave and the Ifrit of their tales every tenth. The mines never run dry. How long can you hold the wells?</p>
-        <h4 class="label">Battlefield</h4>
-        <div class="maps" id="survival-maps" role="radiogroup" aria-label="Battlefield"></div>
+      <div class="panel wide">
+        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Last Stand</h2><span class="head-note">Endless waves, rising odds</span></header>
+        <div class="stand">
+          <div class="stand-main">
+            <p class="lead">No enemy stronghold, no retreat. The Sa'alik outlaws come in waves out of the lava fields, each larger than the last. The mines never run dry. How long can you hold the wells?</p>
+            <h4 class="label">Battlefield</h4>
+            <div class="maps compact" id="survival-maps" role="radiogroup" aria-label="Battlefield"></div>
+          </div>
+          <aside class="stand-side">
+            <div class="stand-map" id="stand-map"><strong></strong><span></span><em></em></div>
+            <h4 class="label">What comes out of the lava fields</h4>
+            <ol class="stand-waves" id="stand-waves"></ol>
+            <p class="stand-stars" id="stand-stars"></p>
+          </aside>
+        </div>
         <footer class="panel-foot"><span class="record" id="survival-record"></span><button type="button" class="cta" id="survival-start">Hold the line</button></footer>
       </div>
     </section>
