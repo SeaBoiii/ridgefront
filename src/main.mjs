@@ -13,6 +13,7 @@ import { drawPortrait, drawUnit, newVis, stepVis } from './render/rig.mjs';
 import { drawStandard } from './render/banner.mjs';
 import { SPEAKERS, speechesFor, speechWords, speechTiming } from './speeches.mjs';
 import { TIMELINE, mapPoint } from './timeline.mjs';
+import { TRIALS, trialOf } from './trials.mjs';
 import { VOICED } from './voice-manifest.mjs';
 import { AudioEngine } from './audio.mjs';
 
@@ -316,6 +317,7 @@ function renderTitle() {
 // battles added later in the campaign never lock away ones already played).
 const unlocked = (lvl) => !prevLevel(lvl) || (progress.stars[prevLevel(lvl).id] ?? 0) > 0 || (progress.stars[lvl.id] ?? 0) > 0 || !!(settings.cheats && settings.cheatFlags.levels);
 let selectedLevel = null;
+let selectedTrial = null;
 let selectedAct = null;
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 const actOf = (id) => ACTS.findIndex((a) => a.levels.includes(id));
@@ -390,15 +392,46 @@ function renderCampaign(focus = false) {
     b.addEventListener('click', () => {
       audio.ui('click');
       selectedLevel = lvl.id;
+      selectedTrial = null;
       renderCampaign();
     });
     b.addEventListener('dblclick', () => unlocked(lvl) && startBattle({ mode: 'campaign', level: lvl.id }));
     li.append(b);
     list.append(li);
   }
+  // The act's trials: a Heroic battle and a Challenge, once every battle of the act is won.
+  const actDone = act.levels.every((id) => (progress.stars[id] ?? 0) > 0) || !!(settings.cheats && settings.cheatFlags.levels);
+  const trials = TRIALS.filter((t) => t.act === selectedAct);
+  if (!trials.some((t) => t.id === selectedTrial)) selectedTrial = null;
+  if (trials.length) {
+    list.append(Object.assign(el('li', 'trial-head'), { textContent: actDone ? 'Trials of the act' : 'Trials · win every battle of this act to open them' }));
+    for (const t of trials) {
+      const tl = CAMPAIGN.find((l) => l.id === t.level);
+      const tm = MAPS.find((m) => m.id === tl.map);
+      const rec = progress.trials?.[t.id];
+      const li = el('li');
+      const b = el('button', `level trial${t.id === selectedTrial ? ' selected' : ''}`);
+      b.type = 'button';
+      b.disabled = !actDone;
+      b.innerHTML = `<span class="lthumb" style="background-image:url(assets/art/${tm.art})"><b>${t.kind === 'heroic' ? '★' : '✦'}</b></span><span class="lbody"><strong></strong><span class="lmeta"><span class="obj-badge trial-${t.kind}">${t.kind === 'heroic' ? 'Heroic' : 'Challenge'}</span><span class="lmap"></span></span></span><span class="lstars trial-time">${rec ? fmtTime(rec.time) : ''}</span>`;
+      b.querySelector('strong').textContent = t.kind === 'heroic' ? `${tl.name}, Heroic` : t.name;
+      b.querySelector('.lmap').textContent = t.kind === 'heroic' ? tm.name : tl.name;
+      b.addEventListener('click', () => {
+        audio.ui('click');
+        selectedTrial = t.id;
+        renderCampaign();
+      });
+      li.append(b);
+      list.append(li);
+    }
+  }
   if (focus) list.querySelector('.level.selected')?.focus({ preventScroll: true });
   rail.querySelector('.act-tab.selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 
+  if (selectedTrial) {
+    renderTrialDetail(trialOf(selectedTrial), actDone);
+    return;
+  }
   const lvl = CAMPAIGN.find((l) => l.id === selectedLevel);
   const map = MAPS.find((m) => m.id === lvl.map);
   const d = $('level-detail');
@@ -435,6 +468,27 @@ function renderCampaign(focus = false) {
   if (stars && lvl.epilogue && !ACTS[actOf(lvl.id)].core) cta.before(Object.assign(el('p', 'level-epilogue'), { textContent: lvl.epilogue }));
   cta.disabled = !unlocked(lvl);
   cta.addEventListener('click', () => startBattle({ mode: 'campaign', level: lvl.id }));
+}
+
+function renderTrialDetail(t, open) {
+  const lvl = CAMPAIGN.find((l) => l.id === t.level);
+  const map = MAPS.find((m) => m.id === lvl.map);
+  const rec = progress.trials?.[t.id];
+  const d = $('level-detail');
+  const kind = t.kind === 'heroic' ? 'Heroic battle' : 'Challenge';
+  d.innerHTML = `
+    <div class="detail-art" style="background-image:url(assets/art/${map.art})"><span class="chip">Act ${ROMAN[selectedAct]} · ${kind}</span><span class="detail-stars">${rec ? `Best ${fmtTime(rec.time)}` : ''}</span></div>
+    <h3></h3>
+    <div class="meta"><span class="chip">${map.name}</span><span class="chip">${FACTIONS[lvl.enemy.faction].name}</span><span class="chip gold">${rec ? `Won in ${fmtTime(rec.time)}` : 'Not yet won'}</span></div>
+    <p class="detail-objective"><span class="obj-badge trial-${t.kind}">${t.kind === 'heroic' ? 'Heroic' : 'Challenge'}</span> <span></span></p>
+    <p class="brief-text"></p>
+    <div class="detail-foot"><button type="button" class="cta">${open ? 'To battle' : 'Win the act to open'}</button></div>`;
+  d.querySelector('h3').textContent = t.kind === 'heroic' ? `${lvl.name}, Heroic` : `${t.name} · ${lvl.name}`;
+  d.querySelector('.detail-objective span:last-child').textContent = t.rule;
+  d.querySelector('.brief-text').textContent = `${lvl.brief} ${objectiveSummary(lvl) ?? ''}`.trim();
+  const cta = d.querySelector('.cta');
+  cta.disabled = !open;
+  cta.addEventListener('click', () => startBattle({ mode: 'campaign', level: lvl.id, trial: t.id }));
 }
 
 // Up and down move through the act's battles, left and right through the acts, Enter marches.
@@ -1672,7 +1726,7 @@ function startBattle(cfg) {
   S.cfg = cfg;
   const seed = cfg.seed ?? ((Math.random() * 1e9) | 0);
   const levelDef = cfg.mode === 'drill' ? DRILLS.find((d) => d.id === cfg.drill) : undefined;
-  const game = new Game({ mode: cfg.mode, level: cfg.level, levelDef, mapId: cfg.mapId, difficulty: cfg.difficulty, faction: cfg.faction, lineup: cfg.lineup, preset: cfg.preset, seed });
+  const game = new Game({ mode: cfg.mode, level: cfg.level, levelDef, trial: cfg.trial, mapId: cfg.mapId, difficulty: cfg.difficulty, faction: cfg.faction, lineup: cfg.lineup, preset: cfg.preset, seed });
   S.cheatSpeed = 1;
   // The unit bar: the muster lineup, or the trainable units this battle allows, in order.
   S.lineup = game.lineup ?? TRAINABLE.filter((t) => game.teams.player.allowed.has(t));
@@ -1735,7 +1789,8 @@ function startBattle(cfg) {
     S.paused = true;
     S.briefing = true;
     const drill = cfg.mode === 'drill';
-    $('brief-kicker').textContent = drill ? `Practice drill · ${level.lesson}` : `Battle ${level.id} · ${mapName}`;
+    const trial = game.trial;
+    $('brief-kicker').textContent = drill ? `Practice drill · ${level.lesson}` : trial ? `${trial.kind === 'heroic' ? 'Heroic battle' : 'Challenge'} · ${trial.rule}` : `Battle ${levelNo(level.id)} · ${mapName}`;
     $('brief-title').textContent = level.name;
     $('brief-text').textContent = level.brief;
     // Mission honours: the second and third stars, and what is already earned.
@@ -1852,6 +1907,8 @@ document.addEventListener('click', (e) => {
     if (cfg.mode === 'drill') {
       leaveBattle();
       showMenu('howto');
+    } else if (cfg.trial) {
+      leaveBattle();
     } else if (cfg.mode === 'campaign') {
       const next = nextLevel(CAMPAIGN.find((l) => l.id === cfg.level));
       if (next) startBattle({ mode: 'campaign', level: next.id });
@@ -2857,6 +2914,19 @@ function showResult() {
     $('result-kicker').textContent = `Practice drill · ${level.lesson}`;
     next.textContent = 'Back to drills';
     note = victory ? 'Drill complete. Drills record nothing, so run them as often as you like.' : 'Try again: the drill restarts in a moment with Retry.';
+  } else if (cfg.trial) {
+    // A Heroic battle or Challenge: no stars, but the best time it was won in.
+    const t = trialOf(cfg.trial);
+    $('result-kicker').textContent = `${t.kind === 'heroic' ? 'Heroic battle' : 'Challenge'} · ${t.kind === 'heroic' ? level.name : t.name}`;
+    next.textContent = 'Back to the campaign';
+    progress.trials ??= {};
+    const rec = progress.trials[t.id];
+    if (victory) {
+      stars = 3;
+      if (!rec || score.time < rec.time) progress.trials[t.id] = { time: score.time, at: Date.now() };
+      saveProgress();
+      note = !rec ? `${t.kind === 'heroic' ? 'Heroic battle' : 'Challenge'} won in ${fmtTime(score.time)}.` : score.time < rec.time ? `A new best: ${fmtTime(score.time)} (was ${fmtTime(rec.time)}).` : `Your best stands: ${fmtTime(rec.time)}.`;
+    } else note = g.trialFailed ? `${t.rule}` : objectiveLost(g) ?? defeatHint(g);
   } else if (cfg.mode === 'campaign') {
     $('result-kicker').textContent = `Battle ${levelNo(level.id)} · ${level.name}`;
     if (victory) {

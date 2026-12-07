@@ -9,6 +9,7 @@ import { AIController, PLANS } from './ai.mjs';
 import { setupObjective, updateObjective, stepObjectiveUnit } from './objectives.mjs';
 import { setupFeatures, updateFeatures, featureSpeed, featureDealt, featureTaken, canSee, isLit, struck, linkChain, noteDeath } from './features.mjs';
 import { applyPreset } from '../challenges.mjs';
+import { trialOf, trialLevel } from '../trials.mjs';
 
 export const STEP = 1 / 60;
 export const GRAVITY = 620;
@@ -87,6 +88,9 @@ export class Game {
     this.rng = new Rng(seed);
     // A campaign battle by id, or a level written out in full (the practice drills).
     this.level = opts.levelDef ?? (opts.level ? CAMPAIGN.find((l) => l.id === opts.level) ?? null : null);
+    // A Heroic battle or Challenge (src/trials.mjs) plays a changed copy of the level.
+    this.trial = opts.trial ? trialOf(opts.trial) : null;
+    if (this.trial && this.level) this.level = trialLevel(this.level, this.trial);
     const mapId = this.level?.map ?? opts.mapId;
     this.map = MAPS.find((m) => m.id === mapId) ?? MAPS[0];
     this.width = opts.width ?? this.level?.width ?? this.map.width;
@@ -206,6 +210,8 @@ export class Game {
     if (attract || opts.autoplayer) {
       this.ai.player = new AIController(this, 'player', { ...DIFFICULTIES[2], ...(opts.playerAi ?? {}) });
     }
+    if (this.trial?.mods.noForge) this.teams.player.noForge = true;
+    if (this.trial?.mods.popCap) this.teams.player.soldierCap = this.trial.mods.popCap;
     this.feat = setupFeatures(this);
     this.objective = setupObjective(this);
     // A challenge preset (skirmish only): No cavalry, Small vanguard, Costly siege, Depleted veins.
@@ -409,7 +415,7 @@ export class Game {
   canResearch(teamId, id) {
     const team = this.teams[teamId];
     const r = RESEARCH.find((x) => x.id === id);
-    if (!r || this.status !== 'playing') return { ok: false, reason: 'unavailable' };
+    if (!r || this.status !== 'playing' || team.noForge) return { ok: false, reason: 'unavailable' };
     const R = team.research;
     if (R.done.has(id)) return { ok: false, reason: 'done' };
     if (R.active?.id === id || R.queued?.id === id) return { ok: false, reason: 'working' };
@@ -754,6 +760,16 @@ export class Game {
       this.scripts();
       const result = updateObjective(this, dt);
       if (result) this.finish(result);
+      // A Challenge's rule: too many soldiers lost and the battle is lost.
+      const cap = this.trial?.mods.maxLost;
+      if (cap != null && this.status === 'playing') {
+        const st = this.teams.player.stats;
+        if (st.lost - st.minersLost - (st.escortsLost ?? 0) > cap) {
+          this.trialFailed = true;
+          this.emit({ type: 'trialFailed', msg: `More than ${cap} soldiers lost` });
+          this.finish('defeat');
+        }
+      }
       // Drills are won by holding out.
       if (this.level?.surviveUntil && this.time >= this.level.surviveUntil && this.teams.player.fortress?.alive) {
         this.status = 'victory';

@@ -1395,6 +1395,12 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 .war-entry .wmore .cta.small { margin-top: 8px; padding: 6px 12px; font-size: 0.78rem; }
 @media (max-width: 980px) { .war { grid-template-columns: 1fr; overflow-y: auto; } .war-time { overflow: visible; } }
 
+/* ------------------------------------------------------------------ campaign trials */
+.trial-head { margin: 10px 2px 4px; font: 700 0.72rem/1.2 var(--display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); list-style: none; }
+.level.trial .lthumb b { color: #ffd36a; }
+.obj-badge.trial-heroic { background: linear-gradient(90deg, #e0553a, #f0c14b); color: #1a0d06; }
+.obj-badge.trial-challenge { background: #7fc4c0; color: #0b1d1c; }
+.trial-time { font: 700 0.78rem/1 var(--display); color: var(--gold); }
 .war-left { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; }
 .war-left > * { flex: none; }
 .war-left .war-map { align-self: stretch; width: 100%; }
