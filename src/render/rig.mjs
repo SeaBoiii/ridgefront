@@ -72,15 +72,48 @@ function ik(s, t, a, b, bend) {
   return { elbow, hand: { x: s.x + dx, y: s.y + dy } };
 }
 
+function rrect(ctx, x, y, w, h, r) {
+  if (ctx.roundRect) {
+    ctx.roundRect(x, y, w, h, r);
+    return;
+  }
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+let _tipGlow = null;
+function tipGlowSprite() {
+  if (_tipGlow) return _tipGlow;
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, 'rgba(255,220,120,1)');
+  gr.addColorStop(1, 'rgba(255,90,20,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 32, 32);
+  return (_tipGlow = c);
+}
+
 function mix(a, b, t) {
   const out = {};
-  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
-    const va = a[k] ?? b[k];
-    const vb = b[k] ?? a[k];
+  for (const k in a) {
+    const va = a[k];
+    const vb = b[k] !== undefined ? b[k] : va;
     if (typeof va === 'number') out[k] = lerp(va, vb, t);
-    else if (Array.isArray(va)) out[k] = va.map((v, i) => lerp(v, vb[i] ?? v, t));
+    else if (Array.isArray(va)) out[k] = va.length === 2 ? [lerp(va[0], vb[0] ?? va[0], t), lerp(va[1], vb[1] ?? va[1], t)] : va.map((v, i) => lerp(v, vb[i] ?? v, t));
     else if (va && typeof va === 'object' && 'x' in va) out[k] = { x: lerp(va.x, vb.x, t), y: lerp(va.y, vb.y, t), bend: va.bend ?? 1 };
     else out[k] = t < 0.5 ? va : vb;
+  }
+  for (const k in b) {
+    if (k in out) continue;
+    const vb = b[k];
+    out[k] = Array.isArray(vb) ? vb.slice() : vb && typeof vb === 'object' && 'x' in vb ? { x: vb.x, y: vb.y, bend: vb.bend ?? 1 } : vb;
   }
   return out;
 }
@@ -432,21 +465,24 @@ function mailShirt(ctx, J, w, tint = MAIL, belt = LEATHER) {
   ctx.lineWidth = 1.1;
   ctx.strokeStyle = INK;
   ctx.stroke();
-  // Ring texture.
+  // Ring texture (batched into one path stroke).
   ctx.save();
   ctx.clip();
   ctx.strokeStyle = 'rgba(255,255,255,0.22)';
   ctx.lineWidth = 0.7;
   const len = Math.hypot(hem.x - top.x, hem.y - top.y);
+  ctx.beginPath();
   for (let k = 2, row = 0; k < len; k += 2.6, row++) {
     const px = top.x - ux * k + (row % 2 ? nx * 1.1 : 0);
     const py = top.y - uy * k + (row % 2 ? ny * 1.1 : 0);
     for (let j = -2; j <= 2; j++) {
-      ctx.beginPath();
-      ctx.arc(px + nx * j * 2.2, py + ny * j * 2.2, 0.9, 0, PI);
-      ctx.stroke();
+      const cx = px + nx * j * 2.2;
+      const cy = py + ny * j * 2.2;
+      ctx.moveTo(cx + 0.9, cy);
+      ctx.arc(cx, cy, 0.9, 0, PI);
     }
   }
+  ctx.stroke();
   ctx.restore();
   const b = { x: J.hip.x - ux * 2, y: J.hip.y - uy * 2 };
   line(ctx, [{ x: b.x + nx * half * 1.15, y: b.y + ny * half * 1.15 }, { x: b.x - nx * half * 1.15, y: b.y - ny * half * 1.15 }], 1.8, belt);
@@ -823,25 +859,23 @@ function wickerShield(ctx, c, w, h, tilt = 0) {
   ctx.translate(c.x, c.y);
   ctx.rotate(tilt);
   ctx.beginPath();
-  ctx.roundRect(-w / 2, -h / 2, w, h, 2.5);
+  rrect(ctx, -w / 2, -h / 2, w, h, 2.5);
   ctx.fillStyle = '#b8955a';
   ctx.fill();
   ctx.save();
   ctx.clip();
   ctx.strokeStyle = 'rgba(80,50,20,0.55)';
   ctx.lineWidth = 0.8;
+  ctx.beginPath();
   for (let y = -h / 2; y < h / 2; y += 3) {
-    ctx.beginPath();
     ctx.moveTo(-w / 2, y);
     ctx.lineTo(w / 2, y + 1.5);
-    ctx.stroke();
   }
   for (let x = -w / 2 + 2.5; x < w / 2; x += 3.5) {
-    ctx.beginPath();
     ctx.moveTo(x, -h / 2);
     ctx.lineTo(x, h / 2);
-    ctx.stroke();
   }
+  ctx.stroke();
   ctx.restore();
   ctx.lineWidth = 2;
   ctx.strokeStyle = INK;
@@ -1107,7 +1141,7 @@ function archerRig(u, vis, now, game) {
   return hitRecoil(p, vis, now);
 }
 
-function drawArcher(ctx, J, p, u, col, w) {
+function drawArcher(ctx, J, p, u, col, w, vis, now = 0) {
   // Quiver.
   const qx = J.sh.x - 5;
   const qy = J.sh.y + 3;
@@ -1169,14 +1203,8 @@ function drawArcher(ctx, J, p, u, col, w) {
     if (has(col, 'fire')) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      const f = 0.7 + Math.sin(performance.now() / 70) * 0.3;
-      const g = ctx.createRadialGradient(tip.x, tip.y, 0, tip.x, tip.y, 7);
-      g.addColorStop(0, `rgba(255,220,120,${f})`);
-      g.addColorStop(1, 'rgba(255,90,20,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(tip.x, tip.y, 7, 0, TAU);
-      ctx.fill();
+      ctx.globalAlpha = 0.7 + Math.sin(now * 14.3 + (vis?.seed ?? 0) * 6) * 0.3;
+      ctx.drawImage(tipGlowSprite(), tip.x - 7, tip.y - 7, 14, 14);
       ctx.restore();
     }
   }
@@ -1298,7 +1326,7 @@ function drawNaffat(ctx, J, p, u, col, w, vis, now) {
     ctx.stroke();
   }
   ctx.beginPath();
-  ctx.roundRect(-5, -9, 10, 15, 2);
+  rrect(ctx, -5, -9, 10, 15, 2);
   ctx.fillStyle = '#a07d48';
   ctx.fill();
   ctx.lineWidth = 1.2;
@@ -1306,12 +1334,12 @@ function drawNaffat(ctx, J, p, u, col, w, vis, now) {
   ctx.stroke();
   ctx.strokeStyle = 'rgba(60,40,15,0.6)';
   ctx.lineWidth = 0.8;
+  ctx.beginPath();
   for (let y = -6; y < 6; y += 3) {
-    ctx.beginPath();
     ctx.moveTo(-5, y);
     ctx.lineTo(5, y + 1);
-    ctx.stroke();
   }
+  ctx.stroke();
   ctx.restore();
   body(ctx, J, w);
   if (has(col, 'armor')) lamellar(ctx, J, w);
@@ -1699,14 +1727,16 @@ function drawCamel(ctx, H, col) {
     ctx.fillStyle = '#8d949c';
     ctx.strokeStyle = 'rgba(20,14,10,0.75)';
     ctx.lineWidth = 0.6;
+    ctx.beginPath();
     for (let r = 0; r < 3; r++) {
       for (let k = 0; k < 11; k++) {
         const px = -19 + k * 3.8 + (r % 2) * 1.9;
         const py = y0 - 4 + r * 4.2;
-        ctx.fillRect(px, py, 3.2, 3.6);
-        ctx.strokeRect(px, py, 3.2, 3.6);
+        ctx.rect(px, py, 3.2, 3.6);
       }
     }
+    ctx.fill();
+    ctx.stroke();
     ctx.restore();
     ctx.lineWidth = 1.2;
     ctx.strokeStyle = INK;
@@ -1871,13 +1901,15 @@ function drawHorse(ctx, H, look) {
     ctx.clip();
     ctx.strokeStyle = 'rgba(255,255,255,0.28)';
     ctx.lineWidth = 0.8;
+    ctx.beginPath();
     for (let x = hip.x - 6; x < poll.x + 4; x += 3.2) {
-      for (let y = poll.y - 4; y < hip.y + 8; y += 3) {
-        ctx.beginPath();
-        ctx.arc(x + ((y / 3) % 2) * 1.6, y, 1.5, 0, PI);
-        ctx.stroke();
+      for (let y = poll.y - 4, row = 0; y < hip.y + 8; y += 3, row++) {
+        const sx = x + (row % 2) * 1.6;
+        ctx.moveTo(sx + 1.5, y);
+        ctx.arc(sx, y, 1.5, 0, PI);
       }
     }
+    ctx.stroke();
     ctx.restore();
     // Chamfron over the face.
     line(ctx, [{ x: poll.x + 1, y: poll.y + 1 }, { x: muzzle.x - 2, y: muzzle.y - 0.5 }], 2.4, '#9aa1a9');
@@ -1993,8 +2025,7 @@ function riderRig(u, vis, now, mount, look) {
   } else if (u.state === 'cheer') {
     p = { lean: -0.1, lance: -0.2, push: 0, sword: -0.4 };
   } else {
-    vis.couch = lerp(vis.couch ?? 0, charging ? 1 : 0, 0.12);
-    const c = vis.couch;
+    const c = vis.couch ?? (charging ? 1 : 0);
     p = { lean: lerp(0.08, 0.35, c), lance: lerp(-0.15, PI / 2 - 0.05, c), push: c * 4, sword: lerp(0.4, 1.1, c) };
   }
   p.lN = mount === 'camel' ? [0.75, -1.25] : [0.95, -1.35];
@@ -2136,7 +2167,7 @@ function drawLancer(ctx, p, u, col, w, vis, now) {
     ctx.fillStyle = STEEL;
     ctx.fill();
     const pb = { x: tip.x - tx * 6, y: tip.y - ty * 6 };
-    const wave = Math.sin(performance.now() / 90 + u.id) * 2;
+    const wave = Math.sin(now * 11.1 + u.id) * 2;
     ctx.beginPath();
     ctx.moveTo(pb.x, pb.y);
     ctx.lineTo(pb.x - tx * 11, pb.y - ty * 11);
@@ -2864,7 +2895,7 @@ const RIGS = {
 };
 
 export function newVis(u) {
-  return { walk: Math.random() * TAU, spd: u.moving ?? 0, seed: Math.random(), hitT: -9, scarf: null, tip: null, trail: [], born: performance.now() / 1000 };
+  return { walk: Math.random() * TAU, spd: u.moving ?? 0, seed: Math.random(), hitT: -9, scarf: null, scarfAcc: 0, couch: 0, tip: null, trail: [], born: performance.now() / 1000 };
 }
 
 const STRIDE = { lancer: 34, catapult: 12, brute: 34, warlord: 38 };
@@ -2878,6 +2909,10 @@ export function stepVis(vis, u, dt) {
   vis.spd += (target - vis.spd) * (1 - Math.exp(-dt * rate));
   if (vis.spd < 0.3 && target === 0) vis.spd = 0;
   vis.walk += ((vis.spd * dt) / (STRIDE[u.type] ?? 21)) * PI;
+  if (u.def.charge || u.def.mount || u.type === 'lancer') {
+    const charging = (u.chargeT ?? 0) > 0.4 || u.gallopT > 0;
+    vis.couch = lerp(vis.couch ?? 0, charging ? 1 : 0, 1 - Math.exp(-7.5 * dt));
+  }
 }
 
 // Draw a unit at (x, y) on screen. Returns world-space joints (for ragdolls, scarf and effects).
@@ -2924,7 +2959,7 @@ export function drawUnit(ctx, u, vis, x, y, scale, now, game, opts = {}) {
   const out = {};
   for (const k of ['hip', 'kN', 'fN', 'kF', 'fF', 'neck', 'head', 'sh', 'eN', 'hN', 'eF', 'hF']) out[k] = map(J[k]);
   out.scale = s;
-  if (vis.tip && (u.type === 'blade' || u.def.hero)) out.tip = map(vis.tip);
+  if (vis.tip && (u.type === 'blade' || u.type === 'mubariz' || u.def.hero || u.def.commander)) out.tip = map(vis.tip);
   if (vis.orb && u.type === 'storm') out.orb = map(vis.orb);
   return out;
 }

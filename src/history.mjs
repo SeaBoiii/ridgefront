@@ -217,7 +217,9 @@ export const HISTORY = [
     "anecdote": "The military camp near the fortress of Babylon became Fustat, an enduring administrative center. This connection between an expeditionary army and a new city is a notable legacy of his Egyptian campaign.",
     "battles": [
       "ajnadayn",
-      "yarmouk"
+      "yarmouk",
+      "pelusium",
+      "babylon"
     ],
     "sources": [
       {

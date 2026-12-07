@@ -22,8 +22,9 @@ export const COUNTERS = {
   lancer: ['shield', 'blade', 'elephant'],
   storm: ['lancer', 'blade'],
   catapult: ['lancer', 'blade'],
-  brute: ['archer', 'storm', 'mubariz'],
-  warlord: ['archer', 'storm', 'shield', 'mubariz'],
+  cataphract: ['shield', 'storm', 'mubariz'],
+  brute: ['storm', 'mubariz', 'catapult'],
+  warlord: ['storm', 'shield', 'mubariz'],
   elephant: ['shield', 'archer', 'mubariz'],
   mubariz: ['archer', 'lancer'],
   miner: [],
@@ -265,7 +266,7 @@ export class AIController {
       if (st.kind === 'lure' && st.phase === 0) {
         if (st.provoked && army.length >= 6 && g.teams[team.foe].stance === 'defend') return { stance: 'attack' };
         const ef = team.fortress;
-        return ef?.alive ? { stance: 'hold', holdX: g.frontX(ef) - team.dir * 220 } : null;
+        return ef?.alive ? { stance: 'hold', holdX: g.frontX(ef) + team.dir * 220 } : null;
       }
       return null;
     }
@@ -310,10 +311,14 @@ export class AIController {
         return lit.length ? { stance: 'hold', holdX: lit[lit.length - 1].x + 20 } : { stance: 'defend' };
       }
       case 'chains': {
-        // Khalid's feint: fall back while the chains march, strike when they are exhausted.
+        // Khalid's feint: meet approaching chains and fall back ahead of them so they tire; strike when exhausted.
         const blocks = g.feat?.blocks?.filter((b) => !b.broken) ?? [];
         if (blocks.some((b) => b.tired) && myPower >= foePower * 0.6) return { stance: 'attack' };
-        return blocks.length ? { stance: 'defend' } : strong ? { stance: 'attack' } : { stance: 'defend' };
+        if (!blocks.length) return strong ? { stance: 'attack' } : { stance: 'defend' };
+        const lead = blocks.reduce((a, b) => (b.x < a.x ? b : a));
+        const stop = g.feat?.chainMin ?? home + 400;
+        if (lead.x > stop + 40) return { stance: 'hold', holdX: Math.max(home + 160, lead.x - 320) };
+        return strong ? { stance: 'attack' } : { stance: 'defend' };
       }
       case 'trap': {
         if (st.phase === 0) {
@@ -356,7 +361,7 @@ export class AIController {
     const g = this.game;
     const foeFort = g.teams[team.foe].fortress;
     if (this.style !== 'siege' || !foeFort?.alive) return null;
-    const reach = UNITS.catapult.atk.range - 285 - 30; // the mangonels stand 285 behind the line
+    const reach = g.defOf(team, 'catapult').atk.range - 285 - 30; // the mangonels stand 285 behind the line
     return g.frontX(foeFort) - team.dir * reach;
   }
 
@@ -473,7 +478,8 @@ export class AIController {
     let best = null;
     let bestScore = 0.12;
     for (const r of RESEARCH) {
-      if (!g.canResearch(this.id, r.id).ok) continue;
+      const chk = g.canResearch(this.id, r.id);
+      if (!chk.ok && chk.reason !== 'gold') continue;
       let score = 0;
       for (const t of r.for ?? []) score += (weight[t] ?? 0) / (total || 1);
       if (r.id === 'barracks') score = g.popUsed(this.id) >= team.popCap - 4 ? 0.9 : 0.1;

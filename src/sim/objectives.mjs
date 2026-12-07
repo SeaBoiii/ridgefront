@@ -115,6 +115,7 @@ export function setupObjective(game) {
       st.extra = 0;
       st.reinforceAt = o.reinforce?.every ?? 40;
       st.wells = o.at.map((f, n) => ({ x: at(game, f), owner: 'enemy', t: 0, n }));
+      st.douse = contest(st.wells, (w) => w.owner === 'player');
       for (const [n, guards] of (o.guards ?? []).entries()) guardPoint(game, st.wells[n].x, guards);
       break;
     case 'resolve':
@@ -180,7 +181,7 @@ function springTrap(game, st) {
     u.ally = true;
     u.chargeT = 0.8;
     u.facing = -1;
-    if (!game.defOf('player', type).hero) u.order = { kind: 'sweep' };
+    u.order = { kind: 'sweep' };
     if (type === o.hero) heroId = u.id;
   });
   // Caught between two armies: the enemy line wavers for a moment.
@@ -379,10 +380,11 @@ export function updateObjective(game, dt) {
         const waves = game.level?.enemy.script ?? [];
         const allIn = waves.every((s, i) => !s.field || game.scriptDone.has(i));
         st.progress = st.broken;
-        if (st.swift == null && game.time - st.springAt >= (o.swiftIn ?? 25)) {
+        const doneNow = allIn && st.broken >= st.need;
+        if (st.swift == null && (game.time - st.springAt >= (o.swiftIn ?? 25) || doneNow)) {
           st.swift = st.aliveAtSpring ? (st.tagged - alive - st.fallenAtSpring) / st.aliveAtSpring : 0;
         }
-        if (allIn && st.broken >= st.need) st.done = true;
+        if (doneNow) st.done = true;
       }
       break;
     }

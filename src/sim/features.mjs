@@ -162,7 +162,7 @@ function updateChains(game, dt) {
     }
     // March on your army as one, but stop short of your tower.
     const goal = Math.max(st.chainMin, front + 30);
-    const anchor = Math.min(goal, men.reduce((s, u) => s + u.slotX, 0) / men.length);
+    const anchor = Math.max(st.chainMin, Math.min(goal, men.reduce((s, u) => s + u.slotX, 0) / men.length));
     men.forEach((u, i) => {
       u.slotX = anchor + (i - (men.length - 1) / 2) * CHAIN.gap;
     });
@@ -260,7 +260,7 @@ export function inMud(game, x) {
 
 // ---------------------------------------------------------------- effects on soldiers
 
-const mounted = (u) => u.def.charge || u.def.mounted || u.def.beast;
+const mounted = (u) => u.def.charge || u.def.mount || u.def.beast;
 const engine = (u) => u.type === 'catapult' || u.type === 'ram' || u.type === 'wagon';
 
 export function featureSpeed(game, u) {
@@ -279,10 +279,10 @@ export function featureSpeed(game, u) {
 export function featureDealt(game, u) {
   const st = game.feat;
   let m = u.rallyT > 0 ? RALLY.dmg : 1;
+  if (u.encircledT > 0) m *= 0.8;
   if (!st) return m;
   if (u.chain && blockOf(game, u)?.tired) m *= CHAIN.tiredDmg;
   if (st.water?.dry && u.team === 'player' && u.def.combat && !u.def.hero) m *= THIRST.weak;
-  if (u.encircledT > 0) m *= 0.8;
   return m;
 }
 

@@ -56,7 +56,7 @@ kbd {
 /* ------------------------------------------------------------------ top bar */
 .topbar {
   position: absolute; inset: 0 0 auto; z-index: 5; align-items: flex-start; justify-content: space-between; gap: 16px;
-  padding: 12px 16px; pointer-events: none;
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left)); pointer-events: none;
   background: linear-gradient(rgba(10, 7, 12, 0.72), rgba(10, 7, 12, 0));
 }
 .topbar > * { pointer-events: auto; }
@@ -112,8 +112,13 @@ kbd {
   display: block; width: min(300px, 46vw); height: 44px;
   border-radius: 6px; box-shadow: 0 0 0 1px var(--line-2), 0 6px 18px rgba(0, 0, 0, 0.5); cursor: pointer;
 }
-.hud-chips { display: flex; gap: 6px; justify-content: center; }
+.hud-chips { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
 .hud-chips:not(:has(> :not([hidden]))) { display: none; }
+.losses-chip {
+  padding: 2px 10px; border-radius: 999px; border: 1px solid var(--gold-line); background: rgba(18, 13, 22, 0.85);
+  color: #f6e6c0; font: 700 0.74rem/1.4 var(--display); letter-spacing: 0.04em;
+}
+.losses-chip.warn { border-color: var(--red); background: rgba(65, 16, 12, 0.9); color: #ffc4b5; }
 
 /* ------------------------------------------------------------------ announcements & toasts */
 .announce {
@@ -190,7 +195,8 @@ kbd {
 
 /* ------------------------------------------------------------------ dock */
 .dock {
-  position: relative; z-index: 8; flex: none; align-items: stretch; gap: 14px; height: 128px; padding: 10px 14px 12px;
+  position: relative; z-index: 8; flex: none; align-items: stretch; gap: 14px; height: 128px;
+  padding: 10px max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   background: var(--lattice), linear-gradient(#1b1621, #0e0b12); border-top: 1px solid var(--gold-line);
   box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
 }
@@ -251,7 +257,8 @@ kbd {
   position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; flex: 1; height: 38px; overflow: hidden;
   border: 1px solid var(--line-2); border-radius: 8px; background: #1a1622; font: 600 0.8rem/1 var(--display);
 }
-.tool:hover { background: #2a2338; }
+.tool:hover:not(:disabled) { background: #2a2338; }
+.tool:disabled, .tool.closed { opacity: 0.42; cursor: not-allowed; filter: grayscale(0.6); }
 .tool kbd { font-size: 0.58rem; }
 .tool.on { border-color: var(--gold); color: var(--gold); }
 .tool.alert { border-color: var(--red); color: #ffc4b5; }
@@ -713,7 +720,7 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
   .kbd-hint, .card kbd, .order kbd, .tool kbd { display: none; }
 }
 @media (max-height: 520px) {
-  .topbar { padding: 6px 10px; }
+  .topbar { padding: 6px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left)); }
   .fort-name { display: none; }
   .meter { height: 9px; }
   #clock { font-size: 1.15rem; }
@@ -721,20 +728,21 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
   .icon-btn { width: 28px; height: 28px; }
   .hud-stack { top: 40px; gap: 4px; }
   .minimap { height: 28px; width: min(240px, 36vw); }
-  .dock { height: auto; flex-wrap: nowrap; gap: 8px; padding: 6px 8px; }
+  .dock { height: auto; flex-wrap: nowrap; gap: 8px; padding: 6px max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
   .purse { flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding-right: 8px; border-right: 1px solid var(--line); }
   .gold strong { font-size: 1.3rem; }
   .coin { width: 16px; height: 16px; }
-  .miners-row { display: none; }
-  .cards { order: 0; flex-basis: auto; height: 62px; gap: 5px; }
-  .card { min-width: 44px; padding: 2px 2px 3px; }
+  .miners-row { font-size: 0.7rem; gap: 6px; }
+  .cards { order: 0; flex: 1 1 0; min-width: 0; height: 62px; gap: 5px; overflow-x: auto; scrollbar-width: none; }
+  .cards::-webkit-scrollbar { display: none; }
+  .card { flex: 1 0 44px; min-width: 44px; padding: 2px 2px 3px; }
   .card .name { display: none; }
   .card canvas { height: 40px; }
-  .orders { flex: none; flex-direction: column; gap: 4px; padding-left: 8px; border-left: 1px solid var(--line); min-width: 0; width: 200px; }
+  .orders { flex: none; flex-direction: column; gap: 4px; padding-left: 8px; border-left: 1px solid var(--line); min-width: 0; width: 190px; }
   .order { height: 30px; }
   .order span { display: none; }
   .tool { height: 26px; }
-  .command-card { top: 40px; padding: 6px 8px; }
+  .command-card { top: 40px; bottom: auto; padding: 6px 8px; }
   .command-portrait { width: 44px; height: 44px; }
   .tip-card { top: 74px; padding: 10px 12px; }
   .tip-card p { font-size: 0.8rem; }
@@ -931,8 +939,15 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
   .menu-btn { padding-top: 7px; padding-bottom: 7px; }
   .menu-btn .ico { width: 30px; height: 30px; }
   .menu-btn span { font-size: 1.1rem; }
-  .logo-wrap { width: min(470px, 70vw); }
+  .logo-wrap { width: min(440px, 66vw); }
   .tagline { margin-bottom: 8px; }
+}
+@media (max-height: 620px) {
+  .corner { display: none; }
+  .tagline { margin-bottom: 6px; }
+  .menu-btn { padding-top: 6px; padding-bottom: 6px; }
+  .menu-btn .ico { width: 28px; height: 28px; }
+  .logo-wrap { width: min(380px, 60vw); }
 }
 
 /* ------------------------------------------------------------------ grand muster */
@@ -1294,7 +1309,8 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 /* Settings → Keys */
 .keymap { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; margin: 6px 0 10px; }
 .keyrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px 6px 10px; border: 1px solid var(--line-2); border-radius: 8px; background: rgba(255, 255, 255, 0.03); color: var(--soft); font-size: 0.8rem; text-align: left; }
-.keyrow:hover, .keyrow:focus-visible { border-color: var(--gold-line); outline: none; }
+.keyrow:hover { border-color: var(--gold-line); }
+.keyrow:focus-visible { border-color: var(--gold); outline: 2px solid var(--gold); outline-offset: 2px; }
 .keyrow kbd { min-width: 34px; text-align: center; }
 .keyrow.changed kbd { border-color: var(--gold); color: var(--gold); }
 .keyrow.listening { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }

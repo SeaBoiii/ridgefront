@@ -7,6 +7,49 @@ import { inMud } from '../sim/features.mjs';
 const TAU = Math.PI * 2;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const GOLD = '#f0c14b';
+const prob = (p, dt) => dt > 0 && Math.random() < 1 - Math.pow(1 - p, dt * 60);
+
+let _holeSprite = null;
+let _warmSprite = null;
+let _lanternSprite = null;
+function holeSprite() {
+  if (_holeSprite) return _holeSprite;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const rg = g.createRadialGradient(64, 64, 6.4, 64, 64, 64);
+  rg.addColorStop(0, 'rgba(0,0,0,1)');
+  rg.addColorStop(0.35, 'rgba(0,0,0,0.85)');
+  rg.addColorStop(0.7, 'rgba(0,0,0,0.35)');
+  rg.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = rg;
+  g.fillRect(0, 0, 128, 128);
+  return (_holeSprite = c);
+}
+function warmSprite() {
+  if (_warmSprite) return _warmSprite;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const rg = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+  rg.addColorStop(0, 'rgba(255,150,60,1)');
+  rg.addColorStop(1, 'rgba(255,120,40,0)');
+  g.fillStyle = rg;
+  g.fillRect(0, 0, 128, 128);
+  return (_warmSprite = c);
+}
+function lanternSprite() {
+  if (_lanternSprite) return _lanternSprite;
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const g = c.getContext('2d');
+  const rg = g.createRadialGradient(16, 16, 1, 16, 16, 16);
+  rg.addColorStop(0, 'rgba(255,220,150,1)');
+  rg.addColorStop(1, 'rgba(255,150,60,0)');
+  g.fillStyle = rg;
+  g.fillRect(0, 0, 32, 32);
+  return (_lanternSprite = c);
+}
 
 function label(ctx, text, x, y, color = '#f3e3c0', size = 12) {
   ctx.font = `700 ${size}px "Reem Kufi", sans-serif`;
@@ -57,7 +100,7 @@ function flame(ctx, x, y, size, now, seed = 0) {
   ctx.restore();
 }
 
-function brazier(ctx, b, y, now, fx) {
+function brazier(ctx, b, y, now, fx, dt, drawOverDark) {
   const x = b.x;
   ctx.save();
   ctx.lineCap = 'round';
@@ -79,8 +122,8 @@ function brazier(ctx, b, y, now, fx) {
   ctx.fill();
   ctx.stroke();
   if (b.lit) {
-    flame(ctx, x, y - 49, 18, now, b.n * 3.1);
-    if (Math.random() < 0.35) fx.emit('flame', x + (Math.random() - 0.5) * 10, y - 60, 1, { additive: true, color: 'rgba(255,170,60,0.8)', speed: [8, 30], vy: -60, life: [0.4, 0.9], size: [1.2, 2.4] });
+    if (!drawOverDark) flame(ctx, x, y - 49, 18, now, b.n * 3.1);
+    if (prob(0.35, dt)) fx.emit('flame', x + (Math.random() - 0.5) * 10, y - 60, 1, { additive: true, color: 'rgba(255,170,60,0.8)', speed: [8, 30], vy: -60, life: [0.4, 0.9], size: [1.2, 2.4] });
   } else {
     // Cold embers, glowing faintly while someone works to light it.
     ctx.fillStyle = `rgba(255,120,40,${0.15 + 0.5 * clamp(b.t / 3, 0, 1)})`;
@@ -92,17 +135,15 @@ function brazier(ctx, b, y, now, fx) {
   if (!b.lit) progressRing(ctx, x, y - 66, 10, b.t / 3, GOLD);
   else if (b.d > 0) {
     progressRing(ctx, x, y - 84, 10, b.d / 6, '#ff5a3c');
-    if (Math.random() < 0.3) fx.emit('dust', x, y - 60, 1, { color: '#6a6a70', speed: [5, 20], vy: -20, life: [0.8, 1.4], size: [6, 10], grow: 12 });
+    if (prob(0.3, dt)) fx.emit('dust', x, y - 60, 1, { color: '#6a6a70', speed: [5, 20], vy: -20, life: [0.8, 1.4], size: [6, 10], grow: 12 });
   }
   if (b.flareT > 0) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const k = b.flareT / 4;
-    const g = ctx.createRadialGradient(x, y - 50, 4, x, y - 50, 160 + 220 * (1 - k));
-    g.addColorStop(0, `rgba(255,200,120,${0.5 * k})`);
-    g.addColorStop(1, 'rgba(255,140,40,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(x - 400, y - 420, 800, 520);
+    const rad = 160 + 220 * (1 - k);
+    ctx.globalAlpha = 0.5 * k;
+    ctx.drawImage(warmSprite(), x - rad, y - 50 - rad, rad * 2, rad * 2);
     ctx.restore();
   }
   label(ctx, ['I', 'II', 'III', 'IV', 'V', 'VI'][b.n] ?? String(b.n + 1), x, y - (b.lit ? 96 : 76), b.lit ? '#ffd48a' : '#c8bfae', 11);
@@ -126,7 +167,7 @@ function pennant(ctx, x, y, color, now, h = 62) {
   ctx.stroke();
 }
 
-export function drawMissionField(ctx, game, now, laneY, teamColors, fx) {
+export function drawMissionField(ctx, game, now, laneY, teamColors, fx, dt = 1 / 60, x0 = -Infinity, x1 = Infinity) {
   const m = game.feat?.mud;
   if (m && !m.on && m.warned) {
     for (const [a, b] of m.zones) label(ctx, 'The dikes are breaking!', (a + b) / 2, laneY(0) - 70 + Math.sin(now * 5) * 3, '#9fd0ff', 15);
@@ -136,9 +177,11 @@ export function drawMissionField(ctx, game, now, laneY, teamColors, fx) {
   const top = laneY(0);
   const mine = teamColors(game, 'player').accent;
   const theirs = teamColors(game, 'enemy').accent;
-  if (st.beacons) for (const b of st.beacons) brazier(ctx, b, top - 2, now, fx);
+  const drawOverDark = (game.feat?.dark ?? 0) >= 0.3;
+  if (st.beacons) for (const b of st.beacons) if (b.x >= x0 - 420 && b.x <= x1 + 420) brazier(ctx, b, top - 2, now, fx, dt, drawOverDark);
   if (st.wells) {
     st.wells.forEach((w, i) => {
+      if (w.x < x0 - 120 || w.x > x1 + 120) return;
       drawProp(ctx, { kind: 'well', x: w.x, y: top - 2, s: 0.9, flip: 1, shade: 0 }, now, game.map);
       const next = i === st.next;
       pennant(ctx, w.x + 30, top - 2, w.owner === 'player' ? mine : theirs, now);
@@ -146,7 +189,7 @@ export function drawMissionField(ctx, game, now, laneY, teamColors, fx) {
         progressRing(ctx, w.x, top - 76, 11, w.t / (st.def.take ?? 4), GOLD);
         const bob = Math.sin(now * 3) * 3;
         label(ctx, i === st.wells.length - 1 ? 'The last well' : 'Next well', w.x, top - 92 + bob, '#ffe09a', 12);
-      } else if (w.owner === 'player' && game.feat?.water?.refilling && Math.random() < 0.25) {
+      } else if (w.owner === 'player' && game.feat?.water?.refilling && prob(0.25, dt)) {
         fx.emit('glow', w.x + (Math.random() - 0.5) * 24, top - 20, 1, { additive: true, color: 'rgba(120,200,255,0.8)', speed: [5, 15], vy: -25, life: [0.5, 0.9], size: [1.5, 2.5] });
       }
       if (st.next >= st.wells.length && i === st.wells.length - 1) {
@@ -156,6 +199,7 @@ export function drawMissionField(ctx, game, now, laneY, teamColors, fx) {
   }
   if (st.posts) {
     for (const p of st.posts) {
+      if (p.x < x0 - 100 || p.x > x1 + 100) continue;
       pennant(ctx, p.x, top - 2, p.owner === 'player' ? mine : p.owner === 'enemy' ? theirs : '#d8cdb8', now, 70);
       const frac = p.t / ((p.owner === 'player' ? st.def.lose : st.def.take) ?? 5);
       progressRing(ctx, p.x, top - 86, 10, frac, p.owner === 'player' ? '#ff5a3c' : GOLD);
@@ -242,18 +286,18 @@ export function drawMud(ctx, game, now, laneY, floodAt) {
 }
 
 // Splashes for anyone wading.
-export function mudSplash(game, u, x, y, fx) {
-  if (u.moving > 8 && Math.random() < 0.18 && inMud(game, u.x)) {
+export function mudSplash(game, u, x, y, fx, dt = 1 / 60) {
+  if (u.moving > 8 && prob(0.18, dt) && inMud(game, u.x)) {
     fx.emit('dust', x, y, 1, { color: 'rgba(90,80,60,0.8)', speed: [10, 40], vy: -40, life: [0.3, 0.6], size: [1.5, 3], g: 300 });
   }
 }
 
 // Iron chains between the men of each block, and the block's stamina.
-export function drawChains(ctx, game, now, laneY, depth, alpha) {
+export function drawChains(ctx, game, now, laneY, depth, alpha, x0 = -Infinity, x1 = Infinity) {
   const blocks = game.feat?.blocks;
   if (!blocks) return;
   for (const b of blocks) {
-    if (b.broken) continue;
+    if (b.broken || b.x < x0 - 200 || b.x > x1 + 200) continue;
     const men = b.ids.map((id) => game.unitMap.get(id)).filter((u) => u && !u.dead);
     if (men.length < 2) continue;
     const pts = men.map((u) => {
@@ -266,20 +310,22 @@ export function drawChains(ctx, game, now, laneY, depth, alpha) {
     ctx.save();
     ctx.lineWidth = 2.2;
     ctx.strokeStyle = tired ? `rgba(240,160,42,${pulse})` : '#7d8088';
+    ctx.beginPath();
     for (let i = 1; i < pts.length; i++) {
       const p = pts[i - 1];
       const q = pts[i];
       const sag = Math.min(10, Math.abs(q.x - p.x) * 0.25);
-      // Links: little ovals along a hanging curve.
+      // Links: little ovals along a hanging curve, batched into one stroke.
       for (let k = 0; k <= 6; k++) {
         const t = k / 6;
         const x = p.x + (q.x - p.x) * t;
         const y = p.y + (q.y - p.y) * t + Math.sin(t * Math.PI) * sag;
-        ctx.beginPath();
-        ctx.ellipse(x, y, 2.4, 1.6, (k % 2) * 1.2, 0, TAU);
-        ctx.stroke();
+        const rot = (k % 2) * 1.2;
+        ctx.moveTo(x + Math.cos(rot) * 2.4, y + Math.sin(rot) * 2.4);
+        ctx.ellipse(x, y, 2.4, 1.6, rot, 0, TAU);
       }
     }
+    ctx.stroke();
     // Stamina, over the middle of the block.
     const cx = (pts[0].x + pts[pts.length - 1].x) / 2;
     const cy = Math.min(...pts.map((p) => p.top)) - 14;
@@ -318,24 +364,14 @@ export function drawDarkness(ctx, game, camX, v, top, now, laneY, cache, fortBas
   g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = 'destination-out';
   const glows = [];
+  const hs = holeSprite();
   const hole = (wx, wy, r, a = 1, warm = 0) => {
     const x = (wx - camX) / 2;
     const y = (wy - top) / 2;
     const rr = r / 2;
     if (x < -rr || x > W + rr) return;
-    const rg = g.createRadialGradient(x, y, rr * 0.1, x, y, rr);
-    rg.addColorStop(0, `rgba(0,0,0,${a})`);
-    rg.addColorStop(0.35, `rgba(0,0,0,${a * 0.85})`);
-    rg.addColorStop(0.7, `rgba(0,0,0,${a * 0.35})`);
-    rg.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = rg;
-    g.save();
-    g.translate(x, y);
-    g.scale(1, 0.7);
-    g.beginPath();
-    g.arc(0, 0, rr, 0, TAU);
-    g.fill();
-    g.restore();
+    g.globalAlpha = a;
+    g.drawImage(hs, x - rr, y - rr * 0.7, rr * 2, rr * 1.4);
     if (warm) glows.push([wx, wy, r * 0.6, warm]);
   };
   const flick = (seed) => 1 + 0.05 * Math.sin(now * 11 + seed) + 0.03 * Math.sin(now * 23 + seed * 2);
@@ -358,16 +394,15 @@ export function drawDarkness(ctx, game, camX, v, top, now, laneY, cache, fortBas
     }
   }
   if (ob?.wells) for (const w of ob.wells) if (w.owner === 'player') hole(w.x, laneY(0) - 20, 200, 0.85);
+  g.globalAlpha = 1;
   ctx.drawImage(c, camX, top, v.w, v.h);
   // Firelight: a warm wash where the flames are.
+  const ws = warmSprite();
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (const [x, y, r, a] of glows) {
-    const rg = ctx.createRadialGradient(x, y, 4, x, y, r);
-    rg.addColorStop(0, `rgba(255,150,60,${a * 0.35 * dark})`);
-    rg.addColorStop(1, 'rgba(255,120,40,0)');
-    ctx.fillStyle = rg;
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    ctx.globalAlpha = a * 0.35 * dark;
+    ctx.drawImage(ws, x - r, y - r, r * 2, r * 2);
   }
   ctx.restore();
 }
@@ -406,27 +441,27 @@ export function drawSurrender(ctx, box, now) {
 
 // What burns through the dark: beacon fires and the lanterns your soldiers carry, drawn over the
 // night so the flames themselves are never dimmed.
-export function drawNightLights(ctx, game, now, laneY, depth, alpha) {
+export function drawNightLights(ctx, game, now, laneY, depth, alpha, x0 = -Infinity, x1 = Infinity) {
   const st = game.feat;
   if (!st || (st.dark ?? 0) < 0.3) return;
   const k = Math.min(1, st.dark);
+  const ls = lanternSprite();
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (const b of game.objective?.beacons ?? []) {
-    if (!b.lit) continue;
+    if (!b.lit || b.x < x0 - 60 || b.x > x1 + 60) continue;
     flame(ctx, b.x, laneY(0) - 2 - 49, 18, now, b.n * 3.1);
   }
   for (const u of game.units) {
     if (u.dead || u.sheltered || u.team !== 'player' || !u.def.combat) continue;
     const x = u.px + (u.x - u.px) * alpha;
+    if (x < x0 - 40 || x > x1 + 40) continue;
     const s = depth(u.z);
     const y = laneY(u.z) - u.def.height * 0.55 * s;
     const f = 0.8 + 0.2 * Math.sin(now * 13 + u.id);
-    const g = ctx.createRadialGradient(x + u.facing * 4, y, 0.5, x + u.facing * 4, y, 9 * s);
-    g.addColorStop(0, `rgba(255,220,150,${0.9 * f * k})`);
-    g.addColorStop(1, 'rgba(255,150,60,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(x + u.facing * 4 - 10, y - 10, 20, 20);
+    const rad = 9 * s;
+    ctx.globalAlpha = 0.9 * f * k;
+    ctx.drawImage(ls, x + u.facing * 4 - rad, y - rad, rad * 2, rad * 2);
   }
   ctx.restore();
 }

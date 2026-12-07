@@ -20,7 +20,7 @@ const SETS = {
   nubia: ['doumpalm', 'nubian-rocks', 'acacia', 'nubian-house', 'doumpalm', 'nubian-rocks', 'palm'],
   zagros: ['poplar', 'oak', 'stonewall', 'poplar', 'oak', 'granite', 'poplar'],
   plain: ['tamarisk', 'acacia', 'datepalms', 'cairn', 'tamarisk', 'palm', 'bones', 'acacia'],
-  dunes: ['bones', 'cairn', 'redrocks', 'acacia', 'milestone', 'bones', 'rocks', 'well'],
+  dunes: ['bones', 'cairn', 'redrocks', 'acacia', 'milestone', 'bones', 'rock', 'well'],
 };
 
 // The little camp beside the player's citadel, per scenery set.
@@ -157,7 +157,7 @@ function groundBlended(kind, map) {
   return c;
 }
 
-function sprite(ctx, p, map) {
+function sprite(ctx, p, map, now) {
   const img = groundBlended(p.kind, map);
   if (!img) return false;
   const h = SPRITES[p.kind].h * p.s;
@@ -174,9 +174,23 @@ function sprite(ctx, p, map) {
     ctx.ellipse(p.x, p.y - h * 0.82, w * 0.3, h * 0.07, 0, 0, TAU);
     ctx.fill();
   }
-  if (p.kind === 'brazier') brazierFire(ctx, { ...p, y: p.y + 2 - h * 0.86 }, performance.now() / 1000, w * 0.35);
-  if (p.kind === 'vent' || p.kind === 'lavarock') ventGlow(ctx, p, w, h, performance.now() / 1000);
+  if (p.kind === 'brazier') brazierFire(ctx, { ...p, y: p.y + 2 - h * 0.86 }, now, w * 0.35);
+  if (p.kind === 'vent' || p.kind === 'lavarock') ventGlow(ctx, p, w, h, now);
   return true;
+}
+
+let _ventGlow = null;
+function ventGlowSprite() {
+  if (_ventGlow) return _ventGlow;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,120,40,1)');
+  gr.addColorStop(1, 'rgba(255,60,20,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  return (_ventGlow = c);
 }
 
 // Lava vents and ember-cracked rocks breathe: a pulsing glow, and wisps of smoke from vents.
@@ -188,13 +202,8 @@ function ventGlow(ctx, p, w, h, now) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   const r = (vent ? w * 0.32 : w * 0.4) * (0.9 + pulse * 0.2);
-  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-  g.addColorStop(0, `rgba(255,120,40,${(vent ? 0.42 : 0.18) * pulse})`);
-  g.addColorStop(1, 'rgba(255,60,20,0)');
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, TAU);
-  ctx.fill();
+  ctx.globalAlpha = (vent ? 0.42 : 0.18) * pulse;
+  ctx.drawImage(ventGlowSprite(), cx - r, cy - r, r * 2, r * 2);
   ctx.restore();
   if (!vent) return;
   for (let i = 0; i < 4; i++) {
@@ -624,7 +633,7 @@ export function drawProp(ctx, p, now, map) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   shade(ctx, p);
-  if (!sprite(ctx, p, map)) DRAW[p.kind]?.(ctx, p, now, map);
+  if (!sprite(ctx, p, map, now)) DRAW[p.kind]?.(ctx, p, now, map);
   ctx.restore();
 }
 
@@ -635,7 +644,7 @@ export function drawBackProps(ctx, props, camX, vw, now, map) {
   for (const p of props) {
     if (p.x < camX - 120 || p.x > camX + vw + 120) continue;
     shade(ctx, p);
-    if (!sprite(ctx, p, map)) DRAW[p.kind]?.(ctx, p, now, map);
+    if (!sprite(ctx, p, map, now)) DRAW[p.kind]?.(ctx, p, now, map);
   }
   ctx.restore();
 }

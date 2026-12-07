@@ -37,12 +37,16 @@ export class Ragdoll {
       this.weapon.b = { x: h.x + this.weapon.len * s, y: h.y - 2, ox: h.x + this.weapon.len * s - opts.vx * 0.5 / 60, oy: h.y - 2 + opts.vy / 60 };
     }
     this.settled = 0;
+    this.acc = 0;
   }
 
   update(dt) {
     this.age += dt;
     if (this.settled > 0.3) this.rest = Math.min(1, (this.rest ?? 0) + dt / 1.6);
-    if (this.settled > 1.4) return;
+    if (this.settled > 1.4 || dt <= 0) return;
+    // Fixed 60Hz Verlet substeps so ragdolls fall and settle identically at 60/120/240Hz.
+    const H = 1 / 60;
+    this.acc = Math.min(this.acc + dt, 0.05);
     const g = 980;
     const step = (p, damp = 0.985) => {
       const vx = (p.x - p.ox) * damp;
@@ -50,51 +54,55 @@ export class Ragdoll {
       p.ox = p.x;
       p.oy = p.y;
       p.x += vx;
-      p.y += vy + g * dt * dt;
+      p.y += vy + g * H * H;
       if (p.y > this.ground) {
         p.y = this.ground;
         p.ox = p.x - vx * 0.55;
         p.oy = p.y + vy * 0.25;
       }
     };
-    let motion = 0;
-    for (const k of JOINTS) {
-      const p = this.pts[k];
-      const before = p.x + p.y;
-      step(p);
-      motion += Math.abs(p.x + p.y - before);
-    }
-    for (let it = 0; it < 4; it++) {
-      for (const [a, b, len] of this.sticks) {
-        const p = this.pts[a];
-        const q = this.pts[b];
-        const dx = q.x - p.x;
-        const dy = q.y - p.y;
+    while (this.acc >= H) {
+      this.acc -= H;
+      let motion = 0;
+      for (const k of JOINTS) {
+        const p = this.pts[k];
+        const before = p.x + p.y;
+        step(p);
+        motion += Math.abs(p.x + p.y - before);
+      }
+      for (let it = 0; it < 4; it++) {
+        for (const [a, b, len] of this.sticks) {
+          const p = this.pts[a];
+          const q = this.pts[b];
+          const dx = q.x - p.x;
+          const dy = q.y - p.y;
+          const d = Math.hypot(dx, dy) || 0.001;
+          const diff = ((d - len) / d) * 0.5;
+          p.x += dx * diff;
+          p.y += dy * diff;
+          q.x -= dx * diff;
+          q.y -= dy * diff;
+        }
+        const head = this.pts.head;
+        if (head.y > this.ground - this.headR * 0.8) head.y = this.ground - this.headR * 0.8;
+      }
+      if (this.weapon) {
+        const { a, b } = this.weapon;
+        step(a, 0.98);
+        step(b, 0.98);
+        const len = this.weapon.len * this.scale;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
         const d = Math.hypot(dx, dy) || 0.001;
         const diff = ((d - len) / d) * 0.5;
-        p.x += dx * diff;
-        p.y += dy * diff;
-        q.x -= dx * diff;
-        q.y -= dy * diff;
+        a.x += dx * diff;
+        a.y += dy * diff;
+        b.x -= dx * diff;
+        b.y -= dy * diff;
       }
-      const head = this.pts.head;
-      if (head.y > this.ground - this.headR * 0.8) head.y = this.ground - this.headR * 0.8;
+      this.settled = motion < 0.4 ? this.settled + H : 0;
+      if (this.settled > 1.4) break;
     }
-    if (this.weapon) {
-      const { a, b } = this.weapon;
-      step(a, 0.98);
-      step(b, 0.98);
-      const len = this.weapon.len * this.scale;
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const d = Math.hypot(dx, dy) || 0.001;
-      const diff = ((d - len) / d) * 0.5;
-      a.x += dx * diff;
-      a.y += dy * diff;
-      b.x -= dx * diff;
-      b.y -= dy * diff;
-    }
-    this.settled = motion < 0.4 ? this.settled + dt : 0;
   }
 
   draw(ctx) {
@@ -465,12 +473,22 @@ export class Effects {
     this.frameShake = 0;
     this.trauma = Math.max(0, this.trauma - dt * 1.4);
     this.flash = Math.max(0, this.flash - dt * 3);
+    const swapPop = (list, i) => {
+      const last = list.length - 1;
+      if (i !== last) list[i] = list[last];
+      list.pop();
+    };
+    const compact = (list, keep) => {
+      let w = 0;
+      for (let i = 0; i < list.length; i++) if (keep(list[i])) list[w++] = list[i];
+      list.length = w;
+    };
     const upd = (list) => {
       for (let i = list.length - 1; i >= 0; i--) {
         const p = list[i];
         p.age += dt;
         if (p.age >= p.life) {
-          list.splice(i, 1);
+          swapPop(list, i);
           continue;
         }
         p.vy += p.g * dt;
@@ -484,7 +502,7 @@ export class Effects {
         if (p.y > p.ground) {
           if (p.stain) {
             this.decal({ kind: 'stain', x: p.x, y: p.ground + rand(-2, 2), r: p.size * rand(0.9, 1.7), color: p.color, life: 26, alpha: 0.5 });
-            list.splice(i, 1);
+            swapPop(list, i);
             continue;
           }
           p.y = p.ground;
@@ -497,21 +515,35 @@ export class Effects {
     upd(this.parts);
     upd(this.add);
     for (const d of this.decals) d.age += dt;
-    this.decals = this.decals.filter((d) => d.age < d.life + 2);
+    compact(this.decals, (d) => d.age < d.life + 2);
     for (const b of this.bodies) b.update(dt);
-    this.bodies = this.bodies.filter((b) => !b.dead);
+    compact(this.bodies, (b) => !b.dead);
+    const boltProb = dt > 0 ? 1 - Math.pow(0.55, dt * 60) : 0;
     for (const b of this.bolts) {
       b.age += dt;
-      if (b.age < 0.18 && Math.random() < 0.45) b.path = b.make();
+      if (b.age < 0.18 && Math.random() < boltProb) b.path = b.make();
     }
-    this.bolts = this.bolts.filter((b) => b.age < b.life);
+    compact(this.bolts, (b) => b.age < b.life);
     for (const r of this.rings) r.age += dt;
-    this.rings = this.rings.filter((r) => r.age < r.life);
+    compact(this.rings, (r) => r.age < r.life);
     for (const t of this.texts) {
       t.age += dt;
       if (t.pop) t.pop = Math.max(0, t.pop - dt * 5);
     }
-    this.texts = this.texts.filter((t) => t.age < t.life);
+    compact(this.texts, (t) => t.age < t.life);
+  }
+
+  scorchSprite() {
+    if (this._scorch) return this._scorch;
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(10, 10, 14, 0.6)');
+    gr.addColorStop(1, 'rgba(10, 10, 14, 0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 64, 64);
+    return (this._scorch = c);
   }
 
   drawDecals(ctx, x0, x1) {
@@ -547,20 +579,15 @@ export class Effects {
         ctx.fillStyle = d.color ?? '#ddd';
         ctx.fillRect(ex - 1.5, ey - 1.5, 3, 3);
       } else if (d.kind === 'scorch') {
-        const g = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r);
-        g.addColorStop(0, 'rgba(10, 10, 14, 0.6)');
-        g.addColorStop(1, 'rgba(10, 10, 14, 0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.ellipse(d.x, d.y, d.r, d.r * 0.3, 0, 0, TAU);
-        ctx.fill();
+        ctx.drawImage(this.scorchSprite(), d.x - d.r, d.y - d.r * 0.3, d.r * 2, d.r * 0.6);
       }
     }
     ctx.globalAlpha = 1;
   }
 
-  drawParticles(ctx) {
+  drawParticles(ctx, x0 = -Infinity, x1 = Infinity) {
     for (const p of this.parts) {
+      if (p.x < x0 - 60 || p.x > x1 + 60) continue;
       const t = p.age / p.life;
       const a = 1 - t;
       if (p.kind === 'dust' || p.kind === 'smoke') {
@@ -619,10 +646,11 @@ export class Effects {
     ctx.globalAlpha = 1;
   }
 
-  drawAdditive(ctx) {
+  drawAdditive(ctx, x0 = -Infinity, x1 = Infinity) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const p of this.add) {
+      if (p.x < x0 - 60 || p.x > x1 + 60) continue;
       const t = p.age / p.life;
       const a = 1 - t;
       ctx.globalAlpha = a;
@@ -662,6 +690,7 @@ export class Effects {
     }
     ctx.restore();
     for (const r of this.rings) {
+      if (r.x < x0 - r.r * 1.5 || r.x > x1 + r.r * 1.5) continue;
       const t = r.age / r.life;
       ctx.globalAlpha = (1 - t) * 0.8;
       ctx.strokeStyle = r.color;

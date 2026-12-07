@@ -49,7 +49,7 @@ const store = {
 };
 // The save's layout version; backups carry it so an old file can be read by a newer game.
 const SAVE_VERSION = 2;
-const settings = { master: 80, music: 55, sfx: 85, amb: 70, shake: 100, gore: true, bars: false, status: true, markers: true, edge: false, tips: true, speeches: true, follow: true, textScale: 100, calmFlash: false, reduceMotion: false, keys: {}, muted: false, weather: true, tags: true, speed: 1, cheats: false, cheatFlags: {}, ...store.get('settings', {}) };
+const settings = { master: 80, music: 55, sfx: 85, amb: 70, shake: 100, gore: true, bars: false, status: true, markers: true, quality: 'auto', edge: false, tips: true, speeches: true, follow: true, textScale: 100, calmFlash: false, reduceMotion: false, keys: {}, muted: false, weather: true, tags: true, speed: 1, cheats: false, cheatFlags: {}, ...store.get('settings', {}) };
 if (store.get('settings', {}).reduceMotion === undefined && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) settings.reduceMotion = true;
 const progress = {
   stars: {}, skirmish: {}, survivalBest: 0, seen: {}, lastMap: 'sunscar', lastDiff: 'soldier', lastSurvivalMap: 'sunscar', lastFaction: 'ember',
@@ -111,6 +111,16 @@ applyPalette(progress.cosmetics.palette, progress.cosmetics.cloth, progress.cosm
 renderer.cosmetics = progress.cosmetics;
 const minimap = $('minimap');
 const mctx = minimap.getContext('2d');
+const miniSize = { w: 300, h: 44 };
+function syncMinimapSize() {
+  const mw = minimap.clientWidth;
+  const mh = minimap.clientHeight;
+  if (mw && mh) {
+    miniSize.w = mw;
+    miniSize.h = mh;
+  }
+}
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(syncMinimapSize).observe(minimap);
 
 const S = {
   menu: 'title',
@@ -153,6 +163,15 @@ function applySettings() {
   renderer.settings.gore = settings.gore;
   renderer.settings.weather = settings.weather;
   renderer.settings.tags = settings.tags;
+  if (settings.quality === 'low') {
+    renderer.settings.lowFx = true;
+    renderer.setDprCap(1.25);
+  } else if (settings.quality === 'high') {
+    renderer.settings.lowFx = false;
+    renderer.setDprCap(2);
+  } else {
+    renderer.setDprCap(renderer.settings.lowFx ? 1.25 : 2);
+  }
   $('sound-btn').classList.toggle('muted', settings.muted);
   $('title-sound').classList.toggle('muted', settings.muted);
   rebuildKeyMap();
@@ -178,8 +197,11 @@ function toggle(el, cls, on) {
 }
 function restartAnim(el, cls) {
   el.classList.remove(cls);
-  void el.offsetWidth;
-  el.classList.add(cls);
+  if (el._animRaf) cancelAnimationFrame(el._animRaf);
+  el._animRaf = requestAnimationFrame(() => {
+    el._animRaf = 0;
+    el.classList.add(cls);
+  });
 }
 function portrait(cvs, type, size, team = 'player') {
   const dpr = DPR();
@@ -246,7 +268,14 @@ function announce(title, sub = '', kind = '') {
 }
 
 // ------------------------------------------------------------------ menus
+const RESERVED_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'ShiftLeft', 'ShiftRight', 'Backquote']);
+let activeKeyListener = null;
+
 function showMenu(name) {
+  if (activeKeyListener && name !== 'settings') {
+    window.removeEventListener('keydown', activeKeyListener, true);
+    activeKeyListener = null;
+  }
   S.menu = name;
   for (const sec of document.querySelectorAll('.screen')) sec.classList.toggle('active', sec.id === `screen-${name}`);
   if (name === 'title') renderTitle();
@@ -465,7 +494,7 @@ function renderCampaign(focus = false) {
   }
   const cta = d.querySelector('.cta');
   // What really happened, once the battle is won.
-  if (stars && lvl.epilogue && !ACTS[actOf(lvl.id)].core) cta.before(Object.assign(el('p', 'level-epilogue'), { textContent: lvl.epilogue }));
+  if (stars && lvl.epilogue) cta.before(Object.assign(el('p', 'level-epilogue'), { textContent: lvl.epilogue }));
   cta.disabled = !unlocked(lvl);
   cta.addEventListener('click', () => startBattle({ mode: 'campaign', level: lvl.id }));
 }
@@ -491,26 +520,50 @@ function renderTrialDetail(t, open) {
   cta.addEventListener('click', () => startBattle({ mode: 'campaign', level: lvl.id, trial: t.id }));
 }
 
-// Up and down move through the act's battles, left and right through the acts, Enter marches.
+// Up and down move through the act's battles and unlocked trials, left and right through acts, Enter marches.
 function campaignKey(e) {
   if (S.game || S.menu !== 'campaign') return false;
   const act = ACTS[selectedAct];
-  const pos = act.levels.indexOf(selectedLevel);
-  const go = (id) => {
+  const actDone = act.levels.every((id) => (progress.stars[id] ?? 0) > 0) || !!(settings.cheats && settings.cheatFlags.levels);
+  const trials = actDone ? TRIALS.filter((t) => t.act === selectedAct) : [];
+  const items = [
+    ...act.levels.filter((id) => unlocked(CAMPAIGN.find((l) => l.id === id))).map((id) => ({ kind: 'level', id })),
+    ...trials.map((t) => ({ kind: 'trial', id: t.id })),
+  ];
+  const idx = selectedTrial ? items.findIndex((it) => it.kind === 'trial' && it.id === selectedTrial) : items.findIndex((it) => it.kind === 'level' && it.id === selectedLevel);
+  const pickLevel = (id) => {
     const lvl = CAMPAIGN.find((l) => l.id === id);
     if (!lvl || !unlocked(lvl)) return;
     audio.ui('hover');
+    selectedTrial = null;
     selectedLevel = id;
     selectedAct = actOf(id);
     renderCampaign(true);
   };
-  if (e.code === 'ArrowDown') go(act.levels[pos + 1] ?? ACTS[selectedAct + 1]?.levels[0]);
-  else if (e.code === 'ArrowUp') go(act.levels[pos - 1] ?? ACTS[selectedAct - 1]?.levels.at(-1));
-  else if (e.code === 'ArrowRight') go(ACTS[selectedAct + 1]?.levels[0]);
-  else if (e.code === 'ArrowLeft') go(ACTS[selectedAct - 1]?.levels[0]);
+  const pickItem = (it) => {
+    if (!it) return;
+    audio.ui('hover');
+    if (it.kind === 'trial') {
+      selectedTrial = it.id;
+      renderCampaign(true);
+    } else pickLevel(it.id);
+  };
+  if (e.code === 'ArrowDown') {
+    if (idx >= 0 && idx + 1 < items.length) pickItem(items[idx + 1]);
+    else pickLevel(ACTS[selectedAct + 1]?.levels[0]);
+  } else if (e.code === 'ArrowUp') {
+    if (idx > 0) pickItem(items[idx - 1]);
+    else pickLevel(ACTS[selectedAct - 1]?.levels.at(-1));
+  } else if (e.code === 'ArrowRight') pickLevel(ACTS[selectedAct + 1]?.levels[0]);
+  else if (e.code === 'ArrowLeft') pickLevel(ACTS[selectedAct - 1]?.levels[0]);
   else if (e.code === 'Enter' && e.target.closest?.('.level')) {
-    const lvl = CAMPAIGN.find((l) => l.id === selectedLevel);
-    if (unlocked(lvl)) startBattle({ mode: 'campaign', level: lvl.id });
+    if (selectedTrial && actDone) {
+      const t = trialOf(selectedTrial);
+      if (t) startBattle({ mode: 'campaign', level: t.level, trial: t.id });
+    } else {
+      const lvl = CAMPAIGN.find((l) => l.id === selectedLevel);
+      if (unlocked(lvl)) startBattle({ mode: 'campaign', level: lvl.id });
+    }
   } else return false;
   e.preventDefault();
   return true;
@@ -894,6 +947,8 @@ function renderMuster() {
   for (const f of Object.values(FACTIONS)) {
     const b = el('button', `diff faction-${f.id}${f.id === m.faction ? ' selected' : ''}`);
     b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(f.id === m.faction));
     b.style.setProperty('--fc', f.colors.accent);
     b.innerHTML = '<strong></strong><span></span>';
     b.querySelector('strong').textContent = f.name;
@@ -910,6 +965,8 @@ function renderMuster() {
   for (const d of DIFFICULTIES) {
     const b = el('button', `diff${d.id === m.difficulty ? ' selected' : ''}`);
     b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(d.id === m.difficulty));
     b.innerHTML = `<strong>${d.name}</strong><span>${d.desc}</span><small class="diff-edge">${diffEdge(d)}</small>`;
     b.addEventListener('click', () => {
       audio.ui('click');
@@ -1109,10 +1166,11 @@ function renderArmoury() {
 const LINKABLE = ['islamansiklopedisi.org.tr', 'books.google.com', 'doi.org', 'www.iranicaonline.org', 'pbe.kcl.ac.uk', 'press.princeton.edu', 'saraceni.uni-koeln.de', 'www.britannica.com'];
 const SIDE_NAME = { muslim: 'The early Muslim armies', persian: 'Sasanian Persia', byzantine: 'The Roman (Byzantine) Empire', nubian: 'The kingdom of Makuria' };
 // Painted History portraits (generated with Codex; faces are never shown).
-const PORTRAITS = new Set(['khalid', 'qaqa', 'khawlah', 'dirar', 'muthanna', 'asim', 'abu-ubayd', 'amr', 'shurahbil', 'numan', 'hormozd', 'bahman', 'rostam', 'mardanshah', 'vahan', 'theodore-trithyrios', 'theodore-brother', 'jabalah', 'abdallah-sad', 'george-babylon', 'hashim', 'hudhayfa', 'khurrazad', 'qalidurut']);
+const PORTRAITS = new Set(['khalid', 'qaqa', 'khawlah', 'dirar', 'muthanna', 'asim', 'abu-ubayd', 'amr', 'shurahbil', 'numan', 'hormozd', 'bahman', 'rostam', 'mardanshah', 'vahan', 'theodore-trithyrios', 'theodore-brother', 'theodore-egypt', 'jabalah', 'abdallah-sad', 'george-babylon', 'hashim', 'hudhayfa', 'khurrazad', 'qalidurut']);
 // The unit that plays each History figure on the battlefield.
 const FIGURE_UNIT = { khalid: 'khalid', qaqa: 'qaqa', khawlah: 'khawlah', dirar: 'dirar', muthanna: 'muthanna', hormozd: 'hormozd', bahman: 'bahman', rostam: 'rostam', 'theodore-brother': 'theodore', vahan: 'vahan', jabalah: 'jabalah',
   amr: 'amr', 'abdallah-sad': 'abdallah', hashim: 'hashim', numan: 'numan', hudhayfa: 'hudhayfa', 'george-babylon': 'george', qalidurut: 'qalidurut', khurrazad: 'khurrazad', mardanshah: 'mardanshah' };
+const BATTLE_LEVEL = { chains: 21, walaja: 22, bridge: 5, qadisiyyah: 6, bosra: 8, ajnadayn: 9, fihl: 23, yarmouk: 12, jerusalem: 25, samawa: 24, jalula: 15, nahavand: 16, pelusium: 17, babylon: 18, dongola: 19 };
 const CHRONICLE_TABS = [
   { id: 'war', name: 'The war' },
   { id: 'army', name: 'Your army' },
@@ -1184,9 +1242,9 @@ function chronicleEntries(tab) {
   if (tab === 'enemy') {
     const list = [];
     for (const [f, fac] of Object.entries(FACTIONS)) {
-      const types = [...fac.units.filter((t) => t !== 'miner'), ...(f === 'ember' ? ['brute', 'warlord'] : [])];
+      const types = [...fac.units.filter((t) => t !== 'miner'), ...(f === 'ember' ? ['brute', 'warlord'] : f === 'byzantine' ? ['cataphract'] : [])];
       for (const t of types) {
-        const first = CAMPAIGN.find((l) => l.enemy.faction === f && ((l.enemy.units ?? []).includes(t) || scriptHas(l, t)));
+        const first = CAMPAIGN.find((l) => l.enemy.faction === f && ((l.enemy.units ?? []).includes(t) || scriptHas(l, t) || (l.objective?.relief?.spawn ?? []).includes(t)));
         list.push({
           key: `${f}:${t}`, unit: t, team: 'enemy', faction: f, group: fac.name, name: fac.names?.[t] ?? UNITS[t].name, sub: UNITS[t].role,
           known: !!progress.foes[`${f}:${t}`], hint: first ? `Met in Battle ${levelNo(first.id)}: ${first.name}` : `Met in battle against the ${fac.name}`,
@@ -1195,12 +1253,15 @@ function chronicleEntries(tab) {
     }
     return list;
   }
-  return HISTORY.filter((h) => h.side === tab && FIGURE_UNIT[h.id]).map((h) => {
-    const unit = FIGURE_UNIT[h.id];
-    const first = CAMPAIGN.find((l) => allyHas(l, unit) || scriptHas(l, unit));
+  return HISTORY.filter((h) => h.side === tab).map((h) => {
+    const unit = FIGURE_UNIT[h.id] ?? null;
+    const linkedIds = (h.battles ?? []).map((b) => BATTLE_LEVEL[b]).filter(Boolean);
+    const first = unit ? CAMPAIGN.find((l) => allyHas(l, unit) || scriptHas(l, unit)) : CAMPAIGN.find((l) => linkedIds.includes(l.id));
+    const known = unit ? !!progress.met[unit] : linkedIds.some((id) => (progress.stars[id] ?? 0) > 0);
     return {
       key: h.id, unit, figure: h, team: h.side === 'muslim' ? 'player' : 'enemy', faction: h.side === 'muslim' ? null : h.side,
-      name: h.name, sub: h.title, known: !!progress.met[unit], hint: first ? `Appears in Battle ${levelNo(first.id)}: ${first.name}` : 'Appears in the campaign', battle: first,
+      name: h.name, sub: h.title, known,
+      hint: first ? `${unit ? 'Appears in' : 'Win'} Battle ${levelNo(first.id)}: ${first.name}` : 'Appears in the campaign', battle: first,
     };
   });
 }
@@ -1211,6 +1272,8 @@ function renderHistory() {
   for (const t of CHRONICLE_TABS) {
     const b = el('button', `tab${t.id === chronTab ? ' selected' : ''}`);
     b.type = 'button';
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', String(t.id === chronTab));
     b.innerHTML = '<span></span><small></small>';
     b.querySelector('span').textContent = t.name;
     if (t.id === 'war') b.querySelector('small').textContent = `${TIMELINE.filter((e) => progress.stars[e.level] > 0).length}/${TIMELINE.length}`;
@@ -1255,14 +1318,15 @@ function renderHistory() {
     });
     list.append(b);
     const cvs = b.querySelector('canvas');
-    portrait(cvs, e.unit, { w: 56, h: 56, team: e.team, faction: e.faction, silhouette: !e.known });
+    if (e.unit) portrait(cvs, e.unit, { w: 56, h: 56, team: e.team, faction: e.faction, silhouette: !e.known });
+    else cvs.remove();
     if (e.figure && PORTRAITS.has(e.figure.id)) {
-      // The painted portrait, with the commander's stick figure as a badge.
+      // The painted portrait, with the commander's stick figure as a badge when they take the field.
       const thumb = el('img', 'thumb');
       thumb.alt = '';
       thumb.src = `assets/art/portraits/${e.figure.id}.webp`;
       b.querySelector('.card-art').prepend(thumb);
-      cvs.classList.add('badge-figure');
+      if (e.unit) cvs.classList.add('badge-figure');
     }
   }
   renderChronicleDetail(entries.find((x) => x.key === chronPick));
@@ -1403,10 +1467,14 @@ function renderChronicleDetail(e) {
     art.src = `assets/art/portraits/${e.figure.id}.webp`;
     hero.append(art);
   }
-  const stage = el('canvas', 'chron-stage');
-  hero.append(stage);
-  box.append(hero);
-  startStage(stage, e);
+  if (e.unit) {
+    const stage = el('canvas', 'chron-stage');
+    hero.append(stage);
+    box.append(hero);
+    startStage(stage, e);
+  } else {
+    box.append(hero);
+  }
   const text = (tag, cls, value) => {
     const n = el(tag, cls);
     n.textContent = value;
@@ -1550,7 +1618,7 @@ function startStage(cvs, e) {
       drawPortrait(ctx, e.unit, e.team, W, H, def, game);
     }
     if (!e.known) silhouette(ctx, W, H);
-    stageRaf = requestAnimationFrame(frame);
+    if (!settings.reduceMotion) stageRaf = requestAnimationFrame(frame);
   };
   stageRaf = requestAnimationFrame(frame);
 }
@@ -1563,7 +1631,7 @@ function renderSettings() {
       input.value = settings[input.name];
       input.nextElementSibling.textContent = input.name === 'textScale' ? `${settings[input.name]}%` : settings[input.name];
       input.style.setProperty('--fill', `${rangeFill(input)}%`);
-    } else if (input.type === 'radio') input.checked = Number(input.value) === Number(settings[input.name]);
+    } else if (input.type === 'radio') input.checked = input.name === 'quality' ? input.value === String(settings.quality ?? 'auto') : Number(input.value) === Number(settings[input.name]);
     else input.checked = !!settings[input.name];
   }
   const won = CAMPAIGN.filter((l) => (progress.stars[l.id] ?? 0) > 0).length;
@@ -1591,15 +1659,29 @@ function renderKeymap() {
   }
 }
 function listenForKey(row, action) {
-  for (const r of document.querySelectorAll('.keyrow.listening')) r.classList.remove('listening');
+  if (activeKeyListener) {
+    window.removeEventListener('keydown', activeKeyListener, true);
+    activeKeyListener = null;
+  }
+  for (const r of document.querySelectorAll('.keyrow.listening')) {
+    r.classList.remove('listening');
+    r.querySelector('kbd').textContent = keyLabel(keyOf(r.dataset.action));
+  }
   row.classList.add('listening');
   row.querySelector('kbd').textContent = 'Press a key';
   const onKey = (e) => {
     e.preventDefault();
     e.stopImmediatePropagation();
     window.removeEventListener('keydown', onKey, true);
+    activeKeyListener = null;
     row.classList.remove('listening');
     if (e.code !== 'Escape') {
+      if (RESERVED_KEYS.has(e.code)) {
+        audio.ui('error');
+        toast('That key is reserved for navigation or menus', 'warn');
+        renderKeymap();
+        return;
+      }
       const other = KEY_ACTIONS.find(([a]) => a !== action && keyOf(a) === e.code)?.[0];
       settings.keys ??= {};
       if (other) settings.keys[other] = keyOf(action);
@@ -1611,6 +1693,7 @@ function listenForKey(row, action) {
     }
     renderKeymap();
   };
+  activeKeyListener = onKey;
   window.addEventListener('keydown', onKey, true);
 }
 $('reset-keys').addEventListener('click', () => {
@@ -1672,7 +1755,7 @@ $('settings').addEventListener('input', (e) => {
     settings[input.name] = Number(input.value);
     input.nextElementSibling.textContent = input.name === 'textScale' ? `${input.value}%` : input.value;
     input.style.setProperty('--fill', `${rangeFill(input)}%`);
-  } else if (input.type === 'radio') settings[input.name] = Number(input.value);
+  } else if (input.type === 'radio') settings[input.name] = input.name === 'quality' ? input.value : Number(input.value);
   else settings[input.name] = input.checked;
   applySettings();
   saveSettings();
@@ -1696,10 +1779,16 @@ $('reset-progress').addEventListener('click', () => {
   // Honours go too, or a reset battle would hand its stars straight back on the next win.
   progress.honours = {};
   progress.skirmish = {};
+  progress.trials = {};
+  progress.dailies = {};
+  progress.ruleWins = {};
+  progress.met = {};
+  progress.foes = {};
   progress.survivalBest = 0;
   progress.survivalByMap = {};
   progress.seen = {};
   selectedLevel = null;
+  selectedTrial = null;
   saveProgress();
   renderSettings();
   toast('Progress reset');
@@ -1769,7 +1858,10 @@ function startBattle(cfg) {
     Promise.race([renderer.ensure(game.map.id, game.faction), new Promise((r) => setTimeout(r, 8000))]).then(done);
   }
   renderer.setGame(game);
-  requestAnimationFrame(() => renderer.resize());
+  requestAnimationFrame(() => {
+    renderer.resize();
+    syncMinimapSize();
+  });
   buildCards();
   setupTips();
   audio.faction = game.faction;
@@ -1849,6 +1941,7 @@ function beginAnnounce() {
 }
 
 function leaveBattle() {
+  cancelPlacing();
   endSpeech(true, false);
   S.game = null;
   S.paused = false;
@@ -1872,10 +1965,23 @@ portraitPhone?.addEventListener?.('change', (e) => {
 });
 function pause(on) {
   if (!S.game || S.resultShown || S.briefing) return;
+  if (S.paused === on) return;
   S.paused = on;
   $('modal-pause').hidden = !on;
   if (!on) hideMenus();
   audio.duck(on);
+  if (S.speech) {
+    if (on) {
+      S.speech.pausedAt = performance.now() / 1000;
+      S.speech.voice?.pause?.();
+    } else {
+      if (S.speech.pausedAt != null) {
+        S.speech.t0 += performance.now() / 1000 - S.speech.pausedAt;
+        S.speech.pausedAt = null;
+      }
+      S.speech.voice?.resume?.();
+    }
+  }
   if (on) {
     S.keys.clear();
     $('modal-pause').querySelector('.cta').focus();
@@ -2029,7 +2135,7 @@ function showInspect(type, card) {
   const reach = def.ranged || (def.atk?.range ?? 0) > 120 ? Math.round(def.atk.range) : def.atk && def.atk.range > UNITS[type].atk.range + 1 ? `long (${Math.round(def.atk.range)})` : 'melee';
   const stats = [['Cost', `${cost}`], ['Army', def.pop], ['Health', hp], ['Reach', reach], ['Armour', ARMOUR_NAME[def.armor] ?? def.armor]];
   box.querySelector('.inspect-stats').innerHTML = stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
-  box.querySelector('.inspect-desc').textContent = def.desc + (def.ability && !def.ability.auto ? ` Ability (F): ${def.ability.name}.` : '');
+  box.querySelector('.inspect-desc').textContent = def.desc + (def.ability && !def.ability.auto ? ` Ability (${keyLabel(keyOf('ability'))}): ${def.ability.name}.` : '');
   const fill = (row, list) => {
     const m = row.querySelector('.mini');
     if (!list.length) row.hidden = true;
@@ -2066,15 +2172,22 @@ function showInspect(type, card) {
   const r = card.getBoundingClientRect();
   const host = box.offsetParent?.getBoundingClientRect() ?? { left: 0, top: 0 };
   box.style.left = `${Math.max(8, Math.min(window.innerWidth - box.offsetWidth - 8, r.left + r.width / 2 - box.offsetWidth / 2)) - host.left}px`;
-  box.style.top = `${r.top - box.offsetHeight - 10 - host.top}px`;
+  box.style.top = `${Math.max(8, r.top - box.offsetHeight - 10) - host.top}px`;
 }
 function hideInspect() {
   $('inspect').hidden = true;
 }
 
+function cancelPlacing() {
+  if (!S.placing) return;
+  S.placing = null;
+  canvas.classList.remove('placing');
+}
+
 function trainUnit(type) {
   const g = S.game;
   if (!g || S.paused) return;
+  cancelPlacing();
   audio.unlock();
   const res = g.train('player', type);
   if (res.ok) {
@@ -2095,6 +2208,7 @@ function trainUnit(type) {
 function setStance(stance) {
   const g = S.game;
   if (!g || S.paused) return;
+  if (stance !== 'hold') cancelPlacing();
   if (g.setStance('player', stance)) {
     audio.ui('click');
     S.tips?.flag(`stance-${stance}`);
@@ -2138,6 +2252,12 @@ $('control-btn').addEventListener('click', () => commandLead());
 
 function toggleForge(force, focusId = null) {
   if (!S.game) return;
+  cancelPlacing();
+  if (S.game.teams.player.noForge && force !== false) {
+    audio.ui('error');
+    toast('The Forge is closed in this trial', 'warn');
+    return;
+  }
   S.forgeOpen = force ?? !S.forgeOpen;
   $('forge').hidden = !S.forgeOpen;
   if (S.forgeOpen) {
@@ -2178,6 +2298,7 @@ function forgeState(g, r) {
   if (R.active?.id === r.id) return { cls: 'working', text: `Forging · ${Math.ceil(R.active.time - R.active.t)}s` };
   if (R.queued?.id === r.id) return { cls: 'queued', text: 'Next in line' };
   const check = g.canResearch('player', r.id);
+  if (check.reason === 'unavailable') return { cls: 'locked', text: 'Closed' };
   if (check.reason === 'requires') return { cls: 'locked', text: `After ${forgeRes(r.after).name}` };
   if (check.reason === 'busy') return { cls: 'busy', text: `${r.cost} · ${r.time}s` };
   if (check.reason === 'gold') return { cls: 'poor', text: `${r.cost} · ${Math.ceil(r.cost - team.gold)} short` };
@@ -2766,6 +2887,9 @@ function handleUiEvents(events) {
       case 'trained':
         if (e.team === 'player' && cardEls[e.utype]) restartAnim(cardEls[e.utype].b, 'trained');
         break;
+      case 'trialFailed':
+        announce('Challenge failed', e.msg, 'warn');
+        break;
       case 'end':
         onBattleEnd(e.status);
         break;
@@ -2800,7 +2924,7 @@ function onBattleEnd(status) {
   const g = S.game;
   endSpeech(true, false);
   S.endReal = performance.now();
-  S.timeScale = 0.3;
+  S.timeScale = settings.reduceMotion ? 1 : 0.3;
   releaseCommand();
   closeTip();
   toggleForge(false);
@@ -3039,7 +3163,7 @@ function defeatHint(g) {
   const p = g.teams.player;
   if (p.stats.mined < g.time * 4) return 'Tip: more miners early on means a bigger army later. Aim for 6–8.';
   if (p.stats.trained < 12) return 'Tip: keep every training queue busy. Gold in the bank does not fight.';
-  return 'Tip: hold near your walls until your army is bigger than theirs, then press E to attack together. Mangonels crack walls from beyond the reach of the tower.';
+  return keyText('Tip: hold near your walls until your army is bigger than theirs, then press [attack] to attack together. Mangonels crack walls from beyond the reach of the tower.');
 }
 
 // ------------------------------------------------------------------ HUD refresh
@@ -3053,6 +3177,7 @@ const H = {
   cheatBadge: $('cheat-badge'),
   relief: $('relief-chip'),
   siege: $('siege-chip'),
+  losses: $('losses-chip'),
   objective: $('objective'),
   objectiveText: $('objective-text'),
   objectiveBar: $('objective-bar'),
@@ -3122,7 +3247,11 @@ function updateTrainTray(team) {
       continue;
     }
     const frac = Math.min(1, q.t / def.train);
-    chip.ring.style.setProperty('--p', `${(frac * 360).toFixed(1)}deg`);
+    const pDeg = `${(frac * 360).toFixed(1)}deg`;
+    if (chip._p !== pDeg) {
+      chip._p = pDeg;
+      chip.ring.style.setProperty('--p', pDeg);
+    }
     setText(chip.count, q.count > 1 ? `×${q.count}` : '');
     setText(chip.eta, `${Math.max(0, Math.ceil(def.train - q.t))}s`);
   }
@@ -3138,7 +3267,7 @@ function resetTrainTray() {
   trayChips.clear();
 }
 
-function updateHud(dt) {
+function updateHud(dt, running = true) {
   const g = S.game;
   const team = g.teams.player;
   const gold = Math.floor(team.gold);
@@ -3148,11 +3277,13 @@ function updateHud(dt) {
   setText(H.pop, `${pop}/${team.popCap}`);
   toggle(H.popBox, 'full', pop >= team.popCap);
   // Income: gold mined, dug from the inner vein and taken as spoils over the last 30 s,
-  // extrapolated per minute, plus the stipend.
+  // extrapolated per minute, plus the stipend. Only record when the battle clock advances.
   const st = team.stats;
-  S.incomeLog.push([g.time, st.mined, st.vein, st.spoils]);
-  while (S.incomeLog.length > 2 && g.time - S.incomeLog[0][0] > 30) S.incomeLog.shift();
-  const [t0, m0, v0, s0] = S.incomeLog[0];
+  if (running && g.time > (S.incomeLog.at(-1)?.[0] ?? -1)) {
+    S.incomeLog.push([g.time, st.mined, st.vein, st.spoils]);
+    while (S.incomeLog.length > 2 && g.time - S.incomeLog[0][0] > 30) S.incomeLog.shift();
+  }
+  const [t0, m0, v0, s0] = S.incomeLog[0] ?? [0, 0, 0, 0];
   const span = Math.max(30, g.time - t0);
   const rate = { mined: ((st.mined - m0) / span) * 60, vein: ((st.vein - v0) / span) * 60, spoils: ((st.spoils - s0) / span) * 60, stipend: team.passive * team.incomeMult * 60 };
   const perMin = Math.round(rate.mined + rate.vein + rate.spoils + rate.stipend);
@@ -3170,8 +3301,9 @@ function updateHud(dt) {
     S.hud.ledgerT = 0.5;
     H.income.title = `Gold per minute, over the last 30 seconds:\n  Deposits (working miners): +${Math.round(rate.mined)}\n  Inner vein (sheltered miners, 0.8 a second each): +${Math.round(rate.vein)}\n  Spoils (enemies fallen in your third of the field, a fifth of their cost): +${Math.round(rate.spoils)}\n  Stipend: +${Math.round(rate.stipend)}`;
     const sheltered = team.fortress?.sheltered ?? 0;
+    const mk = keyLabel(keyOf('miners'));
     H.minersBtn.title = team.minerMode === 'shelter'
-      ? `Miners (${keyLabel(keyOf('miners'))}) are sheltered: ${sheltered} work the inner vein (+${Math.round(sheltered * 0.8 * team.mods.carry * team.incomeMult * 60)} gold a minute) and add ${Math.floor(sheltered / 3)} tower arrow${Math.floor(sheltered / 3) === 1 ? '' : 's'}. Press R to send them back to the deposits.`
+      ? `Miners (${mk}) are sheltered: ${sheltered} work the inner vein (+${Math.round(sheltered * 0.8 * team.mods.carry * team.incomeMult * 60)} gold a minute) and add ${Math.floor(sheltered / 3)} tower arrow${Math.floor(sheltered / 3) === 1 ? '' : 's'}. Press ${mk} to send them back to the deposits.`
       : keyText('Miners ([miners]): shelter them in the citadel when raiders come. Inside they are safe, man the tower (an arrow for every three) and keep earning from the inner vein, at about a third of the pay.');
   }
   // The mission objective's progress strip.
@@ -3210,7 +3342,20 @@ function updateHud(dt) {
   if (H.relief.hidden === reliefOn) H.relief.hidden = !reliefOn;
   if (reliefOn) {
     setText(H.relief, `${UNITS[ally.hero].name.split(' ')[0]} in ${fmtTime(Math.max(0, ally.t - g.time))}`);
-    H.relief.title = reliefText(g.level, UNITS[ally.hero].name);
+    const rt = reliefText(g.level, UNITS[ally.hero].name);
+    if (H.relief._t !== rt) {
+      H.relief._t = rt;
+      H.relief.title = rt;
+    }
+  }
+  // Challenge loss cap (e.g. Mercy: lose no more than 8 soldiers).
+  const maxLost = g.trial?.mods.maxLost;
+  const lossOn = maxLost != null && g.status === 'playing';
+  if (H.losses.hidden === lossOn) H.losses.hidden = !lossOn;
+  if (lossOn) {
+    const lost = st.lost - st.minersLost - (st.escortsLost ?? 0);
+    setText(H.losses, `Soldiers lost: ${lost}/${maxLost}`);
+    toggle(H.losses, 'warn', lost >= Math.max(1, maxLost - 2));
   }
   // The siege hour: a countdown in its last minute, then a standing reminder.
   const sg = g.siege;
@@ -3246,7 +3391,8 @@ function updateHud(dt) {
   for (const [type, c] of Object.entries(cardEls)) {
     const def = g.defOf('player', type);
     const q = team.queues[type];
-    c.queue.hidden = q.count === 0;
+    const hideQ = q.count === 0;
+    if (c.queue.hidden !== hideQ) c.queue.hidden = hideQ;
     setText(c.queue, String(q.count));
     setWidth(c.progress, q.count ? q.t / def.train : 0);
     const cost = g.costOf('player', type);
@@ -3268,9 +3414,15 @@ function updateHud(dt) {
   setWidth(H.forgeProg, active ? active.t / active.time : 0);
   setText(H.forgeEta, active ? `${Math.ceil(active.time - active.t)}s` : '');
   renderCardForge();
-  const affordable = !active && RESEARCH.some((r) => g.canResearch('player', r.id).ok);
+  const noForge = !!team.noForge;
+  if (H.forgeBtn.disabled !== noForge) {
+    H.forgeBtn.disabled = noForge;
+    toggle(H.forgeBtn, 'closed', noForge);
+    H.forgeBtn.title = noForge ? 'The Forge is closed in this trial' : keyText(H.forgeBtn.dataset.title);
+  }
+  const affordable = !noForge && !active && RESEARCH.some((r) => g.canResearch('player', r.id).ok);
   toggle(H.forgeBtn, 'ready', affordable);
-  toggle(H.forgeBtn, 'on', S.forgeOpen);
+  toggle(H.forgeBtn, 'on', S.forgeOpen && !noForge);
   toggle(H.controlBtn, 'on', team.controlled != null);
 
   if (S.forgeOpen) {
@@ -3440,6 +3592,7 @@ for (const b of document.querySelectorAll('[data-touch]')) {
   };
   b.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    b.setPointerCapture?.(e.pointerId);
     set(true);
     if (k === 'ability') S.game?.setInput('player', { ability: true });
     if (k === 'release') releaseCommand();
@@ -3492,7 +3645,8 @@ window.addEventListener('keydown', (e) => {
   if (e.target.closest?.('#forge') && code !== 'Escape' && code !== keyOf('forge')) return;
   if (code === 'Escape') {
     e.preventDefault();
-    if (S.paused) pause(false);
+    if (S.placing) cancelPlacing();
+    else if (S.paused) pause(false);
     else if (S.forgeOpen) toggleForge(false);
     else if (!releaseCommand()) pause(true);
     return;
@@ -3565,7 +3719,14 @@ window.addEventListener('blur', () => {
   S.mouse.attack = false;
   if (S.game && S.game.status === 'playing' && !S.paused && !S.briefing) pause(true);
 });
-window.addEventListener('resize', () => renderer.resize());
+window.addEventListener('resize', () => {
+  renderer.resize();
+  syncMinimapSize();
+});
+document.addEventListener('visibilitychange', () => {
+  audio.setSuspended(document.hidden);
+  if (document.hidden && S.game && S.game.status === 'playing' && !S.paused && !S.briefing) pause(true);
+});
 document.addEventListener('pointerdown', (e) => {
   S.mouse.seen = true;
   S.mouse.pointerType = e.pointerType || S.mouse.pointerType;
@@ -3590,7 +3751,7 @@ function readControls(dt) {
   } else {
     let pan = (right ? 1 : 0) - (left ? 1 : 0);
     if (settings.edge && S.mouse.inside && !S.mouse.down && S.mouse.pointerType === 'mouse') {
-      const w = canvas.clientWidth;
+      const w = renderer.view.cssW;
       if (S.mouse.x < 26) pan = -1;
       else if (S.mouse.x > w - 26) pan = 1;
     }
@@ -3623,19 +3784,28 @@ function readControls(dt) {
 let last = performance.now();
 // Automatic effects step: if frames stay slow for a few seconds (a busy battle on a modest
 // machine), particles and weather thin out; when it runs smoothly again for a while, they return.
-const perf = { ema: 16.7, slowT: 0, fastT: 0 };
+const perf = { ema: 16.7, base: 16.7, slowT: 0, fastT: 0 };
 function watchFrameTime(ms) {
-  if (document.hidden || ms > 250) return;
+  if (document.hidden || ms > 250 || settings.quality !== 'auto') return;
   perf.ema += (ms - perf.ema) * 0.05;
-  if (perf.ema > 22) {
+  if (ms > 3 && ms < perf.base) perf.base += (ms - perf.base) * 0.04;
+  const hi = Math.max(22, perf.base * 1.45);
+  const lo = Math.max(18, perf.base * 1.15);
+  if (perf.ema > hi) {
     perf.slowT += ms / 1000;
     perf.fastT = 0;
-  } else if (perf.ema < 18) {
+  } else if (perf.ema < lo) {
     perf.fastT += ms / 1000;
     perf.slowT = 0;
   }
-  if (!renderer.settings.lowFx && perf.slowT > 3) renderer.settings.lowFx = true;
-  if (renderer.settings.lowFx && perf.fastT > 12) renderer.settings.lowFx = false;
+  if (!renderer.settings.lowFx && perf.slowT > 3) {
+    renderer.settings.lowFx = true;
+    renderer.setDprCap(1.25);
+  }
+  if (renderer.settings.lowFx && perf.fastT > 12) {
+    renderer.settings.lowFx = false;
+    renderer.setDprCap(2);
+  }
 }
 function frame(now) {
   watchFrameTime(now - last);
@@ -3745,8 +3915,9 @@ function speak(sp) {
 }
 function updateSpeech() {
   const sh = S.speech;
+  if (!sh || S.paused) return;
   // Time from the audio clock when the voice is playing, else from the wall clock.
-  const t = sh.voice ? audio.ctx.currentTime - sh.voice.t0 : performance.now() / 1000 - sh.t0;
+  const t = sh.voice ? sh.voice.time() : performance.now() / 1000 - sh.t0;
   while (sh.shown < sh.spans.length && t >= sh.timing.starts[sh.shown]) sh.spans[sh.shown++].classList.add('in');
   if (t >= sh.timing.dur + 0.6) endSpeech(false);
 }
@@ -3784,8 +3955,8 @@ function battleFrame(dt) {
     readControls(dt);
     if (S.endReal != null) {
       const since = (performance.now() - S.endReal) / 1000;
-      S.timeScale = since < 1.4 ? 0.3 : Math.min(1, 0.3 + (since - 1.4) * 0.6);
-      if (since > 3.8 && !S.resultShown) showResult();
+      S.timeScale = settings.reduceMotion ? 1 : since < 1.4 ? 0.3 : Math.min(1, 0.3 + (since - 1.4) * 0.6);
+      if (since > (settings.reduceMotion ? 1.8 : 3.8) && !S.resultShown) showResult();
     }
     // A commander's speech slows the field for a breath.
     const breath = S.speech?.slowUntil > performance.now() ? 0.5 : 1;
@@ -3807,8 +3978,8 @@ function battleFrame(dt) {
   }
   renderer.render(g, running ? dt * (S.endReal != null ? Math.max(0.4, S.timeScale) : 1) : 0, S.input);
   const dpr = DPR();
-  const mw = minimap.clientWidth;
-  const mh = minimap.clientHeight;
+  const mw = miniSize.w;
+  const mh = miniSize.h;
   if (mw && (minimap.width !== Math.round(mw * dpr) || minimap.height !== Math.round(mh * dpr))) {
     minimap.width = Math.round(mw * dpr);
     minimap.height = Math.round(mh * dpr);
@@ -3817,7 +3988,7 @@ function battleFrame(dt) {
     mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     renderer.drawMinimap(mctx, g, mw, mh);
   }
-  updateHud(dt);
+  updateHud(dt, running);
   if (running) {
     updateTips();
     updateIntensity(dt);

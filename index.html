@@ -26,12 +26,12 @@
           <div class="meter"><i></i><b></b></div>
         </div>
         <div class="topbar-center">
-          <button class="icon-btn" id="pause-btn" type="button" aria-label="Pause (P)" title="Pause (P)"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+          <button class="icon-btn" id="pause-btn" type="button" aria-label="Pause" data-title="Pause ([pause])" title="Pause (P)"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
           <div class="clock-block">
             <span class="battle-name" id="battle-name">Red Wadi</span>
             <time id="clock">0:00</time>
           </div>
-          <button class="icon-btn" id="sound-btn" type="button" aria-label="Mute (M)" title="Mute (M)"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke-width="2"/></svg></button>
+          <button class="icon-btn" id="sound-btn" type="button" aria-label="Mute" data-title="Mute ([mute])" title="Mute (M)"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke-width="2"/></svg></button>
         </div>
         <div class="fort-meter enemy" id="fort-enemy">
           <span class="fort-name">Enemy stronghold</span>
@@ -45,9 +45,10 @@
         <div class="hud-chips">
           <span class="relief-chip" id="relief-chip" hidden></span>
           <span class="siege-chip" id="siege-chip" hidden title="From 8:00 the walls weaken: towers shoot slower, walls take more from every blow, and safe income from the inner vein and spoils shrinks. More so at 12:00."></span>
+          <span class="losses-chip" id="losses-chip" hidden title="Challenge loss limit"></span>
           <span class="cheat-badge" id="cheat-badge" title="Cheats used: this battle will not be recorded" hidden><svg aria-hidden="true"><use href="#i-lamp"/></svg>Cheats used</span>
         </div>
-        <div class="objective-strip" id="objective" hidden aria-live="polite"><span class="obj-badge" id="objective-kind"></span><b id="objective-text"></b><div class="obj-meter"><i id="objective-bar"></i></div></div>
+        <div class="objective-strip" id="objective" hidden><span class="obj-badge" id="objective-kind"></span><b id="objective-text"></b><div class="obj-meter"><i id="objective-bar"></i></div></div>
         <button type="button" class="trap-btn" id="trap-btn" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20c6 0 10-2 14-6l8-8 2 2-8 8c-4 4-6 8-6 14z"/><path d="M4 20l2 6 6 2"/></svg><span><b>Spring the trap</b><small id="trap-sub"></small></span><kbd id="trap-key"></kbd></button>
         <div class="water-meter" id="water" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3 5 6 8 6 12a6 6 0 0 1-12 0c0-4 3-7 6-12z"/></svg><div class="water-bar"><i id="water-bar"></i></div><span id="water-text"></span></div>
       </div>
@@ -67,7 +68,7 @@
       </div>
       <div class="announce" id="announce" aria-live="assertive"></div>
       <div class="toasts" id="toasts" aria-live="polite"></div>
-      <div class="train-tray hud-only" id="train-tray" aria-label="Units in training" aria-live="polite"></div>
+      <div class="train-tray hud-only" id="train-tray" aria-label="Units in training"></div>
 
       <aside class="tip-card" id="tip" hidden>
         <span class="tip-kicker">Field orders</span>
@@ -121,7 +122,7 @@
       <div class="forge-panel" id="forge" hidden role="dialog" aria-label="The Forge">
         <header class="forge-head">
           <div class="forge-title"><h3>The Forge</h3><p>Upgrades last the whole battle. The smiths work on one at a time: pick another and it waits its turn.</p></div>
-          <div class="forge-work" id="forge-work" aria-live="polite"></div>
+          <div class="forge-work" id="forge-work"></div>
           <button type="button" class="forge-close" id="forge-close" aria-label="Close the Forge" data-title="Close ([forge])" title="Close (G)"><svg class="x-mark" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>
         </header>
         <div class="forge-body" id="forge-list"></div>
@@ -268,6 +269,11 @@
             <label class="toggle"><span><b>Always show health bars</b><small>Otherwise only when a unit is hurt</small></span><input type="checkbox" name="bars"><i class="switch"></i></label>
             <label class="toggle"><span><b>Status symbols</b><small>Braced, ready to charge, burning, panicking</small></span><input type="checkbox" name="status"><i class="switch"></i></label>
             <label class="toggle"><span><b>Team markers</b><small>An arc at their feet: solid for your side, dashed for the enemy</small></span><input type="checkbox" name="markers"><i class="switch"></i></label>
+            <div class="segmented" role="radiogroup" aria-label="Graphics quality"><span class="seg-label"><b>Graphics quality</b><small>Resolution and particle density</small></span>
+              <label><input type="radio" name="quality" value="low"><i>Low</i></label>
+              <label><input type="radio" name="quality" value="auto"><i>Auto</i></label>
+              <label><input type="radio" name="quality" value="high"><i>High</i></label>
+            </div>
           </fieldset>
           <fieldset class="set-group">
             <legend><i class="set-ico set-controls"></i>Play</legend>
@@ -337,7 +343,7 @@
         <div class="war" id="war" hidden>
           <div class="war-left">
           <div class="war-map" id="war-map">
-            <img src="assets/art/ui/warmap.webp" alt="A painted map of Arabia, Iraq, Syria and Egypt" width="2000" height="1250">
+            <img src="assets/art/ui/warmap.webp" alt="A painted map of Arabia, Iraq, Syria and Egypt" width="2000" height="1250" loading="lazy">
             <svg class="war-route" id="war-route" viewBox="0 0 1000 625" preserveAspectRatio="none" aria-hidden="true"></svg>
             <div class="war-pins" id="war-pins"></div>
             <div class="war-tag" id="war-tag" hidden></div>
@@ -436,7 +442,7 @@
     </section>
 
     <!-- Modals -->
-    <div class="modal" id="modal-cheats" hidden>
+    <div class="modal" id="modal-cheats" hidden role="dialog" aria-modal="true" aria-label="Cheats">
       <div class="modal-card cheats-card">
         <header class="cheats-head">
           <span class="cheats-seal" aria-hidden="true">
@@ -498,7 +504,7 @@
       </div>
     </div>
 
-    <div class="modal" id="modal-pause" hidden>
+    <div class="modal" id="modal-pause" hidden role="dialog" aria-modal="true" aria-label="Paused">
       <div class="modal-card">
         <h2>Paused</h2>
         <div class="modal-actions vertical">
@@ -512,7 +518,7 @@
       </div>
     </div>
 
-    <div class="modal" id="modal-result" hidden>
+    <div class="modal" id="modal-result" hidden role="dialog" aria-modal="true" aria-label="Battle result">
       <div class="modal-card result">
         <p class="result-kicker" id="result-kicker">Campaign · The Caravan Road</p>
         <h2 class="result-title" id="result-title">Victory</h2>
@@ -531,7 +537,7 @@
       </div>
     </div>
 
-    <div class="modal" id="modal-brief" hidden>
+    <div class="modal" id="modal-brief" hidden role="dialog" aria-modal="true" aria-label="Battle briefing">
       <div class="modal-card brief">
         <p class="result-kicker" id="brief-kicker">Battle 1</p>
         <h2 id="brief-title">The Caravan Road</h2>

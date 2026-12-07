@@ -70,7 +70,7 @@ export const utcDay = (d = new Date()) => d.toISOString().slice(0, 10);
 export function dailyChallenge(day) {
   const seed = (hash(`ridgefront|${day}|r${RULESET}`) % 999999937) + 1;
   const rng = new Rng(seed);
-  const map = rng.pick(MAPS);
+  const map = rng.pick(MAPS.filter((m) => !m.campaignOnly));
   const faction = rng.pick(Object.keys(FACTIONS));
   let difficulty = rng.pick(['recruit', 'soldier', 'soldier', 'veteran']);
   const preset = rng.pick(RULES);

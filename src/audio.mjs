@@ -8,7 +8,7 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 // Recorded one-shots, by name and number of takes (assets/audio/<name>_<n>.mp3).
 const SAMPLES = {
   sword_clash: 3, sword_hit_flesh: 3, shield_block: 2, spear_thrust: 1, swing_whoosh: 2, bow_release: 3, arrow_flyby: 1,
-  arrow_impact_wood: 2, arrow_impact_body: 2, body_fall: 2, death_grunt: 3, horse_neigh: 1, camel_grunt: 3,
+  arrow_impact_wood: 2, arrow_impact_body: 2, body_fall: 2, death_grunt: 3, horse_neigh: 1, horse_gallop: 1, camel_grunt: 3,
   elephant_trumpet: 1, war_drum: 3, war_horn: 1, catapult_launch: 1, stone_impact: 3, fire_whoosh: 1, fire_crackle: 1,
   pickaxe_rock: 3, coins: 3, gate_impact: 1, wall_collapse: 1, crowd_cheer: 1, oud_pluck: 3,
 };
@@ -16,6 +16,8 @@ const SAMPLES = {
 const AMBIENCE = {
   sunscar: 'desert_wind', fogfen: 'marsh', 'iron-ridge': 'mountain_wind', cinder: 'lava', frostmere: 'snow_wind',
   euphrates: 'river', ctesiphon: 'desert_wind', damascus: 'orchard',
+  nile: 'river', dongola: 'river', nahavand: 'mountain_wind', nightwadi: 'desert_wind',
+  walaja: 'desert_wind', samawa: 'desert_wind', jerusalem: 'orchard',
 };
 const AUDIO_BASE = new URL('../assets/audio/', import.meta.url);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -64,6 +66,29 @@ const MELODY_B = [
 // Oud ostinato: [step, semitones above the drone root].
 const OUD_A = [[0, 0], [2, 0], [3, 1], [4, 4], [6, 5], [8, 4], [10, 1], [11, 4], [12, 0], [14, -2]];
 const OUD_B = [[0, 0], [1, 0], [2, 7], [4, 5], [6, 4], [7, 5], [8, 7], [10, 8], [12, 7], [14, 4]];
+// Pentatonic variants for Makuria (no Hijaz minor-second clash).
+const MELODY_PENTA_A = [
+  [[0, 69, 4], [4, 71, 2], [6, 69, 2], [8, 66, 4], [12, 64, 4]],
+  [[0, 66, 6], [6, 64, 2], [8, 62, 8]],
+  [[0, 62, 2], [2, 64, 2], [4, 66, 2], [6, 69, 2], [8, 71, 6], [14, 69, 2]],
+  [[0, 74, 4], [4, 71, 4], [8, 69, 8]],
+  [[0, 74, 6], [6, 71, 2], [8, 69, 4], [12, 66, 4]],
+  [[0, 69, 2], [2, 66, 2], [4, 64, 2], [6, 66, 2], [8, 69, 8]],
+  [[0, 66, 4], [4, 64, 2], [6, 62, 2], [8, 64, 4], [12, 66, 4]],
+  [[0, 62, 12], [12, 64, 2], [14, 66, 2]],
+];
+const MELODY_PENTA_B = [
+  [[0, 74, 4], [4, 76, 2], [6, 74, 2], [8, 71, 4], [12, 69, 4]],
+  [[0, 69, 8], [8, 71, 2], [10, 69, 2], [12, 66, 4]],
+  [[0, 66, 2], [2, 69, 2], [4, 71, 2], [6, 74, 2], [8, 76, 4], [12, 74, 4]],
+  [[0, 78, 6], [6, 76, 2], [8, 74, 8]],
+  [[0, 78, 4], [4, 76, 4], [8, 74, 4], [12, 71, 4]],
+  [[0, 71, 4], [4, 74, 2], [6, 71, 2], [8, 69, 8]],
+  [[0, 66, 2], [2, 69, 2], [4, 71, 2], [6, 69, 2], [8, 66, 4], [12, 64, 4]],
+  [[0, 62, 16]],
+];
+const OUD_PENTA_A = [[0, 0], [2, 0], [3, 2], [4, 4], [6, 7], [8, 4], [10, 2], [11, 4], [12, 0], [14, -3]];
+const OUD_PENTA_B = [[0, 0], [1, 0], [2, 7], [4, 4], [6, 7], [7, 9], [8, 7], [10, 4], [12, 7], [14, 4]];
 // Darbuka rhythms: D = doum (low), T = tek (rim), k = ka (soft rim).
 const MAQSUM = { 0: 'D', 2: 'T', 6: 'T', 8: 'D', 12: 'T', 14: 'k' };
 const SAIDI = { 0: 'D', 2: 'T', 6: 'D', 8: 'D', 12: 'T', 14: 'k', 15: 'k' };
@@ -95,6 +120,7 @@ export class AudioEngine {
     this.buffers = {};
     this.ambBuffers = {};
     this.faction = null; // the enemy side, so riders get the right mount's voice
+    this.duckState = { paused: false, speech: false };
   }
 
   // Browsers only allow audio after a user gesture.
@@ -201,13 +227,22 @@ export class AudioEngine {
     this.applyVolumes();
   }
 
-  applyVolumes() {
+  applyVolumes(tc = 0.05) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.master.gain.setTargetAtTime(this.muted ? 0 : this.vol.master, t, 0.05);
-    this.sfxBus.gain.setTargetAtTime(this.vol.sfx, t, 0.05);
-    this.ambBus.gain.setTargetAtTime((this.vol.amb ?? 0.7) * 0.85, t, 0.05);
-    this.musicBus.gain.setTargetAtTime(this.vol.music * 0.8, t, 0.05);
+    const mDuck = this.duckState.speech ? 0.18 : this.duckState.paused ? 0.35 : 0.8;
+    const sDuck = this.duckState.speech ? 0.55 : 1;
+    const aDuck = this.duckState.speech ? 0.35 : 0.85;
+    this.master.gain.setTargetAtTime(this.muted ? 0 : this.vol.master, t, tc);
+    this.sfxBus.gain.setTargetAtTime(this.vol.sfx * sDuck, t, tc);
+    this.ambBus.gain.setTargetAtTime((this.vol.amb ?? 0.7) * aDuck, t, tc);
+    this.musicBus.gain.setTargetAtTime(this.vol.music * mDuck, t, tc);
+  }
+
+  setSuspended(on) {
+    if (!this.ctx) return;
+    if (on && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
+    else if (!on && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
   }
 
   // ------------------------------------------------------------------ voice helpers
@@ -332,9 +367,10 @@ export class AudioEngine {
     return true;
   }
 
-  // Riders: camels for the player's army and the Sa'alik, horses for Persia and Rome.
-  mountVoice(team, pan, vol) {
-    const camel = team === 'player' || this.faction === 'ember';
+  // Riders: check the unit's actual mount (Mobile Guard & Cataphracts ride horses; raiders & player Lancers camels).
+  mountVoice(team, pan, vol, utype = null) {
+    const horse = utype === 'cataphract' || utype === 'guard';
+    const camel = !horse && (utype === 'rider' || team === 'player' || this.faction === 'ember');
     if (camel) return this.gate('camel', 3) && this.sample('camel_grunt', pan, vol * 0.5, { rate: 1.05 });
     return this.gate('neigh', 3.5) && this.sample('horse_neigh', pan, vol * 0.45);
   }
@@ -365,8 +401,8 @@ export class AudioEngine {
     this.noise({ t, dur, gain: heavy ? 0.5 : 0.32, attack: dur * 0.45, dest: d, filter: { type: 'bandpass', f: heavy ? 250 : rand(500, 700), f2: heavy ? 900 : rand(2200, 2800), q: 1.4 }, curve: 'lin' });
   }
 
-  clang(pan, vol, pitch = 1) {
-    const t = this.now;
+  clang(pan, vol, pitch = 1, delay = 0) {
+    const t = this.now + delay;
     const d = this.out(pan, vol, this.sfxBus, 0.25);
     const f = rand(560, 720) * pitch;
     const partials = [[1, 0.22, 0.5], [2.76, 0.14, 0.32], [5.4, 0.08, 0.2], [8.93, 0.05, 0.12]];
@@ -488,8 +524,9 @@ export class AudioEngine {
     if (rich) this.osc({ type: 'sine', f: f * 1.5, t: t + 0.04, dur: 0.2, gain: 0.04, dest: d });
   }
 
-  hooves(pan, vol, n = 4) {
-    const t = this.now;
+  hooves(pan, vol, n = 4, delay = 0) {
+    if (this.sample('horse_gallop', pan, vol * 0.65, { delay, dur: Math.min(1.4, n * 0.22), wet: 0.1 })) return;
+    const t = this.now + delay;
     const d = this.out(pan, vol);
     for (let i = 0; i < n; i++) {
       const tt = t + i * 0.085 + (i % 2) * 0.02;
@@ -498,8 +535,8 @@ export class AudioEngine {
     }
   }
 
-  creak(pan, vol) {
-    const t = this.now;
+  creak(pan, vol, delay = 0) {
+    const t = this.now + delay;
     const d = this.out(pan, vol);
     this.osc({ type: 'sawtooth', f: 70, f2: 110, t, dur: 0.25, gain: 0.12, dest: d, filter: { type: 'bandpass', f: 500, q: 4 } });
     this.osc({ type: 'sine', f: 110, f2: 45, t: t + 0.2, dur: 0.2, gain: 0.5, dest: d });
@@ -562,9 +599,9 @@ export class AudioEngine {
     if (big) this.osc({ type: 'sine', f: 90, f2: 45, t, dur: 0.5, gain: 0.45, dest: d });
   }
 
-  roar(pan, vol) {
+  roar(pan, vol, delay = 0) {
     const ctx = this.ctx;
-    const t = this.now;
+    const t = this.now + delay;
     const d = this.out(pan, vol, this.sfxBus, 0.35);
     const sh = ctx.createWaveShaper();
     sh.curve = this.shaper.curve;
@@ -584,8 +621,8 @@ export class AudioEngine {
     });
   }
 
-  horn(notes, gain = 0.3, pan = 0, wet = 0.4) {
-    const t = this.now;
+  horn(notes, gain = 0.3, pan = 0, wet = 0.4, delay = 0) {
+    const t = this.now + delay;
     const d = this.out(pan, gain, this.sfxBus, wet);
     let tt = t;
     for (const [n, dur] of notes) {
@@ -649,7 +686,9 @@ export class AudioEngine {
           if (e.kind === 'dig') break;
           if (e.utype === 'brute' || e.utype === 'warlord') {
             if (this.gate('swingH', 0.1)) this.sample('swing_whoosh', pan, vol * 0.55, { rate: 0.7 }) || this.whoosh(pan, vol, true);
-          } else if (e.utype === 'blade' || e.utype === 'shield' || e.utype === 'lancer') {
+          } else if (e.utype === 'shield') {
+            if (this.gate('spear', 0.07)) this.sample('spear_thrust', pan, vol * 0.42, { rate: 1.05 }) || this.whoosh(pan, vol * 0.55);
+          } else if (e.utype === 'blade' || e.utype === 'mubariz' || e.utype === 'lancer' || e.utype === 'cataphract') {
             if (this.gate('swing', 0.06)) this.sample('swing_whoosh', pan, vol * 0.32, { rate: 1.1 }) || this.whoosh(pan, vol * 0.55);
           }
           break;
@@ -680,10 +719,10 @@ export class AudioEngine {
             this.thud(pan, vol, 1.8);
             this.sample('body_fall', pan, vol * 0.8, { rate: 0.75 });
           } else if (this.gate('death', 0.07)) {
-            const rider = e.utype === 'lancer' || e.utype === 'cataphract';
+            const rider = e.utype === 'lancer' || e.utype === 'cataphract' || e.utype === 'guard' || e.utype === 'rider';
             this.sample('body_fall', pan, vol * (rider ? 0.7 : 0.45), { rate: rider ? 0.85 : 1 }) || this.thud(pan, vol * (rider ? 0.8 : 0.45), rider ? 1.4 : 1);
             if (Math.random() < 0.4 && this.gate('grunt', 0.35)) this.sample('death_grunt', pan, vol * 0.32, { rate: 0.95 });
-            if (rider && Math.random() < 0.5) this.mountVoice(e.team, pan, vol);
+            if (rider && Math.random() < 0.5) this.mountVoice(e.team, pan, vol, e.utype);
           }
           break;
         case 'shoot':
@@ -774,8 +813,8 @@ export class AudioEngine {
           this.sample('war_horn', -0.4, 0.6, { jitter: 0, wet: 0.4 });
           for (let i = 0; i < 6; i++) this.naqqara(this.now + 0.12 + i * 0.16, 0.6 + i * 0.06, this.out(-0.3, 0.8, this.sfxBus, 0.2), i % 2 === 1);
           for (let i = 0; i < 3; i++) this.sample('war_drum', -0.3, 0.6, { delay: 0.1 + i * 0.32, wet: 0.2 });
-          for (let i = 0; i < 4; i++) setTimeout(() => this.ctx && this.hooves(-0.5, 0.8, 6), i * 300);
-          setTimeout(() => this.ctx && this.sample('horse_neigh', -0.5, 0.55), 700);
+          for (let i = 0; i < 3; i++) this.hooves(-0.5, 0.8, 6, i * 0.35);
+          this.sample('horse_neigh', -0.5, 0.55, { delay: 0.7 });
           break;
         case 'withdraw':
           this.horn([[57, 0.4], [55, 0.4], [50, 1.2]], 0.4, pan, 0.6);
@@ -791,15 +830,18 @@ export class AudioEngine {
           if (this.gate('arrive', 0.5)) this.ui('ready');
           break;
         // The later campaign battles.
+        case 'trapReady':
+          this.horn([[62, 0.2], [69, 0.2], [74, 0.7]], 0.32, 0, 0.5);
+          break;
         case 'trapSprung':
           // Horns answer each other from both flanks, then the hooves.
           this.sample('war_horn', -0.7, 0.7, { jitter: 0, wet: 0.5 }) || this.horn([[50, 0.3], [57, 1.2]], 0.5, -0.7, 0.6);
-          setTimeout(() => this.ctx && (this.sample('war_horn', 0.7, 0.7, { jitter: 0, wet: 0.5, rate: 1.06 }) || this.horn([[52, 0.3], [59, 1.2]], 0.5, 0.7, 0.6)), 380);
+          this.sample('war_horn', 0.7, 0.7, { delay: 0.38, jitter: 0, wet: 0.5, rate: 1.06 }) || this.horn([[52, 0.3], [59, 1.2]], 0.5, 0.7, 0.6, 0.38);
           for (let i = 0; i < 6; i++) this.sample('war_drum', 0, 0.7, { delay: 0.6 + i * 0.22, wet: 0.25 });
-          for (let i = 0; i < 5; i++) setTimeout(() => this.ctx && this.hooves(i % 2 ? 0.6 : -0.6, 0.9, 6), 500 + i * 260);
+          for (let i = 0; i < 4; i++) this.hooves(i % 2 ? 0.6 : -0.6, 0.9, 6, 0.5 + i * 0.32);
           break;
         case 'chainBroken':
-          for (let i = 0; i < 3; i++) setTimeout(() => this.ctx && this.clang(pan, vol * 0.9, 1.6 + i * 0.25), i * 70);
+          for (let i = 0; i < 3; i++) this.clang(pan, vol * 0.9, 1.6 + i * 0.25, i * 0.07);
           this.roar(pan, vol * 0.5);
           break;
         case 'chainTired':
@@ -808,6 +850,12 @@ export class AudioEngine {
         case 'beaconLit':
           this.firePot(pan, vol, true);
           this.horn([[62, 0.18], [69, 0.6]], 0.25, pan, 0.5);
+          break;
+        case 'beaconThreat':
+          if (this.gate('beaconThreat', 2)) {
+            this.sample('war_drum', pan, 0.5, { wet: 0.2 });
+            this.sample('war_drum', pan, 0.5, { delay: 0.16, wet: 0.2 });
+          }
           break;
         case 'beaconDoused':
           this.noise({ t: this.now, dur: 0.9, gain: 0.2 * vol, attack: 0.02, dest: this.out(pan, 1), filter: { type: 'highpass', f: 2500 } });
@@ -818,7 +866,7 @@ export class AudioEngine {
           break;
         case 'floodWarn':
           this.creak(pan, vol);
-          setTimeout(() => this.ctx && this.creak(pan, vol * 0.8), 500);
+          this.creak(pan, vol * 0.8, 0.5);
           break;
         case 'flood':
           this.rumble(0, 0.8, 3);
@@ -827,6 +875,31 @@ export class AudioEngine {
         case 'wellTaken':
           this.ui('ready');
           this.horn([[64, 0.2], [69, 0.2], [73, 0.7]], 0.3, pan, 0.5);
+          break;
+        case 'thirstWarn':
+        case 'thirst':
+          this.noise({ t: this.now, dur: 1.4, gain: e.type === 'thirst' ? 0.22 : 0.14, attack: 0.3, dest: this.out(0, 1), filter: { type: 'bandpass', f: 750, q: 0.7 } });
+          if (e.type === 'thirst') this.horn([[53, 0.3], [50, 0.7]], 0.25, 0, 0.5);
+          break;
+        case 'watered':
+          this.ui('ready');
+          break;
+        case 'postTaken':
+          this.ui('ready');
+          this.horn([[62, 0.16], [69, 0.5]], 0.26, pan, 0.45);
+          break;
+        case 'postLost':
+          this.horn([[55, 0.22], [50, 0.6]], 0.3, pan, 0.5);
+          break;
+        case 'handover':
+          this.horn([[57, 0.4], [55, 0.35], [53, 0.9]], 0.35, pan, 0.6);
+          break;
+        case 'mineDepleted':
+          this.clink(pan, vol * 0.45, false);
+          break;
+        case 'bossDown':
+          this.horn([[62, 0.2], [66, 0.2], [74, 0.9]], 0.45, pan, 0.55);
+          this.sample('war_drum', pan, 0.7, { wet: 0.25 });
           break;
         case 'sandstorm':
           if (e.on) this.noise({ t: this.now, dur: 4, gain: 0.25, attack: 1.2, dest: this.out(0, 1, this.sfxBus, 0.2), filter: { type: 'bandpass', f: 900, q: 0.5 } });
@@ -862,6 +935,7 @@ export class AudioEngine {
           this.mountVoice(e.team, pan, vol * 1.2);
           break;
         case 'impale':
+          this.sample('spear_thrust', pan, vol * 0.75, { rate: 0.85 });
           this.clang(pan, vol, 0.7);
           this.thud(pan, vol, 1.2);
           break;
@@ -877,7 +951,7 @@ export class AudioEngine {
           break;
         case 'trained':
           if (e.team === 'player' && !opts.attract && this.gate('trained', 0.15)) this.ui('ready');
-          if (e.team === 'player' && !opts.attract && (e.utype === 'lancer' || e.utype === 'cataphract')) this.mountVoice(e.utype === 'lancer' ? 'player' : 'enemy', pan, vol * 0.8);
+          if (e.team === 'player' && !opts.attract && (e.utype === 'lancer' || e.utype === 'cataphract')) this.mountVoice(e.team, pan, vol * 0.8, e.utype);
           if (e.team === 'player' && !opts.attract && e.utype === 'elephant' && this.gate('trumpet', 2.5)) this.sample('elephant_trumpet', pan, vol * 0.6);
           break;
         case 'researchDone':
@@ -1265,7 +1339,16 @@ export class AudioEngine {
   playMusic(mode) {
     if (!this.ctx) return;
     const m = this.music;
-    if (m.mode === mode) return;
+    if (m.mode === mode) {
+      if (mode === 'battle') {
+        const v = VOICES[this.faction] ?? VOICES.ember;
+        if (m.voice !== v) {
+          m.voice = v;
+          m.tempo = v.tempo;
+        }
+      }
+      return;
+    }
     m.mode = mode;
     const t = this.now;
     if (mode === 'menu' || mode === 'battle') {
@@ -1297,22 +1380,26 @@ export class AudioEngine {
   }
 
   duck(on) {
-    if (!this.ctx) return;
-    this.musicBus.gain.setTargetAtTime(this.vol.music * (on ? 0.35 : 0.8), this.now, 0.2);
+    this.duckState.paused = !!on;
+    this.applyVolumes(0.2);
   }
 
   // Commander speeches. Recorded lines are decoded once and played on their own path, above
   // the music and the battle, which both step back while a commander speaks.
   async loadVoice(url) {
+    if (!this.ctx) return null;
     this.voiceCache ??= new Map();
     if (this.voiceCache.has(url)) return this.voiceCache.get(url);
     const p = (async () => {
-      if (!this.ctx) return null;
       try {
         const res = await fetch(url);
-        if (!res.ok) return null;
+        if (!res.ok) {
+          this.voiceCache.delete(url);
+          return null;
+        }
         return await this.ctx.decodeAudioData(await res.arrayBuffer());
       } catch {
+        this.voiceCache.delete(url);
         return null;
       }
     })();
@@ -1322,30 +1409,58 @@ export class AudioEngine {
 
   playVoice(buf) {
     if (!this.ctx || !buf) return null;
-    const src = this.ctx.createBufferSource();
-    src.buffer = buf;
     const g = this.ctx.createGain();
     g.gain.value = Math.min(1.4, (this.vol.sfx ?? 0.8) * 1.5);
-    src.connect(g).connect(this.master);
-    const t0 = this.ctx.currentTime + 0.05;
-    src.start(t0);
-    return { t0, src, dur: buf.duration, stop: () => { try { src.stop(); } catch { /* already over */ } } };
+    g.connect(this.master);
+    const startAt = (offset) => {
+      const s = this.ctx.createBufferSource();
+      s.buffer = buf;
+      s.connect(g);
+      const t0 = this.ctx.currentTime + 0.03;
+      s.start(t0, offset);
+      return { s, t0 };
+    };
+    let cur = startAt(0);
+    let elapsed = 0;
+    let paused = false;
+    return {
+      dur: buf.duration,
+      get t0() { return cur.t0 - elapsed; },
+      time() { return paused ? elapsed : Math.max(0, this.ctxTime() - cur.t0 + elapsed); },
+      ctxTime: () => this.ctx?.currentTime ?? 0,
+      pause: () => {
+        if (paused) return;
+        paused = true;
+        elapsed = Math.max(0, (this.ctx?.currentTime ?? 0) - cur.t0 + elapsed);
+        try { cur.s.stop(); } catch { /* already over */ }
+      },
+      resume: () => {
+        if (!paused || !this.ctx || elapsed >= buf.duration) return;
+        paused = false;
+        cur = startAt(elapsed);
+      },
+      stop: () => {
+        paused = true;
+        try { cur.s.stop(); } catch { /* already over */ }
+      },
+    };
   }
 
   speechDuck(on) {
-    if (!this.ctx) return;
-    this.musicBus.gain.setTargetAtTime(this.vol.music * (on ? 0.18 : 0.8), this.now, on ? 0.08 : 0.4);
-    this.sfxBus.gain.setTargetAtTime(this.vol.sfx * (on ? 0.55 : 1), this.now, on ? 0.08 : 0.4);
+    this.duckState.speech = !!on;
+    this.applyVolumes(on ? 0.08 : 0.4);
     // A drum stop as the commander begins: the field holds its breath.
-    if (on) for (let i = 0; i < 2; i++) this.sample('war_drum', 0, 0.7, { delay: i * 0.18, wet: 0.3 });
+    if (on && this.ctx) for (let i = 0; i < 2; i++) this.sample('war_drum', 0, 0.7, { delay: i * 0.18, wet: 0.3 });
   }
 
   // The army answers: a roar, the drums, a horn.
   armyRoar(big = false) {
     if (!this.ctx) return;
-    if (!this.sample('army_roar', 0, 0.9, { jitter: 0, wet: 0.35 })) {
+    if (!this.sample('crowd_cheer', 0, big ? 0.6 : 0.45, { rate: 0.92, jitter: 0.04, wet: 0.35 })) {
       this.roar(-0.3, big ? 1 : 0.8);
-      setTimeout(() => this.ctx && this.roar(0.3, big ? 0.9 : 0.7), 120);
+      this.roar(0.3, big ? 0.9 : 0.7, 0.12);
+    } else {
+      this.roar(-0.25, big ? 0.55 : 0.4);
     }
     for (let i = 0; i < (big ? 5 : 3); i++) this.sample('war_drum', 0, 0.7, { delay: 0.1 + i * 0.2, wet: 0.25 });
     this.horn(big ? [[62, 0.25], [66, 0.25], [69, 0.9]] : [[62, 0.2], [69, 0.7]], 0.35, 0, 0.5);
@@ -1356,12 +1471,13 @@ export class AudioEngine {
   updateLayers() {
     const m = this.music;
     const t = this.now;
-    m.intensity += (m.target - m.intensity) * 0.06;
+    const alpha = m.target > m.intensity ? 0.22 : 0.08;
+    m.intensity += (m.target - m.intensity) * alpha;
     const i = m.intensity;
     const L = this.layers;
     this.levels = this.levels ?? {};
     const set = (g, v) => {
-      g.gain.setTargetAtTime(v, t, 0.8);
+      g.gain.setTargetAtTime(v, t, 0.35);
       const name = Object.keys(L).find((k) => L[k] === g);
       this.levels[name] = Math.max(v, g.gain.value);
     };
@@ -1384,10 +1500,11 @@ export class AudioEngine {
 
   schedule() {
     const m = this.music;
-    if (!this.ctx || (m.mode !== 'menu' && m.mode !== 'battle')) return;
+    if (!this.ctx || this.ctx.state !== 'running' || (m.mode !== 'menu' && m.mode !== 'battle')) return;
+    if (this.now - m.next > 0.25) m.next = this.now + 0.05;
     const ahead = this.now + 0.12;
     while (m.next < ahead) {
-      if (m.step % 16 === 0) this.updateLayers();
+      if (m.step % 4 === 0) this.updateLayers();
       this.playStep(m.next, m.step, m.bar);
       m.next += 60 / m.tempo / 4;
       m.step++;
@@ -1439,8 +1556,10 @@ export class AudioEngine {
       const idx = k < 6 ? k : 12 - k;
       this.qanun(midi(scale[idx] + 12 + tr), t, L.harp, 0.3, 0.7);
     }
+    const penta = scale === PENTA;
     if (on('pulse')) {
-      for (const [s, off] of sectionB ? OUD_B : OUD_A) if (s === step) this.oud(midi(root[0] + 12 + off), t, L.pulse, s % 4 === 0 ? 0.24 : 0.16, 0.32);
+      const oudPat = penta ? (sectionB ? OUD_PENTA_B : OUD_PENTA_A) : (sectionB ? OUD_B : OUD_A);
+      for (const [s, off] of oudPat) if (s === step) this.oud(midi(root[0] + 12 + off), t, L.pulse, s % 4 === 0 ? 0.24 : 0.16, 0.32);
     }
     if (on('taiko')) {
       const rhythm = m.intensity > 0.55 ? SAIDI : MAQSUM;
@@ -1453,7 +1572,7 @@ export class AudioEngine {
       if (phraseEnd && step >= 8) this.darbuka(step % 2 ? 'k' : 'T', t, 0.5 + (step - 8) * 0.07, L.perc);
     }
     if (on('lead')) {
-      const mel = sectionB ? MELODY_B : MELODY_A;
+      const mel = penta ? (sectionB ? MELODY_PENTA_B : MELODY_PENTA_A) : (sectionB ? MELODY_B : MELODY_A);
       for (const [s, n, len] of mel[bar % 8]) if (s === step) this.zurna(midi(n + tr), t, len * stepDur, L.lead, 0.55);
     }
   }
