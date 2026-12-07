@@ -202,14 +202,21 @@ On touch screens, drag to look around, tap a soldier to command it, and use the 
 
 ## Run and verify
 
-Install Node.js 22 or later. The project uses native ES modules and Canvas 2D, with no dependencies.
+Install Node.js 22 or later. The game itself uses native ES modules and Canvas 2D, with no dependencies; Playwright is a development dependency, for the menu checks below.
 
 ```sh
+npm install
 npm test
+npm run test:ui
 npm run preview
 ```
 
-Open the URL printed by the preview server. `npm run build` stages the static site in `dist/`. GitHub Actions runs the tests on pull requests and deploys successful builds from `main` to GitHub Pages.
+Open the URL printed by the preview server. `npm run build` stages the static site in `dist/`. GitHub Actions runs both test suites on pull requests and deploys successful builds from `main` to GitHub Pages.
+
+The menus are checked in two ways, so a new feature cannot quietly break them:
+
+- `npm test` includes `test/ui.test.mjs`, which reads `index.html`, the scripts and the stylesheet without a browser. It checks that every menu screen has the same frame (Back first, then the title, the body, and one main action in the footer), that every menu link leads to a screen, that every tab has its page, that the code never looks up an element that is gone and the stylesheet styles none, that every setting has a default, and that the battle modes and the collections (Chronicle, Armoury) keep their places on the main menu.
+- `npm run test:ui` builds the game and opens every menu screen, every tab and the main flows in Chromium at six sizes: desktop, a short laptop, a tablet, and phones held sideways, upright and small. It does so on a new save and on a late-game save full of stars, veterans and records. On each, nothing may stick out past the screen (except in strips made to scroll), no title, tab or button may be cut off, Back and the main action must be on screen and uncovered, everything must be at least 32 px to tap on touch screens, and the title's logo, menu and footer must not overlap. The first run needs `npx playwright install chromium`.
 
 The battle simulation in `src/sim/` is headless and deterministic for a given seed, so the tests play full AI-versus-AI battles and every campaign level in Node in a few seconds.
 

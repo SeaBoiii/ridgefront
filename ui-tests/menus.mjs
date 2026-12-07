@@ -1,0 +1,340 @@
+// Every menu screen, every tab and the main flows, checked in a real browser at desktop, tablet and
+// phone sizes, on a fresh profile and on a late-game save full of stars, veterans and records.
+// Run with `npm run test:ui` (it builds first). What it checks on every screen:
+//   - nothing sticks out past the edge of the screen, unless it sits in a strip made to scroll;
+//   - no text is cut off (an ellipsis is fine, except on titles, menu names, tabs and buttons);
+//   - Back and the screen's main action are on screen and not covered by anything;
+//   - on touch screens, everything you can press is at least 32 px each way;
+//   - the title's logo, menu, links and footer never overlap;
+//   - no script errors.
+import { test, describe, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { CAMPAIGN, MAPS, DIFFICULTIES } from '../src/data.mjs';
+import { TRIALS } from '../src/trials.mjs';
+import { ACHIEVEMENTS } from '../src/meta.mjs';
+import { dailyChallenge, recentDays, utcDay, PRESETS } from '../src/challenges.mjs';
+
+const VIEWPORTS = [
+  { name: 'desktop', width: 1440, height: 900 },
+  { name: 'laptop', width: 1280, height: 720 },
+  { name: 'tablet', width: 768, height: 1024, touch: true },
+  { name: 'phone-sideways', width: 844, height: 390, touch: true },
+  { name: 'phone-upright', width: 390, height: 844, touch: true },
+  { name: 'small-phone', width: 360, height: 640, touch: true },
+];
+
+// A save from deep in the game: every battle won, trials and dailies done, a full retinue.
+const today = utcDay();
+const VETERAN = {
+  stars: Object.fromEntries(CAMPAIGN.map((l) => [l.id, 3])),
+  hardWins: Object.fromEntries(CAMPAIGN.slice(0, 6).map((l) => [l.id, true])),
+  honours: Object.fromEntries(CAMPAIGN.map((l) => [l.id, [true, true]])),
+  skirmish: Object.fromEntries(DIFFICULTIES.map((d) => [d.id, 12])),
+  ruleWins: Object.fromEntries(PRESETS.map((p) => [p.id, true])),
+  survivalBest: 48,
+  survivalByMap: Object.fromEntries(MAPS.map((m, i) => [m.id, 10 + i])),
+  trials: Object.fromEntries(TRIALS.map((t) => [t.id, { time: 512, at: 1 }])),
+  dailies: Object.fromEntries(recentDays(today, 7).map((d) => {
+    const ch = dailyChallenge(d);
+    return [`${ch.day}|r${ch.ruleset}`, { won: true, stars: 3, time: 431, tries: 4 }];
+  })),
+  achievements: Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, 1])),
+  veterans: [
+    { name: 'Abd al-Rahman ibn Awf', type: 'blade', kills: 41, battles: 9 },
+    { name: 'Dirar ibn al-Azwar', type: 'lancer', kills: 37, battles: 8 },
+    { name: 'Qa\'qa ibn Amr al-Tamimi', type: 'archer', kills: 29, battles: 7 },
+  ],
+  fallen: Array.from({ length: 6 }, (_, i) => ({ name: `Fallen soldier ${i + 1}`, kills: 5 + i, battle: CAMPAIGN[i].name })),
+  campaignDiff: 'hard',
+  doctrine: 'none',
+  v: 2,
+};
+const PROFILES = {
+  fresh: { settings: { tips: false, speeches: false }, progress: null },
+  veteran: { settings: { tips: false, speeches: false }, progress: VETERAN },
+};
+
+// Screens, and the steps that reach each state. `tabs` visits every tab of the screen.
+const SCREENS = ['campaign', 'skirmish', 'daily', 'survival', 'muster', 'history', 'armoury', 'multi', 'settings', 'howto', 'credits'];
+const FRESH_SCREENS = ['campaign', 'skirmish', 'daily', 'armoury', 'settings'];
+
+// ------------------------------------------------------------------ the in-page audit
+function audit({ touch }) {
+  const W = innerWidth;
+  const H = innerHeight;
+  const out = [];
+  const modal = [...document.querySelectorAll('.modal:not([hidden])')].at(-1);
+  const scope = modal ?? document.querySelector('.screen.active');
+  if (!scope) return ['no screen is showing'];
+  const label = (el) => {
+    const cls = typeof el.className === 'string' && el.className.trim() ? `.${el.className.trim().split(/\s+/).join('.')}` : '';
+    const words = (el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 28);
+    return `${el.id ? `#${el.id}` : el.tagName.toLowerCase()}${cls}${words ? ` "${words}"` : ''}`;
+  };
+  const shown = (el) => {
+    if (el.closest('[hidden]')) return false;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 1 && r.height > 1;
+  };
+  const inView = (r) => r.left >= -1 && r.top >= -1 && r.right <= W + 1 && r.bottom <= H + 1;
+  // Something past the edge is fine if a box on screen scrolls it into view (a sideways strip, a
+  // scrolling panel) or clips it away. A clipping box that is itself off screen passes the
+  // question up to its own parents.
+  const contained = (el, axis) => {
+    for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      const o = getComputedStyle(p)[axis];
+      if (o === 'visible') continue;
+      if (o === 'auto' || o === 'scroll') return inView(p.getBoundingClientRect());
+      if (inView(p.getBoundingClientRect())) return true;
+    }
+    return false;
+  };
+  if (document.documentElement.scrollWidth > W + 1) out.push(`the page scrolls sideways (${document.documentElement.scrollWidth}px wide)`);
+
+  const MUST_FIT = '.panel-head h2, .menu-btn > span, .tab-btn, .tab-btn > span, .cta, .back, .history-tabs .tab, .modal-card h2';
+  for (const el of scope.querySelectorAll('*')) {
+    if (el instanceof SVGElement && !(el instanceof SVGSVGElement)) continue;
+    if (!shown(el)) continue;
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    // Out past an edge, unless inside a strip or panel that scrolls (and is itself on screen).
+    if ((r.left < -1 || r.right > W + 1) && !contained(el, 'overflowX')) out.push(`off the side of the screen: ${label(el)} [${Math.round(r.left)}..${Math.round(r.right)}]`);
+    if ((r.top < -1 || r.bottom > H + 1) && !contained(el, 'overflowY')) out.push(`off the top or bottom: ${label(el)} [${Math.round(r.top)}..${Math.round(r.bottom)}]`);
+    // Text cut off.
+    const ownText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    const scrolls = (o) => o === 'auto' || o === 'scroll';
+    if (el.matches(MUST_FIT)) {
+      if (el.scrollWidth > el.clientWidth + 1) out.push(`label does not fit: ${label(el)} (${el.scrollWidth} > ${el.clientWidth})`);
+    } else if (ownText && !scrolls(cs.overflowX)) {
+      const clamped = cs.webkitLineClamp && cs.webkitLineClamp !== 'none';
+      if (cs.overflowX !== 'visible' && cs.textOverflow !== 'ellipsis' && !clamped && el.scrollWidth > el.clientWidth + 1) out.push(`text cut off at the side: ${label(el)}`);
+      if (cs.overflowY !== 'visible' && !scrolls(cs.overflowY) && !clamped && el.scrollHeight > el.clientHeight + 2) out.push(`text cut off below: ${label(el)}`);
+    }
+  }
+
+  // Back and the main action: on screen, and nothing on top of them.
+  const reachable = (el, what) => {
+    if (!el) return;
+    if (!shown(el)) return out.push(`${what} is not visible: ${label(el)}`);
+    const r = el.getBoundingClientRect();
+    if (!inView(r)) return out.push(`${what} is not fully on screen: ${label(el)}`);
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (!hit || !(el === hit || el.contains(hit))) out.push(`${what} is covered by ${hit ? label(hit) : 'nothing'}`);
+  };
+  if (!modal) {
+    reachable(scope.querySelector('.panel-head .back'), 'Back');
+    reachable(scope.querySelector('.panel-foot .cta'), 'the main action');
+    if (scope.id === 'screen-title') for (const b of scope.querySelectorAll('.menu-btn, .link-btn:not([hidden])')) reachable(b, 'a menu button');
+  } else for (const b of modal.querySelectorAll('.modal-actions button:not([hidden])')) {
+    // A tall dialog may scroll; each button must be reachable once scrolled to.
+    b.scrollIntoView({ block: 'nearest' });
+    reachable(b, 'a dialog button');
+  }
+
+  // Touch: big enough to press. (Not the war map's pins: they are dense by nature, and the
+  // timeline beside the map picks the same battles. Not links inside running text either.)
+  if (touch) {
+    const PRESSABLE = 'button, [role="tab"], select, a[href], label.toggle, .segmented label, .file-btn, input[type="checkbox"]:not([class])';
+    for (const el of scope.querySelectorAll(PRESSABLE)) {
+      if (!shown(el)) continue;
+      if (el.matches('.toggle input, .segmented input, .war-pin, p a, li a')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) continue;
+      if (r.height < 31.5 || r.width < 31.5) out.push(`too small to tap (${Math.round(r.width)}×${Math.round(r.height)}): ${label(el)}`);
+    }
+  }
+
+  // The title: logo, menu, links, footer text and the sound button never overlap.
+  if (!modal && scope.id === 'screen-title') {
+    const parts = [...scope.querySelectorAll('.logo-wrap, .tagline, .menu-btn, .link-btn:not([hidden]), .title-foot > span, .title-sound .icon-btn')].filter(shown);
+    for (let i = 0; i < parts.length; i++) {
+      for (let j = i + 1; j < parts.length; j++) {
+        if (parts[i].contains(parts[j]) || parts[j].contains(parts[i])) continue;
+        const a = parts[i].getBoundingClientRect();
+        const b = parts[j].getBoundingClientRect();
+        const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (w > 2 && h > 2) out.push(`overlap on the title: ${label(parts[i])} and ${label(parts[j])}`);
+      }
+    }
+  }
+  return [...new Set(out)];
+}
+
+// ------------------------------------------------------------------ the harness
+let server;
+let base;
+let browser;
+
+before(async () => {
+  server = spawn(process.execPath, [fileURLToPath(new URL('../scripts/preview.mjs', import.meta.url))], { env: { ...process.env, PORT: '0' } });
+  base = await new Promise((resolve, reject) => {
+    server.stdout.on('data', (d) => {
+      const m = String(d).match(/(http:\/\/\S+)/);
+      if (m) resolve(m[1]);
+    });
+    server.on('exit', (code) => reject(new Error(`preview server exited (${code}); run npm run build first`)));
+  });
+  browser = await chromium.launch();
+});
+
+after(async () => {
+  await browser?.close();
+  server?.kill();
+});
+
+async function open(vp, profile) {
+  const ctx = await browser.newContext({
+    viewport: { width: vp.width, height: vp.height }, isMobile: !!vp.touch, hasTouch: !!vp.touch, reducedMotion: 'reduce', serviceWorkers: 'block',
+  });
+  const page = await ctx.newPage();
+  page.errors = [];
+  page.on('pageerror', (e) => page.errors.push(String(e).slice(0, 300)));
+  page.on('console', (m) => m.type() === 'error' && page.errors.push(m.text().slice(0, 300)));
+  const { settings, progress } = PROFILES[profile];
+  await page.addInitScript(([s, p]) => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.clear();
+    localStorage.setItem('ridgefront.settings', JSON.stringify(s));
+    if (p) localStorage.setItem('ridgefront.progress', JSON.stringify(p));
+  }, [settings, progress]);
+  await page.goto(base);
+  await page.waitForSelector('#loading', { state: 'detached', timeout: 30000 }).catch(() => {});
+  await page.waitForSelector('#screen-title.active', { timeout: 30000 });
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity), null, { timeout: 10000 });
+  return page;
+}
+
+const settle = (page) => page.waitForTimeout(150);
+async function check(page, vp, what) {
+  const issues = await page.evaluate(audit, { touch: !!vp.touch });
+  const errors = page.errors.splice(0);
+  assert.deepEqual([...issues, ...errors.map((e) => `script error: ${e}`)], [], `${vp.name} · ${what}`);
+}
+async function press(page, vp, selector) {
+  const target = page.locator(selector).first();
+  if (vp.touch) await target.tap();
+  else await target.click();
+  await settle(page);
+}
+async function goTo(page, screen) {
+  // Back until the title (on a phone, Back first steps out of a campaign battle to its list).
+  for (let i = 0; i < 3 && !(await page.locator('#screen-title.active').count()); i++) {
+    await page.evaluate(() => document.querySelector('.screen.active .panel-head .back')?.click());
+    await settle(page);
+  }
+  await page.waitForSelector('#screen-title.active');
+  await page.evaluate((s) => document.querySelector(`#screen-title [data-go="${s}"], [data-go="${s}"]`).click(), screen);
+  await page.waitForSelector(`#screen-${screen}.active`);
+  await settle(page);
+}
+// Visit every tab of the screen (Skirmish, Settings, Chronicle), checking each.
+async function eachTab(page, vp, screen) {
+  const tabs = page.locator(`#screen-${screen} .tabbar .tab-btn, #screen-${screen} .history-tabs .tab`);
+  const n = await tabs.count();
+  for (let i = 0; i < n; i++) {
+    const tab = tabs.nth(i);
+    const name = (await tab.textContent()).trim().replace(/\s+/g, ' ');
+    if (vp.touch) await tab.tap();
+    else await tab.click();
+    await settle(page);
+    assert.equal(await tab.getAttribute('aria-selected'), 'true', `${vp.name} · ${screen}: the "${name}" tab is marked selected`);
+    if (await page.locator(`#screen-${screen} .tabbar`).count()) {
+      const showing = await page.evaluate((s) => [...document.querySelectorAll(`#screen-${s} .tab-body > [class]`)].filter((p) => !p.hidden && /pane|set-group/.test(p.className)).length, screen);
+      assert.equal(showing, 1, `${vp.name} · ${screen}: one page shows for "${name}"`);
+    }
+    await check(page, vp, `${screen} → ${name}`);
+  }
+}
+
+for (const vp of VIEWPORTS) {
+  for (const profile of ['veteran', 'fresh']) {
+    describe(`${vp.name} (${vp.width}×${vp.height}) · ${profile} save`, () => {
+      let page;
+      before(async () => { page = await open(vp, profile); });
+      after(async () => { await page?.context().close(); });
+
+      test('title', async () => {
+        await check(page, vp, 'title');
+      });
+      for (const screen of profile === 'veteran' ? SCREENS : FRESH_SCREENS) {
+        test(screen, async () => {
+          await goTo(page, screen);
+          await check(page, vp, screen);
+          if (['skirmish', 'settings', 'history'].includes(screen)) await eachTab(page, vp, screen);
+        });
+      }
+      if (profile !== 'veteran') {
+        test('Grand Muster stays locked on a new save', async () => {
+          await goTo(page, 'title');
+          await page.evaluate(() => document.querySelector('#muster-btn').click());
+          await settle(page);
+          assert.ok(await page.locator('#screen-title.active').count(), `${vp.name}: a locked Grand Muster does not open`);
+          assert.ok(await page.locator('#muster-btn.locked').count(), `${vp.name}: the Grand Muster tile shows its lock`);
+        });
+        return;
+      }
+
+      test('campaign: pick a battle, read it, and come back', async () => {
+        await goTo(page, 'campaign');
+        await press(page, vp, '#levels .level:not(:disabled) >> nth=1');
+        await check(page, vp, 'campaign → a battle');
+        const phone = vp.width <= 640;
+        const listShown = await page.locator('#screen-campaign .campaign-left').isVisible();
+        assert.equal(listShown, !phone, `${vp.name}: ${phone ? 'a phone shows only the battle once picked' : 'the list stays beside the battle'}`);
+        if (phone) {
+          await press(page, vp, '#level-detail .detail-back');
+          assert.ok(await page.locator('#screen-campaign .campaign-left').isVisible(), `${vp.name}: "‹ Act battles" returns to the list`);
+          await press(page, vp, '#levels .level:not(:disabled) >> nth=0');
+          await press(page, vp, '#screen-campaign .panel-head .back');
+          assert.ok(await page.locator('#screen-campaign.active .campaign-left').isVisible(), `${vp.name}: Back steps out of a battle to the list first`);
+        }
+        // Every act, every trial.
+        const acts = await page.locator('#acts .act-tab').count();
+        for (let i = 0; i < acts; i++) {
+          await press(page, vp, `#acts .act-tab >> nth=${i}`);
+          await check(page, vp, `campaign → act ${i + 1}`);
+        }
+        await press(page, vp, '#levels .level.trial >> nth=0');
+        await check(page, vp, 'campaign → a trial');
+      });
+
+      test('daily challenge: into battle, pause, and back to the daily screen', async () => {
+        await goTo(page, 'daily');
+        await press(page, vp, '#sk-daily .daily-day >> nth=3');
+        await check(page, vp, 'daily → an earlier day');
+        await press(page, vp, '#daily-start');
+        await page.waitForFunction(() => document.querySelector('.app').dataset.screen === 'battle', null, { timeout: 30000 });
+        const brief = page.locator('#modal-brief:not([hidden]) .cta');
+        const upright = vp.touch && vp.width < vp.height && vp.width <= 720;
+        if (await brief.count()) {
+          if (!upright) await check(page, vp, 'battle briefing');
+          await brief.first().evaluate((b) => b.click());
+        }
+        await page.waitForTimeout(1500);
+        if (vp.width >= vp.height) {
+          const hud = await page.evaluate(() => [...document.querySelectorAll('.topbar, .dock, #pause-btn')].map((el) => {
+            const r = el.getBoundingClientRect();
+            return r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 ? '' : el.className || el.id;
+          }).filter(Boolean));
+          assert.deepEqual(hud, [], `${vp.name}: the battle HUD fits the screen`);
+        }
+        await page.evaluate(() => document.querySelector('#pause-btn').click());
+        await page.waitForSelector('#modal-pause:not([hidden])');
+        if (upright) {
+          // An upright phone is asked to turn sideways for the battle itself.
+          assert.ok(await page.locator('.rotate-hint').isVisible(), `${vp.name}: an upright phone is asked to turn sideways in battle`);
+        } else await check(page, vp, 'pause menu');
+        await page.evaluate(() => document.querySelector('#modal-pause [data-act="quit"]').click());
+        await page.waitForSelector('#screen-daily.active', { timeout: 15000 });
+        await check(page, vp, 'daily, after leaving the battle');
+      });
+    });
+  }
+}
