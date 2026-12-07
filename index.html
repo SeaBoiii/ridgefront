@@ -6,6 +6,8 @@
   <meta name="theme-color" content="#0d0b12">
   <meta name="description" content="Ridgefront: a hand-inked stick-figure war in the deserts of a legendary Arabia. Raise swordsmen, archers, camel riders and fire throwers, ride with the commanders of the early conquests, and break the armies of Persia and Rome.">
   <title>Ridgefront</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
   <link rel="preload" href="./assets/art/logo.webp" as="image">
   <link rel="preload" href="./assets/fonts/reem-kufi-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./src/styles.css">
@@ -42,8 +44,9 @@
       <div class="battle-veil" id="battle-veil" hidden><span>Preparing the battlefield…</span></div>
       <div class="rotate-hint" role="alert"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="6" width="20" height="36" rx="3"/><path d="M22 37h4"/></svg>Turn your phone sideways<small>The battle needs the width. The game pauses until you do.</small></div>
       <div class="hud-stack hud-only">
-        <canvas class="minimap" id="minimap" width="300" height="44" aria-label="Minimap. Click to move the camera."></canvas>
+        <canvas class="minimap" id="minimap" width="300" height="44" aria-label="Minimap. Click to move camera; right-click to plant Hold banner."></canvas>
         <div class="hud-chips">
+          <span class="net-chip" id="net-chip" hidden>P2P</span>
           <span class="relief-chip" id="relief-chip" hidden></span>
           <span class="siege-chip" id="siege-chip" hidden title="From 8:00 the walls weaken: towers shoot slower, walls take more from every blow, and safe income from the inner vein and spoils shrinks. More so at 12:00."></span>
           <span class="losses-chip" id="losses-chip" hidden title="Challenge loss limit"></span>
@@ -99,6 +102,14 @@
       </aside>
 
       <div class="hover-tag" id="hover-tag" hidden></div>
+      <div class="replay-bar" id="replay-bar" hidden>
+        <span class="replay-badge">Replay</span>
+        <button type="button" class="icon-btn" id="replay-toggle" aria-label="Play or pause replay" title="Play / Pause">⏸</button>
+        <button type="button" class="ghost small" id="replay-speed" title="Playback speed">1×</button>
+        <div class="replay-track"><i id="replay-prog"></i></div>
+        <span class="replay-meta" id="replay-meta">0:00</span>
+        <button type="button" class="ghost small" id="replay-exit">Exit</button>
+      </div>
     </div>
 
     <!-- Command dock -->
@@ -152,9 +163,12 @@
             <button type="button" class="menu-btn half" data-go="armoury"><i class="ico"><svg viewBox="0 0 40 40"><path d="M20 4.5l12.5 4.5v9.5c0 8.3-5.3 14.4-12.5 17.5C12.8 32.9 7.5 26.8 7.5 18.5V9z"/><path d="M8.2 17.5h23.6"/><path d="M20 22.5l2.6 2.6-2.6 2.6-2.6-2.6z"/><path d="M14 9.5l6-2.2 6 2.2"/></svg></i><span>Armoury</span><small id="armoury-note">Achievements and colours</small></button>
           </div>
           <div class="menu-minor">
+            <button type="button" class="link-btn" data-go="multi">Multiplayer</button>
+            <button type="button" class="link-btn" id="open-replays">Replays</button>
             <button type="button" class="link-btn" data-go="howto">How to play</button>
             <button type="button" class="link-btn" data-go="settings">Settings</button>
             <button type="button" class="link-btn" data-go="credits">Credits</button>
+            <button type="button" class="link-btn" id="install-pwa" hidden>Install app</button>
             <button type="button" class="link-btn cheat-link cheat-only" data-act="cheats" hidden><svg class="ico" aria-hidden="true"><use href="#i-lamp"/></svg>Cheats</button>
           </div>
         </nav>
@@ -419,6 +433,45 @@
       </div>
     </section>
 
+    <section class="screen panel-screen" id="screen-multi" aria-label="Multiplayer">
+      <div class="panel wide scroll">
+        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Multiplayer</h2><span class="head-note">Zero-server P2P WebRTC lockstep · 1v1 Skirmish or 2P Co-op</span></header>
+        <div class="multi-grid">
+          <div class="multi-col">
+            <h4 class="label">Host a match</h4>
+            <div class="diffs two" id="multi-modes" role="radiogroup" aria-label="Multiplayer mode"></div>
+            <h4 class="label">Battlefield</h4>
+            <div class="maps compact" id="multi-maps" role="radiogroup" aria-label="Battlefield"></div>
+            <div class="multi-factions-row">
+              <div><h4 class="label">Host army</h4><select class="multi-select" id="multi-host-fac"></select></div>
+              <div><h4 class="label">Guest / Foe</h4><select class="multi-select" id="multi-guest-fac"></select></div>
+            </div>
+            <div class="multi-actions">
+              <button type="button" class="cta" id="multi-host-create">Create invite code</button>
+              <button type="button" class="ghost" id="multi-copy-offer" hidden>Copy invite</button>
+            </div>
+            <textarea class="code-box" id="multi-offer-out" rows="3" readonly placeholder="Your invite code (RFO:...) will appear here. Send it to a friend." hidden></textarea>
+            <div id="multi-host-answer-wrap" hidden>
+              <h4 class="label">Paste friend's answer code</h4>
+              <textarea class="code-box" id="multi-answer-in" rows="3" placeholder="Paste RFA:... code from your friend"></textarea>
+              <button type="button" class="cta" id="multi-host-connect">Connect &amp; Fight</button>
+            </div>
+          </div>
+          <div class="multi-col">
+            <h4 class="label">Join a friend's match</h4>
+            <p class="howto-note">Paste the host's invite code (<code>RFO:...</code>), generate your answer code, and send it back. Once the host connects, the battle begins in lockstep.</p>
+            <textarea class="code-box" id="multi-offer-in" rows="3" placeholder="Paste RFO:... invite code from host"></textarea>
+            <div class="multi-actions">
+              <button type="button" class="cta" id="multi-guest-join">Generate answer code</button>
+              <button type="button" class="ghost" id="multi-copy-answer" hidden>Copy answer</button>
+            </div>
+            <textarea class="code-box" id="multi-answer-out" rows="3" readonly placeholder="Your answer code (RFA:...) will appear here." hidden></textarea>
+            <p class="multi-status" id="multi-status">Ready. No server required — peers connect directly via WebRTC.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="screen panel-screen" id="screen-credits" aria-label="Credits">
       <div class="panel wide credits-panel">
         <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Credits</h2><span class="head-note">Who and what made Ridgefront</span></header>
@@ -565,6 +618,8 @@
         <div class="modal-actions">
           <button type="button" class="ghost" data-act="quit">Menu</button>
           <button type="button" class="ghost" data-act="restart">Retry</button>
+          <button type="button" class="ghost" id="result-replay" hidden>Watch replay</button>
+          <button type="button" class="ghost" id="result-receipt" hidden>Copy receipt</button>
           <button type="button" class="cta" data-act="next" id="result-next">Next battle</button>
         </div>
       </div>
@@ -591,6 +646,20 @@
         <h2>Choose a Supply</h2>
         <p class="relic-sub">A desert caravan reaches your gate. Pick one blessing for the waves ahead.</p>
         <div class="relic-grid" id="relic-choices"></div>
+      </div>
+    </div>
+
+    <div class="modal" id="modal-replays" hidden role="dialog" aria-modal="true" aria-label="Battle replays">
+      <div class="modal-card replay-modal">
+        <p class="result-kicker">Deterministic command logs</p>
+        <h2>Battle Replays</h2>
+        <div class="replay-list" id="replay-list"></div>
+        <h4 class="label">Load replay or battle receipt</h4>
+        <textarea class="code-box" id="replay-code-in" rows="3" placeholder="Paste an RF1:... replay code or full Battle Receipt here"></textarea>
+        <div class="modal-actions">
+          <button type="button" class="ghost" id="replay-modal-close">Close</button>
+          <button type="button" class="cta" id="replay-code-play">Watch replay</button>
+        </div>
       </div>
     </div>
 

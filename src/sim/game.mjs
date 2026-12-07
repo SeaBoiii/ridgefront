@@ -87,6 +87,7 @@ export class Game {
   constructor(opts = {}) {
     const { mode = 'skirmish', seed = 1 } = opts;
     this.mode = mode;
+    this.seed = seed;
     this.rng = new Rng(seed);
     // A campaign battle by id, or a level written out in full (the practice drills).
     this.level = opts.levelDef ?? (opts.level ? CAMPAIGN.find((l) => l.id === opts.level) ?? null : null);
@@ -113,6 +114,7 @@ export class Game {
     this.spawnedVeterans = [];
 
     this.time = 0;
+    this.tickCount = 0;
     this.acc = 0;
     this.status = 'playing'; // playing | victory | defeat
     this.endTime = 0;
@@ -145,16 +147,17 @@ export class Game {
     this.lineup = opts.lineup ? ['miner', ...opts.lineup.filter((t) => ALL_TRAINABLE.includes(t) && t !== 'miner')] : null;
     const pfDef = this.playerFaction !== 'arab' ? PLAYER_FACTIONS.find((f) => f.id === this.playerFaction) : null;
     const playerOpts = {
-      gold: (lvl?.player.gold ?? (mode === 'survival' ? SURVIVAL.gold : attract ? 900 : 400)) + (cDiff?.playerGold ?? 0),
+      gold: (lvl?.player.gold ?? (mode === 'survival' ? SURVIVAL.gold : attract ? 900 : 400)) + (cDiff?.playerGold ?? 0) + (opts.coop ? 150 : 0),
       units: this.lineup ?? lvl?.units ?? pfDef?.units ?? TRAINABLE,
     };
     const enemyOpts = {
-      gold: lvl?.enemy.gold ?? (attract ? 900 : 400),
+      gold: opts.noEnemyAi ? playerOpts.gold : (lvl?.enemy.gold ?? (attract ? 900 : 400)),
       units: lvl?.enemy.units ?? FACTIONS[this.faction].units,
-      incomeMult: (lvl?.enemy.incomeMult ?? diff.incomeMult) * (cDiff?.enemyIncome ?? 1),
+      incomeMult: opts.noEnemyAi ? 1 : (lvl?.enemy.incomeMult ?? diff.incomeMult) * (cDiff?.enemyIncome ?? 1),
       turret: lvl?.enemy.turret ?? 1,
     };
     this.teams = { player: makeTeam('player', playerOpts), enemy: makeTeam('enemy', enemyOpts) };
+    if (opts.coop) this.teams.player.popCap += 12;
     // Makurian archers were famed for their aim ("pupil-smiters" in the Arabic sources).
     const applyNubian = (t) => {
       t.mods.arrow *= 1.25;
@@ -172,7 +175,7 @@ export class Game {
     // A battle can set the player's walls (Dongola's camp is weaker than a citadel).
     this.teams.player.fortress = this.makeFortress('player', FORT.offset, this.level?.player?.fortressHp ?? PLAYER_FORTRESS_HP);
     if (mode !== 'survival') {
-      const eHp = Math.round((lvl?.enemy.fortressHp ?? diff.fortressHp) * (cDiff?.enemyFort ?? 1));
+      const eHp = opts.noEnemyAi ? PLAYER_FORTRESS_HP : Math.round((lvl?.enemy.fortressHp ?? diff.fortressHp) * (cDiff?.enemyFort ?? 1));
       this.teams.enemy.fortress = this.makeFortress('enemy', W - FORT.offset, eHp);
     }
     for (const team of Object.values(this.teams)) {
@@ -232,7 +235,7 @@ export class Game {
 
     // Controllers.
     this.ai = {};
-    if (mode !== 'survival' && !lvl?.enemy.passive) {
+    if (mode !== 'survival' && !lvl?.enemy.passive && !opts.noEnemyAi) {
       const cfg = { ...diff, ...(lvl?.enemy ?? {}), style: lvl?.enemy.style ?? PLANS[this.faction] };
       this.ai.enemy = new AIController(this, 'enemy', cfg);
     }
@@ -660,6 +663,55 @@ export class Game {
     Object.assign(this.teams[teamId].input, input);
   }
 
+  // Deterministic command router used by replays and lockstep multiplayer.
+  applyCommand(teamId, cmd) {
+    if (!cmd || !this.teams[teamId]) return false;
+    switch (cmd.c) {
+      case 'train': return this.train(teamId, cmd.u).ok;
+      case 'cancel': return this.cancel(teamId, cmd.u);
+      case 'stance': return this.setStance(teamId, cmd.s);
+      case 'holdX': return this.setHoldX(teamId, cmd.x) != null;
+      case 'miners': return this.setMinerMode(teamId, cmd.m);
+      case 'formation': return this.setFormation(teamId, cmd.f);
+      case 'raid': return this.raidCavalry(teamId) > 0;
+      case 'research': return this.research(teamId, cmd.id).ok;
+      case 'cancelResearch': return this.cancelResearch(teamId, cmd.id);
+      case 'control': return this.control(teamId, cmd.id ?? null);
+      case 'input': this.setInput(teamId, cmd.i ?? {}); return true;
+      case 'trap': return this.springTrap();
+      case 'relic': return this.applyRelic(cmd.id);
+      case 'rally': this.rally(teamId, cmd.dur ?? 5); return true;
+      default: return false;
+    }
+  }
+
+  // Fast 32-bit FNV-1a determinism hash for replay verification & lockstep desync detection.
+  checksum() {
+    let h = 0x811c9dc5;
+    const mix = (n) => {
+      h ^= (n | 0);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    };
+    mix(this.tickCount);
+    mix(this.rng.s);
+    mix(this.status === 'victory' ? 1 : this.status === 'defeat' ? 2 : 0);
+    for (const id of ['player', 'enemy']) {
+      const t = this.teams[id];
+      mix(Math.round(t.gold * 10));
+      mix(Math.round((t.fortress?.hp ?? 0) * 10));
+      mix(t.stats.kills);
+      mix(t.stats.lost);
+      mix(t.research.done.size);
+    }
+    mix(this.units.length);
+    for (const u of this.units) {
+      mix(u.id);
+      mix(Math.round(u.x * 4));
+      mix(Math.round(u.hp * 4));
+    }
+    return h >>> 0;
+  }
+
   army(teamId) {
     return this.units.filter((u) => u.team === teamId && !u.dead && u.def.combat && !u.def.hero);
   }
@@ -986,6 +1038,7 @@ export class Game {
   }
 
   step(dt) {
+    this.tickCount++;
     this.time += dt;
     const playing = this.status === 'playing';
     for (const team of Object.values(this.teams)) {

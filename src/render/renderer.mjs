@@ -108,6 +108,8 @@ export class Renderer {
     this._glows = {};
     this._tagW = new Map();
     this.casualties = 0;
+    this.alerts = [];
+    this.alertBoxes = [];
     this.cinematicZoomUntil = 0;
     this.postfx = new PostFX(canvas);
   }
@@ -191,6 +193,7 @@ export class Renderer {
 
   // After the title is up: everything else, one file at a time, so later battles start at once.
   async warmUp() {
+    if (typeof navigator !== 'undefined' && navigator.connection?.saveData) return;
     for (const m of MAPS) await this.ensure(m.id, 'ember');
     for (const f of Object.values(FACTIONS)) await this.image(f.art);
   }
@@ -234,6 +237,8 @@ export class Renderer {
     this.surrendered = false;
     this.attractHold = 0;
     this.casualties = 0;
+    this.alerts = [];
+    this.alertBoxes = [];
     this.cinematicZoomUntil = 0;
     this.cam.v = 0;
     this.cam.zoom = 1;
@@ -919,10 +924,97 @@ export class Renderer {
           fx.emit('dust', e.x, fy - 30, 6, { color: 'rgba(210,190,150,0.55)', speed: [15, 65], vy: -35, life: [0.5, 1], size: [5, 10], grow: 10 });
           break;
         }
+        case 'underAttack': {
+          if (e.team === 'player') {
+            const x = e.miners ? (game.mines[0]?.x ?? 420) : (game.teams.player.fortress?.x ?? 200);
+            this.pushAlert(x, e.miners ? 'Miners under attack!' : 'Citadel under attack!', 'danger');
+          }
+          break;
+        }
+        case 'beaconThreat': {
+          const bx = game.objective?.beacons?.[e.n]?.x;
+          if (bx != null) this.pushAlert(bx, `Beacon ${e.n + 1} threatened!`, 'danger');
+          break;
+        }
+        case 'boss': {
+          const bu = game.unitMap.get(e.id);
+          if (bu) this.pushAlert(bu.x, 'Enemy champion arrives!', 'gold');
+          break;
+        }
+        case 'reliefArrives': {
+          this.pushAlert(game.width * 0.25, 'Enemy relief arriving!', 'danger');
+          break;
+        }
         default:
           break;
       }
     }
+  }
+
+  pushAlert(x, label, kind = 'danger') {
+    this.alerts ??= [];
+    const existing = this.alerts.find((a) => a.label === label);
+    if (existing) {
+      existing.x = x;
+      existing.until = this.now + 4.2;
+      return;
+    }
+    this.alerts.push({ x, label, kind, until: this.now + 4.2 });
+    if (this.alerts.length > 4) this.alerts.shift();
+  }
+
+  pickAlert(cssX, cssY) {
+    for (const box of this.alertBoxes ?? []) {
+      if (cssX >= box.x && cssX <= box.x + box.w && cssY >= box.y && cssY <= box.y + box.h) return box.worldX;
+    }
+    return null;
+  }
+
+  drawOffscreenAlerts(ctx, game) {
+    this.alertBoxes = [];
+    const alerts = (this.alerts ?? []).filter((a) => a.until > this.now);
+    this.alerts = alerts;
+    // Also auto-alert if an objective ward (ram/wagon/column) was just hit off-camera.
+    const camL = this.cam.x;
+    const camR = this.cam.x + this.view.w;
+    for (const u of game.units) {
+      if (u.team === 'player' && u.def.objective && game.time - u.lastHit < 1.5 && (u.x < camL || u.x > camR)) {
+        this.pushAlert(u.x, `${u.def.name} under fire!`, 'danger');
+      }
+    }
+    let leftY = 82;
+    let rightY = 82;
+    const v = this.view;
+    ctx.save();
+    ctx.font = '700 11px Cinzel, serif';
+    for (const a of this.alerts) {
+      if (a.x >= camL + 30 && a.x <= camR - 30) continue;
+      const isLeft = a.x < camL + 30;
+      const text = isLeft ? `◀  ${a.label}` : `${a.label}  ▶`;
+      const tw = ctx.measureText(text).width + 20;
+      const bh = 24;
+      const bx = isLeft ? 14 : v.w - tw - 14;
+      const by = isLeft ? leftY : rightY;
+      if (isLeft) leftY += 30; else rightY += 30;
+      const pulse = 0.78 + 0.22 * Math.sin(this.now * 7);
+      ctx.globalAlpha = pulse * clamp((a.until - this.now) * 1.4, 0, 1);
+      ctx.fillStyle = a.kind === 'gold' ? 'rgba(42, 28, 10, 0.88)' : 'rgba(54, 14, 12, 0.9)';
+      ctx.strokeStyle = a.kind === 'gold' ? '#f2c14e' : '#ff6b4a';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(bx, by, tw, bh, 99);
+      else ctx.rect(bx, by, tw, bh);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = a.kind === 'gold' ? '#fbe6ad' : '#ffd5c8';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, bx + tw / 2, by + bh / 2);
+      // Record clickable hit box in CSS coordinates.
+      const k = v.scale;
+      this.alertBoxes.push({ x: bx * k, y: by * k, w: tw * k, h: bh * k, worldX: a.x });
+    }
+    ctx.restore();
   }
 
   // Naffat fire: the pot's flight leaves a streak of flame, then fire leaps from target to target.
@@ -1386,6 +1478,7 @@ export class Renderer {
       ctx.drawImage(this._hitVig, 0, 0, v.w, v.h);
       ctx.globalAlpha = 1;
     }
+    if (!this.attract && game.status === 'playing') this.drawOffscreenAlerts(ctx, game);
 
     // Optional thin WebGL2 post-process pass (filmic bloom, heat shimmer, paper grain, impact punch).
     const usePost = !!(this.settings.postFx !== false && !this.settings.lowFx && !this.settings.reduceMotion && this.postfx?.supported);
@@ -2948,6 +3041,13 @@ export class Renderer {
     mctx.fillRect(0, 0, w, h);
     mctx.fillStyle = 'rgba(255,255,255,0.08)';
     mctx.fillRect(0, h * 0.62, w, h * 0.38);
+    // Mud zones (Fihl / Skirmish Flooded Mud mutator).
+    if (game.feat?.mud?.active) {
+      mctx.fillStyle = 'rgba(130,92,48,0.45)';
+      for (const [z0, z1] of game.feat.mud.zones ?? []) {
+        mctx.fillRect(z0 * w, h * 0.6, (z1 - z0) * w, h * 0.4);
+      }
+    }
     for (const m of game.mines) {
       mctx.fillStyle = m.gold > 0 ? '#f2c14e' : '#555';
       mctx.fillRect(m.x * sx - 2, h * 0.55, 4, 4);
@@ -2997,9 +3097,40 @@ export class Renderer {
     }
     for (const u of game.units) {
       if (u.sheltered || hiddenInDark(game, u)) continue;
-      mctx.fillStyle = u.team === 'player' ? (u.type === 'miner' ? pCol.light : pCol.accent) : u.type === 'miner' ? '#ffb39f' : '#ff5233';
+      const ux = u.x * sx;
+      const uy = h * (0.35 + u.z * 0.3);
+      if (u.def.objective) {
+        mctx.fillStyle = '#ffe07a';
+        mctx.fillRect(ux - 2.5, uy - 2, 5, 5);
+        mctx.strokeStyle = '#1b130a';
+        mctx.lineWidth = 0.8;
+        mctx.strokeRect(ux - 2.5, uy - 2, 5, 5);
+        continue;
+      }
+      if (u.def.hero || u.def.commander) {
+        mctx.fillStyle = u.team === 'player' ? '#ffe07a' : '#ff9452';
+        mctx.beginPath();
+        mctx.moveTo(ux, uy - 3.5);
+        mctx.lineTo(ux + 3.5, uy);
+        mctx.lineTo(ux, uy + 3.5);
+        mctx.lineTo(ux - 3.5, uy);
+        mctx.closePath();
+        mctx.fill();
+        continue;
+      }
+      mctx.fillStyle = u.veteran ? '#f4cf6a' : (u.team === 'player' ? (u.type === 'miner' ? pCol.light : pCol.accent) : u.type === 'miner' ? '#ffb39f' : '#ff5233');
       const big = u.type === 'brute' || u.type === 'warlord' || u.def.beast;
-      mctx.fillRect(u.x * sx - (big ? 2 : 1), h * (0.35 + u.z * 0.3), big ? 4 : 2, big ? 5 : 3);
+      mctx.fillRect(ux - (big ? 2 : 1), uy, big ? 4 : 2, big ? 5 : 3);
+    }
+    // Pulsing danger rings on active tactical alerts.
+    for (const a of this.alerts ?? []) {
+      if (a.until <= this.now) continue;
+      const pr = 3 + ((this.now * 14) % 9);
+      mctx.strokeStyle = a.kind === 'gold' ? 'rgba(242,193,78,0.85)' : 'rgba(255,90,65,0.9)';
+      mctx.lineWidth = 1.2;
+      mctx.beginPath();
+      mctx.arc(a.x * sx, h * 0.5, pr, 0, TAU);
+      mctx.stroke();
     }
     const team = game.teams.player;
     if (team.stance === 'hold' && team.holdX != null) {

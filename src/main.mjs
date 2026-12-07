@@ -7,6 +7,10 @@ import { PRESETS, presetOf, dailyChallenge, recentDays, utcDay, recordDaily, dai
 import { PALETTES, EMBLEMS, BANNERS, CLOTHS, COATS, ACHIEVEMENTS, rewardOf, unlocked as isUnlocked, checkAchievements, researchAvailable, applyPalette, validCosmetics } from './meta.mjs';
 import { HISTORY, BATTLES } from './history.mjs';
 import { Game, SIEGE_HOUR } from './sim/game.mjs';
+import { ReplayRecorder, ReplayPlayer, encodeReplay, decodeReplay, battleReceipt } from './sim/replay.mjs';
+import { LockstepSession } from './net/lockstep.mjs';
+import { createHostPeer, createGuestPeer, rtcAvailable } from './net/rtc.mjs';
+import { GamepadInput } from './input/gamepad.mjs';
 import { COUNTERS } from './sim/ai.mjs';
 import { Renderer, laneY, depth } from './render/renderer.mjs';
 import { drawPortrait, drawUnit, newVis, stepVis } from './render/rig.mjs';
@@ -112,6 +116,8 @@ const app = $('app');
 const canvas = $('stage');
 const renderer = new Renderer(canvas);
 const audio = new AudioEngine();
+const gamepad = new GamepadInput();
+let installPrompt = null;
 checkAchievements(progress);
 applyPalette(progress.cosmetics.palette, progress.cosmetics.cloth, progress.cosmetics.coat);
 renderer.cosmetics = progress.cosmetics;
@@ -137,6 +143,12 @@ const S = {
   paused: false,
   briefing: false,
   relicOpen: false,
+  recorder: null,
+  replay: null,
+  lastReplay: null,
+  net: null,
+  gpCard: 0,
+  gpAimX: null,
   timeScale: 1,
   endReal: null,
   resultShown: false,
@@ -300,6 +312,7 @@ function showMenu(name) {
   if (name === 'armoury') renderArmoury();
   if (name === 'muster') renderMuster();
   if (name === 'history') renderHistory();
+  if (name === 'multi') renderMulti();
   const first = document.querySelector(`#screen-${name} .cta, #screen-${name} .menu-btn`);
   if (first && S.mouse.pointerType !== 'touch') first.focus({ preventScroll: true });
 }
@@ -2129,7 +2142,7 @@ function startBattle(cfg) {
   S.cfg = cfg;
   const seed = cfg.seed ?? ((Math.random() * 1e9) | 0);
   const levelDef = cfg.mode === 'drill' ? DRILLS.find((d) => d.id === cfg.drill) : undefined;
-  const game = new Game({
+  const game = cfg._net?.game ?? cfg._replay?.game ?? new Game({
     mode: cfg.mode, level: cfg.level, levelDef, trial: cfg.trial, mapId: cfg.mapId,
     difficulty: cfg.difficulty, faction: cfg.faction, playerFaction: cfg.playerFaction,
     survivalFaction: cfg.survivalFaction, campaignDiff: cfg.campaignDiff, doctrine: cfg.doctrine,
@@ -2145,6 +2158,20 @@ function startBattle(cfg) {
   S.game = game;
   S.paused = false;
   S.relicOpen = false;
+  S.replay = null;
+  S.net = cfg._net ?? null;
+  S.recorder = (!cfg._replay && !cfg._net && cfg.mode !== 'drill') ? new ReplayRecorder({
+    mode: cfg.mode, level: cfg.level, trial: cfg.trial, mapId: game.map.id,
+    difficulty: cfg.difficulty, faction: game.faction, playerFaction: game.playerFaction,
+    survivalFaction: cfg.survivalFaction, campaignDiff: cfg.campaignDiff, doctrine: cfg.doctrine,
+    veterans: cfg.veterans, lineup: cfg.lineup, preset: cfg.preset, feature: cfg.feature, seed,
+  }) : null;
+  S.lastReplay = null;
+  S.gpCard = 0;
+  S.gpAimX = null;
+  app.classList.remove('replaying');
+  $('replay-bar').hidden = true;
+  $('net-chip').hidden = !S.net;
   S.timeScale = 1;
   S.endReal = null;
   S.resultShown = false;
@@ -2181,7 +2208,16 @@ function startBattle(cfg) {
     };
     Promise.race([renderer.ensure(game.map.id, game.faction, game.playerFaction), new Promise((r) => setTimeout(r, 8000))]).then(done);
   }
+  const local = S.net?.localTeam ?? 'player';
+  if (local === 'enemy') {
+    const enemyUnits = FACTIONS[game.faction]?.units ?? TRAINABLE;
+    S.lineup = enemyUnits.filter((t) => game.teams.enemy.allowed.has(t));
+  }
   renderer.setGame(game);
+  if (local === 'enemy' && game.teams.enemy.fortress) {
+    renderer.cam.x = Math.max(0, game.teams.enemy.fortress.x - renderer.view.w + 140);
+    renderer.cam.target = renderer.cam.x;
+  }
   requestAnimationFrame(() => {
     renderer.resize();
     syncMinimapSize();
@@ -2272,9 +2308,18 @@ function beginAnnounce() {
 function leaveBattle() {
   cancelPlacing();
   endSpeech(true, false);
+  if (S.net) {
+    S.net.close();
+    S.net = null;
+  }
+  S.replay = null;
+  S.recorder = null;
   S.game = null;
   S.paused = false;
   S.relicOpen = false;
+  app.classList.remove('replaying');
+  $('replay-bar').hidden = true;
+  $('net-chip').hidden = true;
   $('modal-pause').hidden = true;
   $('modal-result').hidden = true;
   $('modal-brief').hidden = true;
@@ -2377,8 +2422,24 @@ for (const id of ['sound-btn', 'title-sound']) {
 
 // ------------------------------------------------------------------ command dock
 const cardEls = {};
+const localTeam = () => S.net?.localTeam ?? 'player';
+function recordCmd(cmd) {
+  if (S.recorder && !S.replay && !S.game?.cheated) S.recorder.record(S.game.tickCount, localTeam(), cmd);
+}
+function sendOrRun(cmd, runLocal) {
+  if (S.replay) return false;
+  if (S.net) {
+    S.net.queueCommand(cmd);
+    return true;
+  }
+  const ok = runLocal();
+  if (ok !== false) recordCmd(cmd);
+  return ok;
+}
+
 function buildCards() {
   if (!S.game || !S.lineup) return;
+  const tid = localTeam();
   const box = $('cards');
   box.innerHTML = '';
   for (const k of Object.keys(cardEls)) delete cardEls[k];
@@ -2388,8 +2449,8 @@ function buildCards() {
     const key = idx + 1;
     const b = el('button', `card${type === newUnit && type !== 'miner' ? ' new' : ''}`);
     b.type = 'button';
-    const cost = S.game.costOf('player', type);
-    const uname = unitName(type, S.game, 'player');
+    const cost = S.game.costOf(tid, type);
+    const uname = unitName(type, S.game, tid);
     b.title = `${uname} (${key}): ${def.role}\n${def.desc}\n${cost} gold · ${def.pop} army · ${def.hp} health\nRight-click to cancel one from the queue.`;
     b.innerHTML = `<canvas></canvas><kbd data-key="train${key}">${keyLabel(keyOf(`train${key}`))}</kbd><span class="forge-pips"></span><span class="name">${uname}</span><span class="cost">${cost}</span><span class="eta"></span><span class="queue" hidden></span><i class="progress"></i>`;
     b.title = '';
@@ -2405,14 +2466,14 @@ function buildCards() {
       }
       // The queue number cancels one from the queue (the touch way to right-click).
       if (e.target.closest('.queue')) {
-        if (S.game?.cancel('player', type)) audio.ui('click');
+        if (sendOrRun({ c: 'cancel', u: type }, () => S.game?.cancel(localTeam(), type))) audio.ui('click');
         return;
       }
       trainUnit(type);
     });
     b.addEventListener('contextmenu', (e) => {
       e.preventDefault();
-      if (S.game?.cancel('player', type)) audio.ui('click');
+      if (sendOrRun({ c: 'cancel', u: type }, () => S.game?.cancel(localTeam(), type))) audio.ui('click');
     });
     // Touch: press and hold a card to read about the unit.
     b.addEventListener('pointerdown', (e) => {
@@ -2432,7 +2493,7 @@ function buildCards() {
     b.addEventListener('pointercancel', endPress);
     box.append(b);
     cardEls[type] = { b, queue: b.querySelector('.queue'), progress: b.querySelector('.progress'), eta: b.querySelector('.eta'), pips: b.querySelector('.forge-pips') };
-    requestAnimationFrame(() => portrait(b.querySelector('canvas'), type, { w: b.querySelector('canvas').clientWidth || 80, h: b.querySelector('canvas').clientHeight || 58, game: S.game }));
+    requestAnimationFrame(() => portrait(b.querySelector('canvas'), type, { w: b.querySelector('canvas').clientWidth || 80, h: b.querySelector('canvas').clientHeight || 58, team: tid, faction: S.game?.faction, game: S.game }));
   });
   renderCardForge.key = null;
   renderCardForge();
@@ -2527,11 +2588,18 @@ function cancelPlacing() {
 
 function trainUnit(type) {
   const g = S.game;
-  if (!g || g.status !== 'playing' || S.briefing) return;
+  if (!g || g.status !== 'playing' || S.briefing || S.replay) return;
+  const tid = localTeam();
   cancelPlacing();
   audio.unlock();
-  const res = g.train('player', type);
+  if (S.net) {
+    S.net.queueCommand({ c: 'train', u: type });
+    audio.ui('buy');
+    return;
+  }
+  const res = g.train(tid, type);
   if (res.ok) {
+    recordCmd({ c: 'train', u: type });
     audio.ui('buy');
     S.tips?.flag(`train-${type}`);
     return;
@@ -2539,18 +2607,18 @@ function trainUnit(type) {
   audio.ui('error');
   if (res.reason === 'gold') {
     restartAnim($('gold').parentElement, 'short');
-    toast(`Not enough gold for ${article(UNITS[type].name)} ${UNITS[type].name} (${g.costOf('player', type)})`, 'warn');
+    toast(`Not enough gold for ${article(UNITS[type].name)} ${UNITS[type].name} (${g.costOf(tid, type)})`, 'warn');
   } else if (res.reason === 'pop') {
-    if (g.teams.player.soldierCap != null && type !== 'miner') toast(`Small vanguard: soldiers may fill only ${VANGUARD_CAP} army places`, 'warn');
-    else toast(g.teams.player.research.done.has('barracks') ? 'Army limit reached' : keyText('Army limit reached. Forge a War Camp ([forge]) for 12 more'), 'warn');
+    if (g.teams[tid].soldierCap != null && type !== 'miner') toast(`Small vanguard: soldiers may fill only ${VANGUARD_CAP} army places`, 'warn');
+    else toast(g.teams[tid].research.done.has('barracks') ? 'Army limit reached' : keyText('Army limit reached. Forge a War Camp ([forge]) for 12 more'), 'warn');
   } else if (res.reason === 'queue') toast('That queue is full', 'warn');
 }
 
 function setStance(stance) {
   const g = S.game;
-  if (!g || g.status !== 'playing' || S.briefing) return;
+  if (!g || g.status !== 'playing' || S.briefing || S.replay) return;
   if (stance !== 'hold') cancelPlacing();
-  if (g.setStance('player', stance)) {
+  if (sendOrRun({ c: 'stance', s: stance }, () => g.setStance(localTeam(), stance))) {
     audio.ui('click');
     S.tips?.flag(`stance-${stance}`);
   }
@@ -2560,10 +2628,11 @@ const FORMATIONS = ['normal', 'tight', 'loose'];
 const FORMATION_LABEL = { normal: 'Line: Normal', tight: 'Line: Tight', loose: 'Line: Loose' };
 function cycleFormation() {
   const g = S.game;
-  if (!g || g.status !== 'playing' || S.briefing) return;
-  const cur = g.teams.player.formationMode ?? 'normal';
+  if (!g || g.status !== 'playing' || S.briefing || S.replay) return;
+  const tid = localTeam();
+  const cur = g.teams[tid].formationMode ?? 'normal';
   const next = FORMATIONS[(FORMATIONS.indexOf(cur) + 1) % FORMATIONS.length];
-  if (g.setFormation('player', next)) {
+  if (sendOrRun({ c: 'formation', f: next }, () => g.setFormation(tid, next))) {
     audio.ui('click');
     toast(next === 'tight' ? 'Tight Phalanx: +15% frontal shield resist, softer to splash'
       : next === 'loose' ? 'Loose Skirmish: breaks fire chains & splash, wider gaps vs cavalry'
@@ -2573,9 +2642,15 @@ function cycleFormation() {
 
 function sendCavalryRaid() {
   const g = S.game;
-  if (!g || g.status !== 'playing' || S.briefing) return;
-  const n = g.raidCavalry('player');
+  if (!g || g.status !== 'playing' || S.briefing || S.replay) return;
+  if (S.net) {
+    S.net.queueCommand({ c: 'raid' });
+    audio.ui('click');
+    return;
+  }
+  const n = g.raidCavalry(localTeam());
   if (n > 0) {
+    recordCmd({ c: 'raid' });
     toast(`${n} rider${n === 1 ? '' : 's'} ride out to flank the enemy rear`, 'gold');
   } else {
     audio.ui('error');
@@ -2584,25 +2659,28 @@ function sendCavalryRaid() {
 }
 
 function toggleFocus() {
-  if (!S.game || S.game.status !== 'playing') return;
+  if (!S.game || S.game.status !== 'playing' || S.net) return;
   S.focusToggle = !S.focusToggle;
   audio.ui('click');
 }
 
 function springTrap() {
   const g = S.game;
-  if (!g || !g.springTrap('player')) return;
+  if (!g || S.replay) return;
+  if (!sendOrRun({ c: 'trap' }, () => g.springTrap(localTeam()))) return;
   audio.ui('click');
 }
 $('trap-btn').addEventListener('click', springTrap);
 
 function toggleMiners() {
   const g = S.game;
-  if (!g || g.status !== 'playing' || S.briefing) return;
-  const team = g.teams.player;
-  g.setMinerMode('player', team.minerMode === 'work' ? 'shelter' : 'work');
+  if (!g || g.status !== 'playing' || S.briefing || S.replay) return;
+  const tid = localTeam();
+  const team = g.teams[tid];
+  const next = team.minerMode === 'work' ? 'shelter' : 'work';
+  sendOrRun({ c: 'miners', m: next }, () => g.setMinerMode(tid, next));
   audio.ui('click');
-  toast(team.minerMode === 'shelter' ? 'Miners take shelter: they man the tower and work the inner vein' : 'Miners back to the veins');
+  toast(next === 'shelter' ? 'Miners take shelter: they man the tower and work the inner vein' : 'Miners back to the veins');
 }
 
 for (const btn of document.querySelectorAll('[data-stance]')) {
@@ -2669,12 +2747,13 @@ function forgeScope(r, team) {
 }
 
 function forgeState(g, r) {
-  const team = g.teams.player;
+  const tid = localTeam();
+  const team = g.teams[tid];
   const R = team.research;
   if (R.done.has(r.id)) return { cls: 'done', text: 'Done' };
   if (R.active?.id === r.id) return { cls: 'working', text: `Forging · ${Math.ceil(R.active.time - R.active.t)}s` };
   if (R.queued?.id === r.id) return { cls: 'queued', text: 'Next in line' };
-  const check = g.canResearch('player', r.id);
+  const check = g.canResearch(tid, r.id);
   if (check.reason === 'unavailable') return { cls: 'locked', text: 'Closed' };
   if (check.reason === 'requires') return { cls: 'locked', text: `After ${forgeRes(r.after).name}` };
   if (check.reason === 'busy') return { cls: 'busy', text: `${r.cost} · ${r.time}s` };
@@ -2684,18 +2763,26 @@ function forgeState(g, r) {
 
 function forgeAct(r) {
   const g = S.game;
-  if (!g) return;
-  const R = g.teams.player.research;
+  if (!g || S.replay) return;
+  const tid = localTeam();
+  const R = g.teams[tid].research;
   if (R.done.has(r.id) || R.active?.id === r.id || R.queued?.id === r.id) return;
-  const res = g.research('player', r.id);
+  if (S.net) {
+    S.net.queueCommand({ c: 'research', id: r.id });
+    audio.ui('buy');
+    renderForge();
+    return;
+  }
+  const res = g.research(tid, r.id);
   if (res.ok) {
+    recordCmd({ c: 'research', id: r.id });
     audio.ui('buy');
     if (!S.forgeOpen) toast(res.queued ? `${r.name} will start after ${forgeRes(R.active.id).name}` : `The Forge begins ${r.name}`, 'gold');
   } else {
     audio.ui('error');
     const tile = $('forge-list').querySelector(`.tech[data-id="${r.id}"]`);
     if (tile) restartAnim(tile, 'deny');
-    if (res.reason === 'gold') toast(`${r.name} needs ${Math.ceil(r.cost - g.teams.player.gold)} more gold`, 'warn');
+    if (res.reason === 'gold') toast(`${r.name} needs ${Math.ceil(r.cost - g.teams[tid].gold)} more gold`, 'warn');
     if (res.reason === 'busy') toast('A project is already waiting. Call it off (×) to choose another', 'warn');
     if (res.reason === 'requires') toast(`Forge ${forgeRes(r.after).name} first`, 'warn');
   }
@@ -2704,9 +2791,9 @@ function forgeAct(r) {
 
 function forgeCancel(id) {
   const g = S.game;
-  if (!g) return;
+  if (!g || S.replay) return;
   const r = forgeRes(id);
-  if (g.cancelResearch('player', id)) {
+  if (sendOrRun({ c: 'cancelResearch', id }, () => g.cancelResearch(localTeam(), id))) {
     audio.ui('click');
     toast(`${r.name} called off: ${r.cost} gold returned`, 'gold');
     renderForge();
@@ -2714,7 +2801,7 @@ function forgeCancel(id) {
 }
 
 function buildForge(g) {
-  const team = g.teams.player;
+  const team = g.teams[localTeam()];
   const body = $('forge-list');
   body.innerHTML = '';
   body._game = g;
@@ -2861,22 +2948,36 @@ function renderCardForge() {
 // ------------------------------------------------------------------ commanding a soldier
 function commandUnit(u) {
   const g = S.game;
-  if (!g || !u || S.paused) return false;
-  if (!g.control('player', u.id)) return false;
+  const tid = localTeam();
+  if (!g || !u || S.paused || S.replay || u.team !== tid) return false;
+  if (S.net) {
+    S.net.queueCommand({ c: 'control', id: u.id });
+  } else {
+    if (!g.control(tid, u.id)) return false;
+    recordCmd({ c: 'control', id: u.id });
+  }
   S.tips?.flag('control');
   const def = UNITS[u.type];
   $('command').hidden = false;
-  $('command-name').textContent = def.name;
+  $('command-name').textContent = unitName(u.type, g, tid);
   $('command-ability').textContent = def.ability ? def.ability.name : 'Dig / strike';
-  portrait($('command-portrait'), u.type, { w: 64, h: 64 });
+  portrait($('command-portrait'), u.type, { w: 64, h: 64, team: tid, faction: g.faction, game: g });
   return true;
 }
 
 function releaseCommand() {
   const g = S.game;
-  if (!g || g.teams.player.controlled == null) return false;
-  g.control('player', null);
-  g.setInput('player', { move: 0, attack: false, dodge: false, charging: false, releaseCharge: false });
+  const tid = localTeam();
+  if (!g || g.teams[tid].controlled == null) return false;
+  if (S.net) {
+    S.net.queueCommand({ c: 'control', id: null });
+    S.net.queueCommand({ c: 'input', i: { move: 0, attack: false, dodge: false, charging: false, releaseCharge: false } });
+  } else {
+    g.control(tid, null);
+    g.setInput(tid, { move: 0, attack: false, dodge: false, charging: false, releaseCharge: false });
+    recordCmd({ c: 'control', id: null });
+    recordCmd({ c: 'input', i: { move: 0, attack: false, dodge: false, charging: false, releaseCharge: false } });
+  }
   S.atkHoldAt = 0;
   S.input.peekX = null;
   $('command').hidden = true;
@@ -2885,31 +2986,33 @@ function releaseCommand() {
 
 function commandLead() {
   const g = S.game;
-  if (!g) return;
-  if (g.teams.player.controlled != null) {
+  if (!g || S.replay) return;
+  const tid = localTeam();
+  if (g.teams[tid].controlled != null) {
     releaseCommand();
     return;
   }
-  if (renderer.hover && !renderer.hover.dead) {
+  if (renderer.hover && !renderer.hover.dead && renderer.hover.team === tid) {
     commandUnit(renderer.hover);
     return;
   }
-  const army = g.units.filter((u) => u.team === 'player' && !u.dead && u.def.combat);
-  const pool = army.length ? army : g.units.filter((u) => u.team === 'player' && !u.dead && !u.sheltered);
+  const army = g.units.filter((u) => u.team === tid && !u.dead && u.def.combat);
+  const pool = army.length ? army : g.units.filter((u) => u.team === tid && !u.dead && !u.sheltered);
   if (!pool.length) {
     toast('No soldiers to command', 'warn');
     return;
   }
-  pool.sort((a, b) => b.x - a.x);
+  pool.sort((a, b) => (tid === 'enemy' ? a.x - b.x : b.x - a.x));
   commandUnit(pool[0]);
 }
 
 function cycleCommand() {
   const g = S.game;
-  if (!g) return;
-  const army = g.units.filter((u) => u.team === 'player' && !u.dead && u.def.combat).sort((a, b) => b.x - a.x);
+  if (!g || S.replay) return;
+  const tid = localTeam();
+  const army = g.units.filter((u) => u.team === tid && !u.dead && u.def.combat).sort((a, b) => (tid === 'enemy' ? a.x - b.x : b.x - a.x));
   if (!army.length) return;
-  const cur = army.findIndex((u) => u.id === g.teams.player.controlled);
+  const cur = army.findIndex((u) => u.id === g.teams[tid].controlled);
   commandUnit(army[(cur + 1) % army.length]);
 }
 
@@ -3429,7 +3532,7 @@ function showRelicModal(wave, choices) {
     b.addEventListener('click', () => {
       if (!S.game) return;
       audio.ui('buy');
-      S.game.applyRelic(r.id);
+      sendOrRun({ c: 'relic', id: r.id }, () => S.game.applyRelic(r.id));
       if (r.id === 'cataphracts' && S.lineup && !S.lineup.includes('cataphract')) {
         S.lineup = [...S.lineup, 'cataphract'];
         buildCards();
@@ -3449,7 +3552,8 @@ function showRelicModal(wave, choices) {
 function showResult() {
   const g = S.game;
   S.resultShown = true;
-  const victory = g.status === 'victory';
+  const tid = localTeam();
+  const victory = tid === 'enemy' ? g.status === 'defeat' : g.status === 'victory';
   const score = g.snapshotScore();
   const card = $('modal-result').querySelector('.result');
   card.classList.toggle('victory', victory);
@@ -3460,7 +3564,15 @@ function showResult() {
   let note = '';
   const next = $('result-next');
   next.hidden = false;
-  if (g.cheated) {
+  if (S.replay) {
+    $('result-kicker').textContent = 'Replay complete';
+    next.hidden = true;
+    note = `Final state checksum: ${g.checksum().toString(16).padStart(8, '0')}`;
+  } else if (S.net) {
+    $('result-kicker').textContent = S.net.mode === '1v1' ? `1v1 P2P Skirmish · ${g.map.name}` : `2P Co-op Last Stand · ${g.map.name}`;
+    next.hidden = true;
+    note = S.net.desynced ? 'Match ended with a sync mismatch.' : `Verified lockstep match · hash ${g.checksum().toString(16).padStart(8, '0')}.`;
+  } else if (g.cheated) {
     $('result-kicker').textContent = 'Cheats were used: nothing from this battle is recorded';
     stars = 0;
     if (cfg.mode === 'campaign') {
@@ -3541,8 +3653,14 @@ function showResult() {
     stars = waves >= 15 ? 3 : waves >= 8 ? 2 : waves >= 3 ? 1 : 0;
     next.textContent = 'Try again';
   }
-  const team = g.teams.player;
-  const recorded = !g.cheated && cfg.mode !== 'drill';
+  const team = g.teams[tid];
+  const recorded = !g.cheated && cfg.mode !== 'drill' && !S.replay && !S.net;
+  if (S.recorder && !S.replay && !g.cheated) {
+    S.lastReplay = S.recorder.finish(g);
+    saveReplayEntry(S.lastReplay, $('battle-name').textContent);
+  }
+  $('result-replay').hidden = !S.lastReplay;
+  $('result-receipt').hidden = !S.lastReplay;
   if (recorded && ((cfg.mode === 'campaign' && !cfg.trial) || cfg.expedition)) {
     const vetRes = updateVeteransAfterBattle(g, progress, victory);
     if (vetRes.promoted.length) note += `${note ? ' ' : ''}Joined Veteran Retinue: ${vetRes.promoted.map((v) => v.name).join(', ')}.`;
@@ -3722,11 +3840,12 @@ function resetTrainTray() {
 
 function updateHud(dt, running = true) {
   const g = S.game;
-  const team = g.teams.player;
+  const tid = localTeam();
+  const team = g.teams[tid];
   const gold = Math.floor(team.gold);
   if (H.gold._v != null && gold > Number(H.gold._v) + 5) restartAnim(H.gold.parentElement, 'pulse');
   setText(H.gold, String(gold));
-  const pop = g.popUsed('player');
+  const pop = g.popUsed(tid);
   setText(H.pop, `${pop}/${team.popCap}`);
   toggle(H.popBox, 'full', pop >= team.popCap);
   // Income: gold mined, dug from the inner vein and taken as spoils over the last 30 s,
@@ -3818,13 +3937,20 @@ function updateHud(dt, running = true) {
     setText(H.siege, sg.stage === 0 ? `Siege hour in ${fmtTime(Math.max(0, SIEGE_HOUR.at - g.time))}` : sg.stage === 1 ? 'Siege hour · walls weaken' : 'Siege hour · walls crumble');
     toggle(H.siege, 'on', sg.stage > 0);
   }
-  const working = g.units.filter((u) => u.team === 'player' && u.type === 'miner' && !u.sheltered).length;
-  const total = g.count('player', 'miner');
+  const working = g.units.filter((u) => u.team === tid && u.type === 'miner' && !u.sheltered).length;
+  const total = g.count(tid, 'miner');
   setText(H.miners, team.minerMode === 'shelter' ? `${total} sheltered` : `${working}`);
   setText(H.clock, fmtTime(g.status === 'playing' ? g.time : g.endTime));
   if (H.cheatBadge.hidden === !!g.cheated) H.cheatBadge.hidden = !g.cheated;
+  const nc = $('net-chip');
+  if (S.net && nc) {
+    nc.hidden = false;
+    toggle(nc, 'desync', S.net.desynced);
+    toggle(nc, 'wait', !S.net.desynced && S.net.waiting);
+    setText(nc, S.net.desynced ? 'Desync!' : S.net.waiting ? 'Waiting for peer…' : `P2P · ${S.net.rttMs}ms`);
+  }
 
-  const pf = team.fortress;
+  const pf = g.teams.player.fortress;
   if (pf) {
     setWidth(H.fortP, pf.hp / pf.maxHp);
     setWidth(H.fortPLag, pf.hp / pf.maxHp);
@@ -3956,7 +4082,7 @@ canvas.addEventListener('pointerdown', (e) => {
   S.mouse.startX = p.x;
   S.mouse.startCam = renderer.cam.target;
   const g = S.game;
-  if (g.teams.player.controlled != null && e.button === 0 && e.pointerType === 'mouse') {
+  if (!S.replay && g.teams[localTeam()].controlled != null && e.button === 0 && e.pointerType === 'mouse') {
     S.mouse.attack = true;
     S.atkHoldAt = performance.now();
   }
@@ -3969,7 +4095,7 @@ canvas.addEventListener('pointermove', (e) => {
   S.mouse.inside = true;
   S.mouse.pointerType = e.pointerType;
   if (!S.game) return;
-  const commanding = S.game.teams.player.controlled != null;
+  const commanding = !S.replay && S.game.teams[localTeam()].controlled != null;
   if (S.mouse.down && !commanding) {
     const dx = p.x - S.mouse.startX;
     if (Math.abs(dx) > 6) S.mouse.dragging = true;
@@ -3988,24 +4114,31 @@ canvas.addEventListener('pointerup', (e) => {
   S.mouse.dragging = false;
   S.mouse.attack = false;
   canvas.classList.remove('dragging');
-  if (wasMouseAtk && g?.teams.player.controlled != null) {
+  if (wasMouseAtk && g?.teams[localTeam()].controlled != null) {
     const held = performance.now() - (S.atkHoldAt || 0);
     S.atkHoldAt = 0;
-    if (held >= 140) g.setInput('player', { charging: false, releaseCharge: true });
+    if (held >= 140) sendOrRun({ c: 'input', i: { charging: false, releaseCharge: true } }, () => g.setInput(localTeam(), { charging: false, releaseCharge: true }));
     else S.tapAttack = true;
   }
   if (!g || !inBattle() || e.button !== 0) return;
   const p = canvasPoint(e);
   if (wasDrag) return;
+  const alertX = renderer.pickAlert(p.x, p.y);
+  if (alertX != null) {
+    S.input.jump = alertX;
+    audio.ui('click');
+    return;
+  }
   if (S.placing === 'hold') {
     S.placing = null;
     canvas.classList.remove('placing');
-    g.setHoldX('player', renderer.screenToWorld(p.x, p.y).x);
+    const wx = renderer.screenToWorld(p.x, p.y).x;
+    sendOrRun({ c: 'holdX', x: wx }, () => g.setHoldX(localTeam(), wx));
     audio.ui('click');
     S.tips?.flag('stance-hold');
     return;
   }
-  if (g.teams.player.controlled == null) {
+  if (g.teams[localTeam()].controlled == null) {
     const u = renderer.pick(p.x, p.y);
     if (u) commandUnit(u);
   } else if (e.pointerType !== 'mouse') {
@@ -4029,10 +4162,10 @@ canvas.addEventListener('pointerleave', () => {
 
 canvas.addEventListener('contextmenu', (e) => {
   e.preventDefault();
-  if (!inBattle()) return;
+  if (!inBattle() || S.replay) return;
   const p = canvasPoint(e);
   const x = renderer.screenToWorld(p.x, p.y).x;
-  S.game.setHoldX('player', x);
+  sendOrRun({ c: 'holdX', x }, () => S.game.setHoldX(localTeam(), x));
   audio.ui('click');
   S.tips?.flag('stance-hold');
 });
@@ -4050,9 +4183,9 @@ canvas.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 minimap.addEventListener('pointerdown', (e) => {
-  if (!S.game) return;
+  if (!S.game || e.button === 2) return;
   const r = minimap.getBoundingClientRect();
-  const commanding = S.game.teams.player.controlled != null;
+  const commanding = S.game.teams[localTeam()].controlled != null;
   const jump = (ev) => {
     const wx = clamp((ev.clientX - r.left) / r.width, 0, 1) * S.game.width;
     if (commanding) S.input.peekX = wx;
@@ -4068,6 +4201,15 @@ minimap.addEventListener('pointerdown', (e) => {
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);
 });
+minimap.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  if (!inBattle() || S.replay) return;
+  const r = minimap.getBoundingClientRect();
+  const wx = clamp((e.clientX - r.left) / r.width, 0, 1) * S.game.width;
+  sendOrRun({ c: 'holdX', x: wx }, () => S.game.setHoldX(localTeam(), wx));
+  audio.ui('click');
+  S.tips?.flag('stance-hold');
+});
 
 for (const b of document.querySelectorAll('[data-touch]')) {
   const k = b.dataset.touch;
@@ -4078,8 +4220,8 @@ for (const b of document.querySelectorAll('[data-touch]')) {
     e.preventDefault();
     b.setPointerCapture?.(e.pointerId);
     set(true);
-    if (k === 'ability') S.game?.setInput('player', { ability: true });
-    if (k === 'dodge') S.game?.setInput('player', { dodge: true });
+    if (k === 'ability') sendOrRun({ c: 'input', i: { ability: true } }, () => S.game?.setInput(localTeam(), { ability: true }));
+    if (k === 'dodge') sendOrRun({ c: 'input', i: { dodge: true } }, () => S.game?.setInput(localTeam(), { dodge: true }));
     if (k === 'release') releaseCommand();
   });
   b.addEventListener('pointerup', () => set(false));
@@ -4158,12 +4300,13 @@ window.addEventListener('keydown', (e) => {
     renderer.setZoom(1);
     return;
   }
-  if (g.status !== 'playing') return;
-  const commanding = g.teams.player.controlled != null;
+  if (g.status !== 'playing' || S.replay) return;
+  const tid = localTeam();
+  const commanding = g.teams[tid].controlled != null;
   if (act?.startsWith('train')) {
     const type = S.lineup?.[Number(act.slice(5)) - 1];
-    if (type && g.teams.player.allowed.has(type)) {
-      if (e.shiftKey) g.cancel('player', type) && audio.ui('click');
+    if (type && g.teams[tid].allowed.has(type)) {
+      if (e.shiftKey) sendOrRun({ c: 'cancel', u: type }, () => g.cancel(tid, type)) && audio.ui('click');
       else trainUnit(type);
     }
     return;
@@ -4207,10 +4350,10 @@ window.addEventListener('keydown', (e) => {
       cycleCommand();
       return;
     case 'ability':
-      if (commanding && !e.repeat) g.setInput('player', { ability: true });
+      if (commanding && !e.repeat) sendOrRun({ c: 'input', i: { ability: true } }, () => g.setInput(tid, { ability: true }));
       return;
     case 'dodge':
-      if (commanding && !e.repeat) g.setInput('player', { dodge: true });
+      if (commanding && !e.repeat) sendOrRun({ c: 'input', i: { dodge: true } }, () => g.setInput(tid, { dodge: true }));
       return;
     case 'focus':
       e.preventDefault();
@@ -4218,8 +4361,8 @@ window.addEventListener('keydown', (e) => {
     case 'strike':
       e.preventDefault();
       if (!commanding && !e.repeat) {
-        const army = g.units.filter((u) => u.team === 'player' && u.def.combat);
-        const front = army.length ? Math.max(...army.map((u) => u.x)) : g.defendLine(g.teams.player);
+        const army = g.units.filter((u) => u.team === tid && u.def.combat);
+        const front = army.length ? (tid === 'enemy' ? Math.min(...army.map((u) => u.x)) : Math.max(...army.map((u) => u.x))) : g.defendLine(g.teams[tid]);
         S.input.jump = front;
       } else if (commanding && !e.repeat) {
         S.atkHoldAt = performance.now();
@@ -4232,7 +4375,7 @@ window.addEventListener('keydown', (e) => {
     const dir = (code === keyOf('right') || code === 'ArrowRight') ? 1 : -1;
     const nowMs = performance.now();
     if (S.lastDirTap.dir === dir && nowMs - S.lastDirTap.at < 240) {
-      g.setInput('player', { move: dir, dodge: true });
+      sendOrRun({ c: 'input', i: { move: dir, dodge: true } }, () => g.setInput(tid, { move: dir, dodge: true }));
       S.lastDirTap = { dir: 0, at: 0 };
     } else {
       S.lastDirTap = { dir, at: nowMs };
@@ -4243,10 +4386,11 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => {
   const wasStrike = e.code === keyOf('strike');
   S.keys.delete(e.code);
-  if (wasStrike && S.game?.teams.player.controlled != null && S.atkHoldAt) {
+  const tid = localTeam();
+  if (wasStrike && S.game?.teams[tid].controlled != null && S.atkHoldAt) {
     const held = performance.now() - S.atkHoldAt;
     S.atkHoldAt = 0;
-    if (held >= 140) S.game.setInput('player', { charging: false, releaseCharge: true });
+    if (held >= 140) sendOrRun({ c: 'input', i: { charging: false, releaseCharge: true } }, () => S.game.setInput(tid, { charging: false, releaseCharge: true }));
     else S.tapAttack = true;
   }
 });
@@ -4256,7 +4400,7 @@ window.addEventListener('blur', () => {
   S.atkHoldAt = 0;
   S.tapAttack = false;
   S.input.peekX = null;
-  if (S.game && S.game.status === 'playing' && !S.paused && !S.briefing) pause(true);
+  if (S.game && S.game.status === 'playing' && !S.paused && !S.briefing && !S.net) pause(true);
 });
 window.addEventListener('resize', () => {
   renderer.resize();
@@ -4275,27 +4419,77 @@ document.addEventListener('pointerdown', (e) => {
 
 function readControls(dt) {
   const g = S.game;
-  const team = g.teams.player;
+  const tid = localTeam();
+  const team = g.teams[tid];
   const k = S.keys;
-  const left = k.has(keyOf('left')) || k.has('ArrowLeft') || S.touch.left;
-  const right = k.has(keyOf('right')) || k.has('ArrowRight') || S.touch.right;
-  if (team.controlled != null) {
+  const commanding = !S.replay && team.controlled != null;
+  const gp = S.replay ? { connected: false, move: 0, pan: 0, aimDelta: 0, focus: false, attackHeld: false, attackPressed: false, attackReleased: false, actions: [] } : gamepad.poll({ commanding });
+  S.gpFocus = gp.focus;
+  if (gp.justConnected) toast('Gamepad connected', 'gold');
+
+  // Dispatch edge-triggered gamepad actions.
+  if (gp.connected && !S.replay) {
+    for (const a of gp.actions) {
+      if (a === 'defend' || a === 'hold' || a === 'attack') setStance(a);
+      else if (a === 'miners') toggleMiners();
+      else if (a === 'formation') cycleFormation();
+      else if (a === 'raid') sendCavalryRaid();
+      else if (a === 'forge') toggleForge();
+      else if (a === 'pause') pause(!S.paused);
+      else if (a === 'toggleCommand') commandLead();
+      else if (a === 'cycle') cycleCommand();
+      else if (a === 'zoomReset') renderer.setZoom(1);
+      else if (a === 'prevCard' && S.lineup?.length) { S.gpCard = (S.gpCard - 1 + S.lineup.length) % S.lineup.length; audio.ui('hover'); }
+      else if (a === 'nextCard' && S.lineup?.length) { S.gpCard = (S.gpCard + 1) % S.lineup.length; audio.ui('hover'); }
+      else if (a === 'trainSelected' && S.lineup?.[S.gpCard]) trainUnit(S.lineup[S.gpCard]);
+      else if (a === 'cancelSelected' && S.lineup?.[S.gpCard]) sendOrRun({ c: 'cancel', u: S.lineup[S.gpCard] }, () => g.cancel(tid, S.lineup[S.gpCard])) && audio.ui('click');
+      else if (a === 'dodge' && commanding) sendOrRun({ c: 'input', i: { dodge: true } }, () => g.setInput(tid, { dodge: true }));
+      else if (a === 'ability' && commanding) sendOrRun({ c: 'input', i: { ability: true } }, () => g.setInput(tid, { ability: true }));
+    }
+    if (S.lineup) {
+      S.lineup.forEach((t, idx) => {
+        if (cardEls[t]) toggle(cardEls[t].b, 'gp-focus', !commanding && idx === S.gpCard);
+      });
+    }
+  } else if (S.lineup) {
+    for (const t of S.lineup) if (cardEls[t]) toggle(cardEls[t].b, 'gp-focus', false);
+  }
+
+  const left = k.has(keyOf('left')) || k.has('ArrowLeft') || S.touch.left || gp.move < 0;
+  const right = k.has(keyOf('right')) || k.has('ArrowRight') || S.touch.right || gp.move > 0;
+  if (commanding) {
     S.input.pan = 0;
-    const aimX = S.mouse.inside && S.mouse.pointerType === 'mouse' ? renderer.screenToWorld(S.mouse.x, S.mouse.y).x : null;
-    const holdingAtk = k.has(keyOf('strike')) || S.mouse.attack;
     const cu = g.unitMap.get(team.controlled);
+    if (gp.connected && Math.abs(gp.aimDelta) > 0.05 && cu) {
+      S.gpAimX = clamp((S.gpAimX ?? (cu.x + cu.facing * 220)) + gp.aimDelta * 460 * dt, 0, g.width);
+    }
+    const aimX = S.mouse.inside && S.mouse.pointerType === 'mouse'
+      ? renderer.screenToWorld(S.mouse.x, S.mouse.y).x
+      : (gp.connected ? S.gpAimX : null);
+    if (gp.attackPressed) S.atkHoldAt = performance.now();
+    let releaseCharge = false;
+    if (gp.attackReleased && S.atkHoldAt) {
+      const held = performance.now() - S.atkHoldAt;
+      S.atkHoldAt = 0;
+      if (held >= 140) releaseCharge = true;
+      else S.tapAttack = true;
+    }
+    const holdingAtk = k.has(keyOf('strike')) || S.mouse.attack || gp.attackHeld;
     const chargeable = cu && (cu.type === 'archer' || (!cu.def.ranged && cu.type !== 'miner' && cu.type !== 'catapult'));
     const charging = !!(holdingAtk && chargeable && S.atkHoldAt && performance.now() - S.atkHoldAt >= 140);
     const tap = S.tapAttack || performance.now() < (S.tapAttackUntil ?? 0);
     S.tapAttack = false;
-    g.setInput('player', {
+    const inp = {
       move: (right ? 1 : 0) - (left ? 1 : 0),
       attack: (!chargeable && holdingAtk) || S.touch.attack || tap,
       charging,
+      releaseCharge,
       aimX,
-    });
+    };
+    sendOrRun({ c: 'input', i: inp }, () => g.setInput(tid, inp));
   } else {
     let pan = (right ? 1 : 0) - (left ? 1 : 0);
+    if (gp.connected && Math.abs(gp.pan) > 0.05) pan = gp.pan;
     if (settings.edge && S.mouse.inside && !S.mouse.down && S.mouse.pointerType === 'mouse') {
       const w = renderer.view.cssW;
       if (S.mouse.x < 26) pan = -1;
@@ -4305,7 +4499,7 @@ function readControls(dt) {
   }
   // Hover highlight and tag.
   const tag = $('hover-tag');
-  if (team.controlled == null && S.mouse.inside && !S.mouse.dragging && S.mouse.pointerType === 'mouse') {
+  if (!S.replay && team.controlled == null && S.mouse.inside && !S.mouse.dragging && S.mouse.pointerType === 'mouse') {
     const u = renderer.pick(S.mouse.x, S.mouse.y);
     renderer.hover = u;
     toggle(canvas, 'can-command', !!u);
@@ -4322,8 +4516,7 @@ function readControls(dt) {
     tag.hidden = true;
     toggle(canvas, 'can-command', false);
   }
-  toggle(canvas, 'commanding', team.controlled != null);
-  void dt;
+  toggle(canvas, 'commanding', commanding);
 }
 
 // ------------------------------------------------------------------ frame loop
@@ -4487,7 +4680,8 @@ function endSpeech(skipped, rally = true) {
       audio.loadVoice(`assets/voice/roar-${1 + Math.floor(Math.random() * VOICED.roars)}.mp3`).then((buf) => audio.playVoice(buf));
       for (let i = 0; i < 3; i++) audio.sample('war_drum', 0, 0.7, { delay: 0.1 + i * 0.2, wet: 0.25 });
     } else audio.armyRoar(sh.sp.on !== 'start');
-    g.rally('player', sh.sp.on === 'start' ? 4 : 7);
+    const dur = sh.sp.on === 'start' ? 4 : 7;
+    sendOrRun({ c: 'rally', dur }, () => g.rally('player', dur));
     if (!skipped) toast('Rallied: your soldiers fight harder for a few seconds', 'gold');
   }
 }
@@ -4506,10 +4700,24 @@ function battleFrame(dt) {
     }
     // A commander's speech slows the field for a breath; Tactical Focus runs at 0.25× speed.
     const breath = S.speech?.slowUntil > performance.now() ? 0.5 : 1;
-    const focus = (S.focusToggle || S.keys.has(keyOf('focus'))) && g.status === 'playing' ? 0.25 : 1;
+    const focus = !S.net && (S.focusToggle || S.gpFocus || S.keys.has(keyOf('focus'))) && g.status === 'playing' ? 0.25 : 1;
     const simScale = S.timeScale * breath * focus;
-    g.tick(dt * simScale * (S.game ? settings.speed * (S.cheatSpeed ?? 1) : 1));
-    speechTick(g);
+    if (S.replay) {
+      S.replay.advance(dt);
+      setWidth($('replay-prog'), S.replay.progress());
+      setText($('replay-meta'), fmtTime(g.time));
+      if (S.replay.done && !S.resultShown) showResult();
+    } else if (S.net) {
+      S.net.tick(dt);
+      S.hud.pingT = (S.hud.pingT ?? 0) - dt;
+      if (S.hud.pingT <= 0) {
+        S.hud.pingT = 2;
+        S.net.ping();
+      }
+    } else {
+      g.tick(dt * simScale * (S.game ? settings.speed * (S.cheatSpeed ?? 1) : 1));
+    }
+    if (!S.replay && !S.net) speechTick(g);
     if (g.status === 'playing' && g.time >= S.nextSample) {
       S.nextSample = g.time + 4;
       const power = (team) => g.units.reduce((a, u) => a + (u.team === team && !u.dead && u.def.combat && !u.def.objective ? (u.def.power ?? 0) * (u.hp / u.maxHp) : 0), 0);
@@ -4560,9 +4768,241 @@ function attractFrame(dt) {
   }
 }
 
+// ------------------------------------------------------------------ replays & receipts
+const REPLAY_SPEEDS = [0.5, 1, 2, 4];
+function loadSavedReplays() {
+  const list = store.get('replays', []);
+  return Array.isArray(list) ? list : [];
+}
+function saveReplayEntry(data, label) {
+  try {
+    const code = encodeReplay(data);
+    if (code.length > 48000) return; // keep localStorage lean
+    const list = loadSavedReplays();
+    list.unshift({ label, at: Date.now(), status: data.outcome?.status ?? 'done', time: data.outcome?.time ?? 0, code });
+    if (list.length > 5) list.length = 5;
+    store.set('replays', list);
+  } catch { /* ignore storage quota errors */ }
+}
+function extractReplayCode(raw) {
+  const m = String(raw ?? '').match(/RF1:[A-Za-z0-9_-]+/);
+  return m ? m[0] : String(raw ?? '').trim();
+}
+function startReplay(input) {
+  try {
+    const data = typeof input === 'string' ? decodeReplay(extractReplayCode(input)) : input;
+    const player = new ReplayPlayer(data);
+    $('modal-replays').hidden = true;
+    startBattle({ ...data.meta, _replay: player });
+    S.replay = player;
+    S.paused = false;
+    S.briefing = false;
+    $('modal-brief').hidden = true;
+    app.classList.add('replaying');
+    $('replay-bar').hidden = false;
+    $('replay-toggle').textContent = '⏸';
+    $('replay-speed').textContent = '1×';
+    $('battle-name').textContent = `Replay · ${player.game.map.name}`;
+    announce('Battle Replay', 'Drag, scroll or arrow keys to roam the field', 'teal');
+  } catch (err) {
+    audio.ui('error');
+    toast(`Could not load replay: ${err.message}`, 'warn');
+  }
+}
+function openReplaysModal() {
+  const box = $('replay-list');
+  box.innerHTML = '';
+  const list = loadSavedReplays();
+  if (!list.length) {
+    box.append(Object.assign(el('p', 'howto-note'), { textContent: 'No saved replays yet. Finish a battle to record one automatically, or paste a friend’s RF1 code below.' }));
+  } else {
+    for (const item of list) {
+      const row = el('div', 'replay-row');
+      row.innerHTML = '<div><strong></strong><small></small></div><button type="button" class="ghost small">Copy</button><button type="button" class="cta small">Watch</button>';
+      row.querySelector('strong').textContent = item.label || 'Battle';
+      row.querySelector('small').textContent = `${item.status === 'victory' ? 'Victory' : 'Defeat'} · ${fmtTime(item.time ?? 0)}`;
+      row.querySelectorAll('button')[0].addEventListener('click', () => {
+        navigator.clipboard?.writeText?.(item.code).then(() => toast('Replay code copied', 'gold')).catch(() => toast('Copy failed — paste manually', 'warn'));
+      });
+      row.querySelectorAll('button')[1].addEventListener('click', () => startReplay(item.code));
+      box.append(row);
+    }
+  }
+  $('replay-code-in').value = '';
+  $('modal-replays').hidden = false;
+}
+$('open-replays').addEventListener('click', () => { audio.ui('click'); openReplaysModal(); });
+$('replay-modal-close').addEventListener('click', () => { audio.ui('click'); $('modal-replays').hidden = true; });
+$('replay-code-play').addEventListener('click', () => startReplay($('replay-code-in').value));
+$('replay-toggle').addEventListener('click', () => {
+  if (!S.replay) return;
+  S.replay.paused = !S.replay.paused;
+  $('replay-toggle').textContent = S.replay.paused ? '▶' : '⏸';
+  audio.ui('click');
+});
+$('replay-speed').addEventListener('click', () => {
+  if (!S.replay) return;
+  const idx = (REPLAY_SPEEDS.indexOf(S.replay.speed) + 1) % REPLAY_SPEEDS.length;
+  S.replay.speed = REPLAY_SPEEDS[idx];
+  $('replay-speed').textContent = `${S.replay.speed}×`;
+  audio.ui('click');
+});
+$('replay-exit').addEventListener('click', () => leaveBattle());
+$('result-replay').addEventListener('click', () => { if (S.lastReplay) startReplay(S.lastReplay); });
+$('result-receipt').addEventListener('click', () => {
+  if (!S.lastReplay) return;
+  const text = battleReceipt(S.lastReplay, $('battle-name').textContent);
+  navigator.clipboard?.writeText?.(text)
+    .then(() => toast('Battle receipt & replay code copied!', 'gold'))
+    .catch(() => toast('Clipboard unavailable on this browser', 'warn'));
+});
+
+// ------------------------------------------------------------------ multiplayer (zero-server WebRTC lockstep)
+const multiState = { mode: '1v1', mapId: 'sunscar', hostFac: 'arab', guestFac: 'persian', hostPeer: null, guestPeer: null };
+function setMultiStatus(text) {
+  const elSt = $('multi-status');
+  if (elSt) elSt.textContent = text;
+}
+function launchLockstepMatch(role, cfg, transport) {
+  const session = new LockstepSession({
+    role,
+    mode: cfg.mode,
+    gameOpts: {
+      mapId: cfg.mapId,
+      playerFaction: cfg.hostFac,
+      faction: cfg.guestFac,
+      survivalFaction: cfg.guestFac,
+      seed: cfg.seed,
+    },
+    transport,
+    onDesync: () => toast('Lockstep sync warning: game state diverged between peers', 'warn'),
+  });
+  transport.onState?.((st) => {
+    if ((st === 'closed' || st === 'disconnected' || st === 'failed') && S.net === session) {
+      toast('Peer disconnected', 'warn');
+    }
+  });
+  startBattle({
+    mode: cfg.mode === '1v1' ? 'skirmish' : 'survival',
+    mapId: cfg.mapId,
+    playerFaction: cfg.hostFac,
+    faction: cfg.guestFac,
+    survivalFaction: cfg.guestFac,
+    seed: cfg.seed,
+    _net: session,
+  });
+  $('battle-name').textContent = cfg.mode === '1v1' ? `1v1 P2P · ${session.game.map.name}` : `2P Co-op · ${session.game.map.name}`;
+  announce(cfg.mode === '1v1' ? '1v1 Lockstep Battle' : '2P Co-op Last Stand', role === 'host' ? 'Connected as Host (left citadel)' : (cfg.mode === '1v1' ? 'Connected as Guest (right citadel)' : 'Connected as Co-op Commander'), 'gold');
+}
+function renderMulti() {
+  const modes = $('multi-modes');
+  modes.innerHTML = '';
+  for (const m of [
+    { id: '1v1', name: '1v1 Skirmish', desc: 'Host commands the left citadel; Guest commands the right.' },
+    { id: 'coop', name: '2P Co-op Last Stand', desc: 'Both players share command of the citadel against endless waves.' },
+  ]) {
+    const b = el('button', `diff${multiState.mode === m.id ? ' selected' : ''}`);
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(multiState.mode === m.id));
+    b.innerHTML = `<strong>${m.name}</strong><span>${m.desc}</span>`;
+    b.addEventListener('click', () => {
+      audio.ui('click');
+      multiState.mode = m.id;
+      renderMulti();
+    });
+    modes.append(b);
+  }
+  mapCards($('multi-maps'), multiState.mapId, (id) => {
+    multiState.mapId = id;
+    renderMulti();
+  });
+  const hf = $('multi-host-fac');
+  const gf = $('multi-guest-fac');
+  if (!hf.options.length) {
+    for (const pf of PLAYER_FACTIONS) hf.append(new Option(pf.name, pf.id));
+    for (const f of Object.values(FACTIONS)) gf.append(new Option(f.name, f.id));
+  }
+  hf.value = multiState.hostFac;
+  gf.value = multiState.guestFac;
+  if (!rtcAvailable()) setMultiStatus('WebRTC is unavailable in this browser context.');
+}
+$('multi-host-fac').addEventListener('change', (e) => { multiState.hostFac = e.target.value; });
+$('multi-guest-fac').addEventListener('change', (e) => { multiState.guestFac = e.target.value; });
+$('multi-host-create').addEventListener('click', async () => {
+  try {
+    multiState.hostPeer?.close();
+    setMultiStatus('Gathering ICE network candidates…');
+    const cfg = { mode: multiState.mode, mapId: multiState.mapId, hostFac: multiState.hostFac, guestFac: multiState.guestFac, seed: (Math.random() * 1e9) | 0 };
+    const peer = await createHostPeer(cfg);
+    multiState.hostPeer = { peer, cfg };
+    $('multi-offer-out').value = peer.offerCode;
+    $('multi-offer-out').hidden = false;
+    $('multi-copy-offer').hidden = false;
+    $('multi-host-answer-wrap').hidden = false;
+    setMultiStatus('Invite ready! Send the RFO code to your friend, then paste their RFA answer below.');
+  } catch (err) {
+    setMultiStatus(`Host error: ${err.message}`);
+  }
+});
+$('multi-copy-offer').addEventListener('click', () => {
+  navigator.clipboard?.writeText?.($('multi-offer-out').value).then(() => toast('Invite code copied!', 'gold'));
+});
+$('multi-host-connect').addEventListener('click', async () => {
+  const hp = multiState.hostPeer;
+  if (!hp) return;
+  try {
+    setMultiStatus('Connecting to peer…');
+    await hp.peer.acceptAnswer($('multi-answer-in').value);
+    multiState.hostPeer = null;
+    launchLockstepMatch('host', hp.cfg, hp.peer.transport);
+  } catch (err) {
+    setMultiStatus(`Connection error: ${err.message}`);
+  }
+});
+$('multi-guest-join').addEventListener('click', async () => {
+  try {
+    multiState.guestPeer?.close();
+    setMultiStatus('Decoding invite & gathering ICE candidates…');
+    const peer = await createGuestPeer($('multi-offer-in').value);
+    multiState.guestPeer = peer;
+    $('multi-answer-out').value = peer.answerCode;
+    $('multi-answer-out').hidden = false;
+    $('multi-copy-answer').hidden = false;
+    setMultiStatus('Answer ready! Send the RFA code back to the host. Battle starts automatically once they connect.');
+    peer.ready.then(() => {
+      if (multiState.guestPeer !== peer) return;
+      multiState.guestPeer = null;
+      launchLockstepMatch('guest', peer.matchConfig, peer.transport);
+    });
+  } catch (err) {
+    setMultiStatus(`Join error: ${err.message}`);
+  }
+});
+$('multi-copy-answer').addEventListener('click', () => {
+  navigator.clipboard?.writeText?.($('multi-answer-out').value).then(() => toast('Answer code copied!', 'gold'));
+});
+
+// ------------------------------------------------------------------ PWA offline install
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  $('install-pwa').hidden = false;
+});
+$('install-pwa').addEventListener('click', async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null;
+  $('install-pwa').hidden = true;
+});
+
 // ------------------------------------------------------------------ boot
 async function boot() {
   applySettings();
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
   renderer.resize();
   await renderer.ensure('sunscar', 'ember');
   app.dataset.screen = 'menu';
