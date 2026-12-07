@@ -165,6 +165,22 @@ export class Renderer {
   }
 
   // The staged-damage model for a fortress, built once its sprite has loaded.
+  // A point on the painted fortress for a hit the simulation placed in its generic box: carried
+  // on along (dx, dy) in steps until it meets solid paint, or null if it never does. Where the
+  // painting cannot be read, the point stands as it is.
+  wallPoint(teamId, x, y, dx, dy) {
+    const box = this.fortBox(this.game, teamId);
+    const dmg = box.img ? this.fortDamage(teamId, box.img, box.w, box.h) : null;
+    if (!dmg) return { x, y };
+    const k = dmg.cw / box.w;
+    for (let i = 0; i <= 70 && y <= FORT_BASE; i++) {
+      if (dmg.solid((x - box.x) * k, (y - box.y) * k)) return { x, y };
+      x += dx * 4;
+      y += dy * 4;
+    }
+    return null;
+  }
+
   fortDamage(teamId, img, w, h) {
     const ff = this.fortFx[teamId];
     if (!img || !ff) return null;
@@ -434,13 +450,24 @@ export class Renderer {
           this.spawnBody(e);
           break;
         case 'arrowStick':
-          fx.decal({ kind: 'arrow', x: e.x, y: laneY(e.z ?? 0.5) - 1, ang: e.ang, color: '#e9e2d0', life: 14 });
+          // The simulation's angle has y pointing up; the screen's points down.
+          fx.decal({ kind: 'arrow', x: e.x, y: laneY(e.z ?? 0.5) - 1, ang: -e.ang, color: '#e9e2d0', life: 14 });
           fx.emit('dust', e.x, laneY(e.z ?? 0.5), 2, { color: game.map.haze, speed: [5, 20], life: [0.3, 0.6], size: [2, 4], grow: 8 });
           if (e.fire) fx.emit('flame', e.x, laneY(e.z ?? 0.5) - 3, 3, { additive: true, color: 'rgba(255,140,40,0.7)', speed: [5, 30], vy: -30, life: [0.3, 0.7], size: [1.5, 3] });
           break;
         case 'arrowStickFort': {
+          // The hit box is the same for every fortress, but the paintings are not (the outlaw
+          // stronghold is a low palisade): carry the arrow on along its flight until it meets
+          // painted wood or stone, and if there is none, let it fall at the foot of the wall.
+          const ang = -e.ang;
+          const hit = this.wallPoint(e.team, e.x, FORT_BASE - e.y, Math.cos(ang), Math.sin(ang));
+          if (!hit) {
+            const drop = e.x + Math.cos(ang) * 120;
+            fx.decal({ kind: 'arrow', x: drop, y: laneY(0.1 + Math.random() * 0.3) - 1, ang: Math.atan2(Math.max(0.5, Math.abs(Math.sin(ang))), Math.cos(ang)), color: '#e9e2d0', life: 14 });
+            break;
+          }
           const list = this.stuck[e.team];
-          list.push({ x: e.x, y: FORT_BASE - e.y, ang: e.ang });
+          list.push({ x: hit.x, y: hit.y, ang });
           if (list.length > 40) list.shift();
           break;
         }
@@ -496,10 +523,19 @@ export class Renderer {
         case 'fortHit': {
           const ff = this.fortFx[e.team];
           if (ff) ff.hitAt = now;
-          const y = FORT_BASE - (e.y ?? 80);
+          // Chips fly from the painted wall, not from the simulation's generic box: an arrow is
+          // followed along its flight (one that clears a low wall throws up nothing), any other
+          // blow is moved in toward the building, then down onto it.
+          const y0 = FORT_BASE - (e.y ?? 80);
+          const fort = game.teams[e.team]?.fortress;
+          const hit = e.ang != null
+            ? this.wallPoint(e.team, e.x, y0, Math.cos(-e.ang), Math.sin(-e.ang))
+            : this.wallPoint(e.team, e.x, y0, Math.sign((fort?.x ?? e.x) - e.x), 0) ?? this.wallPoint(e.team, e.x, y0, 0, 1) ?? { x: e.x, y: y0 };
+          if (!hit) break;
           const big = e.dtype === 'crush';
-          fx.emit('debris', e.x, y, big ? 9 : 3, { color: e.team === 'player' ? '#8f9699' : '#3a3434', speed: [60, 220], life: [0.6, 1.2], size: [1.2, 3.2], g: 700, ground: laneY(Math.random() * 0.4), angle: e.team === 'player' ? -0.6 : Math.PI + 0.6, spread: 0.9 });
-          fx.emit('dust', e.x, y, big ? 6 : 2, { color: '#a59a8c', speed: [20, 70], life: [0.6, 1.1], size: [5, 10], grow: 14 });
+          const stone = this.fortFx[e.team]?.dmg?.stone;
+          fx.emit('debris', hit.x, hit.y, big ? 9 : 3, { color: stone ? `rgb(${stone.join(',')})` : e.team === 'player' ? '#8f9699' : '#3a3434', speed: [60, 220], life: [0.6, 1.2], size: [1.2, 3.2], g: 700, ground: laneY(Math.random() * 0.4), angle: e.team === 'player' ? -0.6 : Math.PI + 0.6, spread: 0.9 });
+          fx.emit('dust', hit.x, hit.y, big ? 6 : 2, { color: '#a59a8c', speed: [20, 70], life: [0.6, 1.1], size: [5, 10], grow: 14 });
           if (big) fx.shake(0.18 * near(e.x));
           break;
         }

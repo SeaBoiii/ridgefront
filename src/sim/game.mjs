@@ -595,7 +595,7 @@ export class Game {
         this.teams[src.team].stats.damage += dmg;
         if (src.type === 'catapult') this.teams[src.team].stats.siegeDmg += dmg;
       }
-      this.emit({ type: 'fortHit', team: target.team, x: opt.x ?? this.frontX(target), y: opt.y ?? this.rng.range(30, 200), dtype, amount: dmg, stage: target.stage });
+      this.emit({ type: 'fortHit', team: target.team, x: opt.x ?? this.frontX(target), y: opt.y ?? this.rng.range(30, 200), ang: opt.ang, dtype, amount: dmg, stage: target.stage });
       this.alertUnderAttack(target.team);
       // Damage stages at 80, 60, 40 and 20% health: walls crack, burn and are breached.
       const stage = Math.min(4, Math.floor((1 - Math.max(0, target.hp) / target.maxHp) * 5 + 1e-6));
@@ -2085,7 +2085,7 @@ export class Game {
           }
         }
         if (!done && fort?.alive && Math.abs(p.x - fort.x) < FORT.back && p.y < FORT.height && p.y > 0 && sign(p.vx) === -fort.dir) {
-          this.damage(fort, p.dmg, 'pierce', src, { x: p.x, y: p.y });
+          this.damage(fort, p.dmg, 'pierce', src, { x: p.x, y: p.y, ang: Math.atan2(p.vy, p.vx) });
           this.emit({ type: 'arrowStickFort', team: fort.team, x: p.x, y: p.y, ang: Math.atan2(p.vy, p.vx) });
           done = true;
         }
