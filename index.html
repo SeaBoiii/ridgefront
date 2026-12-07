@@ -334,6 +334,21 @@
       <div class="panel wide history-panel">
         <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Chronicle</h2><span class="head-note">The armies and commanders you have met. The rest wait in shadow.</span></header>
         <div class="history-tabs" id="history-tabs" role="tablist"></div>
+        <div class="war" id="war" hidden>
+          <div class="war-left">
+          <div class="war-map" id="war-map">
+            <img src="assets/art/ui/warmap.webp" alt="A painted map of Arabia, Iraq, Syria and Egypt" width="2000" height="1250">
+            <svg class="war-route" id="war-route" viewBox="0 0 1000 625" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <div class="war-pins" id="war-pins"></div>
+            <div class="war-tag" id="war-tag" hidden></div>
+          </div>
+          <div class="war-detail" id="war-detail"></div>
+          </div>
+          <div class="war-side">
+            <div class="war-summary" id="war-summary"></div>
+            <ol class="war-time" id="war-time"></ol>
+          </div>
+        </div>
         <div class="history">
           <div class="history-list" id="history-list"></div>
           <article class="history-detail" id="history-detail"></article>

@@ -12,6 +12,7 @@ import { Renderer, laneY, depth } from './render/renderer.mjs';
 import { drawPortrait, drawUnit, newVis, stepVis } from './render/rig.mjs';
 import { drawStandard } from './render/banner.mjs';
 import { SPEAKERS, speechesFor, speechWords, speechTiming } from './speeches.mjs';
+import { TIMELINE, mapPoint } from './timeline.mjs';
 import { VOICED } from './voice-manifest.mjs';
 import { AudioEngine } from './audio.mjs';
 
@@ -1059,6 +1060,7 @@ const PORTRAITS = new Set(['khalid', 'qaqa', 'khawlah', 'dirar', 'muthanna', 'as
 const FIGURE_UNIT = { khalid: 'khalid', qaqa: 'qaqa', khawlah: 'khawlah', dirar: 'dirar', muthanna: 'muthanna', hormozd: 'hormozd', bahman: 'bahman', rostam: 'rostam', 'theodore-brother': 'theodore', vahan: 'vahan', jabalah: 'jabalah',
   amr: 'amr', 'abdallah-sad': 'abdallah', hashim: 'hashim', numan: 'numan', hudhayfa: 'hudhayfa', 'george-babylon': 'george', qalidurut: 'qalidurut', khurrazad: 'khurrazad', mardanshah: 'mardanshah' };
 const CHRONICLE_TABS = [
+  { id: 'war', name: 'The war' },
   { id: 'army', name: 'Your army' },
   { id: 'enemy', name: 'Enemy forces' },
   { id: 'muslim', name: 'Muslim commanders' },
@@ -1068,7 +1070,8 @@ const CHRONICLE_TABS = [
 ];
 progress.met ??= {}; // heroes and commanders met in the campaign, by unit type
 progress.foes ??= {}; // troops met in battle, as "faction:type" ("player:guard" for allies)
-let chronTab = 'army';
+let chronTab = 'war';
+let warPick = null;
 let chronPick = null;
 let stageRaf = 0;
 
@@ -1152,12 +1155,15 @@ function renderHistory() {
   const tabs = $('history-tabs');
   tabs.innerHTML = '';
   for (const t of CHRONICLE_TABS) {
-    const all = chronicleEntries(t.id);
     const b = el('button', `tab${t.id === chronTab ? ' selected' : ''}`);
     b.type = 'button';
     b.innerHTML = '<span></span><small></small>';
     b.querySelector('span').textContent = t.name;
-    b.querySelector('small').textContent = `${all.filter((x) => x.known).length}/${all.length}`;
+    if (t.id === 'war') b.querySelector('small').textContent = `${TIMELINE.filter((e) => progress.stars[e.level] > 0).length}/${TIMELINE.length}`;
+    else {
+      const all = chronicleEntries(t.id);
+      b.querySelector('small').textContent = `${all.filter((x) => x.known).length}/${all.length}`;
+    }
     b.addEventListener('click', () => {
       audio.ui('click');
       chronTab = t.id;
@@ -1165,6 +1171,13 @@ function renderHistory() {
       renderHistory();
     });
     tabs.append(b);
+  }
+  const war = chronTab === 'war';
+  $('war').hidden = !war;
+  document.querySelector('#screen-history .history').hidden = war;
+  if (war) {
+    renderWar();
+    return;
   }
   const entries = chronicleEntries(chronTab);
   if (!entries.some((x) => x.key === chronPick)) chronPick = (entries.find((x) => x.known) ?? entries[0])?.key;
@@ -1199,6 +1212,125 @@ function renderHistory() {
     }
   }
   renderChronicleDetail(entries.find((x) => x.key === chronPick));
+}
+
+// The war: every battle on the painted map and in time, filling in as you win them. The route
+// of your victories is drawn across the map in the order they happened.
+function renderWar(animate = true) {
+  const won = (e) => (progress.stars[e.level] ?? 0) > 0;
+  const lvlOf = (e) => CAMPAIGN.find((l) => l.id === e.level);
+  const done = TIMELINE.filter(won);
+  if (!TIMELINE.some((e) => e.level === warPick)) warPick = (done.at(-1) ?? TIMELINE[0]).level;
+  // Summary: how far the conquest has reached.
+  const regions = [['Iraq', [3, 4, 21, 22, 5, 6, 7, 15]], ['Syria and Palestine', [8, 9, 10, 23, 12, 25]], ['Egypt', [17, 18]], ['Iran', [16]], ['Makuria', [19]]];
+  const reached = regions.filter(([, ids]) => ids.some((id) => progress.stars[id] > 0)).map(([n]) => n);
+  const years = done.map((e) => e.year).filter(Boolean);
+  $('war-summary').innerHTML = `<strong></strong><span></span><div class="meter small"><i style="width:${(done.length / TIMELINE.length) * 100}%"></i></div>`;
+  $('war-summary').querySelector('strong').textContent = `${done.length} of ${TIMELINE.length} battles won`;
+  $('war-summary').querySelector('span').textContent = years.length
+    ? `Your war has reached ${reached.join(', ') || 'beyond Arabia'}, from ${Math.min(...years)} to ${Math.max(...years)}.`
+    : 'Win battles to add them to the map and the chronicle of the war.';
+  // The route of victories, in the order they happened.
+  const pts = done.filter((e) => !e.tale).map((e) => mapPoint(e));
+  const svg = $('war-route');
+  svg.innerHTML = '';
+  if (pts.length > 1) {
+    const d = pts.map((p, i) => `${i ? 'L' : 'M'}${(p.x * 1000).toFixed(1)} ${(p.y * 625).toFixed(1)}`).join(' ');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+    if (animate && !settings.reduceMotion) {
+      const len = path.getTotalLength?.() ?? 2000;
+      path.style.setProperty('--len', len);
+      path.style.strokeDasharray = `${len}`;
+      path.style.strokeDashoffset = `${len}`;
+      path.classList.add('draw');
+      path.addEventListener('animationend', () => {
+        path.style.strokeDasharray = '';
+        path.style.strokeDashoffset = '';
+        path.classList.remove('draw');
+      }, { once: true });
+    }
+  }
+  // Pins.
+  const pins = $('war-pins');
+  pins.innerHTML = '';
+  for (const e of TIMELINE) {
+    const p = mapPoint(e);
+    const lvl = lvlOf(e);
+    const b = el('button', `war-pin${won(e) ? ' won' : unlocked(lvl) ? '' : ' locked'}${e.tale ? ' tale' : ''}${e.level === warPick ? ' selected' : ''}${p.off ? ' off' : ''}`);
+    b.type = 'button';
+    b.style.left = `${p.x * 100}%`;
+    b.style.top = `${p.y * 100}%`;
+    b.textContent = levelNo(e.level);
+    b.title = `${lvl.name} · ${e.place}`;
+    b.addEventListener('click', () => {
+      audio.ui('click');
+      warPick = e.level;
+      renderWar(false);
+      document.querySelector(`.war-entry[data-level="${e.level}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+    pins.append(b);
+  }
+  const sel = TIMELINE.find((e) => e.level === warPick);
+  const tag = $('war-tag');
+  if (sel) {
+    const p = mapPoint(sel);
+    tag.hidden = false;
+    tag.style.left = `${Math.min(88, Math.max(12, p.x * 100))}%`;
+    tag.style.top = `${p.y * 100}%`;
+    tag.innerHTML = '<span></span><small></small>';
+    tag.querySelector('span').textContent = lvlOf(sel).name;
+    tag.querySelector('small').textContent = `${sel.when} · ${sel.place}`;
+  } else tag.hidden = true;
+  // The timeline, year by year.
+  const list = $('war-time');
+  const keep = list.scrollTop;
+  list.innerHTML = '';
+  let year;
+  for (const e of TIMELINE) {
+    const lvl = lvlOf(e);
+    const heading = e.year ?? (e.tale && e.level >= 13 && e.level <= 14 ? 'The tale’s ending' : 'Before the conquests');
+    if (heading !== year) {
+      year = heading;
+      list.append(Object.assign(el('li', 'war-year'), { textContent: String(heading) }));
+    }
+    const open = unlocked(lvl);
+    const li = el('li', `war-entry${won(e) ? ' won' : open ? '' : ' locked'}${e.level === warPick ? ' selected' : ''}`);
+    li.dataset.level = e.level;
+    const map = MAPS.find((m) => m.id === lvl.map);
+    const stars = progress.stars[e.level] ?? 0;
+    li.innerHTML = `<button type="button"><span class="wthumb" style="background-image:url(assets/art/${map.art})"></span><span><strong></strong><small></small></span><span class="wstars">${starText(stars)}</span></button>`;
+    li.querySelector('strong').textContent = `${levelNo(e.level)}. ${lvl.name}`;
+    li.querySelector('small').textContent = `${e.when} · ${e.place}`;
+    li.querySelector('button').addEventListener('click', () => {
+      audio.ui('click');
+      warPick = e.level;
+      renderWar(false);
+    });
+    list.append(li);
+  }
+  list.scrollTop = keep;
+  // The chosen battle's story, under the map.
+  const d = $('war-detail');
+  if (sel) {
+    const lvl = lvlOf(sel);
+    const open = unlocked(lvl);
+    const map = MAPS.find((m) => m.id === lvl.map);
+    d.innerHTML = `<span class="dart" style="background-image:url(assets/art/${map.art})"></span><div><h3></h3><p class="dwhen"></p><p class="dline"></p></div>`;
+    d.querySelector('h3').textContent = `${levelNo(sel.level)}. ${lvl.name}`;
+    d.querySelector('.dwhen').textContent = `${sel.when} · ${sel.place}`;
+    const line = d.querySelector('.dline');
+    if (sel.tale) line.append(Object.assign(el('span', 'tale'), { textContent: 'The game’s tale' }));
+    line.append(document.createTextNode(won(sel) ? sel.line : open ? 'Win this battle to add its story to the chronicle.' : 'Not yet reached in your campaign.'));
+    if (open) {
+      const go = el('button', 'cta small');
+      go.type = 'button';
+      go.textContent = won(sel) ? 'Fight it again' : 'To battle';
+      go.addEventListener('click', () => startBattle({ mode: 'campaign', level: sel.level }));
+      d.querySelector('div').append(go);
+    }
+  }
 }
 
 function renderChronicleDetail(e) {
