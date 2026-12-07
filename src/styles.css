@@ -1224,6 +1224,26 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 .objective-strip[data-state="enemy"] .obj-meter i { background: linear-gradient(90deg, #ff6b47, #c1321a); }
 .objective-strip[data-state="contested"] .obj-meter i { background: linear-gradient(90deg, #f0c14b, #ffe09a); }
 .objective-strip[data-state="danger"] { border-color: rgba(255, 90, 60, 0.7); }
+/* Walaja's horn, and the Samawa's water skins. */
+.trap-btn { pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 10px; border-radius: 12px; border: 1px solid var(--gold); background: linear-gradient(180deg, rgba(120, 70, 20, 0.95), rgba(60, 32, 10, 0.95)); color: #fbe6b4; box-shadow: 0 0 0 3px rgba(240, 193, 75, 0.15), 0 8px 22px rgba(0, 0, 0, 0.5); cursor: pointer; }
+.trap-btn[hidden] { display: none; }
+.trap-btn svg { width: 30px; height: 30px; fill: #f0c14b; stroke: #3a2208; stroke-width: 1.4; stroke-linejoin: round; }
+.trap-btn span { display: flex; flex-direction: column; text-align: left; }
+.trap-btn b { font: 800 0.95rem/1.1 var(--display); letter-spacing: 0.06em; text-transform: uppercase; }
+.trap-btn small { font-size: 0.74rem; color: #f3d9a0; }
+.trap-btn kbd { padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(240, 193, 75, 0.5); font: 700 0.75rem/1.3 var(--display); color: #f0c14b; }
+.trap-btn:disabled { cursor: default; filter: grayscale(0.6) brightness(0.75); }
+.trap-btn.full { animation: trap-pulse 1.1s ease-in-out infinite; }
+@keyframes trap-pulse { 50% { box-shadow: 0 0 0 6px rgba(240, 193, 75, 0.35), 0 0 30px rgba(255, 190, 80, 0.55); } }
+.water-meter { display: flex; align-items: center; gap: 8px; min-width: 260px; padding: 5px 12px; border-radius: 10px; border: 1px solid rgba(110, 180, 255, 0.45); background: rgba(10, 16, 28, 0.82); color: #cfe6ff; font: 700 0.78rem/1.2 var(--display); }
+.water-meter[hidden] { display: none; }
+.water-meter svg { width: 18px; height: 18px; fill: #6cb8ff; }
+.water-bar { flex: 1; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.water-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #2f7fd6, #8fd0ff); transition: width 0.25s linear; }
+.water-meter[data-state="low"] { border-color: rgba(255, 150, 60, 0.7); }
+.water-meter[data-state="low"] .water-bar i { background: linear-gradient(90deg, #d6782f, #ffc08f); }
+.water-meter[data-state="dry"] { border-color: rgba(255, 80, 60, 0.8); animation: trap-pulse 1s ease-in-out infinite; }
+.water-meter[data-state="refill"] .water-bar i { background: linear-gradient(90deg, #3fb0ff, #c8f0ff); }
 .brief-objective { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--gold-line); background: rgba(240, 193, 75, 0.08); color: #f6e6c0 !important; font-weight: 600; }
 
 /* ------------------------------------------------------------------ skirmish: custom battle or daily challenge */
@@ -1295,3 +1315,4 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 .result-chart[hidden], .result-ace[hidden], .result-drill[hidden] { display: none; }
 .result-ace { margin: 6px 0 0; font-size: 0.84rem; color: #f3d9a0; }
 .result-drill { margin: 6px 0 0; font-size: 0.82rem; color: var(--soft); }
+

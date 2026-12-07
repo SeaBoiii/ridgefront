@@ -1,8 +1,8 @@
 // Ridgefront: menus, HUD, input and the frame loop. The simulation lives in sim/,
 // drawing in render/, and sound in audio.mjs; this file wires them together.
-import { UNITS, TRAINABLE, RESEARCH, MAPS, DIFFICULTIES, CAMPAIGN, ACTS, CORE_LEVELS, TIPS, FACTIONS, HERO_TYPES, COMMANDER_TYPES, MUSTER_POOL, MUSTER_SLOTS, DRILLS, DAMAGE, BRACE, unitName } from './data.mjs';
+import { UNITS, TRAINABLE, RESEARCH, MAPS, DIFFICULTIES, CAMPAIGN, ACTS, CORE_LEVELS, TIPS, FACTIONS, HERO_TYPES, COMMANDER_TYPES, MUSTER_POOL, MUSTER_SLOTS, DRILLS, DAMAGE, BRACE, unitName, levelNo, prevLevel, nextLevel } from './data.mjs';
 import { campaignStars, honourProgress, reliefText } from './honours.mjs';
-import { objectiveStatus, objectiveSummary, OBJECTIVE_NAME } from './sim/objectives.mjs';
+import { objectiveStatus, objectiveSummary, OBJECTIVE_NAME, trapRiders } from './sim/objectives.mjs';
 import { PRESETS, presetOf, dailyChallenge, recentDays, utcDay, recordDaily, dailyRecord, VANGUARD_CAP } from './challenges.mjs';
 import { PALETTES, EMBLEMS, BANNERS, CLOTHS, COATS, ACHIEVEMENTS, rewardOf, unlocked as isUnlocked, checkAchievements, researchAvailable, applyPalette, validCosmetics } from './meta.mjs';
 import { HISTORY, BATTLES } from './history.mjs';
@@ -78,7 +78,7 @@ const KEY_ACTIONS = [
   ['defend', 'Defend', 'KeyQ'], ['hold', 'Hold at the banner', 'KeyW'], ['attack', 'Attack', 'KeyE'],
   ['miners', 'Shelter or send out the miners', 'KeyR'], ['forge', 'Open the Forge', 'KeyG'], ['command', 'Command a soldier', 'KeyC'],
   ['cycle', 'Command the next soldier', 'Tab'], ['ability', 'Ability, while commanding', 'KeyF'], ['strike', 'Strike, or jump to the front', 'Space'],
-  ['left', 'Move or look left', 'KeyA'], ['right', 'Move or look right', 'KeyD'], ['pause', 'Pause', 'KeyP'], ['mute', 'Mute', 'KeyM'],
+  ['trap', 'Spring the trap (Walaja)', 'KeyT'], ['left', 'Move or look left', 'KeyA'], ['right', 'Move or look right', 'KeyD'], ['pause', 'Pause', 'KeyP'], ['mute', 'Mute', 'KeyM'],
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => [`train${n}`, `Train card ${n}`, `Digit${n}`]),
 ];
 const KEY_DEFAULT = Object.fromEntries(KEY_ACTIONS.map(([a, , k]) => [a, k]));
@@ -295,7 +295,7 @@ document.addEventListener('pointerover', (e) => {
 function renderTitle() {
   const total = Object.values(progress.stars).reduce((a, b) => a + b, 0);
   const done = Object.keys(progress.stars).length;
-  const next = CAMPAIGN.find((l) => (l.id === 1 || (progress.stars[l.id - 1] ?? 0) > 0) && !progress.stars[l.id]);
+  const next = CAMPAIGN.find((l) => unlocked(l) && !progress.stars[l.id]);
   $('campaign-progress').textContent = !done
     ? `${CAMPAIGN.length} battles, from Arabia to the Nile`
     : next ? `Continue: ${next.name} · ${total}★` : `All ${CAMPAIGN.length} battles won · ${total}★`;
@@ -309,7 +309,9 @@ function renderTitle() {
   $('chronicle-note').textContent = `${chron.filter((x) => x.known).length} of ${chron.length} found`;
 }
 
-const unlocked = (lvl) => lvl.id === 1 || (progress.stars[lvl.id - 1] ?? 0) > 0 || !!(settings.cheats && settings.cheatFlags.levels);
+// A battle opens once the one before it in the campaign is won (or it has been won itself:
+// battles added later in the campaign never lock away ones already played).
+const unlocked = (lvl) => !prevLevel(lvl) || (progress.stars[prevLevel(lvl).id] ?? 0) > 0 || (progress.stars[lvl.id] ?? 0) > 0 || !!(settings.cheats && settings.cheatFlags.levels);
 let selectedLevel = null;
 let selectedAct = null;
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
@@ -379,7 +381,7 @@ function renderCampaign(focus = false) {
     b.dataset.id = lvl.id;
     const stars = progress.stars[lvl.id] ?? 0;
     const kind = objKind(lvl);
-    b.innerHTML = `<span class="lthumb" style="background-image:url(assets/art/${map.art})"><b>${lvl.id}</b></span><span class="lbody"><strong></strong><span class="lmeta"><span class="obj-badge obj-${kind}">${OBJECTIVE_NAME[kind]}</span><span class="lmap"></span></span></span><span class="lstars">${starText(stars)}</span>`;
+    b.innerHTML = `<span class="lthumb" style="background-image:url(assets/art/${map.art})"><b>${levelNo(lvl.id)}</b></span><span class="lbody"><strong></strong><span class="lmeta"><span class="obj-badge obj-${kind}">${OBJECTIVE_NAME[kind]}</span><span class="lmap"></span></span></span><span class="lstars">${starText(stars)}</span>`;
     b.querySelector('strong').textContent = lvl.name;
     b.querySelector('.lmap').textContent = `${map.name} · ${FACTIONS[lvl.enemy.faction].name}`;
     b.addEventListener('click', () => {
@@ -400,7 +402,7 @@ function renderCampaign(focus = false) {
   const stars = progress.stars[lvl.id] ?? 0;
   const kind = objKind(lvl);
   d.innerHTML = `
-    <div class="detail-art" style="background-image:url(assets/art/${map.art})"><span class="chip">Act ${ROMAN[selectedAct]} · Battle ${lvl.id} of ${CAMPAIGN.length}</span><span class="detail-stars">${starText(stars)}</span></div>
+    <div class="detail-art" style="background-image:url(assets/art/${map.art})"><span class="chip">Act ${ROMAN[selectedAct]} · Battle ${levelNo(lvl.id)} of ${CAMPAIGN.length}</span><span class="detail-stars">${starText(stars)}</span></div>
     <h3></h3>
     <div class="meta"><span class="chip">${map.name}</span><span class="chip">${FACTIONS[lvl.enemy.faction].name}</span><span class="chip gold">${stars ? `Won · ${stars} ★` : 'Not yet won'}</span></div>
     <p class="detail-objective"><span class="obj-badge obj-${kind}">${OBJECTIVE_NAME[kind]}</span> <span></span></p>
@@ -461,7 +463,7 @@ function campaignKey(e) {
 const PICKABLE_MAPS = MAPS.filter((m) => !m.campaignOnly);
 function mapCards(container, selected, onPick) {
   container.innerHTML = '';
-  for (const m of MAPS) {
+  for (const m of PICKABLE_MAPS) {
     const b = el('button', `map-card${m.id === selected ? ' selected' : ''}`);
     b.type = 'button';
     b.setAttribute('role', 'radio');
@@ -1112,11 +1114,11 @@ function chronicleEntries(tab) {
     const list = TRAINABLE.map((t) => {
       const first = CAMPAIGN.find((l) => l.units.includes(t));
       const known = t === 'miner' || CAMPAIGN.some((l) => unlocked(l) && l.units.includes(t));
-      return { key: t, unit: t, team: 'player', name: UNITS[t].name, sub: UNITS[t].role, known, hint: first ? `Joins your army in Battle ${first.id}: ${first.name}` : 'Joins your army in the campaign' };
+      return { key: t, unit: t, team: 'player', name: UNITS[t].name, sub: UNITS[t].role, known, hint: first ? `Joins your army in Battle ${levelNo(first.id)}: ${first.name}` : 'Joins your army in the campaign' };
     });
     for (const t of ['guard', 'rider']) {
       const first = CAMPAIGN.find((l) => allyHas(l, t));
-      list.push({ key: `ally:${t}`, unit: t, team: 'player', ally: true, name: UNITS[t].name, sub: `${UNITS[t].role} · allies`, known: !!progress.foes[`player:${t}`], hint: first ? `Rides in during Battle ${first.id}: ${first.name}` : 'Rides in with a hero in the campaign' });
+      list.push({ key: `ally:${t}`, unit: t, team: 'player', ally: true, name: UNITS[t].name, sub: `${UNITS[t].role} · allies`, known: !!progress.foes[`player:${t}`], hint: first ? `Rides in during Battle ${levelNo(first.id)}: ${first.name}` : 'Rides in with a hero in the campaign' });
     }
     return list;
   }
@@ -1128,7 +1130,7 @@ function chronicleEntries(tab) {
         const first = CAMPAIGN.find((l) => l.enemy.faction === f && ((l.enemy.units ?? []).includes(t) || scriptHas(l, t)));
         list.push({
           key: `${f}:${t}`, unit: t, team: 'enemy', faction: f, group: fac.name, name: fac.names?.[t] ?? UNITS[t].name, sub: UNITS[t].role,
-          known: !!progress.foes[`${f}:${t}`], hint: first ? `Met in Battle ${first.id}: ${first.name}` : `Met in battle against the ${fac.name}`,
+          known: !!progress.foes[`${f}:${t}`], hint: first ? `Met in Battle ${levelNo(first.id)}: ${first.name}` : `Met in battle against the ${fac.name}`,
         });
       }
     }
@@ -1139,7 +1141,7 @@ function chronicleEntries(tab) {
     const first = CAMPAIGN.find((l) => allyHas(l, unit) || scriptHas(l, unit));
     return {
       key: h.id, unit, figure: h, team: h.side === 'muslim' ? 'player' : 'enemy', faction: h.side === 'muslim' ? null : h.side,
-      name: h.name, sub: h.title, known: !!progress.met[unit], hint: first ? `Appears in Battle ${first.id}: ${first.name}` : 'Appears in the campaign', battle: first,
+      name: h.name, sub: h.title, known: !!progress.met[unit], hint: first ? `Appears in Battle ${levelNo(first.id)}: ${first.name}` : 'Appears in the campaign', battle: first,
     };
   });
 }
@@ -1240,7 +1242,7 @@ function renderChronicleDetail(e) {
     const deeds = text('ul', 'deeds', '');
     for (const d of h.deeds) deeds.append(Object.assign(el('li'), { textContent: d }));
     text('blockquote', '', h.anecdote);
-    if (e.battle) text('p', 'met-in', `In the game: Battle ${e.battle.id}, ${e.battle.name}`);
+    if (e.battle) text('p', 'met-in', `In the game: Battle ${levelNo(e.battle.id)}, ${e.battle.name}`);
     text('h4', 'label', 'Battles');
     const chips = text('div', 'battle-chips', '');
     for (const id of h.battles) {
@@ -1715,7 +1717,7 @@ document.addEventListener('click', (e) => {
       leaveBattle();
       showMenu('howto');
     } else if (cfg.mode === 'campaign') {
-      const next = CAMPAIGN.find((l) => l.id === cfg.level + 1);
+      const next = nextLevel(CAMPAIGN.find((l) => l.id === cfg.level));
       if (next) startBattle({ mode: 'campaign', level: next.id });
       else leaveBattle();
     } else if (cfg.mode === 'skirmish') {
@@ -1905,6 +1907,13 @@ function setStance(stance) {
     S.tips?.flag(`stance-${stance}`);
   }
 }
+
+function springTrap() {
+  const g = S.game;
+  if (!g || !g.springTrap('player')) return;
+  audio.ui('click');
+}
+$('trap-btn').addEventListener('click', springTrap);
 
 function toggleMiners() {
   const g = S.game;
@@ -2402,6 +2411,92 @@ function handleUiEvents(events) {
           toast('Impaled! A braced Spearman stops a charge cold', 'gold');
         }
         break;
+      // The later campaign battles.
+      case 'beaconLit':
+        S.moments?.push({ t: g.time, label: `Beacon ${e.lit} lit`, ally: true });
+        if (e.lit === e.of) announce('The wadi is lit!', 'Nowhere left to hide', 'gold');
+        else toast(`Beacon ${e.n + 1} is burning (${e.lit} of ${e.of})`, 'gold');
+        break;
+      case 'beaconThreat':
+        toast(`Raiders are putting out beacon ${e.n + 1}: strike them!`, 'warn');
+        break;
+      case 'beaconDoused':
+        announce(`Beacon ${e.n + 1} is out`, 'Light it again', 'warn');
+        break;
+      case 'revealed':
+        announce('Ambush!', 'Outlaws waiting in the dark beyond the fire', 'warn');
+        break;
+      case 'chainTired':
+        if (!S.taught?.has('chainTired')) {
+          S.taught?.add('chainTired');
+          announce('The chain turns amber', keyText('They are exhausted: turn and strike ([attack])'), 'gold');
+        } else toast('A chained block is exhausted: strike now!', 'gold');
+        break;
+      case 'chainBroken':
+        S.moments?.push({ t: g.time, label: 'Chain broken', ally: true });
+        toast(`Chain broken: ${g.objective?.progress ?? ''} of ${g.objective?.need ?? ''}${e.tired ? ' (exhausted)' : ''}`, 'gold');
+        break;
+      case 'trapArmed':
+        toast(keyText('The columns are in place: sound the horn ([trap]) when you choose'), 'gold');
+        break;
+      case 'trapReady':
+        announce('Every rider is in place', 'Sound the horn!', 'gold');
+        break;
+      case 'trapSprung':
+        S.moments?.push({ t: g.time, label: 'The trap sprung', ally: true });
+        announce('The trap is sprung!', `${e.n} riders fall on their rear${e.hero ? `, with ${UNITS[e.hero].name}` : ''}`, 'gold');
+        break;
+      case 'floodWarn':
+        announce('The dikes are breaking!', 'Get off the low ground', 'warn');
+        break;
+      case 'flood':
+        S.moments?.push({ t: g.time, label: 'The fields flood' });
+        announce('The fields are flooded', 'Horses and engines can barely move in the mud', 'warn');
+        break;
+      case 'dried':
+        toast('The fields have dried: the ground is firm again', 'gold');
+        break;
+      case 'nightfall':
+        toast('Night falls over the valley', 'warn');
+        break;
+      case 'wellTaken':
+        S.moments?.push({ t: g.time, label: `Well ${e.n + 1} taken`, ally: true });
+        announce(e.held === e.of ? 'The last well is yours' : `Well ${e.n + 1} is yours`, e.held === e.of ? 'Hold it!' : 'Drink, then march on', 'gold');
+        break;
+      case 'wellReinforced':
+        toast('More outlaws come to guard the next well', 'warn');
+        break;
+      case 'thirstWarn':
+        toast('The water skins are running low', 'warn');
+        break;
+      case 'thirst':
+        announce('Out of water', 'Your soldiers falter: reach a well', 'warn');
+        break;
+      case 'sandstorm':
+        if (e.on) toast('A sandstorm sweeps across the Samawa', 'warn');
+        break;
+      case 'postTaken':
+        toast(`${e.name} is yours: the city's hope fades faster`, 'gold');
+        break;
+      case 'postLost':
+        toast(`${e.name} is lost`, 'warn');
+        break;
+      case 'sallyBeaten':
+        toast(`The sally is beaten back: the city's resolve falls to ${Math.ceil(e.resolve)}`, 'gold');
+        break;
+      case 'reliefWarn':
+        announce('A Roman relief is coming', `Up the coast road behind you, in ${e.in} s`, 'warn');
+        break;
+      case 'reliefArrives':
+        S.moments?.push({ t: g.time, label: 'Roman relief' });
+        announce('The relief is here!', 'Turn and break it', 'warn');
+        break;
+      case 'reliefBeaten':
+        announce('The relief is broken', 'The city has no hope left', 'gold');
+        break;
+      case 'surrender':
+        S.moments?.push({ t: g.time, label: 'The city yields', ally: true });
+        break;
       case 'script':
         if (e.msg) announce(e.msg, '', 'warn');
         if (e.raid) teach('shelter');
@@ -2618,14 +2713,14 @@ function showResult() {
     stars = 0;
     if (cfg.mode === 'campaign') {
       next.hidden = !victory;
-      next.textContent = CAMPAIGN.some((l) => l.id === level.id + 1) ? 'Next battle' : 'Finish';
+      next.textContent = nextLevel(level) ? 'Next battle' : 'Finish';
     } else next.textContent = cfg.mode === 'skirmish' ? 'New skirmish' : 'Try again';
   } else if (cfg.mode === 'drill') {
     $('result-kicker').textContent = `Practice drill · ${level.lesson}`;
     next.textContent = 'Back to drills';
     note = victory ? 'Drill complete. Drills record nothing, so run them as often as you like.' : 'Try again: the drill restarts in a moment with Retry.';
   } else if (cfg.mode === 'campaign') {
-    $('result-kicker').textContent = `Battle ${level.id} · ${level.name}`;
+    $('result-kicker').textContent = `Battle ${levelNo(level.id)} · ${level.name}`;
     if (victory) {
       const prev = progress.stars[level.id] ?? 0;
       progress.honours ??= {};
@@ -2634,7 +2729,7 @@ function showResult() {
       stars = 1 + won.now.filter(Boolean).length;
       progress.stars[level.id] = Math.max(prev, won.stars);
       saveProgress();
-      const nextLvl = CAMPAIGN.find((l) => l.id === level.id + 1);
+      const nextLvl = nextLevel(level);
       next.textContent = nextLvl ? 'Next battle' : 'Finish';
       if (nextLvl?.unlock && nextLvl.unlock !== level.unlock && !prev) note = `Unlocked: ${nextLvl.name}, with the ${UNITS[nextLvl.unlock].name}.`;
       if (level.epilogue) note = `${level.epilogue}${note ? ` ${note}` : ''}`;
@@ -2754,6 +2849,11 @@ const H = {
   objectiveText: $('objective-text'),
   objectiveBar: $('objective-bar'),
   objectiveKind: $('objective-kind'),
+  trap: $('trap-btn'),
+  trapSub: $('trap-sub'),
+  water: $('water'),
+  waterBar: $('water-bar'),
+  waterText: $('water-text'),
   veinRate: $('vein-rate'),
   spoilsRate: $('spoils-rate'),
   fortP: document.querySelector('#fort-player .meter i'),
@@ -2874,6 +2974,27 @@ function updateHud(dt) {
     setWidth(H.objectiveBar, Math.max(0, Math.min(1, os.frac)));
     if (H.objective.dataset.state !== os.state) H.objective.dataset.state = os.state;
     setText(H.objectiveKind, OBJECTIVE_NAME[g.objective.kind]);
+  }
+  // Walaja's horn: how many riders are in place behind the Persians.
+  const trapOn = g.objective?.kind === 'trap' && g.objective.phase === 0 && g.status === 'playing';
+  if (H.trap.hidden === trapOn) H.trap.hidden = !trapOn;
+  if (trapOn) {
+    const st = g.objective;
+    const armed = g.time >= (st.def.minAt ?? 30);
+    if (H.trap.disabled === armed) H.trap.disabled = !armed;
+    H.trap.classList.toggle('full', st.charge >= 1);
+    setText(H.trapSub, armed ? `${trapRiders(st)} of ${st.def.max ?? 12} riders in place${st.charge >= 1 ? ' · full strength' : ''}` : `Riders circling round · ready in ${Math.ceil((st.def.minAt ?? 30) - g.time)} s`);
+    setText($('trap-key'), keyLabel(keyOf('trap')));
+  }
+  // The Samawa: water left, and how long it lasts at this army's size.
+  const water = g.feat?.water;
+  if (H.water.hidden === !!water) H.water.hidden = !water;
+  if (water) {
+    setWidth(H.waterBar, water.level / 100);
+    const secs = water.drain > 0 ? Math.round(water.level / water.drain) : 0;
+    setText(H.waterText, water.dry ? 'Out of water: your soldiers falter' : water.refilling ? `Refilling at the well · ${Math.round(water.level)}%` : `Water ${Math.round(water.level)}% · about ${secs} s left`);
+    const state = water.dry ? 'dry' : water.refilling ? 'refill' : water.level < 25 ? 'low' : 'ok';
+    if (H.water.dataset.state !== state) H.water.dataset.state = state;
   }
   // Relief on its way: count down to the hero's arrival.
   const ally = g.level?.allies?.[0];
@@ -3194,6 +3315,9 @@ window.addEventListener('keydown', (e) => {
       return;
     case 'miners':
       if (!e.repeat) toggleMiners();
+      return;
+    case 'trap':
+      if (!e.repeat) springTrap();
       return;
     case 'forge':
       if (!e.repeat) toggleForge();

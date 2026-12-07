@@ -8,6 +8,7 @@ import { Effects, Ragdoll, Corpse } from './effects.mjs';
 import { FortDamage, drawFire, stageOf } from './fortdamage.mjs';
 import { drawObjectiveUnit, drawObjectiveField } from './objectives.mjs';
 import { drawStandard, citadelBannerPath } from './banner.mjs';
+import { drawMissionField, drawMud, drawChains, drawDarkness, drawNightLights, hiddenInDark, mudSplash, drawSurrender } from './features.mjs';
 import { art, preloadArt, DEPOSIT_STAGES, depositPath, FOREGROUND, foregroundPath } from './art.mjs';
 
 const TAU = Math.PI * 2;
@@ -142,6 +143,9 @@ export class Renderer {
     this.weather = [];
     const fortX = game.teams.player.fortress.x;
     this.attractFocus = null;
+    this.floodAt = null;
+    this.weatherOverride = null;
+    this.surrendered = false;
     this.attractHold = 0;
     this.cam.v = 0;
     this.cam.x = attract ? game.width / 2 - this.view.w / 2 : fortX - 120;
@@ -457,6 +461,56 @@ export class Renderer {
           fx.decal({ kind: 'arrow', x: e.x, y: laneY(e.z ?? 0.5) - 1, ang: -e.ang, color: '#e9e2d0', life: 14 });
           fx.emit('dust', e.x, laneY(e.z ?? 0.5), 2, { color: game.map.haze, speed: [5, 20], life: [0.3, 0.6], size: [2, 4], grow: 8 });
           if (e.fire) fx.emit('flame', e.x, laneY(e.z ?? 0.5) - 3, 3, { additive: true, color: 'rgba(255,140,40,0.7)', speed: [5, 30], vy: -30, life: [0.3, 0.7], size: [1.5, 3] });
+          break;
+        // The later campaign battles.
+        case 'flood':
+          this.floodAt = now;
+          fx.shake(0.35);
+          for (const [a, b] of e.zones) fx.emit('dust', (a + b) / 2, laneY(0.5), 14, { color: 'rgba(110,130,150,0.7)', speed: [60, 220], vy: -80, life: [0.6, 1.2], size: [4, 9], grow: 10, spread: 1.6 });
+          break;
+        case 'sandstorm':
+          this.weatherOverride = e.on ? 'sandstorm' : null;
+          break;
+        case 'beaconLit':
+          fx.ring(e.x, laneY(0) - 50, 60, 'rgba(255,190,90,0.9)', 0.7, 4);
+          fx.emit('flame', e.x, laneY(0) - 52, 18, { additive: true, color: 'rgba(255,170,60,0.9)', speed: [40, 160], vy: -120, life: [0.4, 0.9], size: [1.5, 3.5] });
+          fx.text(e.x, laneY(0) - 110, `Beacon ${e.lit} of ${e.of}`, '#ffd48a', 15);
+          break;
+        case 'beaconDoused':
+          fx.emit('dust', e.x, laneY(0) - 50, 10, { color: '#5f5f66', speed: [10, 40], vy: -40, life: [1, 1.8], size: [8, 14], grow: 16 });
+          fx.text(e.x, laneY(0) - 110, 'Put out!', '#ff8a6a', 15);
+          break;
+        case 'revealed':
+          fx.text(e.x, laneY(0) - 90, 'Ambush in the dark!', '#ff8a6a', 15);
+          fx.shake(0.15);
+          break;
+        case 'chainTired':
+          fx.text(e.x, laneY(0) - 100, 'Exhausted: strike now!', '#ffc060', 15);
+          break;
+        case 'chainBroken':
+          fx.emit('spark', e.x, laneY(0.5) - 30, 22, { additive: true, color: 'rgba(255,220,150,0.95)', speed: [80, 260], life: [0.3, 0.7], size: [1, 2.2] });
+          fx.ring(e.x, laneY(0.5) - 30, 70, 'rgba(255,220,150,0.8)', 0.5, 3);
+          fx.text(e.x, laneY(0) - 100, e.tired ? 'The chain snaps!' : 'Chain broken!', '#ffe0a0', 17);
+          fx.shake(0.25);
+          break;
+        case 'trapSprung':
+          for (let i = 0; i < 5; i++) fx.emit('dust', e.x + i * 40, laneY(i % 2 ? 0.95 : 0.05), 10, { color: game.map.haze, speed: [40, 140], vy: -120, life: [1.2, 2.2], size: [10, 22], grow: 24, spread: 1.2 });
+          fx.flash = Math.max(fx.flash, 0.25);
+          fx.flashColor = '255,210,140';
+          fx.shake(0.5);
+          break;
+        case 'wellTaken':
+          fx.emit('glow', e.x, laneY(0) - 20, 20, { additive: true, color: 'rgba(120,200,255,0.9)', speed: [30, 120], vy: -100, life: [0.5, 1], size: [1.5, 3] });
+          fx.text(e.x, laneY(0) - 100, 'Water!', '#9fd8ff', 17);
+          break;
+        case 'postTaken':
+          fx.text(e.x, laneY(0) - 120, `${e.name} is yours`, '#cfe6ff', 14);
+          break;
+        case 'postLost':
+          fx.text(e.x, laneY(0) - 120, `${e.name} lost`, '#ff8a6a', 14);
+          break;
+        case 'surrender':
+          this.surrendered = true;
           break;
         case 'arrowStickFort': {
           // The hit box is the same for every fortress, but the paintings are not (the outlaw
@@ -838,10 +892,12 @@ export class Renderer {
     drawBackProps(ctx, this.props.back, camX, v.w, this.now, game.map);
     this.drawWarCamps(ctx, game);
     this.fx.drawDecals(ctx, camX, camX + v.w);
+    drawMud(ctx, game, this.now, laneY, this.floodAt);
     this.drawMines(ctx, game);
     for (const team of ['player', 'enemy']) this.drawFort(ctx, game, team);
     this.drawBanners(ctx, game);
     drawObjectiveField(ctx, game, this.now, laneY, teamColors);
+    drawMissionField(ctx, game, this.now, laneY, teamColors, this.fx);
 
     // Gather depth-sorted drawables.
     const items = [];
@@ -912,14 +968,18 @@ export class Renderer {
       const J = drawUnit(ctx, u, vis, it.x, fy, s, this.now, game, born < 0.3 ? { alpha: born / 0.3 } : {});
       if (J) vis.joints = J;
       if (u.type === 'blade') this.trackTrail(ctx, u, vis, J);
+      if (game.feat?.mud) mudSplash(game, u, it.x, fy, this.fx);
       if (u.burnT > 0) this.fx.emit('flame', it.x + rand(-6, 6), fy - rand(10, 40) * s, 1, { additive: true, color: 'rgba(255,130,40,0.7)', speed: [5, 20], vy: -40, life: [0.25, 0.5], size: [1.5, 3] });
       if (u.buffT > 0 && Math.random() < 0.3) this.fx.emit('glow', it.x + rand(-6, 6), fy - rand(5, 40) * s, 1, { additive: true, color: 'rgba(255,80,40,0.5)', speed: [5, 15], vy: -30, life: [0.4, 0.7], size: [2, 3] });
     }
 
+    drawChains(ctx, game, this.now, laneY, depth, alpha);
     this.drawProjectiles(ctx, game, alpha);
     this.fx.drawParticles(ctx);
     this.fx.drawAdditive(ctx);
     this.drawForeground(ctx, game, camX, v.w);
+    drawDarkness(ctx, game, camX, v, top, this.now, laneY, this, FORT_BASE);
+    drawNightLights(ctx, game, this.now, laneY, depth, alpha);
 
     // Screen space.
     ctx.setTransform(k, 0, 0, k, 0, 0);
@@ -1206,6 +1266,7 @@ export class Renderer {
       dmg.draw(ctx, x, y, stage, flash);
       if (teamId === 'player') this.drawCitadelBanners(ctx, x, y, w, h, stage);
       if (game.teams[teamId].research.done.has('walls')) this.drawRamparts(ctx, x, w, teamId, game);
+      if (teamId === 'enemy' && this.surrendered) drawSurrender(ctx, { x, y, w, h }, this.now);
       for (const f of dmg.firesAt(stage, false)) drawFire(ctx, x + f.u * w, y + f.v * h, this.now, f.size * (0.7 + (stage - f.stage) * 0.25), f.seed);
       this.drawStuckArrows(ctx, teamId);
       return;
@@ -1714,6 +1775,7 @@ export class Renderer {
     for (const it of items) {
       const u = it.u;
       if (!u) continue;
+      if (hiddenInDark(game, u)) continue;
       if (this.settings.status !== false) this.drawStatus(ctx, u, it.x);
       if (HERO_TYPES.includes(u.type) || u.def.commander) {
         if (this.settings.tags !== false) this.drawNameTag(ctx, u, it.x);
@@ -1837,7 +1899,7 @@ export class Renderer {
   // ---------------------------------------------------------------- weather & grade
 
   updateWeather(dt, game) {
-    const kind = this.settings.weather === false ? null : game.weather;
+    const kind = this.settings.weather === false ? null : this.weatherOverride ?? game.weather;
     const v = this.view;
     const target = Math.round(({ snow: 130, blizzard: 340, rain: 240, embers: 55, inferno: 120, dust: 60, sandstorm: 300, fireflies: 34, mist: 0 }[kind] ?? 0) * (this.settings.lowFx ? 0.5 : 1));
     while (this.weather.length < target) {
@@ -1886,7 +1948,7 @@ export class Renderer {
   }
 
   drawWeather(ctx, game) {
-    const kind = this.settings.weather === false ? null : game.weather;
+    const kind = this.settings.weather === false ? null : this.weatherOverride ?? game.weather;
     const v = this.view;
     if (kind === 'mist' || kind === 'fireflies' || kind === 'blizzard') {
       for (let i = 0; i < 3; i++) {

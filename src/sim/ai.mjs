@@ -300,6 +300,52 @@ export class AIController {
         // Show yourself before their works with a strong enough army, then fall back.
         if (st.phase === 0 && !st.provoked) return army.length >= 10 ? { stance: 'attack' } : { stance: 'defend' };
         return st.phase === 0 ? { stance: 'defend' } : { stance: 'attack' };
+      case 'beacons': {
+        // Guard a beacon being put out, else push the light on to the next one.
+        const threat = st.beacons.find((b) => b.lit && b.d > 0);
+        if (threat) return { stance: 'hold', holdX: threat.x + 20 };
+        const next = st.beacons.find((b) => !b.lit);
+        const lit = st.beacons.filter((b) => b.lit);
+        if (next && strong) return { stance: 'hold', holdX: next.x + 30 };
+        return lit.length ? { stance: 'hold', holdX: lit[lit.length - 1].x + 20 } : { stance: 'defend' };
+      }
+      case 'chains': {
+        // Khalid's feint: fall back while the chains march, strike when they are exhausted.
+        const blocks = g.feat?.blocks?.filter((b) => !b.broken) ?? [];
+        if (blocks.some((b) => b.tired) && myPower >= foePower * 0.6) return { stance: 'attack' };
+        return blocks.length ? { stance: 'defend' } : strong ? { stance: 'attack' } : { stance: 'defend' };
+      }
+      case 'trap': {
+        if (st.phase === 0) {
+          const pf = team.fortress;
+          if (st.charge >= 0.9 || (pf && pf.hp / pf.maxHp < 0.55 && g.time >= (o.minAt ?? 30))) g.springTrap(this.id);
+          return { stance: 'hold', holdX: g.width * 0.36 };
+        }
+        return { stance: 'attack' };
+      }
+      case 'wells': {
+        const w = st.wells[st.next] ?? st.wells[st.wells.length - 1];
+        const water = g.feat?.water?.level ?? 100;
+        const prev = st.wells[st.next - 1];
+        // Thirsty and weak: go back and drink first.
+        // Strong enough for the men at the next well (not the whole outlaw camp)?
+        const mine = army.length;
+        const there = g.units.filter((u) => u.team !== this.id && !u.dead && u.def.combat && Math.abs(u.x - w.x) < 380).length;
+        // Thirst forces the march: when the skins run low, go even at even odds.
+        const ready = mine >= Math.max(5, there * (water < 45 ? 0.85 : 1.2));
+        if (prev && water < 30 && !ready) return { stance: 'hold', holdX: prev.x + 20 };
+        return ready || st.next >= st.wells.length ? { stance: 'hold', holdX: w.x + 20 } : prev ? { stance: 'hold', holdX: prev.x + 20 } : { stance: 'defend' };
+      }
+      case 'resolve': {
+        if (st.relief?.phase === 1) {
+          const rel = st.relief.ids.map((id) => g.unitMap.get(id)).filter((u) => u && !u.dead);
+          if (rel.length) return { stance: 'hold', holdX: Math.min(...rel.map((u) => u.x)) - 40 };
+        }
+        const next = st.posts.find((p) => p.owner !== 'player');
+        const held = st.posts.filter((p) => p.owner === 'player');
+        if (next && strong) return { stance: 'hold', holdX: next.x + 20 };
+        return held.length ? { stance: 'hold', holdX: held[held.length - 1].x } : { stance: 'defend' };
+      }
       default:
         return null;
     }

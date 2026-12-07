@@ -19,6 +19,8 @@ const SETS = {
   nile: ['papyrus', 'palm', 'sycamore', 'mudbrick-house', 'felucca', 'papyrus', 'datepalms', 'shaduf'],
   nubia: ['doumpalm', 'nubian-rocks', 'acacia', 'nubian-house', 'doumpalm', 'nubian-rocks', 'palm'],
   zagros: ['poplar', 'oak', 'stonewall', 'poplar', 'oak', 'granite', 'poplar'],
+  plain: ['tamarisk', 'acacia', 'datepalms', 'cairn', 'tamarisk', 'palm', 'bones', 'acacia'],
+  dunes: ['bones', 'cairn', 'redrocks', 'acacia', 'milestone', 'bones', 'rocks', 'well'],
 };
 
 // The little camp beside the player's citadel, per scenery set.

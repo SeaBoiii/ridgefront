@@ -435,6 +435,32 @@ MAPS.push(
     ground: { top: '#8f7638', mid: '#6c5829', low: '#332a13', fleck: '#d8c48a', grass: '#8a9a4a', path: '#9a8040' },
     grade: { top: 'rgba(200, 220, 255, 0.05)', bottom: 'rgba(16, 18, 10, 0.32)' }, haze: '#b9bfae', props: 'zagros',
   },
+  // The later campaign battles (paintings by Codex). The night wadi is the Red Wadi after dark,
+  // for the Oasis Raid only.
+  {
+    id: 'nightwadi', name: 'The Wadi by Night', art: 'night-wadi.webp', horizon: 0.76, width: 3000, weather: 'fireflies', campaignOnly: true,
+    blurb: 'The Red Wadi under the moon, where outlaws know every rock.',
+    ground: { top: '#4a3a44', mid: '#33283a', low: '#16111c', fleck: '#8f86a8', grass: '#4d5a52', path: '#4a3c48' },
+    grade: { top: 'rgba(60, 90, 170, 0.1)', bottom: 'rgba(6, 6, 20, 0.45)' }, haze: '#56607e', props: 'desert',
+  },
+  {
+    id: 'walaja', name: 'Plain of Walaja', art: 'walaja.webp', horizon: 0.74, width: 3400, weather: 'dust',
+    blurb: 'Open steppe near the Euphrates, with low rises on either hand where horsemen could hide.',
+    ground: { top: '#b88848', mid: '#946a34', low: '#4c3418', fleck: '#ecc88c', grass: '#a89048', path: '#b08048' },
+    grade: { top: 'rgba(255, 190, 110, 0.06)', bottom: 'rgba(40, 22, 8, 0.32)' }, haze: '#e0bc8c', props: 'plain',
+  },
+  {
+    id: 'samawa', name: 'The Samawa', art: 'samawa.webp', horizon: 0.74, width: 4200, weather: 'dust',
+    blurb: 'The waterless desert between Iraq and Syria, its old wells days apart.',
+    ground: { top: '#c88c4c', mid: '#a46c34', low: '#53361a', fleck: '#f2cf94', grass: '#b09048', path: '#c08a4c' },
+    grade: { top: 'rgba(255, 200, 120, 0.07)', bottom: 'rgba(50, 26, 8, 0.3)' }, haze: '#e8c08c', props: 'dunes',
+  },
+  {
+    id: 'jerusalem', name: 'Hills of Jerusalem', art: 'jerusalem.webp', horizon: 0.74, width: 3600, weather: 'mist',
+    blurb: 'Terraced olive groves in the Judean hills, and the walls of the holy city on its height.',
+    ground: { top: '#a8844c', mid: '#86683a', low: '#3e301a', fleck: '#e4cc96', grass: '#8a9448', path: '#a8844e' },
+    grade: { top: 'rgba(255, 215, 170, 0.06)', bottom: 'rgba(24, 20, 10, 0.3)' }, haze: '#d8c6a4', props: 'orchard',
+  },
 );
 
 export const DIFFICULTIES = [
@@ -469,6 +495,31 @@ export const CAMPAIGN = [
     player: { gold: 350, miners: 3 },
     enemy: { faction: 'ember', difficulty: 'recruit', units: ['miner', 'blade', 'archer'], fortressHp: 1800, gold: 150, miners: 3, incomeMult: 0.8 },
     tips: ['archer', 'hold'],
+  },
+  {
+    id: 20, act: 'The Wells', name: 'The Oasis Raid', map: 'nightwadi', width: 2800, par: 420, history: 'oasis',
+    honours: [{ kind: 'noDouse', n: 0, text: 'Let no beacon be put out' }, { kind: 'lightKills', n: 8, text: "Archers bring down 8 outlaws in the beacons' light" }],
+    objective: {
+      kind: 'beacons', at: [0.286, 0.446, 0.607, 0.768], light: 3, douse: 6, label: 'Light the beacons',
+      reveal: { 1: ['blade', 'blade', 'blade'], 3: ['blade', 'blade', 'blade', 'blade', 'archer'] },
+      summary: 'Night. Your archers can only shoot what the fire shows them. Stand a soldier by each of the four beacons until it catches, and keep the outlaws from putting them out. All four burning wins the night.',
+    },
+    features: { night: { dark: 0.9 } },
+    units: ['miner', 'blade', 'archer'],
+    tips: ['night', 'beacons'],
+    brief: "Night on the caravan road. Outlaws have fallen on a caravan camped in the Red Wadi, and in the dark they are everywhere and nowhere. Your soldiers carry lanterns, so the outlaws can always see you, but your archers can only shoot what the fire shows them. Light the four beacons along the wadi one by one, and the dark will have nowhere left to hide.",
+    epilogue: "The night raid is the game's fiction. Caravans crossing Arabia did travel with guards and watch-fires against raiders like the Sa'alik, the outlaw poets of the desert.",
+    player: { gold: 500, miners: 4, start: ['blade', 'blade', 'archer'] },
+    enemy: {
+      faction: 'ember', difficulty: 'recruit', units: ['miner', 'blade', 'archer'], fortressHp: 3000, turret: 0, gold: 250, miners: 3, incomeMult: 0.7, research: 0, attackRatio: 1.8,
+      start: ['blade', 'blade', 'archer'],
+      script: [
+        { t: 55, spawn: ['blade', 'blade'], douse: true, msg: 'Raiders slip through the dark towards your beacon!' },
+        { t: 125, spawn: ['blade', 'blade', 'archer'], douse: true, msg: 'More of them, creeping for the fire!' },
+        { t: 205, spawn: ['blade', 'blade', 'blade', 'archer'], douse: true, msg: 'The outlaws come for the beacons again!' },
+        { t: 290, spawn: ['blade', 'blade', 'blade', 'archer', 'archer'], douse: true, msg: 'Their last band comes out of the rocks!' },
+      ],
+    },
   },
   {
     id: 3, act: 'The Persian Front', name: 'Among the Reeds', map: 'fogfen', width: 2800, par: 540,
@@ -507,6 +558,52 @@ export const CAMPAIGN = [
     }],
     tips: ['lancer', 'control'],
     note: 'Keep your walls above 45% until Khalid arrives for the second star.',
+  },
+  {
+    id: 21, act: 'The Persian Front', name: 'The Chains', map: 'euphrates', width: 3200, par: 600, history: 'chains',
+    honours: [{ kind: 'tiredBreaks', n: 3, text: 'Break 3 blocks while they are exhausted' }, { kind: 'commanders', n: 1, text: 'Drive Hormozd from the field' }],
+    objective: { kind: 'chains', need: 5, label: 'Break the chains', summary: 'Five blocks of Persian foot, chained together. Fall back and make them march after you until the chain turns amber; then strike. Three of them down and the chain is cut.' },
+    features: { chains: true },
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer'],
+    tips: ['chains'],
+    brief: "Khalid ibn al-Walid has come north into Iraq, and Hormozd, the Persian governor of the frontier, waits for him at Kazima. The Persian foot are bound together with chains, the story goes, so that none of them can run. A chained line will not break by force. But it cannot run, and it tires. Fall back and make them march after you; when the chain turns amber, turn and strike.",
+    epilogue: "The Battle of Chains (Dhat al-Salasil, 633) opened Khalid's campaign in Iraq. Its chains, and Khalid's duel with Hormozd, come from the account of Sayf ibn Umar; some historians doubt it was a separate battle at all.",
+    player: { gold: 700, miners: 5, start: ['khalid', 'guard', 'guard', 'guard'] },
+    enemy: {
+      faction: 'persian', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'lancer'], fortressHp: 5200, turret: 1.2, gold: 400, miners: 5, incomeMult: 0.85, research: 0.4, attackRatio: 1.6,
+      script: [
+        { t: 6, spawn: ['shield', 'shield', 'blade', 'blade', 'shield', 'shield'], chain: true, msg: 'A block of chained Persian foot marches out.' },
+        { t: 80, spawn: ['shield', 'shield', 'blade', 'blade', 'shield', 'shield'], chain: true, msg: 'A second chained block comes on.' },
+        { t: 86, spawn: ['lancer', 'lancer'], msg: 'Persian horsemen ride beside the chains!' },
+        { t: 150, spawn: ['shield', 'shield', 'blade', 'blade', 'shield', 'shield'], chain: true, msg: 'Two more chained blocks!' },
+        { t: 170, spawn: ['shield', 'shield', 'blade', 'blade', 'archer', 'shield'], chain: true },
+        { t: 228, spawn: ['hormozd'], boss: true, msg: 'Hormozd rides out ahead of his last block!' },
+        { t: 232, spawn: ['shield', 'shield', 'blade', 'blade', 'shield', 'shield'], chain: true },
+      ],
+    },
+  },
+  {
+    id: 22, act: 'The Persian Front', name: 'Walaja', map: 'walaja', width: 3400, par: 480, history: 'walaja',
+    honours: [{ kind: 'trapFull', text: 'Spring the trap at full strength' }, { kind: 'trapSwift', n: 0.6, text: 'Break 60% of their army within 25 s of springing it' }],
+    objective: {
+      kind: 'trap', ready: 150, minAt: 30, min: 4, max: 12, columns: ['rider', 'rider', 'guard'], hero: 'muthanna', breakAt: 0.8, swiftIn: 25, label: 'Spring the trap',
+      summary: 'Hold your line while two hidden columns ride round behind the Persians. Sound the horn to spring the trap when you choose: the longer you wait, the more riders, but the harder the Persians press. Then break their army.',
+    },
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer'],
+    tips: ['trap'],
+    brief: "At Walaja the Persian army and its Arab allies stand on an open plain, sure of their numbers. In the night Khalid sent two columns of horsemen round behind the low rises on either flank. Hold the centre against the whole Persian army. When you sound the horn, the columns fall on their rear: wait longer and more riders are in place, but your line must hold until then.",
+    epilogue: "Walaja (633) is remembered as a double envelopment: Khalid held the Persian army in front while hidden cavalry struck its rear. It became one of the most studied battles of the conquests.",
+    player: { gold: 650, miners: 5, start: ['khalid', 'blade', 'blade', 'archer', 'archer'] },
+    enemy: {
+      faction: 'persian', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer'], fortressHp: 5200, turret: 1.2, gold: 400, miners: 6, incomeMult: 1.0, research: 0.4, attackRatio: 1.0, minArmy: 3,
+      start: ['shield', 'shield', 'shield', 'shield', 'blade', 'blade', 'blade', 'blade', 'archer', 'archer', 'archer', 'archer'],
+      script: [
+        { t: 20, spawn: [], stance: 'attack', field: true },
+        { t: 60, spawn: ['blade', 'blade', 'blade', 'blade', 'blade', 'shield', 'shield', 'shield', 'archer', 'archer', 'archer', 'lancer', 'lancer', 'lancer'], field: true, at: 0.7, stance: 'attack', msg: 'The Persian army presses your line!' },
+        { t: 95, spawn: ['bahman', 'shield', 'shield', 'shield', 'shield', 'shield', 'blade', 'blade', 'blade', 'blade', 'archer', 'archer', 'archer', 'archer', 'lancer', 'lancer'], field: true, at: 0.72, boss: true, stance: 'attack', msg: 'Bahman throws in the heavy infantry!' },
+        { t: 125, spawn: ['lancer', 'lancer', 'lancer', 'lancer', 'lancer', 'blade', 'blade', 'blade', 'blade', 'blade', 'shield', 'shield', 'shield', 'archer', 'archer', 'archer', 'archer', 'blade'], field: true, at: 0.7, stance: 'attack', msg: 'Their reserve charges: hold the line!' },
+      ],
+    },
   },
   {
     id: 5, act: 'The Persian Front', name: 'The Bridge', map: 'euphrates', width: 3200, par: 660,
@@ -603,6 +700,25 @@ export const CAMPAIGN = [
     }],
   },
   {
+    id: 23, act: 'The Byzantine Front', name: 'Fihl', map: 'fogfen', width: 3200, par: 660, history: 'fihl', weather: 'mist',
+    honours: [{ kind: 'mudKills', n: 10, text: 'Bring down 10 enemies caught in the mud' }, { kind: 'mudLost', n: 3, text: 'Lose no more than 3 soldiers in the mud' }],
+    features: { mud: { at: 60, warn: 12, zones: [[0.406, 0.594]], dryFrom: 150, dry: 2 }, nightfall: { at: 330, over: 40, dark: 0.55, cosmetic: true } },
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'],
+    tips: ['mud'],
+    brief: "The Roman army has fallen back to Pella (Fihl) in the Jordan valley and broken the dikes behind it, flooding the fields between the two armies. Anyone who crosses the mud wades: men slowly, horses and engines hardly at all, and every archer on the far bank has an easy mark. Let them come to you across it. The fields dry from the edges as the days pass.",
+    epilogue: "At Fihl (635) the Byzantines flooded the plain from the dikes of Baysan. The Muslim army waited for the ground to dry, and when the Romans attacked at night they were beaten, many of them caught in the mud.",
+    player: { gold: 650, miners: 5, start: ['shield', 'archer', 'archer', 'blade', 'blade'] },
+    enemy: {
+      faction: 'byzantine', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer'], fortressHp: 5000, turret: 1.3, gold: 300, miners: 5, incomeMult: 0.8, research: 0.5,
+      start: ['shield', 'shield', 'archer', 'archer'],
+      script: [
+        { t: 66, spawn: ['blade', 'blade', 'blade', 'blade', 'shield'], advance: true, raidFor: 50, msg: 'Roman foot wade into the flood after you!' },
+        { t: 200, spawn: ['lancer', 'lancer', 'lancer', 'shield', 'shield'], advance: true, raidFor: 50, msg: 'Roman horsemen charge across the drying fields!' },
+        { t: 330, spawn: ['theodore', 'shield', 'shield', 'blade', 'blade', 'archer', 'archer'], boss: true, stance: 'attack', msg: 'Night falls, and the Romans attack in the dark!' },
+      ],
+    },
+  },
+  {
     id: 11, act: 'The Byzantine Front', name: 'The Winter Pass', map: 'frostmere', width: 3200, par: 780, weather: 'blizzard',
     honours: [{ kind: 'escortsLost', n: 0, text: 'Lose none of the wagons' }, { kind: 'soldiersLost', n: 20, text: 'Lose no more than 20 soldiers' }],
     objective: { kind: 'protect', at: 0.2, wagons: 3, need: 2, until: 300, label: 'Guard the wagons', summary: 'Keep at least two of the three supply wagons safe until the pass opens at 5:00, then bring them home.' },
@@ -636,6 +752,56 @@ export const CAMPAIGN = [
       enemyHp: 0.6, playerHp: 0.4, t: 540, spawn: ['khalid', 'guard', 'guard', 'guard', 'guard', 'guard', 'guard', 'guard', 'guard'],
       hero: 'khalid', msg: 'Khalid ibn al-Walid!', sub: 'The Mobile Guard charges into the gap',
     }],
+  },
+  {
+    id: 25, act: 'The Byzantine Front', name: 'Jerusalem', map: 'jerusalem', width: 3200, par: 600, history: 'jerusalem',
+    honours: [{ kind: 'soldiersLost', n: 15, text: 'Lose no more than 15 soldiers' }, { kind: 'reliefPosts', n: 2, text: 'Turn back the relief before it retakes 2 posts' }],
+    objective: {
+      kind: 'resolve', posts: [0.406, 0.531, 0.656], names: ['The Jaffa road', 'The Damascus road', 'The Jericho road'], take: 4, lose: 6, drain: [0, 0.08, 0.2, 0.36], sally: 8, loss: 0.5, lossCap: 20,
+      relief: { when: 50, in: 30, x: 0.344, spawn: ['cataphract', 'cataphract', 'lancer', 'lancer', 'lancer', 'shield', 'shield', 'shield', 'shield', 'blade', 'blade', 'blade', 'blade', 'archer', 'archer', 'archer'], beaten: 20, floor: 20 },
+      label: 'Besiege the city',
+      summary: 'Its walls are not to be stormed. Take the three road posts round the city: the more you hold, the faster its resolve fails. Beat back its sallies, and turn the Roman relief when it comes. At nothing, the city opens its gates.',
+    },
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'mubariz'],
+    tips: ['siege'],
+    brief: "After the Yarmouk no Roman army stands between you and Jerusalem. Its walls are strong and its people would rather starve than be stormed, and you have no wish to storm them. Close the roads and wait. Every post you hold on the roads round the city wears its resolve down; every sally you beat back takes its hope. Somewhere on the coast road a Roman relief is gathering.",
+    epilogue: "Jerusalem surrendered in 637 after a long siege. The Patriarch Sophronius asked to hand the city over to the caliph Umar in person, and its people were given a covenant of safety for their lives, property and churches.",
+    player: { gold: 800, miners: 5 },
+    enemy: {
+      faction: 'byzantine', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer'], fortressHp: 6000, fortFloor: 1, floorMsg: 'The walls of Jerusalem are not to be stormed. Hold the road posts until the city yields.',
+      turret: 1.2, gold: 250, miners: 4, maxMiners: 5, incomeMult: 0.55, research: 0.4, attackRatio: 2.6,
+      start: ['shield', 'shield', 'archer', 'archer'],
+      script: [
+        { t: 70, spawn: ['blade', 'blade', 'blade', 'shield', 'archer', 'archer'], sally: true, douse: true, msg: 'The garrison sallies from the gate!' },
+        { t: 170, spawn: ['shield', 'shield', 'blade', 'blade', 'blade', 'lancer', 'lancer', 'archer', 'archer'], sally: true, douse: true, msg: 'A bigger sally: they want their road back!' },
+        { t: 290, spawn: ['george', 'shield', 'shield', 'blade', 'blade', 'blade', 'archer', 'archer', 'lancer'], sally: true, boss: true, douse: true, msg: 'The garrison commander leads a sally himself!' },
+        { t: 420, spawn: ['shield', 'shield', 'blade', 'blade', 'blade', 'blade', 'archer', 'archer', 'archer', 'lancer', 'lancer'], sally: true, douse: true, msg: 'One last sally from the gates!' },
+      ],
+    },
+  },
+  {
+    id: 24, act: 'The Ifrit', name: 'The Desert March', map: 'samawa', width: 3800, par: 540, history: 'samawa', weather: 'dust',
+    honours: [{ kind: 'neverDry', text: 'Never let the water run out' }, { kind: 'combatTrained', n: 25, text: 'Train no more than 25 soldiers (Miners do not count)' }],
+    objective: {
+      kind: 'wells', at: [0.26, 0.45, 0.64], take: 4, radius: 90, hold: 30, label: 'The wells',
+      guards: [['blade', 'blade', 'blade', 'archer', 'archer'], ['blade', 'blade', 'blade', 'blade', 'archer', 'archer', 'archer', 'lancer'], ['brute', 'blade', 'blade', 'blade', 'blade', 'archer', 'archer', 'storm', 'lancer']],
+      counter: { spawn: ['blade', 'blade', 'blade', 'lancer', 'lancer', 'archer', 'archer', 'storm'], msg: 'The outlaws come out of the dust to take back the last well!' },
+      reinforce: { every: 30, cap: 8, spawn: ['blade', 'archer'] },
+      summary: 'Water runs out as you march, faster the bigger your army. Take the three wells along the road in turn (stand by one, with no outlaw near, to claim it and refill), then hold the last one.',
+    },
+    features: { thirst: { drain: 0.65, per: 0.065, refill: 6, radius: 90 }, storms: { first: 150, every: 110, last: 18 } },
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'],
+    tips: ['thirst'],
+    brief: "Word comes from home that the Ifrit's outlaws are burning the wells of the Red Wadi. The quickest road back is across the Samawa, where the old wells are days apart, and the outlaws have reached them first. Every man you bring must drink. Take the wells one by one along the road; a big army is strong, but it drinks the skins dry.",
+    epilogue: "The march is the game's fiction, but the Samawa was real: in 634 Khalid ibn al-Walid led his army across this waterless desert from Iraq to Syria, watering camels before the march so that their stomachs could be opened for water on the way.",
+    player: { gold: 600, miners: 5, start: ['blade', 'blade', 'blade', 'archer', 'archer'] },
+    enemy: {
+      faction: 'ember', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'lancer', 'storm'], fortressHp: 4200, turret: 1, gold: 200, miners: 3, maxMiners: 4, incomeMult: 0.45, research: 0, attackRatio: 2.4,
+      script: [
+        { t: 160, spawn: ['blade', 'blade', 'lancer', 'archer'], douse: true, msg: 'Outlaws ride out of the sandstorm for your well!' },
+        { t: 300, spawn: ['brute', 'blade', 'blade', 'archer', 'archer'], douse: true, boss: true, msg: 'A Ghul leads them back for the wells!' },
+      ],
+    },
   },
   {
     id: 13, act: 'The Ifrit', name: 'Out of the Ash', map: 'cinder', width: 3200, par: 720, weather: 'embers', grade: { top: 'rgba(90, 30, 20, 0.2)', bottom: 'rgba(30, 8, 6, 0.42)' },
@@ -782,6 +948,12 @@ export const CAMPAIGN = [
 
 // The campaign's acts, in order, for the campaign screen. The first four are the original
 // campaign (the Grand Muster and "The Long Road" ask for those); the rest came later.
+// Campaign order is the order of CAMPAIGN; ids are only save keys (the later battles were
+// slotted in among the first nineteen).
+export const levelNo = (id) => CAMPAIGN.findIndex((l) => l.id === id) + 1;
+export const prevLevel = (lvl) => CAMPAIGN[CAMPAIGN.indexOf(lvl) - 1] ?? null;
+export const nextLevel = (lvl) => CAMPAIGN[CAMPAIGN.indexOf(lvl) + 1] ?? null;
+
 export const ACTS = [
   { name: 'The Wells', map: 'sunscar', core: true, blurb: 'Outlaws hold the wells of the Red Wadi.' },
   { name: 'The Persian Front', map: 'fogfen', core: true, blurb: 'North into Iraq, against the armies of Sasanian Persia.' },
@@ -798,6 +970,13 @@ export const TIPS = {
   attack: { title: 'Take the fight to them', text: 'With five or more Swordsmen, press [attack] to Attack. Press [defend] to fall back and Defend.', touch: 'With five or more Swordsmen, tap Attack (the crossed swords). Tap Defend (the shield) to fall back.' },
   control: { title: 'Lead from the front', text: 'Click one of your soldiers, or press [command], to command it yourself. Commanded soldiers hit 40% harder, move 18% faster and take 30% less damage. Esc releases.', touch: 'Tap one of your soldiers, or Command, to lead it yourself: hold the pad to move and tap the field to strike. Commanded soldiers hit 40% harder, move 18% faster and take 30% less damage. Tap Command again to let go.' },
   archer: { title: 'Archers', text: 'Archers stay behind the front rank. Protect them. They die quickly up close.' },
+  night: { title: 'Fight by firelight', text: 'Your archers and your tower only shoot what the light shows them: lanterns, beacons, your walls, and an outlaw for a moment after he strikes.', touch: 'Your archers and your tower only shoot what the light shows them: lanterns, beacons, your walls, and an outlaw for a moment after he strikes.' },
+  beacons: { title: 'Light the beacons', text: 'Stand a soldier by a beacon, with no outlaw near, until it catches. A raider left alone at a lit beacon will put it out: strike him and he stops.', touch: 'Stand a soldier by a beacon, with no outlaw near, until it catches. A raider left alone at a lit beacon will put it out: strike him and he stops.' },
+  chains: { title: 'Draw them after you', text: 'Chained blocks tire as they chase you. Fall back ([defend]) and let them march; when the chain turns amber they are exhausted. Then [attack].', touch: 'Chained blocks tire as they chase you. Fall back (Defend) and let them march; when the chain turns amber they are exhausted. Then Attack.' },
+  trap: { title: 'Wait, or sound the horn', text: 'Press [trap] (or the horn button) to spring the trap. Every second you hold, more riders are in place behind the Persians.', touch: 'Tap the horn button to spring the trap. Every second you hold, more riders are in place behind the Persians.' },
+  mud: { title: 'Hold the dry ground', text: 'In the mud everyone wades and horses can barely move. Let them cross to you, and shoot them while they are stuck.', touch: 'In the mud everyone wades and horses can barely move. Let them cross to you, and shoot them while they are stuck.' },
+  thirst: { title: 'Every soldier drinks', text: 'The bigger your army, the faster the water runs out. Take a well and stand by it to refill.', touch: 'The bigger your army, the faster the water runs out. Take a well and stand by it to refill.' },
+  siege: { title: 'Close the roads', text: 'Each road post you hold makes the city lose hope faster. Posts stay yours until the enemy stands on one, unopposed, for a while.', touch: 'Each road post you hold makes the city lose hope faster. Posts stay yours until the enemy stands on one, unopposed, for a while.' },
   hold: { title: 'Plant a banner', text: 'Right-click the battlefield (or press [hold]) to Hold a line exactly where you want to fight.', touch: 'Tap Hold (the flag), then tap the battlefield to plant the banner exactly where you want to fight.' },
   shield: { title: 'Shield wall', text: 'Spearmen brace automatically when arrows fly. Commanded, press [ability] to toggle the wall.', touch: 'Spearmen brace automatically when arrows fly. Commanding one, tap the ability button to toggle the wall.' },
   lancer: { title: 'Camel riders', text: 'Camel Riders charge from a full gallop for huge damage. Send them past the front line to hit archers and mangonels.' },

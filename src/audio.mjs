@@ -574,6 +574,16 @@ export class AudioEngine {
     this.noise({ t, dur: 1, gain: 0.25, attack: 0.15, dest: d, filter: { type: 'bandpass', f: 600, q: 0.8 } });
   }
 
+  // Church bells over the city, for Jerusalem's surrender.
+  bells() {
+    const d = this.out(0.3, 0.5, this.sfxBus, 0.7);
+    [0, 0.9, 1.8, 2.4, 3.3].forEach((dt, i) => {
+      const t = this.now + dt;
+      const f = [392, 330, 294, 392, 262][i];
+      for (const [k, g] of [[1, 0.3], [2.4, 0.12], [3.0, 0.08], [4.2, 0.05]]) this.osc({ type: 'sine', f: f * k, t, dur: 3.2, gain: g, attack: 0.005, dest: d });
+    });
+  }
+
   horn(notes, gain = 0.3, pan = 0, wet = 0.4) {
     const t = this.now;
     const d = this.out(pan, gain, this.sfxBus, wet);
@@ -779,6 +789,60 @@ export class AudioEngine {
           break;
         case 'arrive':
           if (this.gate('arrive', 0.5)) this.ui('ready');
+          break;
+        // The later campaign battles.
+        case 'trapSprung':
+          // Horns answer each other from both flanks, then the hooves.
+          this.sample('war_horn', -0.7, 0.7, { jitter: 0, wet: 0.5 }) || this.horn([[50, 0.3], [57, 1.2]], 0.5, -0.7, 0.6);
+          setTimeout(() => this.ctx && (this.sample('war_horn', 0.7, 0.7, { jitter: 0, wet: 0.5, rate: 1.06 }) || this.horn([[52, 0.3], [59, 1.2]], 0.5, 0.7, 0.6)), 380);
+          for (let i = 0; i < 6; i++) this.sample('war_drum', 0, 0.7, { delay: 0.6 + i * 0.22, wet: 0.25 });
+          for (let i = 0; i < 5; i++) setTimeout(() => this.ctx && this.hooves(i % 2 ? 0.6 : -0.6, 0.9, 6), 500 + i * 260);
+          break;
+        case 'chainBroken':
+          for (let i = 0; i < 3; i++) setTimeout(() => this.ctx && this.clang(pan, vol * 0.9, 1.6 + i * 0.25), i * 70);
+          this.roar(pan, vol * 0.5);
+          break;
+        case 'chainTired':
+          if (this.gate('chainTired', 2)) this.horn([[57, 0.2], [62, 0.5]], 0.25, pan, 0.4);
+          break;
+        case 'beaconLit':
+          this.firePot(pan, vol, true);
+          this.horn([[62, 0.18], [69, 0.6]], 0.25, pan, 0.5);
+          break;
+        case 'beaconDoused':
+          this.noise({ t: this.now, dur: 0.9, gain: 0.2 * vol, attack: 0.02, dest: this.out(pan, 1), filter: { type: 'highpass', f: 2500 } });
+          if (this.gate('doused', 1)) this.ui('error');
+          break;
+        case 'revealed':
+          this.roar(pan, vol * 0.8);
+          break;
+        case 'floodWarn':
+          this.creak(pan, vol);
+          setTimeout(() => this.ctx && this.creak(pan, vol * 0.8), 500);
+          break;
+        case 'flood':
+          this.rumble(0, 0.8, 3);
+          this.noise({ t: this.now, dur: 2.6, gain: 0.35, attack: 0.3, dest: this.out(0, 1, this.sfxBus, 0.3), filter: { type: 'lowpass', f: 1400 }, brown: true });
+          break;
+        case 'wellTaken':
+          this.ui('ready');
+          this.horn([[64, 0.2], [69, 0.2], [73, 0.7]], 0.3, pan, 0.5);
+          break;
+        case 'sandstorm':
+          if (e.on) this.noise({ t: this.now, dur: 4, gain: 0.25, attack: 1.2, dest: this.out(0, 1, this.sfxBus, 0.2), filter: { type: 'bandpass', f: 900, q: 0.5 } });
+          break;
+        case 'reliefWarn':
+          this.horn([[50, 0.5], [45, 1.4]], 0.35, -0.6, 0.7);
+          break;
+        case 'reliefArrives':
+          this.sample('war_horn', -0.6, 0.7, { jitter: 0, wet: 0.4, rate: 0.9 }) || this.horn([[45, 0.4], [50, 1.2]], 0.5, -0.6, 0.6);
+          break;
+        case 'sallyBeaten':
+        case 'reliefBeaten':
+          this.horn([[62, 0.2], [66, 0.2], [69, 0.8]], 0.35, pan, 0.5);
+          break;
+        case 'surrender':
+          this.bells();
           break;
         case 'ambush':
           this.sample('war_horn', pan, 0.7, { jitter: 0, wet: 0.4 }) || this.horn([[50, 0.3], [57, 1.2]], 0.55, pan, 0.6);
