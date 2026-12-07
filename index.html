@@ -157,10 +157,13 @@
         <p class="tagline">Sand · Steel · Legend</p>
         <nav class="menu" aria-label="Main menu">
           <button type="button" class="menu-btn primary" data-go="campaign"><i class="ico"><svg viewBox="0 0 40 40"><path d="M7 33 29 11l1-5-5 1L3 29"/><path d="M33 33 11 11l-1-5 5 1 22 22"/><path d="M5 27l8 8M35 27l-8 8"/></svg></i><span>Campaign</span><small id="campaign-progress">8 battles</small><b class="chev">›</b></button>
-          <button type="button" class="menu-btn" data-go="skirmish"><i class="ico"><svg viewBox="0 0 40 40"><path d="M11 36V5"/><circle cx="11" cy="4" r="1.6"/><path d="M11 7h20l-5 6 5 6H11"/><path d="M20 10.5l2.4 2.5-2.4 2.5-2.4-2.5z"/></svg></i><span>Skirmish</span><small>Against the outlaws, Persia, Rome or Makuria</small><b class="chev">›</b></button>
+          <div class="menu-tiles menu-pair">
+            <button type="button" class="menu-btn half" data-go="skirmish"><i class="ico"><svg viewBox="0 0 40 40"><path d="M11 36V5"/><circle cx="11" cy="4" r="1.6"/><path d="M11 7h20l-5 6 5 6H11"/><path d="M20 10.5l2.4 2.5-2.4 2.5-2.4-2.5z"/></svg></i><span>Skirmish</span><small>Custom battle</small><b class="chev">›</b></button>
+            <button type="button" class="menu-btn half" data-go="daily"><i class="ico"><svg viewBox="0 0 40 40"><rect x="7" y="9" width="26" height="25" rx="3"/><path d="M7 16h26M14 5v7M26 5v7"/><path d="M20 21l1.8 3.6 4 .6-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.6z"/></svg></i><span>Daily</span><small id="daily-note">Today's challenge</small></button>
+          </div>
           <button type="button" class="menu-btn" data-go="survival"><i class="ico"><svg viewBox="0 0 40 40"><path d="M11 35V15h18v20"/><path d="M9 15v-5h3v3h3.5v-3h3v3h3v-3h3v3H28v-3h3v5"/><path d="M17 35v-7a3 3 0 0 1 6 0v7"/><path d="M18.5 19.5h3M6 35h28"/></svg></i><span>Last Stand</span><small id="survival-best">Endless waves</small><b class="chev">›</b></button>
           <button type="button" class="menu-btn muster locked" data-go="muster" id="muster-btn"><i class="ico"><svg viewBox="0 0 40 40"><path d="M9 36V6M31 36V6"/><path d="M9 8h12l-3 4 3 4H9M31 8H19l3 4-3 4h12"/><path d="M14 30h12M20 24v12"/></svg></i><span>Grand Muster</span><small id="muster-note">Win the campaign to unlock</small><b class="chev">›</b></button>
-          <div class="menu-tiles">
+          <div class="menu-tiles menu-collect" role="group" aria-label="Collections">
             <button type="button" class="menu-btn half" data-go="history"><i class="ico"><svg viewBox="0 0 40 40"><path d="M20 11c-4-3-9.5-3.4-15-2v23c5.5-1.4 11-1 15 2 4-3 9.5-3.4 15-2V9c-5.5-1.4-11-1-15 2z"/><path d="M20 11v23"/><path d="M9.5 15.5h6M9.5 20.5h6M9.5 25.5h4M24.5 15.5h6M24.5 20.5h6M24.5 25.5h4"/></svg></i><span>Chronicle</span><small id="chronicle-note">Armies and commanders</small></button>
             <button type="button" class="menu-btn half" data-go="armoury"><i class="ico"><svg viewBox="0 0 40 40"><path d="M20 4.5l12.5 4.5v9.5c0 8.3-5.3 14.4-12.5 17.5C12.8 32.9 7.5 26.8 7.5 18.5V9z"/><path d="M8.2 17.5h23.6"/><path d="M20 22.5l2.6 2.6-2.6 2.6-2.6-2.6z"/><path d="M14 9.5l6-2.2 6 2.2"/></svg></i><span>Armoury</span><small id="armoury-note">Achievements and colours</small></button>
           </div>
@@ -181,26 +184,14 @@
     <section class="screen panel-screen" id="screen-campaign" aria-label="Campaign">
       <div class="panel wide">
         <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Campaign</h2>
-          <div class="mode-tabs camp-tabs" role="tablist" aria-label="Campaign view"><button type="button" class="mode-tab selected" role="tab" data-camptab="list">Acts</button><button type="button" class="mode-tab" role="tab" data-camptab="map">War map</button></div>
           <span class="stars-total" id="stars-total"></span>
         </header>
         <div class="council-bar" id="war-council" aria-label="War Council"></div>
         <div class="campaign">
           <div class="campaign-left">
-            <div id="camp-list">
-              <nav class="acts" id="acts" role="tablist" aria-label="Acts"></nav>
-              <ol class="levels" id="levels"></ol>
-              <div class="act-card" id="act-card" aria-live="polite"></div>
-            </div>
-            <div class="camp-map" id="camp-map" hidden>
-              <div class="war-map">
-                <img src="assets/art/ui/warmap.webp" alt="Campaign map of Arabia, Iraq, Syria, Egypt and Makuria" width="2000" height="1250" loading="lazy">
-                <svg class="war-route" id="camp-route" viewBox="0 0 1000 625" preserveAspectRatio="none" aria-hidden="true"></svg>
-                <div class="war-pins" id="camp-pins"></div>
-                <div class="war-tag" id="camp-tag" hidden></div>
-              </div>
-              <p class="camp-map-note">Click any unlocked pin to inspect its battle, or double-click to march out. Finishing Act I opens both the Persian (Act II) and Roman (Act III) fronts.</p>
-            </div>
+            <nav class="acts" id="acts" role="tablist" aria-label="Acts"></nav>
+            <div class="act-card" id="act-card" aria-live="polite"></div>
+            <ol class="levels" id="levels"></ol>
           </div>
           <article class="level-detail" id="level-detail"></article>
         </div>
@@ -208,26 +199,43 @@
     </section>
 
     <section class="screen panel-screen" id="screen-skirmish" aria-label="Skirmish setup">
-      <div class="panel wide scroll">
-        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Skirmish</h2>
-          <div class="mode-tabs" role="tablist" aria-label="Skirmish mode"><button type="button" class="mode-tab" role="tab" data-sktab="custom">Custom battle</button><button type="button" class="mode-tab" role="tab" data-sktab="daily">Daily challenge</button></div>
-        </header>
-        <div id="sk-custom">
-          <h4 class="label">Battlefield</h4>
-          <div class="maps" id="maps" role="radiogroup" aria-label="Battlefield"></div>
-          <h4 class="label">Your army</h4>
-          <div class="diffs factions" id="sk-player-factions" role="radiogroup" aria-label="Your army"></div>
-          <h4 class="label">Enemy</h4>
-          <div class="diffs factions" id="factions" role="radiogroup" aria-label="Enemy army"></div>
-          <h4 class="label">Enemy commander</h4>
-          <div class="diffs" id="diffs" role="radiogroup" aria-label="Difficulty"></div>
-          <h4 class="label">Rules</h4>
-          <div class="diffs rules" id="rules" role="radiogroup" aria-label="Rules"></div>
-          <h4 class="label">Battlefield condition</h4>
-          <div class="diffs rules" id="sk-features" role="radiogroup" aria-label="Battlefield condition"></div>
+      <div class="panel wide tabbed">
+        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Skirmish</h2><span class="head-note">Your field, your rules</span></header>
+        <div class="tabbar" role="tablist" aria-label="Skirmish setup">
+          <button type="button" class="tab-btn" role="tab" data-sk="field">Battlefield</button>
+          <button type="button" class="tab-btn" role="tab" data-sk="armies">Armies</button>
+          <button type="button" class="tab-btn" role="tab" data-sk="commander">Commander</button>
+          <button type="button" class="tab-btn" role="tab" data-sk="rules">Rules</button>
         </div>
-        <div id="sk-daily" class="sk-daily" hidden></div>
+        <div class="tab-body">
+          <div class="tab-pane" data-skpane="field">
+            <div class="maps" id="maps" role="radiogroup" aria-label="Battlefield"></div>
+          </div>
+          <div class="tab-pane" data-skpane="armies" hidden>
+            <h4 class="label">Your army</h4>
+            <div class="diffs factions" id="sk-player-factions" role="radiogroup" aria-label="Your army"></div>
+            <h4 class="label">Enemy</h4>
+            <div class="diffs factions" id="factions" role="radiogroup" aria-label="Enemy army"></div>
+          </div>
+          <div class="tab-pane" data-skpane="commander" hidden>
+            <div class="diffs" id="diffs" role="radiogroup" aria-label="Enemy commander"></div>
+          </div>
+          <div class="tab-pane" data-skpane="rules" hidden>
+            <h4 class="label">Rules</h4>
+            <div class="diffs rules" id="rules" role="radiogroup" aria-label="Rules"></div>
+            <h4 class="label">Battlefield condition</h4>
+            <div class="diffs rules" id="sk-features" role="radiogroup" aria-label="Battlefield condition"></div>
+          </div>
+        </div>
         <footer class="panel-foot"><span class="record" id="skirmish-record"></span><button type="button" class="cta" id="skirmish-start">To battle</button></footer>
+      </div>
+    </section>
+
+    <section class="screen panel-screen" id="screen-daily" aria-label="Daily challenge">
+      <div class="panel wide">
+        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Daily challenge</h2><span class="head-note">The same battle for everyone today</span></header>
+        <div class="tab-body"><div id="sk-daily" class="sk-daily"></div></div>
+        <footer class="panel-foot"><span class="record" id="daily-record">Same battlefield, enemy, rules and seed for everyone today (UTC)</span><button type="button" class="cta" id="daily-start">Take the challenge</button></footer>
       </div>
     </section>
 
@@ -292,10 +300,13 @@
     </section>
 
     <section class="screen panel-screen" id="screen-settings" aria-label="Settings">
-      <div class="panel wide settings-panel">
+      <div class="panel wide settings-panel tabbed">
         <header class="panel-head"><button type="button" class="back" data-go="back">‹ Back</button><h2>Settings</h2><span class="head-note">Saved on this device</span></header>
-        <form class="settings" id="settings" onsubmit="return false">
-          <fieldset class="set-group">
+        <div class="tabbar" role="tablist" aria-label="Settings">
+          <button type="button" class="tab-btn" role="tab" data-set="sound">Sound</button><button type="button" class="tab-btn" role="tab" data-set="display">Display</button><button type="button" class="tab-btn" role="tab" data-set="play">Play</button><button type="button" class="tab-btn" role="tab" data-set="comfort">Comfort</button><button type="button" class="tab-btn" role="tab" data-set="keys">Keys</button><button type="button" class="tab-btn" role="tab" data-set="data">Data</button>
+        </div>
+        <form class="settings tab-body" id="settings" onsubmit="return false">
+          <fieldset class="set-group" data-setpane="sound">
             <legend><i class="set-ico set-sound"></i>Sound</legend>
             <label class="slider"><span>Master volume</span><input type="range" min="0" max="100" name="master"><output></output></label>
             <label class="slider"><span>Music</span><input type="range" min="0" max="100" name="music"><output></output></label>
@@ -305,7 +316,7 @@
             <label class="toggle"><span><b>Mono audio</b><small>Combine left and right channels for one-ear listening</small></span><input type="checkbox" name="mono"><i class="switch"></i></label>
             <label class="toggle"><span><b>Mute everything</b><small>Also on the <kbd data-key="mute">M</kbd> key</small></span><input type="checkbox" name="muted"><i class="switch"></i></label>
           </fieldset>
-          <fieldset class="set-group">
+          <fieldset class="set-group" data-setpane="display" hidden>
             <legend><i class="set-ico set-display"></i>Battlefield</legend>
             <label class="slider"><span>Screen shake</span><input type="range" min="0" max="100" step="5" name="shake"><output></output></label>
             <label class="toggle"><span><b>Ink splatter</b><small>Splashes and stains when soldiers fall</small></span><input type="checkbox" name="gore"><i class="switch"></i></label>
@@ -321,7 +332,7 @@
               <label><input type="radio" name="quality" value="high"><i>High</i></label>
             </div>
           </fieldset>
-          <fieldset class="set-group">
+          <fieldset class="set-group" data-setpane="play" hidden>
             <legend><i class="set-ico set-controls"></i>Play</legend>
             <div class="segmented" role="radiogroup" aria-label="Battle speed"><span class="seg-label"><b>Battle speed</b><small>How fast time runs in battle</small></span>
               <label><input type="radio" name="speed" value="0.75"><i>Steady</i></label>
@@ -333,19 +344,19 @@
             <label class="toggle"><span><b>Field tips</b><small>Hints in the early campaign battles</small></span><input type="checkbox" name="tips"><i class="switch"></i></label>
             <label class="toggle"><span><b>Commander speeches</b><small>Voiced rallying moments in campaign battles</small></span><input type="checkbox" name="speeches"><i class="switch"></i></label>
           </fieldset>
-          <fieldset class="set-group">
+          <fieldset class="set-group" data-setpane="comfort" hidden>
             <legend><i class="set-ico set-display"></i>Reading and comfort</legend>
             <label class="slider"><span>Text size</span><input type="range" min="85" max="140" step="5" name="textScale"><output></output></label>
             <label class="toggle"><span><b>Calm flashes</b><small>No white flashes or red pulses when walls are hit</small></span><input type="checkbox" name="calmFlash"><i class="switch"></i></label>
             <label class="toggle"><span><b>Reduce motion</b><small>No screen shake or camera jumps, fewer particles, calmer menus</small></span><input type="checkbox" name="reduceMotion"><i class="switch"></i></label>
           </fieldset>
-          <fieldset class="set-group set-keys">
+          <fieldset class="set-group set-keys" data-setpane="keys" hidden>
             <legend><i class="set-ico set-controls"></i>Keys</legend>
             <p class="set-note">Click an action, then press the key you want. A key already in use swaps over. <kbd>Esc</kbd> always releases a soldier or pauses.</p>
             <div class="keymap" id="keymap"></div>
             <div class="set-actions"><button type="button" class="ghost" id="reset-keys">Reset keys</button></div>
           </fieldset>
-          <fieldset class="set-group">
+          <fieldset class="set-group" data-setpane="data" hidden>
             <legend><i class="set-ico set-data"></i>Saved data</legend>
             <p class="set-note" id="save-summary"></p>
             <div class="set-actions">

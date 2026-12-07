@@ -591,7 +591,6 @@ kbd {
 .detail-objective .obj-badge { flex: none; }
 .level-epilogue { margin: 0 0 4px !important; padding: 8px 10px; border-left: 3px solid var(--gold-dim); background: rgba(255, 255, 255, 0.03); color: var(--soft) !important; font-size: 0.84rem; font-style: italic; }
 .level-epilogue::before { content: "What happened · "; font-style: normal; font-weight: 700; color: var(--gold); }
-@media (max-width: 860px) { .campaign { grid-template-columns: 1fr; } .acts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .level-detail { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, 0.03); }
 .level-detail > .chip { align-self: flex-start; }
 .level-detail h3 { margin: 0; font: 800 1.5rem/1.1 var(--display); }
@@ -716,7 +715,7 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
   .orders { flex: 1; border: 0; padding: 0; min-width: 0; flex-direction: row; }
   .order { height: 40px; }
   .order-row .tool { font-size: 0.72rem; padding: 0 6px; }
-  .campaign, .howto { grid-template-columns: 1fr; }
+  .howto { grid-template-columns: 1fr; }
   .diffs { grid-template-columns: repeat(2, 1fr); }
   .maps { grid-template-columns: repeat(2, 1fr); }
   .fort-name { display: none; }
@@ -754,7 +753,7 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
   .announce { top: 14%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; }
 }
 
 /* ------------------------------------------------------------------ factions, history and armoury */
@@ -789,7 +788,7 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 /* Six tabs share one row: they shrink to fit instead of wrapping. */
 .history-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, auto); justify-content: start; gap: 5px; }
 .history-tabs .tab { padding: 8px 11px; font-size: 0.8rem; white-space: nowrap; }
-@media (max-width: 980px) { .history-tabs { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 980px) { .history-tabs { display: flex; flex-wrap: nowrap; flex: none; overflow-x: auto; scrollbar-width: none; } .history-tabs::-webkit-scrollbar { display: none; } .history-tabs .tab { flex: none; } }
 .chron-hero { display: flex; align-items: flex-end; gap: 12px; margin-bottom: 10px; }
 .chron-hero .history-portrait { float: none; width: 200px; height: 200px; margin: 0; object-fit: cover; border-radius: 12px; border: 1px solid var(--gold-line); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45); }
 .chron-stage {
@@ -1057,7 +1056,6 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 .set-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .ghost.danger { border-color: rgba(255, 120, 90, 0.4); color: #ffb39f; font-size: 0.78rem; }
 .ghost.danger:hover { border-color: var(--red); background: rgba(255, 90, 60, 0.08); }
-@media (max-width: 860px) { .settings { grid-template-columns: 1fr; } }
 
 /* ------------------------------------------------------------------ training tray */
 .train-tray {
@@ -1266,11 +1264,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 .water-meter[data-state="refill"] .water-bar i { background: linear-gradient(90deg, #3fb0ff, #c8f0ff); }
 .brief-objective { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--gold-line); background: rgba(240, 193, 75, 0.08); color: #f6e6c0 !important; font-weight: 600; }
 
-/* ------------------------------------------------------------------ skirmish: custom battle or daily challenge */
-.mode-tabs { display: flex; gap: 4px; margin-left: auto; padding: 3px; border: 1px solid var(--line-2); border-radius: 999px; background: rgba(0, 0, 0, 0.25); }
-.mode-tab { padding: 6px 14px; border: 0; background: none; border-radius: 999px; font: 700 0.78rem/1 var(--display); letter-spacing: 0.06em; color: var(--muted); }
-.mode-tab:hover { color: var(--text); }
-.mode-tab.selected { background: linear-gradient(#f3cd63, #c99a2c); color: #1a1208; }
+/* ------------------------------------------------------------------ skirmish rules and the daily challenge */
 .diffs.rules { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .diff.rule.selected { border-color: var(--gold); background: linear-gradient(#3a2a10, #17131d); }
 .sk-daily { display: flex; flex-direction: column; gap: 8px; }
@@ -1296,7 +1290,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 .daily-day.selected { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
 .daily-day:hover { border-color: var(--accent); }
 .daily-note { margin: 2px 0 0; color: var(--muted); font-size: 0.78rem; font-style: italic; }
-@media (max-width: 860px) { .daily-card { grid-template-columns: 1fr; } .diffs.rules { grid-template-columns: repeat(2, minmax(0, 1fr)); } .daily-days { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 860px) { .diffs.rules { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .diff-edge { display: block; margin-top: 4px; font: 600 0.68rem/1.3 var(--body); color: var(--gold); opacity: 0.85; }
 #stage.placing { cursor: crosshair; }
 .card .queue { pointer-events: auto; cursor: pointer; }
@@ -1322,10 +1316,9 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 .keyrow.listening kbd { color: #9fe3e0; }
 .file-btn { cursor: pointer; display: inline-flex; align-items: center; }
 /* Reduce motion: menus and HUD stop animating (the canvas has its own settings). */
-.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; transition-duration: 0.001s !important; }
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { animation-duration: 0.001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.001s !important; }
 .battle-veil { position: absolute; inset: 0; z-index: 15; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 45%, rgba(26, 20, 30, 0.92), rgba(10, 7, 12, 0.98)); color: var(--gold); font: 700 1rem/1 var(--display); letter-spacing: 0.14em; text-transform: uppercase; }
 .battle-veil[hidden] { display: none; }
-.set-keys { grid-column: 1 / -1; }
 .set-keys .keymap { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
 /* Battle report */
 .result-chart { margin: 8px auto 4px; width: min(460px, 100%); }
@@ -1433,8 +1426,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 .war-detail .tale { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--gold-line); color: var(--gold); font: 700 0.62rem/1.5 var(--display); letter-spacing: 0.1em; text-transform: uppercase; }
 .war-detail .cta.small { margin-top: 10px; padding: 6px 14px; font-size: 0.78rem; }
 
-/* ------------------------------------------------------------------ phase 4: war council, campaign war map, playable factions & last stand relics */
-.camp-tabs { margin-left: auto; margin-right: 12px; }
+/* ------------------------------------------------------------------ war council, playable factions & last stand relics */
 .council-bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
   margin-bottom: 12px; padding: 8px 12px; border-radius: 10px;
@@ -1464,12 +1456,6 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
   background: linear-gradient(135deg, #dce6f0, #7c8c9e); color: #11161d;
   font: 800 0.58rem/1.4 var(--display); letter-spacing: 0.08em; text-transform: uppercase; vertical-align: middle;
 }
-.camp-map { display: flex; flex-direction: column; gap: 8px; }
-.camp-map[hidden], #camp-list[hidden] { display: none; }
-.camp-map .war-map { width: 100%; }
-.camp-map-note { margin: 0; font-size: 0.78rem; color: var(--muted); line-height: 1.4; }
-.war-pin.next { background: radial-gradient(circle at 35% 30%, #9fd0ff, #3888e0 60%, #1d4e89); color: #fff; animation: trap-pulse 1.5s ease-in-out infinite; }
-.war-pin.hard { box-shadow: 0 0 0 2px #dce6f0, 0 2px 8px rgba(0, 0, 0, 0.6); }
 .diffs.factions.compact { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .diffs.factions.compact .diff { padding: 8px 9px; }
 .diffs.factions.compact .diff strong { font-size: 0.86rem; }
@@ -1544,3 +1530,287 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 .card.gp-focus { box-shadow: 0 0 0 2px var(--gold), 0 0 14px rgba(240, 193, 75, 0.35); }
 .app.replaying .dock { display: none; }
 @media (max-width: 860px) { .multi-grid { grid-template-columns: 1fr; } }
+
+/* ------------------------------------------------------------------ tabs: Skirmish and Settings show one page at a time */
+.panel.tabbed { height: min(86vh, 720px); }
+.tabbar {
+  flex: none; display: flex; gap: 4px; margin: 0 0 14px; padding: 4px; border: 1px solid var(--line-2); border-radius: 12px;
+  background: rgba(0, 0, 0, 0.28); overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity;
+}
+.tabbar::-webkit-scrollbar { display: none; }
+.tab-btn {
+  flex: 1 1 0; min-width: max-content; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 42px; padding: 7px 16px;
+  border: 0; border-radius: 9px; background: none; color: var(--muted); scroll-snap-align: start;
+  font: 700 0.82rem/1 var(--display); letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.tab-btn small { contain: inline-size; width: 100%; overflow: hidden; text-overflow: ellipsis; text-align: center; font: 500 0.74rem/1.15 var(--body); letter-spacing: 0; text-transform: none; color: var(--muted); }
+.tab-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); }
+.tab-btn.selected { color: #1a1208; background: linear-gradient(#f6d673, #c99a2c); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 3px 10px rgba(0, 0, 0, 0.35); }
+.tab-btn.selected small { color: rgba(26, 18, 8, 0.78); }
+.tab-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.tab-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 4px 4px 0; }
+.tab-pane[hidden], .set-group[hidden] { display: none; }
+.tab-pane { animation: pane-in 0.22s ease; }
+.tab-pane > .label:first-child { margin-top: 0; }
+@keyframes pane-in { from { opacity: 0; transform: translateY(6px); } }
+#screen-skirmish .maps { grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); }
+
+/* Settings: a single readable column, each row ruled off from the next. */
+.settings-panel.tabbed { width: min(760px, 100%); height: min(86vh, 720px); }
+.settings.tab-body { display: block; }
+.settings-panel .set-group { gap: 0; padding: 6px 18px 10px; }
+.settings-panel .set-group > * { padding: 12px 0; }
+.settings-panel .set-group > * + * { border-top: 1px solid var(--line); }
+.settings-panel .set-group > legend + * { border-top: 0; }
+.settings-panel .set-group legend { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.settings-panel .set-keys .keymap { padding: 12px 0; margin: 0; }
+.settings-panel .toggle { cursor: pointer; }
+
+/* ------------------------------------------------------------------ daily challenge: its own screen beside Skirmish */
+#screen-daily .panel { width: min(900px, 100%); }
+#screen-daily .daily-card { min-height: 250px; }
+#screen-daily .daily-days { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.menu-pair { animation-delay: 0.78s; }
+.menu-btn.half { grid-template-columns: auto minmax(0, auto); }
+.menu-btn.half span, .menu-btn.half small { overflow: hidden; text-overflow: ellipsis; }
+
+/* Chronicle and Armoury are collections, not battles: quieter rounded plaques, set apart under a rule. */
+.menu-collect { position: relative; margin-top: 4px; padding-top: 12px; }
+.menu-collect::before { content: ""; position: absolute; top: 0; left: 14%; right: 14%; height: 1px; background: linear-gradient(90deg, transparent, var(--gold-line), transparent); }
+.menu-collect .menu-btn { --cut: 0px; padding: 7px 14px; }
+.menu-collect .menu-btn::before, .menu-collect .menu-btn::after { clip-path: inset(0 round 10px); }
+.menu-collect .menu-btn::before { background: rgba(240, 193, 75, 0.26); }
+.menu-collect .menu-btn::after { background: linear-gradient(180deg, rgba(24, 19, 30, 0.8), rgba(12, 9, 16, 0.8)); }
+.menu-collect .menu-btn .ico { width: 26px; height: 26px; color: #d8bf88; }
+.menu-collect .menu-btn span { font-size: 0.9rem; letter-spacing: 0.08em; color: #eadcbf; }
+.menu-collect .menu-btn:hover::before, .menu-collect .menu-btn:focus-visible::before { background: rgba(240, 193, 75, 0.6); }
+.menu-collect .menu-btn:hover::after, .menu-collect .menu-btn:focus-visible::after { background: linear-gradient(180deg, rgba(44, 34, 22, 0.9), rgba(24, 18, 12, 0.9)); }
+
+/* ------------------------------------------------------------------ campaign: acts, the chosen act, its battles | one battle */
+.acts { flex: none; gap: 6px; }
+.act-tab { min-height: 60px; padding: 6px 9px 8px; }
+.act-card { flex: none; min-height: 0; gap: 2px; padding: 10px 14px 11px; }
+.act-card::before { background: linear-gradient(90deg, rgba(10, 8, 12, 0.94) 30%, rgba(10, 8, 12, 0.55)); }
+.act-card strong { font-size: 1.12rem; }
+.act-card p { max-width: none; font-size: 0.8rem; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.act-card > .act-card-foot { position: absolute; top: 9px; right: 10px; margin: 0; }
+.act-card .act-bar { display: none; }
+.levels { flex: 1 1 auto; padding-bottom: 6px; }
+.detail-back { display: none; }
+
+/* Last Stand: the choices scroll inside the panel on short screens, so "Hold the line" stays in view. */
+#screen-survival .stand { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 4px; }
+
+/* Chronicle: the same tab bar as Skirmish and Settings, each count under its name, so all seven fit. */
+.history-tabs { display: flex; flex-wrap: nowrap; gap: 4px; margin-bottom: 12px; padding: 4px; border: 1px solid var(--line-2); border-radius: 12px; background: rgba(0, 0, 0, 0.28); }
+.history-tabs .tab {
+  flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 42px; padding: 6px 10px;
+  border: 0; border-radius: 9px; background: none; color: var(--muted); font: 700 0.8rem/1.05 var(--display); white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.history-tabs .tab small { margin: 0; font: 600 0.7rem/1 var(--body); color: var(--gold); opacity: 0.9; }
+.history-tabs .tab:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); }
+.history-tabs .tab.selected { color: #1a1208; background: linear-gradient(#f6d673, #c99a2c); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 3px 10px rgba(0, 0, 0, 0.35); }
+.history-tabs .tab.selected small { color: rgba(26, 18, 8, 0.78); }
+.history-tabs .tab:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* ------------------------------------------------------------------ touch: bigger targets, no sticky hover lifts */
+button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+@media (pointer: coarse) {
+  .back { min-height: 40px; padding: 8px 14px; }
+  .tab-btn { min-height: 46px; }
+  .council-btn { min-height: 34px; padding: 7px 12px; }
+  .link-btn { padding: 9px 4px; }
+  .segmented i { padding: 10px 13px; }
+  .switch { width: 46px; height: 26px; border-radius: 13px; }
+  .switch::after { width: 20px; height: 20px; }
+  .toggle input:checked + .switch::after { transform: translateX(20px); }
+  .title-foot .hint { display: none; }
+  .history-tabs .tab { min-height: 40px; }
+  .cta.small, .ghost.small { min-height: 36px; }
+  .vet-chip.fallen { min-height: 32px; }
+  .link-btn { display: inline-flex; align-items: center; min-height: 34px; }
+  .title-sound .icon-btn { width: 36px; height: 36px; }
+}
+@media (hover: none) {
+  .menu-btn:hover, .level:hover:not(:disabled), .act-tab:hover:not(.locked), .cta:hover, .relic-choice:hover { transform: none; }
+  .menu-btn:active { transform: scale(0.98); }
+  .level:active:not(:disabled), .act-tab:active, .map-card:active, .diff:active, .tab-btn:active { transform: scale(0.98); }
+  .cta:active { transform: translateY(1px); filter: brightness(0.95); }
+}
+
+/* ------------------------------------------------------------------ phones: every menu screen goes full-bleed */
+@media (max-width: 640px), (max-height: 560px) {
+  .screen.panel-screen { padding: 0; align-items: stretch; backdrop-filter: none; background: var(--ink); }
+  .screen.panel-screen > .panel, .screen.panel-screen > .panel.wide {
+    width: 100%; height: 100%; max-height: none; padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+    border: 0; border-radius: 0; box-shadow: none; overflow-y: auto; overscroll-behavior: contain;
+  }
+  .panel::before { display: none; }
+  .panel-head {
+    position: sticky; top: 0; z-index: 6; flex: none; gap: 10px; margin: 0 0 10px; padding: max(10px, env(safe-area-inset-top)) 0 12px;
+    background: linear-gradient(var(--panel-solid) 78%, rgba(23, 19, 30, 0));
+  }
+  .panel-head h2 { min-width: 0; font-size: 1.22rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .panel-head::after { width: min(260px, 60%); height: 14px; bottom: 0; }
+  .head-note { display: none; }
+  .stars-total { flex: none; font-size: 0.9rem; }
+  .panel-foot {
+    position: sticky; bottom: 0; z-index: 6; flex: none; margin: 8px 0 0; padding: 10px 0 max(10px, env(safe-area-inset-bottom));
+    background: linear-gradient(rgba(23, 19, 30, 0), var(--panel-solid) 22%);
+  }
+  .panel-foot .record { flex: 1; min-width: 0; font-size: 0.78rem; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .panel-foot .cta { flex: none; padding: 12px 18px; font-size: 0.92rem; }
+  .label { margin: 12px 0 6px; }
+  .panel.tabbed, .settings-panel.tabbed, #screen-campaign .panel, .history-panel, .muster-panel { height: 100%; }
+  .tabbar { margin-bottom: 10px; }
+  .tab-btn { padding: 6px 8px; font-size: 0.74rem; letter-spacing: 0.03em; }
+  .tab-btn small { font-size: 0.68rem; }
+
+  /* Skirmish choices: two to a row, short blurbs. */
+  #screen-skirmish .maps { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .map-card { height: 96px; }
+  .map-card span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .diffs, .diffs.factions, .diffs.rules { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .diff { padding: 9px 10px; }
+  .diff span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+  /* Settings rows breathe a little less. */
+  .settings-panel .set-group { padding: 2px 12px 6px; }
+  .slider { grid-template-columns: minmax(86px, 0.8fr) minmax(0, 1.6fr) 38px; gap: 10px; }
+  .segmented { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .segmented .seg-label { grid-column: 1 / -1; margin-bottom: 4px; }
+  .segmented i { text-align: center; }
+  .set-actions .ghost, .set-actions .file-btn { flex: 1 1 200px; justify-content: center; text-align: center; }
+
+  /* Campaign: the council scrolls sideways, the acts are a strip. */
+  .council-bar { flex: none; flex-wrap: nowrap; gap: 14px; margin-bottom: 8px; padding: 6px 10px; overflow-x: auto; scrollbar-width: none; }
+  .council-bar::-webkit-scrollbar { display: none; }
+  .council-bar, .acts { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+  .council-group, .council-retinue { flex: none; flex-wrap: nowrap; margin-left: 0; }
+  .council-btn, .vet-chip { white-space: nowrap; }
+  .acts { display: flex; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; padding-bottom: 2px; }
+  .acts::-webkit-scrollbar { display: none; }
+  .act-tab { flex: 0 0 auto; width: 150px; min-height: 54px; scroll-snap-align: start; }
+  .act-card { padding: 8px 12px 9px; }
+  .act-card p { -webkit-line-clamp: 1; }
+  .level { grid-template-columns: 64px minmax(0, 1fr) auto; gap: 10px; padding: 5px 10px 5px 5px; }
+  .lthumb { height: 44px; }
+  .level .lstars { font-size: 0.8rem; letter-spacing: 1px; }
+  #screen-campaign .campaign { gap: 12px; }
+  .level-detail { padding: 12px; }
+  .detail-art { min-height: 96px; max-height: 150px; margin: -12px -12px 2px; }
+  .level-detail h3 { font-size: 1.25rem; }
+  #screen-campaign .detail-foot { bottom: -12px; margin: auto -12px -12px; padding: 10px 12px 12px; }
+  #screen-campaign .detail-foot .cta { width: 100%; }
+
+  .maps.compact, #survival-maps { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+
+  /* Daily: the week fits in one row. */
+  #screen-daily .daily-days { gap: 4px; }
+  .daily-day { padding: 7px 2px; }
+  .daily-day strong { font-size: 0.8rem; }
+  .daily-art { min-height: 150px; }
+
+}
+
+/* Phones held upright: the campaign shows the act's battles, or one battle, never both squeezed. */
+@media (max-width: 640px) {
+  #screen-campaign .campaign { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  #screen-campaign .campaign-left, #screen-campaign .level-detail { flex: 1 1 auto; min-height: 0; }
+  #screen-campaign .campaign[data-view="list"] .level-detail { display: none; }
+  #screen-campaign .campaign[data-view="detail"] .campaign-left { display: none; }
+  #screen-campaign .level-detail { position: relative; }
+  .detail-back {
+    display: inline-flex; position: absolute; z-index: 2; top: 10px; left: 10px; align-items: center; min-height: 36px; padding: 6px 12px;
+    border: 1px solid var(--gold-line); border-radius: 999px; background: rgba(10, 8, 12, 0.82); color: #f6e6c0; font: 700 0.82rem/1 var(--display); letter-spacing: 0.04em;
+  }
+  #screen-daily .daily-card { grid-template-columns: 1fr; min-height: 0; }
+  .settings-panel .slider span { font-size: 0.84rem; }
+}
+
+/* Phones on their side: little height, so everything tightens and the two columns stay. */
+@media (max-height: 560px) and (min-width: 641px) {
+  .panel-head { padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: 8px; margin-bottom: 6px; }
+  .panel-head::after { display: none; }
+  .council-bar { margin-bottom: 6px; padding: 4px 8px; }
+  .act-card { display: none; }
+  .acts .act-tab { min-height: 46px; width: 132px; }
+  .act-stars { display: none; }
+  .detail-art { min-height: 70px; max-height: 96px; }
+  .level-detail { gap: 7px; }
+  .level-detail .brief-text { font-size: 0.84rem; }
+  .tabbar { padding: 3px; }
+  .tab-btn { min-height: 38px; padding: 4px 12px; gap: 2px; }
+  .panel-foot { padding-top: 6px; padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  .map-card { height: 84px; }
+}
+
+/* ------------------------------------------------------------------ title screen on phones */
+@media (max-width: 640px) {
+  .title-foot { justify-content: center; text-align: center; }
+  .title-foot .hint { display: none; }
+  .title-foot .lore { font-size: 0.7rem; line-height: 1.25; }
+  .logo-wrap { width: min(360px, 82vw); }
+  .menu { width: min(400px, 92vw); }
+  .menu-minor { gap: 4px 14px; }
+  .corner { display: none; }
+  .menu-btn.half { column-gap: 8px; padding: 8px 12px; --cut: 10px; }
+  .menu-btn.half .ico { width: 24px; height: 24px; }
+  .menu-btn.half span { font-size: 0.94rem; letter-spacing: 0.04em; }
+  .menu-btn.half small { font-size: 0.68rem; }
+}
+/* Small upright phones: a smaller logo and tighter rows, so the menu clears the letterbox bands. */
+@media (max-width: 640px) and (max-height: 760px) {
+  .logo-wrap { width: min(250px, 66vw); }
+  .tagline { margin-bottom: 6px; padding-bottom: 20px; font-size: 0.7rem; background-size: auto 18px; }
+  .menu { gap: 6px; }
+  .menu-btn { padding-top: 6px; padding-bottom: 6px; }
+  .menu-btn .ico { width: 28px; height: 28px; }
+  .menu-collect { padding-top: 8px; }
+  .menu-minor { margin-top: 0; }
+}
+/* On its side the title splits: the logo on the left, the menu on the right in two columns. */
+@media (max-height: 520px) and (min-width: 560px) {
+  .title-screen::before, .title-screen::after { height: 26px; }
+  .title-foot { height: 26px; padding-top: 2px; justify-content: center; }
+  .title-foot .hint { display: none; }
+  .title-foot .lore { font-size: 0.68rem; }
+  .title-inner {
+    display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); grid-template-rows: auto auto; align-items: center;
+    column-gap: clamp(16px, 4vw, 48px); width: min(860px, calc(100vw - 2 * max(20px, env(safe-area-inset-left)))); margin: 0;
+  }
+  .logo-wrap { grid-column: 1; grid-row: 1; align-self: end; width: 100%; }
+  .tagline { grid-column: 1; grid-row: 2; align-self: start; justify-content: center; margin: 0; padding-bottom: 22px; font-size: 0.72rem; background-size: auto 20px; }
+  .menu { grid-column: 2; grid-row: 1 / span 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: 100%; }
+  .menu > .menu-btn.primary, .menu-minor { grid-column: 1 / -1; }
+  .menu-tiles { display: contents; }
+  .menu .menu-collect { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 0; padding-top: 7px; }
+  .menu .menu-collect .menu-btn { padding: 4px 12px; }
+  .menu .menu-btn { grid-template-columns: 26px minmax(0, 1fr); column-gap: 8px; padding: 6px 14px 6px 14px; --cut: 10px; animation-delay: 0.6s; }
+  .menu .menu-btn.primary { grid-template-columns: 30px minmax(0, 1fr) 14px; padding: 8px 18px; }
+  .menu .menu-btn .ico { width: 26px; height: 26px; }
+  .menu .menu-btn.primary .ico { width: 30px; height: 30px; }
+  .menu .menu-btn span { font-size: 0.9rem; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .menu .menu-btn.primary span { font-size: 1.1rem; }
+  .menu .menu-btn small { font-size: 0.66rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .menu .menu-btn .chev { display: none; }
+  .menu .menu-btn.primary .chev { display: block; }
+  .menu-minor { gap: 2px 14px; margin-top: 2px; }
+  .link-btn { font-size: 0.84rem; padding: 5px 2px; }
+  .title-sound { top: 32px; }
+}
+
+/* ------------------------------------------------------------------ dialogs on short screens: they scroll instead of spilling off */
+.modal-card { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; }
+@media (pointer: coarse) { .pause-note { display: none; } }
+@media (max-height: 560px) {
+  .modal { padding: 10px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left)); }
+  .modal-card { padding: 16px 18px; }
+  .modal-card h2 { margin-bottom: 10px; padding-bottom: 20px; font-size: 1.4rem; background-size: auto 16px; }
+  .modal-actions { gap: 8px; }
+  #modal-pause .modal-card { width: min(560px, 100%); }
+  #modal-pause .modal-actions.vertical { display: grid; grid-template-columns: 1fr 1fr; }
+  #modal-pause .modal-actions.vertical .cta { grid-column: 1 / -1; }
+}

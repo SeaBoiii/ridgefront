@@ -304,8 +304,12 @@ function showMenu(name) {
   S.menu = name;
   for (const sec of document.querySelectorAll('.screen')) sec.classList.toggle('active', sec.id === `screen-${name}`);
   if (name === 'title') renderTitle();
-  if (name === 'campaign') renderCampaign();
+  if (name === 'campaign') {
+    campView = 'list';
+    renderCampaign();
+  }
   if (name === 'skirmish') renderSkirmish();
+  if (name === 'daily') renderDaily();
   if (name === 'survival') renderSurvival();
   if (name === 'howto') renderDrills();
   if (name === 'settings') renderSettings();
@@ -342,6 +346,11 @@ document.addEventListener('click', (e) => {
   }
   audio.ui('click');
   const to = btn.dataset.go;
+  if (S.menu === 'campaign' && to === 'title' && campView === 'detail' && PHONE.matches) {
+    campView = 'list';
+    renderCampaign();
+    return;
+  }
   if (to === 'back') goBack();
   else showMenu(to);
 });
@@ -366,6 +375,9 @@ function renderTitle() {
   $('armoury-note').textContent = `${feats} of ${ACHIEVEMENTS.length} earned`;
   const chron = CHRONICLE_TABS.flatMap((t) => chronicleEntries(t.id));
   $('chronicle-note').textContent = `${chron.filter((x) => x.known).length} of ${chron.length} found`;
+  const today = dailyChallenge(utcDay());
+  const todayRec = dailyRecord(progress, today);
+  $('daily-note').textContent = todayRec?.won ? `Won today · ${'★'.repeat(todayRec.stars)}` : MAPS.find((m) => m.id === today.mapId)?.name ?? "Today's challenge";
 }
 
 // A battle opens once the one before it in the campaign is won (or it has been won itself:
@@ -377,7 +389,9 @@ const unlocked = (lvl) => !prevLevel(lvl) || (progress.stars[prevLevel(lvl).id] 
 let selectedLevel = null;
 let selectedTrial = null;
 let selectedAct = null;
-let campTab = 'list';
+// On a phone the campaign shows one thing at a time: the act's battles, or one battle's details.
+let campView = 'list';
+const PHONE = matchMedia('(max-width: 640px)');
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 const actOf = (id) => ACTS.findIndex((a) => a.levels.includes(id));
 const objKind = (lvl) => lvl.objective?.kind ?? 'destroy';
@@ -389,14 +403,6 @@ const launchCampaign = (levelId) => startBattle({
   doctrine: progress.doctrine ?? 'none',
   veterans: progress.veterans ?? [],
 });
-
-for (const t of document.querySelectorAll('[data-camptab]')) {
-  t.addEventListener('click', () => {
-    audio.ui('click');
-    campTab = t.dataset.camptab;
-    renderCampaign();
-  });
-}
 
 function renderWarCouncil() {
   const bar = $('war-council');
@@ -463,62 +469,6 @@ function renderWarCouncil() {
   bar.append(diffG, docG, retG);
 }
 
-function renderCampaignMap() {
-  const won = (id) => (progress.stars[id] ?? 0) > 0;
-  const lvlOf = (id) => CAMPAIGN.find((l) => l.id === id);
-  const done = TIMELINE.filter((e) => won(e.level) && !e.tale);
-  const svg = $('camp-route');
-  svg.innerHTML = '';
-  if (done.length > 1) {
-    const d = done.map((e, i) => {
-      const p = mapPoint(e);
-      return `${i ? 'L' : 'M'}${(p.x * 1000).toFixed(1)} ${(p.y * 625).toFixed(1)}`;
-    }).join(' ');
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', d);
-    svg.append(path);
-  }
-  const pins = $('camp-pins');
-  pins.innerHTML = '';
-  for (const e of TIMELINE) {
-    const lvl = lvlOf(e.level);
-    if (!lvl) continue;
-    const p = mapPoint(e);
-    const isWon = won(lvl.id);
-    const isOpen = unlocked(lvl);
-    const isHard = !!progress.hardWins?.[lvl.id];
-    const b = el('button', `war-pin${isWon ? ' won' : isOpen ? ' next' : ' locked'}${isHard ? ' hard' : ''}${e.tale ? ' tale' : ''}${lvl.id === selectedLevel && !selectedTrial ? ' selected' : ''}${p.off ? ' off' : ''}`);
-    b.type = 'button';
-    b.style.left = `${p.x * 100}%`;
-    b.style.top = `${p.y * 100}%`;
-    b.textContent = levelNo(lvl.id);
-    b.title = `${lvl.name} · ${e.place}${isHard ? ' · Iron Medal' : ''}${!isOpen ? ' (locked)' : ''}`;
-    b.addEventListener('click', () => {
-      audio.ui('click');
-      selectedLevel = lvl.id;
-      selectedAct = actOf(lvl.id);
-      selectedTrial = null;
-      renderCampaign();
-    });
-    b.addEventListener('dblclick', () => {
-      if (unlocked(lvl)) launchCampaign(lvl.id);
-    });
-    pins.append(b);
-  }
-  const sel = TIMELINE.find((e) => e.level === selectedLevel);
-  const tag = $('camp-tag');
-  if (sel) {
-    const p = mapPoint(sel);
-    const lvl = lvlOf(sel.level);
-    tag.hidden = false;
-    tag.style.left = `${Math.min(86, Math.max(14, p.x * 100))}%`;
-    tag.style.top = `${p.y * 100}%`;
-    tag.innerHTML = '<span></span><small></small>';
-    tag.querySelector('span').textContent = lvl.name;
-    tag.querySelector('small').textContent = `${sel.when} · ${FACTIONS[lvl.enemy.faction].name}`;
-  } else tag.hidden = true;
-}
-
 // The campaign: acts along the top, the chosen act's battles below, the battle's details on the
 // right. It opens on the next battle to fight. Arrow keys move through battles and acts.
 function renderCampaign(focus = false) {
@@ -529,14 +479,8 @@ function renderCampaign(focus = false) {
   if (selectedAct == null || !ACTS[selectedAct]?.levels.includes(selectedLevel)) selectedAct = actOf(selectedLevel);
   const total = Object.values(progress.stars).reduce((a, b) => a + b, 0);
   $('stars-total').textContent = `${total} / ${CAMPAIGN.length * 3} ★`;
-  for (const t of document.querySelectorAll('[data-camptab]')) {
-    t.classList.toggle('selected', t.dataset.camptab === campTab);
-    t.setAttribute('aria-selected', String(t.dataset.camptab === campTab));
-  }
-  $('camp-list').hidden = campTab === 'map';
-  $('camp-map').hidden = campTab !== 'map';
   renderWarCouncil();
-  if (campTab === 'map') renderCampaignMap();
+  document.querySelector('#screen-campaign .campaign').dataset.view = campView;
 
   const rail = $('acts');
   rail.innerHTML = '';
@@ -597,6 +541,7 @@ function renderCampaign(focus = false) {
       audio.ui('click');
       selectedLevel = lvl.id;
       selectedTrial = null;
+      campView = 'detail';
       renderCampaign();
     });
     b.addEventListener('dblclick', () => unlocked(lvl) && launchCampaign(lvl.id));
@@ -623,6 +568,7 @@ function renderCampaign(focus = false) {
       b.addEventListener('click', () => {
         audio.ui('click');
         selectedTrial = t.id;
+        campView = 'detail';
         renderCampaign();
       });
       li.append(b);
@@ -630,6 +576,7 @@ function renderCampaign(focus = false) {
     }
   }
   if (focus) list.querySelector('.level.selected')?.focus({ preventScroll: true });
+  list.querySelector('.level.selected')?.scrollIntoView({ block: 'nearest' });
   rail.querySelector('.act-tab.selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 
   if (selectedTrial) {
@@ -642,7 +589,7 @@ function renderCampaign(focus = false) {
   const stars = progress.stars[lvl.id] ?? 0;
   const hardWon = !!progress.hardWins?.[lvl.id];
   const kind = objKind(lvl);
-  d.innerHTML = `
+  d.innerHTML = `${DETAIL_BACK}
     <div class="detail-art" style="background-image:url(assets/art/${map.art})"><span class="chip">Act ${ROMAN[selectedAct]} · Battle ${levelNo(lvl.id)} of ${CAMPAIGN.length}</span><span class="detail-stars">${starText(stars)}</span></div>
     <h3></h3>
     <div class="meta"><span class="chip">${map.name}</span><span class="chip">${FACTIONS[lvl.enemy.faction].name}</span><span class="chip gold">${stars ? `Won · ${stars} ★` : 'Not yet won'}</span>${hardWon ? '<span class="iron-badge">Iron Medal</span>' : ''}</div>
@@ -675,13 +622,21 @@ function renderCampaign(focus = false) {
   cta.addEventListener('click', () => launchCampaign(lvl.id));
 }
 
+const DETAIL_BACK = '<button type="button" class="detail-back">‹ Act battles</button>';
+document.getElementById('level-detail').addEventListener('click', (e) => {
+  if (!e.target.closest('.detail-back')) return;
+  audio.ui('click');
+  campView = 'list';
+  renderCampaign();
+});
+
 function renderTrialDetail(t, open) {
   const lvl = CAMPAIGN.find((l) => l.id === t.level);
   const map = MAPS.find((m) => m.id === lvl.map);
   const rec = progress.trials?.[t.id];
   const d = $('level-detail');
   const kind = t.kind === 'heroic' ? 'Heroic battle' : 'Challenge';
-  d.innerHTML = `
+  d.innerHTML = `${DETAIL_BACK}
     <div class="detail-art" style="background-image:url(assets/art/${map.art})"><span class="chip">Act ${ROMAN[selectedAct]} · ${kind}</span><span class="detail-stars">${rec ? `Best ${fmtTime(rec.time)}` : ''}</span></div>
     <h3></h3>
     <div class="meta"><span class="chip">${map.name}</span><span class="chip">${FACTIONS[lvl.enemy.faction].name}</span><span class="chip gold">${rec ? `Won in ${fmtTime(rec.time)}` : 'Not yet won'}</span></div>
@@ -876,30 +831,67 @@ function renderSkirmish() {
       ftrBox.append(b);
     }
   }
-  renderDaily();
-  const daily = skirmishTab === 'daily';
-  $('sk-custom').hidden = daily;
-  $('sk-daily').hidden = !daily;
-  for (const t of document.querySelectorAll('[data-sktab]')) {
-    t.classList.toggle('selected', t.dataset.sktab === skirmishTab);
-    t.setAttribute('aria-selected', t.dataset.sktab === skirmishTab);
-  }
+  const pfName = PLAYER_FACTIONS.find((f) => f.id === (progress.lastPlayerFaction ?? 'arab'))?.name ?? 'Arabs';
+  const featName = { none: 'Clear field', night: 'Night', mud: 'Mud', storms: 'Sandstorms' }[progress.lastFeature ?? 'none'];
+  const picked = {
+    field: MAPS.find((m) => m.id === progress.lastMap)?.name ?? '',
+    armies: `${pfName} vs ${FACTIONS[progress.lastFaction]?.name ?? ''}`,
+    commander: DIFFICULTIES.find((d) => d.id === progress.lastDiff)?.name ?? '',
+    rules: `${presetOf(progress.lastPreset).name}${featName !== 'Clear field' ? ` · ${featName}` : ''}`,
+  };
+  setTabs('[data-sk]', 'sk', '[data-skpane]', 'skpane', skPane, picked);
   const total = Object.values(progress.skirmish).reduce((a, b) => a + b, 0);
-  $('skirmish-start').textContent = daily ? 'Take the challenge' : 'To battle';
-  $('skirmish-record').textContent = daily ? 'Same battlefield, enemy, rules and seed for everyone today (UTC)'
-    : total ? `Skirmish victories: ${total}` : 'Tip: finish the first campaign battles to learn every unit.';
+  $('skirmish-record').textContent = total ? `Skirmish victories: ${total}` : 'Tip: finish the first campaign battles to learn every unit.';
 }
 
-// ------------------------------------------------------------------ daily challenge (§3.3)
-let skirmishTab = 'custom';
-let dailyPick = null;
-for (const t of document.querySelectorAll('[data-sktab]')) {
-  t.addEventListener('click', () => {
-    audio.ui('click');
-    skirmishTab = t.dataset.sktab;
-    renderSkirmish();
+// Tabs: one pane shown at a time. Each tab can carry a second line saying what is chosen in it.
+function setTabs(tabSel, tabKey, paneSel, paneKey, current, notes = null) {
+  for (const t of document.querySelectorAll(tabSel)) {
+    const on = t.dataset[tabKey] === current;
+    t.classList.toggle('selected', on);
+    t.setAttribute('aria-selected', String(on));
+    t.tabIndex = on ? 0 : -1;
+    if (notes) {
+      let small = t.querySelector('small');
+      if (!small) {
+        t.innerHTML = `<span>${t.textContent}</span><small></small>`;
+        small = t.querySelector('small');
+      }
+      small.textContent = notes[t.dataset[tabKey]] ?? '';
+    }
+  }
+  for (const p of document.querySelectorAll(paneSel)) p.hidden = p.dataset[paneKey] !== current;
+}
+// Wire a tab bar: click or tap to switch, arrow keys move along it.
+function wireTabs(tabSel, tabKey, onPick) {
+  const tabs = [...document.querySelectorAll(tabSel)];
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => {
+      audio.ui('click');
+      onPick(t.dataset[tabKey]);
+      t.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      t.closest('.panel')?.querySelector('.tab-body')?.scrollTo({ top: 0 });
+    });
+    t.addEventListener('keydown', (e) => {
+      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!d) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const n = tabs[(i + d + tabs.length) % tabs.length];
+      n.click();
+      n.focus();
+    });
   });
 }
+
+let skPane = 'field';
+wireTabs('[data-sk]', 'sk', (id) => {
+  skPane = id;
+  renderSkirmish();
+});
+
+// ------------------------------------------------------------------ daily challenge (§3.3)
+let dailyPick = null;
 const fmtDay = (day, opts) => new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, { timeZone: 'UTC', ...opts });
 
 function renderDaily() {
@@ -912,6 +904,7 @@ function renderDaily() {
   const diff = DIFFICULTIES.find((d) => d.id === ch.difficulty);
   const rec = dailyRecord(progress, ch);
   const box = $('sk-daily');
+  $('daily-start').textContent = dailyPick === today ? "Take today's challenge" : `Take ${fmtDay(dailyPick, { weekday: 'long' })}'s challenge`;
   box.innerHTML = `
     <article class="daily-card">
       <div class="daily-art" style="background-image:url(assets/art/${map.art})"><span class="chip">${dailyPick === today ? 'Today' : fmtDay(dailyPick, { weekday: 'long' })} · ${fmtDay(dailyPick, { day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
@@ -939,17 +932,18 @@ function renderDaily() {
     b.addEventListener('click', () => {
       audio.ui('click');
       dailyPick = day;
-      renderSkirmish();
+      renderDaily();
     });
     row.append(b);
   }
 }
 
 $('skirmish-start').addEventListener('click', () => {
-  if (skirmishTab === 'daily') {
-    const ch = dailyChallenge(dailyPick ?? utcDay());
-    startBattle({ mode: 'skirmish', mapId: ch.mapId, difficulty: ch.difficulty, faction: ch.faction, preset: ch.preset, seed: ch.seed, daily: ch });
-  } else startBattle({ mode: 'skirmish', mapId: progress.lastMap, difficulty: progress.lastDiff, faction: progress.lastFaction, playerFaction: progress.lastPlayerFaction ?? 'arab', preset: progress.lastPreset, feature: progress.lastFeature ?? 'none' });
+  startBattle({ mode: 'skirmish', mapId: progress.lastMap, difficulty: progress.lastDiff, faction: progress.lastFaction, playerFaction: progress.lastPlayerFaction ?? 'arab', preset: progress.lastPreset, feature: progress.lastFeature ?? 'none' });
+});
+$('daily-start').addEventListener('click', () => {
+  const ch = dailyChallenge(dailyPick ?? utcDay());
+  startBattle({ mode: 'skirmish', mapId: ch.mapId, difficulty: ch.difficulty, faction: ch.faction, preset: ch.preset, seed: ch.seed, daily: ch });
 });
 
 // What each Last Stand wave brings (from Game.waveGroup), adapting to the chosen besieging empire.
@@ -1947,8 +1941,14 @@ function startStage(cvs, e) {
   stageRaf = requestAnimationFrame(frame);
 }
 
+let setPane = 'sound';
+wireTabs('[data-set]', 'set', (id) => {
+  setPane = id;
+  setTabs('[data-set]', 'set', '[data-setpane]', 'setpane', setPane);
+});
 function renderSettings() {
   const form = $('settings');
+  setTabs('[data-set]', 'set', '[data-setpane]', 'setpane', setPane);
   for (const input of form.querySelectorAll('input')) {
     if (!input.name || input.type === 'file') continue;
     if (input.type === 'range') {
@@ -2331,7 +2331,7 @@ function leaveBattle() {
   startAttract();
   audio.playMusic('menu');
   audio.duck(false);
-  showMenu(S.cfg?.muster ? 'muster' : S.cfg?.mode === 'campaign' ? 'campaign' : S.cfg?.mode === 'skirmish' ? 'skirmish' : S.cfg?.mode === 'survival' ? 'survival' : 'title');
+  showMenu(S.cfg?.muster ? 'muster' : S.cfg?.mode === 'campaign' ? 'campaign' : S.cfg?.daily ? 'daily' : S.cfg?.mode === 'skirmish' ? 'skirmish' : S.cfg?.mode === 'survival' ? 'survival' : 'title');
 }
 
 // A phone turned upright mid-battle pauses (the rotate hint covers the field until it turns back).
