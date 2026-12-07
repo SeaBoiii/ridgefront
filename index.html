@@ -52,6 +52,19 @@
         <div class="water-meter" id="water" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3 5 6 8 6 12a6 6 0 0 1-12 0c0-4 3-7 6-12z"/></svg><div class="water-bar"><i id="water-bar"></i></div><span id="water-text"></span></div>
       </div>
 
+      <div class="speech" id="speech" hidden aria-live="polite">
+        <div class="speech-bar top"></div>
+        <div class="speech-band"></div>
+        <div class="speech-card">
+          <div class="speech-portrait" id="speech-portrait"></div>
+          <div class="speech-body">
+            <div class="speech-who"><b id="speech-name"></b><small id="speech-title"></small></div>
+            <p class="speech-native" id="speech-native" dir="auto"></p>
+            <p class="speech-line" id="speech-line"></p>
+          </div>
+        </div>
+        <button type="button" class="speech-skip" id="speech-skip">Skip <kbd>Enter</kbd></button>
+      </div>
       <div class="announce" id="announce" aria-live="assertive"></div>
       <div class="toasts" id="toasts" aria-live="polite"></div>
       <div class="train-tray hud-only" id="train-tray" aria-label="Units in training" aria-live="polite"></div>
@@ -266,6 +279,7 @@
             <label class="toggle"><span><b>Follow big moments</b><small>Turn the camera to arriving heroes and a falling citadel</small></span><input type="checkbox" name="follow"><i class="switch"></i></label>
             <label class="toggle"><span><b>Scroll at screen edges</b><small>Move the camera with the mouse at the edges</small></span><input type="checkbox" name="edge"><i class="switch"></i></label>
             <label class="toggle"><span><b>Field tips</b><small>Hints in the early campaign battles</small></span><input type="checkbox" name="tips"><i class="switch"></i></label>
+            <label class="toggle"><span><b>Commander speeches</b><small>Voiced rallying moments in campaign battles</small></span><input type="checkbox" name="speeches"><i class="switch"></i></label>
           </fieldset>
           <fieldset class="set-group">
             <legend><i class="set-ico set-display"></i>Reading and comfort</legend>
@@ -379,6 +393,7 @@
               <p>Battle sounds layer recordings from <a href="https://freesound.org/" target="_blank" rel="noopener">freesound.org</a> over synthesised sound. All are CC0 or CC BY, and were trimmed, normalised and re-pitched for the game. Recordings used under CC BY are by:</p>
               <p class="credit-chips"><span class="chip">-GeorgeDiamond-</span><span class="chip">221098HariPotter</span><span class="chip">32cheeseman32</span><span class="chip">Aris621</span><span class="chip">Benboncan</span><span class="chip">Erdie</span><span class="chip">Glaneur de sons</span><span class="chip">Goten151</span><span class="chip">InspectorJ</span><span class="chip">J.Zazvurek</span><span class="chip">KrystianPawlowski</span><span class="chip">Trashcan_Studios</span><span class="chip">bigal13</span><span class="chip">iainmccurdy</span><span class="chip">juskiddink</span><span class="chip">marb7e</span><span class="chip">sgossner</span><span class="chip">sonically_sound</span><span class="chip">straget</span></p>
               <p class="credit-links">Every recording, its author and licence: <a href="https://github.com/SeaBoiii/ridgefront/blob/main/assets/audio/CREDITS.md" target="_blank" rel="noopener">assets/audio/CREDITS.md</a></p>
+              <p>The commanders speak in their own languages (Arabic, Persian and Greek), voiced with <a href="https://fish.audio/" target="_blank" rel="noopener">Fish Audio</a>'s official voices and stage directions, and shaped for the field with ffmpeg; the English subtitles follow the voice. The lines were written for the game.</p>
             </article>
             <article class="credit-card">
               <i class="credit-ico" aria-hidden="true"><svg viewBox="0 0 40 40"><ellipse cx="15" cy="27" rx="8" ry="9"/><path d="M21 21 33 7M30 5l5 5M15 27h.01"/></svg></i>

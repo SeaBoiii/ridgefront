@@ -1316,3 +1316,36 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 .result-ace { margin: 6px 0 0; font-size: 0.84rem; color: #f3d9a0; }
 .result-drill { margin: 6px 0 0; font-size: 0.82rem; color: var(--soft); }
 
+/* ------------------------------------------------------------------ commander speeches */
+.speech { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
+.speech[hidden] { display: none; }
+.speech-bar.top { position: absolute; left: 0; right: 0; top: 0; height: 7vh; background: #050307; transform: translateY(-100%); transition: transform 0.35s ease; }
+.speech.on .speech-bar.top { transform: translateY(0); }
+.speech-band { position: absolute; left: 0; right: 0; top: calc(7vh + 170px); height: 250px; background: linear-gradient(rgba(5, 3, 7, 0), rgba(5, 3, 7, 0.72) 30%, rgba(5, 3, 7, 0.72) 70%, rgba(5, 3, 7, 0)); opacity: 0; transition: opacity 0.35s ease; }
+.speech.on .speech-band { opacity: 1; }
+.speech-card { position: absolute; left: 50%; top: calc(7vh + 200px); display: flex; align-items: center; gap: 22px; width: min(980px, 92vw); transform: translate(-50%, 24px); opacity: 0; transition: transform 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.2), opacity 0.3s ease; }
+.speech.on .speech-card { transform: translate(-50%, 0); opacity: 1; }
+.speech-portrait { flex: none; width: 132px; height: 160px; border-radius: 12px; border: 2px solid var(--gold); background: #1a1410 center top / cover no-repeat; box-shadow: 0 0 0 4px rgba(10, 7, 12, 0.7), 0 0 30px rgba(240, 193, 75, 0.35), 0 12px 30px rgba(0, 0, 0, 0.6); }
+.speech-portrait.emblem { background-size: 70%; background-position: center; background-color: #2a1e14; }
+.speech-body { min-width: 0; }
+.speech-who { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.speech-who b { font: 800 1.2rem/1.1 var(--display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8); }
+.speech-who small { font-size: 0.82rem; color: #cbbfa8; font-style: italic; }
+.speech-native { margin: 0 0 4px; font: 600 1.05rem/1.5 "Segoe UI", Tahoma, "Noto Naskh Arabic", "Geeza Pro", sans-serif; color: rgba(240, 222, 186, 0.78); text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9); opacity: 0; transition: opacity 0.5s ease 0.15s; }
+.speech.on .speech-native { opacity: 1; }
+.speech-native:empty { display: none; }
+.speech.foe .speech-portrait { border-color: #e0553a; box-shadow: 0 0 0 4px rgba(10, 7, 12, 0.7), 0 0 30px rgba(224, 85, 58, 0.45), 0 12px 30px rgba(0, 0, 0, 0.6); }
+.speech.foe .speech-who b { color: #ff8a6a; }
+.speech.foe .speech-line span.stress { color: #ff9a7a; }
+.speech-line { margin: 0; font: 700 clamp(1.15rem, 2.1vw, 1.75rem)/1.35 var(--display); color: #f8eedb; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9); }
+.speech-line span { display: inline-block; margin-right: 0.3em; opacity: 0; transform: translateY(8px); transition: opacity 0.18s ease, transform 0.25s ease; }
+.speech-line span.in { opacity: 1; transform: none; }
+.speech-line span.stress { color: #ffd36a; }
+.speech-line span.stress.in { animation: speech-stress 0.5s ease; }
+@keyframes speech-stress { 0% { transform: scale(1.5); text-shadow: 0 0 24px rgba(255, 200, 90, 0.9); } 100% { transform: scale(1); } }
+.speech-skip { position: absolute; right: 18px; top: calc(7vh + 10px); pointer-events: auto; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line-2); background: rgba(10, 8, 12, 0.7); color: var(--soft); font: 600 0.78rem/1 var(--display); opacity: 0; transition: opacity 0.3s ease 0.4s; }
+.speech.on .speech-skip { opacity: 1; }
+.speech-skip kbd { margin-left: 4px; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line-2); font: inherit; font-size: 0.7rem; }
+@media (max-width: 860px) { .speech-portrait { width: 84px; height: 104px; } .speech-card { top: calc(7vh + 120px); gap: 12px; } .speech-band { top: calc(7vh + 100px); height: 180px; } }
+@media (prefers-reduced-motion: reduce) { .speech-card, .speech-bar.top, .speech-line span { transition: none; } .speech-line span.stress.in { animation: none; } }
+

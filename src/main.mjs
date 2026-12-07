@@ -11,6 +11,8 @@ import { COUNTERS } from './sim/ai.mjs';
 import { Renderer, laneY, depth } from './render/renderer.mjs';
 import { drawPortrait, drawUnit, newVis, stepVis } from './render/rig.mjs';
 import { drawStandard } from './render/banner.mjs';
+import { SPEAKERS, speechesFor, speechWords, speechTiming } from './speeches.mjs';
+import { VOICED } from './voice-manifest.mjs';
 import { AudioEngine } from './audio.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -45,7 +47,7 @@ const store = {
 };
 // The save's layout version; backups carry it so an old file can be read by a newer game.
 const SAVE_VERSION = 2;
-const settings = { master: 80, music: 55, sfx: 85, amb: 70, shake: 100, gore: true, bars: false, status: true, markers: true, edge: false, tips: true, follow: true, textScale: 100, calmFlash: false, reduceMotion: false, keys: {}, muted: false, weather: true, tags: true, speed: 1, cheats: false, cheatFlags: {}, ...store.get('settings', {}) };
+const settings = { master: 80, music: 55, sfx: 85, amb: 70, shake: 100, gore: true, bars: false, status: true, markers: true, edge: false, tips: true, speeches: true, follow: true, textScale: 100, calmFlash: false, reduceMotion: false, keys: {}, muted: false, weather: true, tags: true, speed: 1, cheats: false, cheatFlags: {}, ...store.get('settings', {}) };
 if (store.get('settings', {}).reduceMotion === undefined && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) settings.reduceMotion = true;
 const progress = {
   stars: {}, skirmish: {}, survivalBest: 0, seen: {}, lastMap: 'sunscar', lastDiff: 'soldier', lastSurvivalMap: 'sunscar', lastFaction: 'ember',
@@ -1555,6 +1557,7 @@ function startBattle(cfg) {
   // The battle report's timeline: army strength every few seconds, and the moments that mattered.
   S.timeline = [];
   S.moments = [];
+  speechReset();
   S.nextSample = 0;
   S.input = { pan: 0, jump: null };
   S.placing = null;
@@ -1659,6 +1662,7 @@ function beginAnnounce() {
 }
 
 function leaveBattle() {
+  endSpeech(true, false);
   S.game = null;
   S.paused = false;
   $('modal-pause').hidden = true;
@@ -2355,6 +2359,7 @@ $('tip-prev').addEventListener('click', () => {
 function handleUiEvents(events) {
   const g = S.game;
   for (const e of events) {
+    if (S.speechSaid) speechEvent(e);
     switch (e.type) {
       case 'spawn':
         noteEncounter(g, e);
@@ -2604,6 +2609,7 @@ function announceAchievements(ids) {
 
 function onBattleEnd(status) {
   const g = S.game;
+  endSpeech(true, false);
   S.endReal = performance.now();
   S.timeScale = 0.3;
   releaseCommand();
@@ -3260,6 +3266,12 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (S.resultShown) return;
+  // Enter skips a commander's speech (the rest of the controls stay live while one plays).
+  if (S.speech && code === 'Enter') {
+    e.preventDefault();
+    endSpeech(true);
+    return;
+  }
   if (!$('modal-cheats').hidden) {
     if (code === 'Escape' || code === 'Backquote') closeCheats();
     return;
@@ -3440,6 +3452,128 @@ function listener() {
   return { x: renderer.cam.x + renderer.view.w / 2, w: renderer.view.w };
 }
 
+// ------------------------------------------------------------------ commander speeches
+// Two in each campaign battle (src/speeches.mjs): the field slows, the commander's portrait comes
+// up, the words land with the voice (or at a speaking pace, before a voice is recorded), and
+// the army answers with a roar and a few seconds of extra heart.
+const SP = { el: $('speech'), portrait: $('speech-portrait'), name: $('speech-name'), title: $('speech-title'), line: $('speech-line'), native: $('speech-native') };
+function speechReset() {
+  endSpeech(true, false);
+  S.speechSaid = new Set();
+  S.speechCount = {};
+  S.speechQueue = [];
+}
+function speechAllowed() {
+  return settings.speeches !== false && S.cfg?.mode === 'campaign' && S.game?.status === 'playing';
+}
+// A battle event: does a speech of this battle answer it?
+function speechEvent(e) {
+  if (!speechAllowed()) return;
+  const n = (S.speechCount[e.type] = (S.speechCount[e.type] ?? 0) + 1);
+  const count = e.type === 'beaconLit' ? e.lit : e.type === 'wellTaken' ? e.held : n;
+  for (const sp of speechesFor(S.cfg.level)) {
+    if (sp.on !== e.type || S.speechSaid.has(sp.id)) continue;
+    if (sp.n != null && count !== sp.n) continue;
+    if (sp.utype && e.utype !== sp.utype) continue;
+    queueSpeech(sp);
+  }
+}
+function speechTick(g) {
+  if (S.speech) updateSpeech();
+  if (!speechAllowed() || S.paused || S.briefing) return;
+  const level = S.cfg.level;
+  const fire = (on) => {
+    for (const sp of speechesFor(level)) if (sp.on === on && !S.speechSaid.has(sp.id)) queueSpeech(sp);
+  };
+  if (g.time >= 1.2) fire('start');
+  const pf = g.teams.player.fortress;
+  const ef = g.teams.enemy.fortress;
+  if (pf && pf.hp / pf.maxHp <= 0.5) fire('fortHalf');
+  if (ef && ef.hp / ef.maxHp <= 0.5) fire('enemyHalf');
+  const os = objectiveStatus(g);
+  if (os && os.frac >= 0.5) fire('objectiveHalf');
+  if (!S.speech && S.speechQueue.length) speak(S.speechQueue.shift());
+}
+function queueSpeech(sp) {
+  S.speechSaid.add(sp.id);
+  if (S.speech) {
+    if (S.speechQueue.length < 1) S.speechQueue.push(sp);
+  } else speak(sp);
+}
+function speak(sp) {
+  const who = SPEAKERS[sp.who] ?? SPEAKERS.captain;
+  const words = speechWords(sp.text);
+  const rec = VOICED[sp.id];
+  const timing = rec ? { starts: rec.starts, dur: rec.dur } : speechTiming(words);
+  SP.name.textContent = who.name;
+  SP.title.textContent = who.title;
+  // What is spoken, in the speaker's own language, above the English.
+  SP.native.textContent = sp.native ?? '';
+  SP.native.lang = who.lang ?? '';
+  SP.native.dir = who.lang === 'ar' || who.lang === 'fa' ? 'rtl' : 'ltr';
+  SP.el.classList.toggle('foe', !!who.foe);
+  SP.portrait.className = `speech-portrait${who.portrait ? '' : ' emblem'}`;
+  SP.portrait.style.backgroundImage = who.portrait
+    ? `url(assets/art/portraits/${who.portrait}.webp)`
+    : `url(assets/art/emblems/${progress.cosmetics.emblem ?? 'falcon'}.webp)`;
+  SP.line.innerHTML = '';
+  const spans = words.map((w) => {
+    const span = el('span', w.stress ? 'stress' : '');
+    span.textContent = w.w;
+    SP.line.append(span);
+    return span;
+  });
+  SP.el.hidden = false;
+  requestAnimationFrame(() => SP.el.classList.add('on'));
+  const moment = sp.on !== 'start' && !who.foe;
+  S.speech = { sp, who, spans, timing, t0: performance.now() / 1000, voice: null, shown: 0, slowUntil: moment && !settings.reduceMotion ? performance.now() + 2000 : 0 };
+  audio.speechDuck(true);
+  if (rec) {
+    const sh = S.speech;
+    audio.loadVoice(`assets/voice/${sp.id}.mp3`).then((buf) => {
+      if (S.speech !== sh) return;
+      const v = audio.playVoice(buf);
+      if (v) {
+        sh.voice = v;
+        sh.timing = { starts: rec.starts, dur: v.dur + 0.3 };
+      }
+      sh.t0 = performance.now() / 1000;
+    });
+  }
+}
+function updateSpeech() {
+  const sh = S.speech;
+  // Time from the audio clock when the voice is playing, else from the wall clock.
+  const t = sh.voice ? audio.ctx.currentTime - sh.voice.t0 : performance.now() / 1000 - sh.t0;
+  while (sh.shown < sh.spans.length && t >= sh.timing.starts[sh.shown]) sh.spans[sh.shown++].classList.add('in');
+  if (t >= sh.timing.dur + 0.6) endSpeech(false);
+}
+function endSpeech(skipped, rally = true) {
+  const sh = S.speech;
+  if (!sh) return;
+  S.speech = null;
+  sh.voice?.stop();
+  SP.el.classList.remove('on');
+  setTimeout(() => {
+    if (!S.speech) SP.el.hidden = true;
+  }, 400);
+  audio.speechDuck(false);
+  const g = S.game;
+  if (sh.who?.foe) {
+    // The enemy commander has spoken: his drums answer, not your army.
+    if (rally && g?.status === 'playing') for (let i = 0; i < 3; i++) audio.sample('war_drum', 0.5, 0.6, { delay: i * 0.3, rate: 0.85, wet: 0.3 });
+  } else if (rally && g?.status === 'playing') {
+    // The army answers: a recorded roar if there is one, else the synthesised one.
+    if (VOICED.roars) {
+      audio.loadVoice(`assets/voice/roar-${1 + Math.floor(Math.random() * VOICED.roars)}.mp3`).then((buf) => audio.playVoice(buf));
+      for (let i = 0; i < 3; i++) audio.sample('war_drum', 0, 0.7, { delay: 0.1 + i * 0.2, wet: 0.25 });
+    } else audio.armyRoar(sh.sp.on !== 'start');
+    g.rally('player', sh.sp.on === 'start' ? 4 : 7);
+    if (!skipped) toast('Rallied: your soldiers fight harder for a few seconds', 'gold');
+  }
+}
+$('speech-skip').addEventListener('click', () => endSpeech(true));
+
 function battleFrame(dt) {
   const g = S.game;
   // The clock also holds while a phone is upright (the rotate hint covers the field).
@@ -3451,7 +3585,10 @@ function battleFrame(dt) {
       S.timeScale = since < 1.4 ? 0.3 : Math.min(1, 0.3 + (since - 1.4) * 0.6);
       if (since > 3.8 && !S.resultShown) showResult();
     }
-    g.tick(dt * S.timeScale * (S.game ? settings.speed * (S.cheatSpeed ?? 1) : 1));
+    // A commander's speech slows the field for a breath.
+    const breath = S.speech?.slowUntil > performance.now() ? 0.5 : 1;
+    g.tick(dt * S.timeScale * breath * (S.game ? settings.speed * (S.cheatSpeed ?? 1) : 1));
+    speechTick(g);
     if (g.status === 'playing' && g.time >= S.nextSample) {
       S.nextSample = g.time + 4;
       const power = (team) => g.units.reduce((a, u) => a + (u.team === team && !u.dead && u.def.combat && !u.def.objective ? (u.def.power ?? 0) * (u.hp / u.maxHp) : 0), 0);

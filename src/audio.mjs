@@ -1301,6 +1301,56 @@ export class AudioEngine {
     this.musicBus.gain.setTargetAtTime(this.vol.music * (on ? 0.35 : 0.8), this.now, 0.2);
   }
 
+  // Commander speeches. Recorded lines are decoded once and played on their own path, above
+  // the music and the battle, which both step back while a commander speaks.
+  async loadVoice(url) {
+    this.voiceCache ??= new Map();
+    if (this.voiceCache.has(url)) return this.voiceCache.get(url);
+    const p = (async () => {
+      if (!this.ctx) return null;
+      try {
+        const res = await fetch(url);
+        if (!res.ok) return null;
+        return await this.ctx.decodeAudioData(await res.arrayBuffer());
+      } catch {
+        return null;
+      }
+    })();
+    this.voiceCache.set(url, p);
+    return p;
+  }
+
+  playVoice(buf) {
+    if (!this.ctx || !buf) return null;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const g = this.ctx.createGain();
+    g.gain.value = Math.min(1.4, (this.vol.sfx ?? 0.8) * 1.5);
+    src.connect(g).connect(this.master);
+    const t0 = this.ctx.currentTime + 0.05;
+    src.start(t0);
+    return { t0, src, dur: buf.duration, stop: () => { try { src.stop(); } catch { /* already over */ } } };
+  }
+
+  speechDuck(on) {
+    if (!this.ctx) return;
+    this.musicBus.gain.setTargetAtTime(this.vol.music * (on ? 0.18 : 0.8), this.now, on ? 0.08 : 0.4);
+    this.sfxBus.gain.setTargetAtTime(this.vol.sfx * (on ? 0.55 : 1), this.now, on ? 0.08 : 0.4);
+    // A drum stop as the commander begins: the field holds its breath.
+    if (on) for (let i = 0; i < 2; i++) this.sample('war_drum', 0, 0.7, { delay: i * 0.18, wet: 0.3 });
+  }
+
+  // The army answers: a roar, the drums, a horn.
+  armyRoar(big = false) {
+    if (!this.ctx) return;
+    if (!this.sample('army_roar', 0, 0.9, { jitter: 0, wet: 0.35 })) {
+      this.roar(-0.3, big ? 1 : 0.8);
+      setTimeout(() => this.ctx && this.roar(0.3, big ? 0.9 : 0.7), 120);
+    }
+    for (let i = 0; i < (big ? 5 : 3); i++) this.sample('war_drum', 0, 0.7, { delay: 0.1 + i * 0.2, wet: 0.25 });
+    this.horn(big ? [[62, 0.25], [66, 0.25], [69, 0.9]] : [[62, 0.2], [69, 0.7]], 0.35, 0, 0.5);
+  }
+
   // Layers: pad = drone, harp = qanun, pulse = oud, taiko = darbuka and daf,
   // perc = riq, naqqara and fills, lead = zurna (battle) or ney (menu).
   updateLayers() {
