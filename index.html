@@ -27,6 +27,7 @@
         </div>
         <div class="topbar-center">
           <button class="icon-btn" id="pause-btn" type="button" aria-label="Pause" data-title="Pause ([pause])" title="Pause (P)"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+          <button class="icon-btn" id="focus-btn" type="button" aria-label="Tactical slow-motion" data-title="Tactical focus 0.25× (click or hold [focus])" title="Tactical focus 0.25× (click or hold Alt)"><svg viewBox="0 0 24 24"><path d="M6 3h12M6 21h12M8 3v4l4 5-4 5v4M16 3v4l-4 5 4 5v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
           <div class="clock-block">
             <span class="battle-name" id="battle-name">Red Wadi</span>
             <time id="clock">0:00</time>
@@ -85,11 +86,12 @@
           <div class="command-title"><strong id="command-name">Swordsman</strong><span>Commanding · +40% damage</span></div>
           <div class="meter small"><i id="command-hp"></i></div>
           <div class="command-ability"><span id="command-ability">Dust Devil</span><kbd data-key="ability">F</kbd><div class="cd"><i id="command-cd"></i></div></div>
-          <p class="command-keys"><kbd data-key="left">A</kbd><kbd data-key="right">D</kbd> move · <kbd data-key="strike">Space</kbd>/click strike · <kbd>Esc</kbd> release</p>
+          <p class="command-keys"><kbd data-key="left">A</kbd><kbd data-key="right">D</kbd> move · <kbd data-key="strike">Space</kbd>/click strike (hold charge) · <kbd data-key="dodge">Shift</kbd> parry/dodge · <kbd>Esc</kbd> release</p>
         </div>
         <div class="touch-pad" id="touch-pad">
           <button type="button" data-touch="left" aria-label="Move left">◀</button>
           <button type="button" data-touch="attack" aria-label="Attack">⚔</button>
+          <button type="button" data-touch="dodge" aria-label="Parry or dodge">🛡</button>
           <button type="button" data-touch="ability" aria-label="Ability">✦</button>
           <button type="button" data-touch="right" aria-label="Move right">▶</button>
           <button type="button" data-touch="release" aria-label="Release">✕</button>
@@ -112,6 +114,10 @@
           <button type="button" class="order" data-stance="defend" role="radio" data-title="Defend ([defend]): gather in front of the citadel" title="Defend (Q): gather in front of the citadel"><svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/></svg><span>Defend</span><kbd data-key="defend">Q</kbd></button>
           <button type="button" class="order" data-stance="hold" role="radio" data-title="Hold ([hold]): form up at the banner. Right-click the field (on a touchscreen, tap Hold then the field) to move it." title="Hold (W): form up at the banner. Right-click the field to move it."><svg viewBox="0 0 24 24"><path d="M6 2v20M6 3h12l-3 4 3 4H6" fill="none" stroke-width="2.2" stroke-linejoin="round"/></svg><span>Hold</span><kbd data-key="hold">W</kbd></button>
           <button type="button" class="order" data-stance="attack" role="radio" data-title="Attack ([attack]): march on the enemy" title="Attack (E): march on the enemy"><svg viewBox="0 0 24 24"><path d="M4 3l9 9-2 2-9-9V3zM20 3v2l-9 9-2-2 9-9zM6 15l3 3-3 3-2-1-1-2zM18 15l-3 3 3 3 2-1 1-2z"/></svg><span>Attack</span><kbd data-key="attack">E</kbd></button>
+        </div>
+        <div class="order-row tactics">
+          <button type="button" class="tool compact" id="formation-btn" data-title="Formation ([formation]): cycle Standard, Tight (+15% shield resist, vulnerable to splash) and Loose (breaks fire chains &amp; splash, softer vs cavalry)" title="Formation (X): cycle Standard, Tight and Loose"><span id="formation-label">Line: Normal</span><kbd data-key="formation">X</kbd></button>
+          <button type="button" class="tool compact" id="raid-btn" data-title="Cavalry Flank ([raid]): send up to 4 cavalry past the front to hunt enemy archers, siege engines and miners" title="Cavalry Flank (V): send cavalry to raid enemy archers, siege and miners"><span>Flank</span><kbd data-key="raid">V</kbd></button>
         </div>
         <div class="order-row">
           <button type="button" class="tool" id="miners-btn" data-title="Miners ([miners]): send them to work or shelter them in the citadel, where they man the tower" title="Miners (R): send them to work or shelter them in the citadel, where they man the tower"><span id="miners-label">Mining</span><kbd data-key="miners">R</kbd></button>
@@ -184,6 +190,8 @@
           <div class="diffs" id="diffs" role="radiogroup" aria-label="Difficulty"></div>
           <h4 class="label">Rules</h4>
           <div class="diffs rules" id="rules" role="radiogroup" aria-label="Rules"></div>
+          <h4 class="label">Battlefield condition</h4>
+          <div class="diffs rules" id="sk-features" role="radiogroup" aria-label="Battlefield condition"></div>
         </div>
         <div id="sk-daily" class="sk-daily" hidden></div>
         <footer class="panel-foot"><span class="record" id="skirmish-record"></span><button type="button" class="cta" id="skirmish-start">To battle</button></footer>
@@ -507,6 +515,7 @@
     <div class="modal" id="modal-pause" hidden role="dialog" aria-modal="true" aria-label="Paused">
       <div class="modal-card">
         <h2>Paused</h2>
+        <p class="pause-note">Orders, training, Hold banners and the Forge can still be queued with keys while paused. Use Tactical Focus (<kbd data-key="focus">Alt</kbd>) to plan at 0.25× speed on the field.</p>
         <div class="modal-actions vertical">
           <button type="button" class="cta" data-act="resume">Resume</button>
           <button type="button" class="ghost" data-act="howto">How to play</button>

@@ -1,7 +1,7 @@
 // Battlefield renderer: parallax painting, textured ground, fortresses, mines,
 // inked soldiers, projectiles, effects, weather and colour grading.
 import { VIEW_H, GROUND_Y, LANE_DEPTH, TEAM_COLORS, MAPS, FACTIONS, HERO_TYPES, RESEARCH, teamColors } from '../data.mjs';
-import { FORT, STEP } from '../sim/game.mjs';
+import { FORT, STEP, GRAVITY } from '../sim/game.mjs';
 import { drawUnit, newVis, stepVis, INK } from './rig.mjs';
 import { buildBackProps, drawBackProps, drawProp, loadSprites, propKindsFor } from './props.mjs';
 import { Effects, Ragdoll, Corpse } from './effects.mjs';
@@ -474,6 +474,13 @@ export class Renderer {
             fx.ring(e.x, y, 18, 'rgba(255,245,220,0.9)', 0.18, 2.2);
             fx.emit('spark', e.x, y, 10, { additive: true, color: '#fff2c8', speed: [140, 360], life: [0.08, 0.2], size: [1.2, 2.4] });
             fx.shake(0.16);
+            if (vis) vis.hitstop = Math.max(vis.hitstop ?? 0, 0.045);
+            const avis = this.vis.get(e.by);
+            if (avis) avis.hitstop = Math.max(avis.hitstop ?? 0, 0.04);
+          }
+          if (e.flank && !e.blocked) {
+            fx.emit('spark', e.x, y, 7, { additive: true, color: '#ffcf6e', speed: [100, 260], life: [0.1, 0.24], size: [1.3, 2.4] });
+            if (e.heavy || e.amount >= 36) fx.text(e.x, y - 22, 'Flank!', '#ffd67a', 12);
           }
           if (e.blocked) {
             fx.emit('spark', e.x - e.dir * 6, y, 9, { additive: true, color: '#ffe7a8', speed: [120, 320], life: [0.12, 0.3], size: [1.5, 2.5], angle: e.dir > 0 ? Math.PI : 0, spread: 1.1 });
@@ -755,6 +762,67 @@ export class Renderer {
           }
           break;
         }
+        case 'parry': {
+          const y = laneY(e.z ?? 0.5) - 34;
+          fx.ring(e.x, y, 36, 'rgba(255,226,120,0.95)', 0.25, 3);
+          fx.emit('spark', e.x, y, 18, { additive: true, color: '#ffe89c', speed: [120, 360], life: [0.14, 0.34], size: [1.4, 2.8] });
+          fx.text(e.x, y - 26, 'Parry!', '#ffe89c', 15);
+          fx.shake(0.18);
+          const v1 = this.vis.get(e.id);
+          if (v1) v1.hitstop = 0.05;
+          if (e.by != null) {
+            const v2 = this.vis.get(e.by);
+            if (v2) v2.hitstop = 0.055;
+          }
+          break;
+        }
+        case 'dodge': {
+          const fy = laneY(e.z ?? 0.5);
+          fx.emit('dust', e.x, fy, 7, { color: game.map.haze, speed: [30, 120], life: [0.25, 0.55], size: [4, 9], grow: 10 });
+          break;
+        }
+        case 'heavyStrike': {
+          const fy = laneY(e.z ?? 0.5) - 28;
+          fx.ring(e.x, fy, 42, 'rgba(255,196,105,0.92)', 0.26, 3.2);
+          fx.emit('spark', e.x, fy, 16, { additive: true, color: '#ffd98a', speed: [120, 340], life: [0.12, 0.3], size: [1.4, 2.6] });
+          fx.text(e.x, fy - 28, 'Guard break!', '#ffd27a', 14);
+          fx.shake(0.22 * near(e.x));
+          const av = this.vis.get(e.id);
+          if (av) av.hitstop = 0.045;
+          break;
+        }
+        case 'domino': {
+          const fy = laneY(e.z ?? 0.5);
+          fx.emit('dust', e.x, fy, 4, { color: game.map.haze, speed: [20, 80], life: [0.3, 0.6], size: [4, 8], grow: 8 });
+          break;
+        }
+        case 'elephantPanic': {
+          const fy = laneY(0.5);
+          fx.emit('dust', e.x, fy, 16, { color: game.map.haze, speed: [40, 160], life: [0.6, 1.2], size: [8, 16], grow: 20 });
+          fx.text(e.x, fy - 120, 'Stampede!', '#ff8a54', 18);
+          fx.shake(0.32 * near(e.x));
+          break;
+        }
+        case 'trample': {
+          const fy = laneY(e.z ?? 0.5);
+          fx.emit('dust', e.x, fy, 8, { color: game.map.haze, speed: [30, 110], life: [0.4, 0.9], size: [5, 11], grow: 14 });
+          fx.shake(0.14 * near(e.x));
+          break;
+        }
+        case 'waystation': {
+          const fy = laneY(0.1);
+          const mine = e.owner === 'player';
+          const col = mine ? teamColors(game, 'player').light : e.owner === 'enemy' ? '#ff8a6a' : '#e6d8b4';
+          fx.ring(e.x, fy - 30, 68, col, 0.55, 3.2);
+          fx.emit('glow', e.x, fy - 42, 16, { additive: true, color: col, speed: [25, 110], vy: -70, life: [0.4, 0.9], size: [2, 4] });
+          if (e.owner) fx.text(e.x, fy - 104, mine ? 'Waystation ours!' : 'Waystation lost!', col, 16);
+          break;
+        }
+        case 'moraleBreak': {
+          const fy = laneY(0.5);
+          fx.emit('dust', e.x, fy - 30, 6, { color: 'rgba(210,190,150,0.55)', speed: [15, 65], vy: -35, life: [0.5, 1], size: [5, 10], grow: 10 });
+          break;
+        }
         default:
           break;
       }
@@ -864,7 +932,13 @@ export class Renderer {
       const f = this.attractFocus ?? game.width / 2;
       this.cam.target = f - v.w / 2 + Math.sin(this.now * 0.13) * 40;
     } else if (controlled) {
-      this.cam.target = controlled.x - v.w * (0.5 - controlled.facing * 0.12);
+      if (input?.peekX != null) {
+        this.cam.target = input.peekX - v.w / 2;
+      } else {
+        const wantAhead = controlled.facing * v.w * 0.12;
+        this.cam.lookAhead = (this.cam.lookAhead ?? wantAhead) + (wantAhead - (this.cam.lookAhead ?? wantAhead)) * (1 - Math.exp(-dt * 2.8));
+        this.cam.target = controlled.x - v.w * 0.5 + this.cam.lookAhead;
+      }
     } else if (input?.pan) {
       this.cam.target += input.pan * dt * 900;
     }
@@ -933,6 +1007,8 @@ export class Renderer {
     this.drawWarCamps(ctx, game);
     this.fx.drawDecals(ctx, camX, camX + v.w);
     drawMud(ctx, game, this.now, laneY, this.floodAt);
+    this.drawHazards(ctx, game, camX, camX + v.w, dt);
+    this.drawWaystation(ctx, game, camX, camX + v.w);
     this.drawMines(ctx, game, camX, camX + v.w, dt);
     for (const team of ['player', 'enemy']) this.drawFort(ctx, game, team, camX, camX + v.w);
     this.drawBanners(ctx, game);
@@ -1015,7 +1091,9 @@ export class Renderer {
       }
       const u = it.u;
       const vis = this.getVis(u);
-      stepVis(vis, u, dt);
+      const frozen = (vis.hitstop ?? 0) > 0;
+      if (frozen) vis.hitstop = Math.max(0, vis.hitstop - dt);
+      stepVis(vis, u, frozen ? 0 : dt);
       const fy = laneY(u.z);
       const s = depth(u.z);
       if (u.id === ctrlId || (this.hover && this.hover.id === u.id)) this.drawRing(ctx, u, it.x, fy, s, u.id === ctrlId);
@@ -1027,14 +1105,43 @@ export class Renderer {
       }
       const fac = teamColors(game, u.team).faction;
       const cloth = fac !== 'persian' && fac !== 'byzantine';
-      if (vis.joints && ((cloth && (u.type === 'blade' || u.type === 'lancer')) || u.type === 'rider' || u.type === 'guard')) this.drawScarf(ctx, u, vis, dt, it.x);
+      if (vis.joints && ((cloth && (u.type === 'blade' || u.type === 'lancer')) || u.type === 'rider' || u.type === 'guard')) this.drawScarf(ctx, u, vis, frozen ? 0 : dt, it.x);
       const born = this.now - vis.born;
-      const J = drawUnit(ctx, u, vis, it.x, fy, s, this.now, game, born < 0.3 ? { alpha: born / 0.3 } : {});
+      const dodge = (u.dodgeT ?? 0) > 0;
+      if (dodge) {
+        drawUnit(ctx, u, vis, it.x - (u.dodgeDir || -u.facing) * 14, fy, s, this.now, game, { alpha: 0.28 });
+      }
+      const J = drawUnit(ctx, u, vis, it.x, fy, s, this.now, game, born < 0.3 ? { alpha: born / 0.3 } : dodge ? { alpha: 0.78 } : {});
       if (J) vis.joints = J;
+      if ((u.parryT ?? 0) > 0) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = 'rgba(255,228,130,0.92)';
+        ctx.lineWidth = 3 * s;
+        ctx.beginPath();
+        const a0 = u.facing > 0 ? -0.9 : Math.PI - 0.9;
+        ctx.arc(it.x + u.facing * 8 * s, fy - u.def.height * 0.52 * s, 20 * s, a0, a0 + 1.8);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if ((u.drawT ?? 0) > 0.12) {
+        const frac = clamp((u.drawT - 0.12) / 0.43, 0, 1);
+        const gx = J?.hN?.x ?? (it.x + u.facing * 10 * s);
+        const gy = J?.hN?.y ?? (fy - u.def.height * 0.55 * s);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = frac >= 1 ? 'rgba(255,225,110,0.95)' : 'rgba(240,193,75,0.65)';
+        ctx.lineWidth = frac >= 1 ? 2.4 : 1.5;
+        ctx.beginPath();
+        ctx.arc(gx, gy, (6 + (1 - frac) * 10) * s, 0, TAU);
+        ctx.stroke();
+        ctx.restore();
+      }
       if (u.type === 'blade' || u.type === 'mubariz' || u.def.hero || u.def.commander) this.trackTrail(ctx, u, vis, J);
       if (game.feat?.mud) mudSplash(game, u, it.x, fy, this.fx, dt);
       if (u.burnT > 0 && rate(0.85, dt)) this.fx.emit('flame', it.x + rand(-6, 6), fy - rand(10, 40) * s, 1, { additive: true, color: 'rgba(255,130,40,0.7)', speed: [5, 20], vy: -40, life: [0.25, 0.5], size: [1.5, 3] });
       if (u.buffT > 0 && rate(0.3, dt)) this.fx.emit('glow', it.x + rand(-6, 6), fy - rand(5, 40) * s, 1, { additive: true, color: 'rgba(255,80,40,0.5)', speed: [5, 15], vy: -30, life: [0.4, 0.7], size: [2, 3] });
+      if ((u.riposteT ?? 0) > 0 && rate(0.45, dt)) this.fx.emit('spark', it.x + rand(-8, 8), fy - rand(18, 42) * s, 1, { additive: true, color: '#ffe89c', speed: [10, 40], vy: -35, life: [0.16, 0.3], size: [1.2, 2.2] });
     }
 
     drawChains(ctx, game, this.now, laneY, depth, alpha, camX, camX + v.w);
@@ -1052,6 +1159,7 @@ export class Renderer {
 
     // Overlays in world space, above the grade.
     ctx.setTransform(k, 0, 0, k, (-camX + sx) * k, (sy - top) * k);
+    this.drawCommandOverlays(ctx, game, ctrlId, input);
     this.drawBars(ctx, game, items, ctrlId);
     this.fx.drawTexts(ctx);
 
@@ -1863,6 +1971,214 @@ export class Renderer {
     }
   }
 
+  drawHazards(ctx, game, x0, x1, dt) {
+    if (!game.hazards?.length) return;
+    const glow = this.glow('firepatch', 'rgba(255,125,35,0.8)', 'rgba(255,60,10,0)');
+    for (const h of game.hazards) {
+      if (h.x + h.r < x0 - 40 || h.x - h.r > x1 + 40) continue;
+      const a = clamp(h.t / Math.min(1.2, h.maxT), 0, 1);
+      const y = laneY(0.5);
+      ctx.save();
+      ctx.globalAlpha = 0.55 * a;
+      ctx.fillStyle = '#1b110d';
+      ctx.beginPath();
+      ctx.ellipse(h.x, y + 2, h.r, 8, 0, 0, TAU);
+      ctx.fill();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.42 * a * (0.85 + Math.sin(this.now * 11 + h.id) * 0.15);
+      ctx.drawImage(glow, h.x - h.r * 1.15, y - 24, h.r * 2.3, 42);
+      const tongues = Math.max(4, Math.round(h.r / 11));
+      for (let i = 0; i < tongues; i++) {
+        const t = (i / (tongues - 1 || 1)) * 2 - 1;
+        const fx = h.x + t * h.r * 0.82;
+        const fh = (10 + Math.sin(this.now * 10 + i * 2.3 + h.id) * 5) * a * (1 - Math.abs(t) * 0.35);
+        ctx.fillStyle = i % 2 ? 'rgba(255,196,82,0.78)' : 'rgba(255,108,28,0.72)';
+        ctx.beginPath();
+        ctx.moveTo(fx - 4, y + 1);
+        ctx.quadraticCurveTo(fx - 2, y - fh * 0.6, fx + Math.sin(this.now * 8 + i) * 2.5, y - fh);
+        ctx.quadraticCurveTo(fx + 3, y - fh * 0.5, fx + 4, y + 1);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+      if (rate(0.35 * a, dt)) {
+        this.fx.emit('flame', h.x + rand(-h.r * 0.75, h.r * 0.75), y - 2, 1, { additive: true, color: 'rgba(255,150,45,0.75)', speed: [6, 22], vy: -38, life: [0.25, 0.55], size: [1.5, 3] });
+      }
+    }
+  }
+
+  drawWaystation(ctx, game, x0, x1) {
+    const w = game.waystation;
+    if (!w || w.x < x0 - 180 || w.x > x1 + 180) return;
+    const y = laneY(0.06);
+    const pCol = teamColors(game, 'player');
+    const eCol = teamColors(game, 'enemy');
+    const col = w.owner === 'player' ? pCol.accent : w.owner === 'enemy' ? eCol.accent : '#c9b38c';
+    ctx.save();
+    // Contested capture ring on the ground.
+    ctx.strokeStyle = w.owner === 'player' ? pCol.light : w.owner === 'enemy' ? '#ff7c5e' : 'rgba(240,193,75,0.55)';
+    ctx.globalAlpha = Math.abs(w.cap) > 0.02 && Math.abs(w.cap) < 0.99 ? 0.5 + Math.sin(this.now * 5) * 0.2 : 0.25;
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([7, 6]);
+    ctx.beginPath();
+    ctx.ellipse(w.x, laneY(0.5), w.r, 14, 0, 0, TAU);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    // Stone plinth & caravan awning post behind the rich center mine.
+    ctx.fillStyle = '#4e4134';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(w.x - 24, y + 2);
+    ctx.lineTo(w.x - 18, y - 10);
+    ctx.lineTo(w.x + 18, y - 10);
+    ctx.lineTo(w.x + 24, y + 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Pole & rising banner.
+    ctx.strokeStyle = '#332418';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(w.x, y - 10);
+    ctx.lineTo(w.x, y - 82);
+    ctx.stroke();
+    ctx.fillStyle = '#e0b455';
+    ctx.beginPath();
+    ctx.arc(w.x, y - 84, 3.2, 0, TAU);
+    ctx.fill();
+    const raise = clamp(Math.abs(w.cap), 0.12, 1);
+    const by = y - 24 - raise * 54;
+    const wave = Math.sin(this.now * 3.8) * 3;
+    ctx.fillStyle = w.cap > 0.05 ? pCol.accent : w.cap < -0.05 ? eCol.accent : '#8d806e';
+    ctx.beginPath();
+    ctx.moveTo(w.x + 1, by);
+    ctx.quadraticCurveTo(w.x + 16, by + wave, w.x + 30, by + 4 + wave);
+    ctx.lineTo(w.x + 23, by + 11 + wave * 0.7);
+    ctx.lineTo(w.x + 30, by + 18 + wave);
+    ctx.quadraticCurveTo(w.x + 16, by + 16 + wave * 0.5, w.x + 1, by + 18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    // Subtle gold emblem & capture bar when contested.
+    if (Math.abs(w.cap) > 0.01 && Math.abs(w.cap) < 0.999) {
+      const bw = 46;
+      ctx.fillStyle = 'rgba(10,10,12,0.75)';
+      ctx.fillRect(w.x - bw / 2 - 1, y - 96, bw + 2, 5);
+      ctx.fillStyle = w.cap > 0 ? pCol.light : '#ff6b4a';
+      ctx.fillRect(w.x - bw / 2, y - 95, bw * Math.abs(w.cap), 3);
+    }
+    ctx.fillStyle = col;
+    ctx.globalAlpha = 0.85;
+    ctx.font = '600 10px Cinzel, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(w.owner === 'player' ? 'Waystation · Drop-off' : w.owner === 'enemy' ? 'Enemy Waystation' : 'Waystation', w.x, y - 101);
+    ctx.restore();
+  }
+
+  drawCommandOverlays(ctx, game, ctrlId, input) {
+    const team = game.teams.player;
+    const u = ctrlId != null ? game.unitMap.get(ctrlId) : null;
+    const foeFort = game.teams.enemy.fortress;
+    // Show enemy fortress tower range line when commanding ranged/siege or placing Hold.
+    if (foeFort?.alive && (input?.placing === 'hold' || (u && (u.def.ranged || u.type === 'catapult')))) {
+      const reach = 600 * game.teams.enemy.mods.turretRange;
+      const tx = game.frontX(foeFort) - reach;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,115,82,0.5)';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(tx, GROUND_TOP + 12);
+      ctx.lineTo(tx, laneY(1) + 8);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(255,150,120,0.82)';
+      ctx.font = '600 10px Cinzel, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Enemy tower range', tx, GROUND_TOP + 8);
+      ctx.restore();
+    }
+    if (!u || u.dead || u.sheltered) return;
+    const aimX = team.input.aimX;
+    if (!u.def.ranged || aimX == null) return;
+    const fy = laneY(u.z);
+    ctx.save();
+    if (u.type === 'catapult') {
+      // Min-range dead-zone ring on the ground.
+      const minR = u.def.atk.minRange ?? 260;
+      ctx.strokeStyle = 'rgba(255,110,80,0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.ellipse(u.x, fy, minR, 14, 0, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const maxR = u.def.atk.range * 1.2;
+      const dx = clamp(aimX - u.x, -maxR, maxR);
+      if (Math.abs(dx) >= minR) {
+        const sx = u.x - u.facing * 10;
+        const sy = 92;
+        const tx = u.x + dx;
+        const T = clamp(1.05 + Math.abs(tx - sx) / 900, 1.1, 2.0);
+        const vx = (tx - sx) / T;
+        const vy = (-sy + 0.5 * GRAVITY * T * T) / T;
+        ctx.strokeStyle = 'rgba(245,210,130,0.55)';
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([5, 6]);
+        ctx.beginPath();
+        for (let i = 0; i <= 18; i++) {
+          const t = (i / 18) * T;
+          const px = sx + vx * t;
+          const py = fy - (sy + vy * t - 0.5 * GRAVITY * t * t);
+          i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = 'rgba(255,190,90,0.75)';
+        ctx.beginPath();
+        ctx.ellipse(tx, fy, u.def.atk.splash, 11, 0, 0, TAU);
+        ctx.stroke();
+      }
+    } else if (u.type === 'archer') {
+      const maxR = u.def.atk.range * 1.3;
+      const sx = u.x + u.facing * 12;
+      const sy = 42;
+      const tx = u.x + clamp(aimX - u.x, -maxR, maxR);
+      const ap = (u.drawT ?? 0) >= 0.55;
+      const T = clamp(Math.abs(tx - sx) / (ap ? 800 : 560) + (ap ? 0.2 : 0.32), ap ? 0.22 : 0.35, ap ? 0.92 : 1.3);
+      const vx = (tx - sx) / T;
+      const vy = (-sy + 0.5 * GRAVITY * T * T) / T;
+      const wind = game.windAt?.() ?? 0;
+      ctx.strokeStyle = ap ? 'rgba(255,226,115,0.88)' : (u.drawT ?? 0) > 0.1 ? 'rgba(240,210,145,0.68)' : 'rgba(220,235,245,0.34)';
+      ctx.lineWidth = ap ? 2.1 : 1.4;
+      ctx.setLineDash(ap ? [8, 4] : [4, 6]);
+      ctx.beginPath();
+      for (let i = 0; i <= 14; i++) {
+        const t = (i / 14) * T;
+        const px = sx + vx * t + 0.5 * wind * 0.38 * t * t;
+        const py = fy - (sy + vy * t - 0.5 * GRAVITY * t * t);
+        i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (u.type === 'storm') {
+      const maxR = u.def.atk.range * 1.4;
+      const tx = u.x + clamp(aimX - u.x, -maxR, maxR);
+      ctx.strokeStyle = 'rgba(255,155,75,0.6)';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.ellipse(tx, fy, 55, 10, 0, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+  }
+
   drawBars(ctx, game, items, ctrlId) {
     for (const it of items) {
       const u = it.u;
@@ -1876,9 +2192,10 @@ export class Renderer {
       // What you must protect (wagons, rams, columns, captives) always shows its health, larger and
       // framed in gold, so it reads first in a crowd.
       const ward = u.def.objective && u.team === 'player';
-      const recent = game.time - u.lastHit < 2.5 || u.def.commander;
+      const beastPanic = u.def.beast && ((u.panicMeter ?? 0) > 2 || u.panicT > 0);
+      const recent = game.time - u.lastHit < 2.5 || u.def.commander || beastPanic;
       if (!(ward || recent || u.id === ctrlId || this.settings.bars || (this.hover && this.hover.id === u.id))) continue;
-      if (!ward && u.hp >= u.maxHp && u.id !== ctrlId && !this.settings.bars) continue;
+      if (!ward && !beastPanic && u.hp >= u.maxHp && u.id !== ctrlId && !this.settings.bars) continue;
       const s = depth(u.z);
       const top = laneY(u.z) - (u.def.height + 12) * s;
       const w = Math.max(ward ? 38 : 22, u.def.hw * 2) * Math.min(1.6, s);
@@ -1894,6 +2211,13 @@ export class Renderer {
       ctx.fillStyle = u.team === 'player' ? (frac > 0.35 ? '#46d9a8' : '#f3c34f') : '#ff5a3c';
       if (ward && frac <= 0.35) ctx.fillStyle = Math.sin(this.now * 8) > 0 ? '#ff5a3c' : '#f3c34f';
       ctx.fillRect(it.x - w / 2, top, w * frac, bh);
+      if (beastPanic) {
+        const pf = u.panicT > 0 ? 1 : clamp((u.panicMeter ?? 0) / 100, 0, 1);
+        ctx.fillStyle = 'rgba(8,10,12,0.75)';
+        ctx.fillRect(it.x - w / 2 - 1, top + bh + 2, w + 2, 4);
+        ctx.fillStyle = u.panicT > 0 ? (Math.sin(this.now * 14) > 0 ? '#ff5030' : '#ffd25a') : '#ff9a38';
+        ctx.fillRect(it.x - w / 2, top + bh + 3, w * pf, 2);
+      }
       if (u.id === ctrlId) {
         const bob = Math.sin(this.now * 5) * 2;
         ctx.fillStyle = TEAM_COLORS.player.light;
@@ -1915,8 +2239,10 @@ export class Renderer {
     const icons = [];
     if (u.panicT > 0) icons.push('panic');
     if (u.burnT > 0) icons.push('fire');
+    if ((u.shakenT ?? 0) > 0) icons.push('shaken');
+    if ((u.riposteT ?? 0) > 0) icons.push('riposte');
     if (mine && u.braced && u.braceT > 0.7) icons.push('brace');
-    if (mine && u.def.charge && u.chargeT >= u.def.charge.ready && u.moving > 0) icons.push('charge');
+    if (mine && u.def.charge && u.chargeT >= u.def.charge.ready && (u.moving > 0 || (u.chargeGrace ?? 0) > 0)) icons.push('charge');
     if (!icons.length) return;
     const s = depth(u.z);
     const y = laneY(u.z) - (u.def.height + (HERO_TYPES.includes(u.type) || u.def.commander ? 36 : 22)) * s;
@@ -1959,6 +2285,18 @@ export class Renderer {
         ctx.fillStyle = '#ff5a3c';
         ctx.fillRect(ix - 1.1, y - 4.5, 2.2, 5.5);
         ctx.fillRect(ix - 1.1, y + 2.2, 2.2, 2.2);
+      } else if (k === 'shaken') {
+        ctx.fillStyle = '#d8b778';
+        ctx.fillRect(ix - 1, y - 4, 2, 4.5);
+        ctx.fillRect(ix - 1, y + 2, 2, 1.8);
+      } else if (k === 'riposte') {
+        ctx.strokeStyle = '#ffe88a';
+        ctx.moveTo(ix - 3.5, y + 3.5);
+        ctx.lineTo(ix + 3.5, y - 3.5);
+        ctx.moveTo(ix + 0.5, y - 3.5);
+        ctx.lineTo(ix + 3.5, y - 3.5);
+        ctx.lineTo(ix + 3.5, y - 0.5);
+        ctx.stroke();
       }
       ix += 15;
     }
@@ -2174,6 +2512,18 @@ export class Renderer {
     }
     const pCol = teamColors(this.game, 'player');
     const eCol = teamColors(this.game, 'enemy');
+    if (game.waystation) {
+      const ws = game.waystation;
+      const wx = ws.x * sx;
+      mctx.fillStyle = ws.owner === 'player' ? pCol.light : ws.owner === 'enemy' ? eCol.accent : '#f2c14e';
+      mctx.beginPath();
+      mctx.moveTo(wx, h * 0.14);
+      mctx.lineTo(wx + 4, h * 0.28);
+      mctx.lineTo(wx, h * 0.42);
+      mctx.lineTo(wx - 4, h * 0.28);
+      mctx.closePath();
+      mctx.fill();
+    }
     const ob = game.objective;
     if (ob) {
       if (ob.zone) {

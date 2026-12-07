@@ -42,7 +42,7 @@ export const THIRST = { slow: 0.85, weak: 0.85 };
 export const RALLY = { dmg: 1.1 };
 
 export function setupFeatures(game) {
-  const f = game.level?.features;
+  const f = game.level?.features ?? game.skirmishFeatures;
   if (!f) return null;
   const at = (x) => game.width * x;
   const st = { def: f, lights: [] };
@@ -78,6 +78,7 @@ export function computeLights(game) {
   const ob = game.objective;
   if (ob?.beacons) for (const b of ob.beacons) if (b.lit || b.flareT > 0) out.push([b.x, LIGHT.beacon]);
   if (ob?.wells) for (const w of ob.wells) if (w.owner === 'player') out.push([w.x, LIGHT.well]);
+  if (game.hazards) for (const h of game.hazards) if (h.kind === 'fire') out.push([h.x, h.r + 75]);
   st.lights = out;
   return out;
 }

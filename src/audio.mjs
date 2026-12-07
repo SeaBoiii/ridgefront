@@ -631,6 +631,15 @@ export class AudioEngine {
     }
   }
 
+  parryRing(pan, vol) {
+    const t = this.now;
+    const d = this.out(pan, vol * 0.9, this.sfxBus, 0.35);
+    this.sample('sword_clash', pan, vol * 0.85, { rate: 1.25 });
+    for (const [f, g, dur] of [[1480, 0.28, 0.42], [2760, 0.16, 0.28], [4120, 0.08, 0.18]]) {
+      this.osc({ type: 'sine', f, f2: f * 0.985, t, dur, gain: g, dest: d });
+    }
+  }
+
   blip(up = true) {
     const t = this.now;
     const d = this.out(0, 0.5);
@@ -693,6 +702,9 @@ export class AudioEngine {
           }
           break;
         case 'hit':
+          if (e.flank && !e.blocked && this.gate('flank', 0.08)) {
+            this.osc({ type: 'triangle', f: 680, f2: 340, t: this.now, dur: 0.08, gain: 0.16, dest: this.out(pan, vol * 0.65) });
+          }
           if (e.blocked) {
             if (this.gate('clang', 0.06)) {
               this.sample('shield_block', pan, vol * 0.75) || this.clang(pan, vol * 0.8, e.dtype === 'pierce' ? 1.5 : 1);
@@ -727,8 +739,10 @@ export class AudioEngine {
           break;
         case 'shoot':
           if (this.gate(`bow${e.kind}`, e.kind === 'turret' ? 0.08 : 0.05)) {
-            this.sample('bow_release', pan, vol * 0.5, { rate: e.kind === 'turret' ? 0.85 : 1 }) || this.bow(pan, vol * 0.65, e.kind === 'turret');
-            if (Math.random() < 0.18 && this.gate('flyby', 0.5)) this.sample('arrow_flyby', pan * 0.5, vol * 0.22, { delay: 0.15 });
+            const rate = e.kind === 'turret' ? 0.85 : e.kind === 'apArrow' ? 1.22 : 1;
+            this.sample('bow_release', pan, vol * (e.kind === 'apArrow' ? 0.72 : 0.5), { rate }) || this.bow(pan, vol * 0.65, e.kind === 'turret');
+            if (e.kind === 'apArrow') this.sample('arrow_flyby', pan * 0.5, vol * 0.45, { rate: 1.15 });
+            else if (Math.random() < 0.18 && this.gate('flyby', 0.5)) this.sample('arrow_flyby', pan * 0.5, vol * 0.22, { delay: 0.15 });
           }
           break;
         case 'arrowHit':
@@ -900,6 +914,39 @@ export class AudioEngine {
         case 'bossDown':
           this.horn([[62, 0.2], [66, 0.2], [74, 0.9]], 0.45, pan, 0.55);
           this.sample('war_drum', pan, 0.7, { wet: 0.25 });
+          break;
+        case 'parry':
+          this.parryRing(pan, vol);
+          break;
+        case 'parryStance':
+          this.sample('shield_block', pan, vol * 0.35, { rate: 1.4 }) || this.clang(pan, vol * 0.3, 1.5);
+          break;
+        case 'dodge':
+          this.sample('swing_whoosh', pan, vol * 0.45, { rate: 1.45 }) || this.whoosh(pan, vol * 0.5);
+          break;
+        case 'heavyStrike':
+          this.sample('sword_clash', pan, vol * 0.75, { rate: 0.8 }) || this.clang(pan, vol * 0.7, 0.75);
+          this.thud(pan, vol * 0.65, 1.2);
+          break;
+        case 'elephantPanic':
+          this.trumpet(pan, vol * 1.15, true);
+          break;
+        case 'trample':
+          if (this.gate('trample', 0.12)) this.thud(pan, vol * 0.75, 1.4);
+          break;
+        case 'waystation':
+          if (e.owner === 'player') this.ui('chime');
+          else if (e.owner === 'enemy') this.horn([[50, 0.28], [45, 0.6]], 0.32, pan, 0.45);
+          break;
+        case 'cavalryRaid':
+          this.horn([[57, 0.14], [62, 0.22], [69, 0.38]], 0.36, pan, 0.4);
+          this.hooves(pan, vol * 0.75, 5, 0.08);
+          break;
+        case 'formation':
+          this.sample('shield_block', pan, vol * 0.3, { rate: e.mode === 'tight' ? 0.9 : 1.15 }) || this.blip(e.mode === 'tight');
+          break;
+        case 'moraleBreak':
+          if (this.gate('morale', 2.5)) this.horn([[52, 0.3], [48, 0.5]], 0.25, pan, 0.45);
           break;
         case 'sandstorm':
           if (e.on) this.noise({ t: this.now, dur: 4, gain: 0.25, attack: 1.2, dest: this.out(0, 1, this.sfxBus, 0.2), filter: { type: 'bandpass', f: 900, q: 0.5 } });

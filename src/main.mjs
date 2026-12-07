@@ -52,7 +52,7 @@ const SAVE_VERSION = 2;
 const settings = { master: 80, music: 55, sfx: 85, amb: 70, shake: 100, gore: true, bars: false, status: true, markers: true, quality: 'auto', edge: false, tips: true, speeches: true, follow: true, textScale: 100, calmFlash: false, reduceMotion: false, keys: {}, muted: false, weather: true, tags: true, speed: 1, cheats: false, cheatFlags: {}, ...store.get('settings', {}) };
 if (store.get('settings', {}).reduceMotion === undefined && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) settings.reduceMotion = true;
 const progress = {
-  stars: {}, skirmish: {}, survivalBest: 0, seen: {}, lastMap: 'sunscar', lastDiff: 'soldier', lastSurvivalMap: 'sunscar', lastFaction: 'ember',
+  stars: {}, skirmish: {}, survivalBest: 0, seen: {}, lastMap: 'sunscar', lastDiff: 'soldier', lastSurvivalMap: 'sunscar', lastFaction: 'ember', lastFeature: 'none',
   achievements: {}, counters: {}, fronts: {}, cosmetics: { palette: 'lapis', emblem: 'falcon', banner: 'pennant' },
   ...store.get('progress', {}),
 };
@@ -80,8 +80,10 @@ const saveProgress = () => store.set('progress', { ...progress, v: SAVE_VERSION 
 // (cards, order buttons, the command card, How to Play, tips) read the current binding.
 const KEY_ACTIONS = [
   ['defend', 'Defend', 'KeyQ'], ['hold', 'Hold at the banner', 'KeyW'], ['attack', 'Attack', 'KeyE'],
+  ['formation', 'Cycle formation (Tight / Loose)', 'KeyX'], ['raid', 'Send cavalry flank raid', 'KeyV'],
   ['miners', 'Shelter or send out the miners', 'KeyR'], ['forge', 'Open the Forge', 'KeyG'], ['command', 'Command a soldier', 'KeyC'],
-  ['cycle', 'Command the next soldier', 'Tab'], ['ability', 'Ability, while commanding', 'KeyF'], ['strike', 'Strike, or jump to the front', 'Space'],
+  ['cycle', 'Command the next soldier', 'Tab'], ['ability', 'Ability, while commanding', 'KeyF'], ['dodge', 'Parry / quick-step dodge', 'ShiftLeft'],
+  ['strike', 'Strike (hold charge), or jump to front', 'Space'], ['focus', 'Tactical slow-motion (0.25×)', 'AltLeft'],
   ['trap', 'Spring the trap (Walaja)', 'KeyT'], ['left', 'Move or look left', 'KeyA'], ['right', 'Move or look right', 'KeyD'], ['pause', 'Pause', 'KeyP'], ['mute', 'Mute', 'KeyM'],
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => [`train${n}`, `Train card ${n}`, `Digit${n}`]),
 ];
@@ -133,10 +135,14 @@ const S = {
   timeScale: 1,
   endReal: null,
   resultShown: false,
-  input: { pan: 0, jump: null },
+  input: { pan: 0, jump: null, peekX: null, placing: null },
   keys: new Set(),
   mouse: { x: 0, y: 0, inside: false, down: false, dragging: false, startX: 0, startCam: 0, attack: false, pointerType: 'mouse' },
   touch: { left: false, right: false, attack: false },
+  focusToggle: false,
+  atkHoldAt: 0,
+  tapAttack: false,
+  lastDirTap: { dir: 0, at: 0 },
   tips: null,
   incomeLog: [],
   intensityT: 0,
@@ -653,6 +659,31 @@ function renderSkirmish() {
     });
     rbox.append(b);
   }
+  const ftrBox = $('sk-features');
+  if (ftrBox) {
+    ftrBox.innerHTML = '';
+    const SK_FEATURES = [
+      { id: 'none', name: 'Clear field', desc: 'Contested Waystation at the centre.' },
+      { id: 'night', name: 'Night battle', desc: 'Darkness hides foes beyond lantern light.' },
+      { id: 'mud', name: 'Flooded mud', desc: 'Waters rise at 0:40; horses bog down.' },
+      { id: 'storms', name: 'Sandstorms', desc: 'Gusts sweep the field and shift arrow arcs.' },
+    ];
+    const curF = progress.lastFeature ?? 'none';
+    for (const f of SK_FEATURES) {
+      const b = el('button', `diff${f.id === curF ? ' selected' : ''}`);
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(f.id === curF));
+      b.innerHTML = `<strong>${f.name}</strong><span>${f.desc}</span>`;
+      b.addEventListener('click', () => {
+        audio.ui('click');
+        progress.lastFeature = f.id;
+        saveProgress();
+        renderSkirmish();
+      });
+      ftrBox.append(b);
+    }
+  }
   renderDaily();
   const daily = skirmishTab === 'daily';
   $('sk-custom').hidden = daily;
@@ -726,7 +757,7 @@ $('skirmish-start').addEventListener('click', () => {
   if (skirmishTab === 'daily') {
     const ch = dailyChallenge(dailyPick ?? utcDay());
     startBattle({ mode: 'skirmish', mapId: ch.mapId, difficulty: ch.difficulty, faction: ch.faction, preset: ch.preset, seed: ch.seed, daily: ch });
-  } else startBattle({ mode: 'skirmish', mapId: progress.lastMap, difficulty: progress.lastDiff, faction: progress.lastFaction, preset: progress.lastPreset });
+  } else startBattle({ mode: 'skirmish', mapId: progress.lastMap, difficulty: progress.lastDiff, faction: progress.lastFaction, preset: progress.lastPreset, feature: progress.lastFeature ?? 'none' });
 });
 
 // What each Last Stand wave brings (from Game.waveGroup), named as the outlaws name their own.
@@ -1815,8 +1846,10 @@ function startBattle(cfg) {
   S.cfg = cfg;
   const seed = cfg.seed ?? ((Math.random() * 1e9) | 0);
   const levelDef = cfg.mode === 'drill' ? DRILLS.find((d) => d.id === cfg.drill) : undefined;
-  const game = new Game({ mode: cfg.mode, level: cfg.level, levelDef, trial: cfg.trial, mapId: cfg.mapId, difficulty: cfg.difficulty, faction: cfg.faction, lineup: cfg.lineup, preset: cfg.preset, seed });
+  const game = new Game({ mode: cfg.mode, level: cfg.level, levelDef, trial: cfg.trial, mapId: cfg.mapId, difficulty: cfg.difficulty, faction: cfg.faction, lineup: cfg.lineup, preset: cfg.preset, feature: cfg.feature, seed });
   S.cheatSpeed = 1;
+  S.focusToggle = false;
+  S.atkHoldAt = 0;
   // The unit bar: the muster lineup, or the trainable units this battle allows, in order.
   S.lineup = game.lineup ?? TRAINABLE.filter((t) => game.teams.player.allowed.has(t));
   resetTrainTray();
@@ -1834,7 +1867,7 @@ function startBattle(cfg) {
   S.moments = [];
   speechReset();
   S.nextSample = 0;
-  S.input = { pan: 0, jump: null };
+  S.input = { pan: 0, jump: null, peekX: null, placing: null };
   S.placing = null;
   canvas.classList.remove('placing');
   S.mouse.attack = false;
@@ -2186,7 +2219,7 @@ function cancelPlacing() {
 
 function trainUnit(type) {
   const g = S.game;
-  if (!g || S.paused) return;
+  if (!g || g.status !== 'playing' || S.briefing) return;
   cancelPlacing();
   audio.unlock();
   const res = g.train('player', type);
@@ -2207,12 +2240,45 @@ function trainUnit(type) {
 
 function setStance(stance) {
   const g = S.game;
-  if (!g || S.paused) return;
+  if (!g || g.status !== 'playing' || S.briefing) return;
   if (stance !== 'hold') cancelPlacing();
   if (g.setStance('player', stance)) {
     audio.ui('click');
     S.tips?.flag(`stance-${stance}`);
   }
+}
+
+const FORMATIONS = ['normal', 'tight', 'loose'];
+const FORMATION_LABEL = { normal: 'Line: Normal', tight: 'Line: Tight', loose: 'Line: Loose' };
+function cycleFormation() {
+  const g = S.game;
+  if (!g || g.status !== 'playing' || S.briefing) return;
+  const cur = g.teams.player.formationMode ?? 'normal';
+  const next = FORMATIONS[(FORMATIONS.indexOf(cur) + 1) % FORMATIONS.length];
+  if (g.setFormation('player', next)) {
+    audio.ui('click');
+    toast(next === 'tight' ? 'Tight Phalanx: +15% frontal shield resist, softer to splash'
+      : next === 'loose' ? 'Loose Skirmish: breaks fire chains & splash, wider gaps vs cavalry'
+      : 'Standard formation');
+  }
+}
+
+function sendCavalryRaid() {
+  const g = S.game;
+  if (!g || g.status !== 'playing' || S.briefing) return;
+  const n = g.raidCavalry('player');
+  if (n > 0) {
+    toast(`${n} rider${n === 1 ? '' : 's'} ride out to flank the enemy rear`, 'gold');
+  } else {
+    audio.ui('error');
+    toast('No fit cavalry ready to flank', 'warn');
+  }
+}
+
+function toggleFocus() {
+  if (!S.game || S.game.status !== 'playing') return;
+  S.focusToggle = !S.focusToggle;
+  audio.ui('click');
 }
 
 function springTrap() {
@@ -2224,7 +2290,7 @@ $('trap-btn').addEventListener('click', springTrap);
 
 function toggleMiners() {
   const g = S.game;
-  if (!g || S.paused) return;
+  if (!g || g.status !== 'playing' || S.briefing) return;
   const team = g.teams.player;
   g.setMinerMode('player', team.minerMode === 'work' ? 'shelter' : 'work');
   audio.ui('click');
@@ -2247,6 +2313,9 @@ for (const btn of document.querySelectorAll('[data-stance]')) {
   });
 }
 $('miners-btn').addEventListener('click', toggleMiners);
+$('formation-btn').addEventListener('click', cycleFormation);
+$('raid-btn').addEventListener('click', sendCavalryRaid);
+$('focus-btn').addEventListener('click', toggleFocus);
 $('forge-btn').addEventListener('click', () => toggleForge());
 $('control-btn').addEventListener('click', () => commandLead());
 
@@ -2499,7 +2568,9 @@ function releaseCommand() {
   const g = S.game;
   if (!g || g.teams.player.controlled == null) return false;
   g.control('player', null);
-  g.setInput('player', { move: 0, attack: false });
+  g.setInput('player', { move: 0, attack: false, dodge: false, charging: false, releaseCharge: false });
+  S.atkHoldAt = 0;
+  S.input.peekX = null;
   $('command').hidden = true;
   return true;
 }
@@ -2677,6 +2748,13 @@ function handleUiEvents(events) {
         if (e.team === 'enemy' && (e.utype === 'lancer' || e.utype === 'cataphract') && g.teams.player.allowed.has('shield')) teach('brace', { once: S.cfg.mode !== 'drill' && !g.level?.tips?.includes('brace') });
         // A champion's job, the moment it exists: an enemy commander, Ghul or elephant takes the field.
         if (e.team === 'enemy' && g.teams.player.allowed.has('mubariz') && (UNITS[e.utype]?.commander || UNITS[e.utype]?.beast || e.utype === 'brute')) teach('mubariz', { once: S.cfg.mode !== 'drill' });
+        break;
+      case 'waystation':
+        if (e.owner === 'player') toast('Waystation secured: forward gold drop-off & caravan toll active', 'gold');
+        else if (e.owner === 'enemy') toast('The enemy seized the Waystation', 'warn');
+        break;
+      case 'elephantPanic':
+        toast('War elephant panicked! It stampedes back through its own ranks!', 'gold');
         break;
       case 'escortSpawn':
         if (e.utype === 'ram') toast(`A ram rolls out (${e.n} of ${e.of})`, 'gold');
@@ -3196,6 +3274,10 @@ const H = {
   fortEName: document.querySelector('#fort-enemy .fort-name'),
   minersBtn: $('miners-btn'),
   minersLabel: $('miners-label'),
+  formBtn: $('formation-btn'),
+  formLabel: $('formation-label'),
+  raidBtn: $('raid-btn'),
+  focusBtn: $('focus-btn'),
   forgeBtn: $('forge-btn'),
   forgeProg: $('forge-progress'),
   forgeEta: $('forge-eta'),
@@ -3410,6 +3492,13 @@ function updateHud(dt, running = true) {
   }
   setText(H.minersLabel, team.minerMode === 'work' ? 'Mining' : 'Sheltered');
   toggle(H.minersBtn, 'on', team.minerMode === 'shelter');
+  const fMode = team.formationMode ?? 'normal';
+  setText(H.formLabel, FORMATION_LABEL[fMode]);
+  toggle(H.formBtn, 'on', fMode !== 'normal');
+  const fitCav = g.units.some((u) => u.team === 'player' && !u.dead && !u.sheltered && !u.def.hero && !u.chain
+    && team.controlled !== u.id && (u.def.charge || u.def.mount) && u.hp > u.maxHp * 0.35 && u.order?.kind !== 'raid');
+  if (H.raidBtn.disabled === fitCav) H.raidBtn.disabled = !fitCav;
+  toggle(H.focusBtn, 'on', !!(S.focusToggle || S.keys.has(keyOf('focus'))));
   const active = team.research.active;
   setWidth(H.forgeProg, active ? active.t / active.time : 0);
   setText(H.forgeEta, active ? `${Math.ceil(active.time - active.t)}s` : '');
@@ -3490,7 +3579,10 @@ canvas.addEventListener('pointerdown', (e) => {
   S.mouse.startX = p.x;
   S.mouse.startCam = renderer.cam.target;
   const g = S.game;
-  if (g.teams.player.controlled != null && e.button === 0 && e.pointerType === 'mouse') S.mouse.attack = true;
+  if (g.teams.player.controlled != null && e.button === 0 && e.pointerType === 'mouse') {
+    S.mouse.attack = true;
+    S.atkHoldAt = performance.now();
+  }
 });
 
 canvas.addEventListener('pointermove', (e) => {
@@ -3514,10 +3606,17 @@ canvas.addEventListener('pointermove', (e) => {
 canvas.addEventListener('pointerup', (e) => {
   const g = S.game;
   const wasDrag = S.mouse.dragging;
+  const wasMouseAtk = S.mouse.attack;
   S.mouse.down = false;
   S.mouse.dragging = false;
   S.mouse.attack = false;
   canvas.classList.remove('dragging');
+  if (wasMouseAtk && g?.teams.player.controlled != null) {
+    const held = performance.now() - (S.atkHoldAt || 0);
+    S.atkHoldAt = 0;
+    if (held >= 140) g.setInput('player', { charging: false, releaseCharge: true });
+    else S.tapAttack = true;
+  }
   if (!g || !inBattle() || e.button !== 0) return;
   const p = canvasPoint(e);
   if (wasDrag) return;
@@ -3572,12 +3671,16 @@ canvas.addEventListener('wheel', (e) => {
 minimap.addEventListener('pointerdown', (e) => {
   if (!S.game) return;
   const r = minimap.getBoundingClientRect();
+  const commanding = S.game.teams.player.controlled != null;
   const jump = (ev) => {
-    S.input.jump = clamp((ev.clientX - r.left) / r.width, 0, 1) * S.game.width;
+    const wx = clamp((ev.clientX - r.left) / r.width, 0, 1) * S.game.width;
+    if (commanding) S.input.peekX = wx;
+    else S.input.jump = wx;
   };
   jump(e);
   const move = (ev) => jump(ev);
   const up = () => {
+    S.input.peekX = null;
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);
   };
@@ -3595,6 +3698,7 @@ for (const b of document.querySelectorAll('[data-touch]')) {
     b.setPointerCapture?.(e.pointerId);
     set(true);
     if (k === 'ability') S.game?.setInput('player', { ability: true });
+    if (k === 'dodge') S.game?.setInput('player', { dodge: true });
     if (k === 'release') releaseCommand();
   });
   b.addEventListener('pointerup', () => set(false));
@@ -3660,8 +3764,7 @@ window.addEventListener('keydown', (e) => {
     $('sound-btn').click();
     return;
   }
-  if (S.paused || g.status !== 'playing') return;
-
+  if (g.status !== 'playing') return;
   const commanding = g.teams.player.controlled != null;
   if (act?.startsWith('train')) {
     const type = S.lineup?.[Number(act.slice(5)) - 1];
@@ -3681,14 +3784,26 @@ window.addEventListener('keydown', (e) => {
     case 'attack':
       setStance('attack');
       return;
+    case 'formation':
+      if (!e.repeat) cycleFormation();
+      return;
+    case 'raid':
+      if (!e.repeat) sendCavalryRaid();
+      return;
     case 'miners':
       if (!e.repeat) toggleMiners();
       return;
-    case 'trap':
-      if (!e.repeat) springTrap();
-      return;
     case 'forge':
       if (!e.repeat) toggleForge();
+      return;
+    default:
+      break;
+  }
+  if (S.paused) return;
+
+  switch (act) {
+    case 'trap':
+      if (!e.repeat) springTrap();
       return;
     case 'command':
       if (!e.repeat) commandLead();
@@ -3700,23 +3815,53 @@ window.addEventListener('keydown', (e) => {
     case 'ability':
       if (commanding && !e.repeat) g.setInput('player', { ability: true });
       return;
+    case 'dodge':
+      if (commanding && !e.repeat) g.setInput('player', { dodge: true });
+      return;
+    case 'focus':
+      e.preventDefault();
+      break;
     case 'strike':
       e.preventDefault();
       if (!commanding && !e.repeat) {
         const army = g.units.filter((u) => u.team === 'player' && u.def.combat);
         const front = army.length ? Math.max(...army.map((u) => u.x)) : g.defendLine(g.teams.player);
         S.input.jump = front;
+      } else if (commanding && !e.repeat) {
+        S.atkHoldAt = performance.now();
       }
       break;
     default:
       break;
   }
+  if (commanding && !e.repeat && (code === keyOf('left') || code === 'ArrowLeft' || code === keyOf('right') || code === 'ArrowRight')) {
+    const dir = (code === keyOf('right') || code === 'ArrowRight') ? 1 : -1;
+    const nowMs = performance.now();
+    if (S.lastDirTap.dir === dir && nowMs - S.lastDirTap.at < 240) {
+      g.setInput('player', { move: dir, dodge: true });
+      S.lastDirTap = { dir: 0, at: 0 };
+    } else {
+      S.lastDirTap = { dir, at: nowMs };
+    }
+  }
   S.keys.add(code);
 });
-window.addEventListener('keyup', (e) => S.keys.delete(e.code));
+window.addEventListener('keyup', (e) => {
+  const wasStrike = e.code === keyOf('strike');
+  S.keys.delete(e.code);
+  if (wasStrike && S.game?.teams.player.controlled != null && S.atkHoldAt) {
+    const held = performance.now() - S.atkHoldAt;
+    S.atkHoldAt = 0;
+    if (held >= 140) S.game.setInput('player', { charging: false, releaseCharge: true });
+    else S.tapAttack = true;
+  }
+});
 window.addEventListener('blur', () => {
   S.keys.clear();
   S.mouse.attack = false;
+  S.atkHoldAt = 0;
+  S.tapAttack = false;
+  S.input.peekX = null;
   if (S.game && S.game.status === 'playing' && !S.paused && !S.briefing) pause(true);
 });
 window.addEventListener('resize', () => {
@@ -3743,9 +3888,16 @@ function readControls(dt) {
   if (team.controlled != null) {
     S.input.pan = 0;
     const aimX = S.mouse.inside && S.mouse.pointerType === 'mouse' ? renderer.screenToWorld(S.mouse.x, S.mouse.y).x : null;
+    const holdingAtk = k.has(keyOf('strike')) || S.mouse.attack;
+    const cu = g.unitMap.get(team.controlled);
+    const chargeable = cu && (cu.type === 'archer' || (!cu.def.ranged && cu.type !== 'miner' && cu.type !== 'catapult'));
+    const charging = !!(holdingAtk && chargeable && S.atkHoldAt && performance.now() - S.atkHoldAt >= 140);
+    const tap = S.tapAttack || performance.now() < (S.tapAttackUntil ?? 0);
+    S.tapAttack = false;
     g.setInput('player', {
       move: (right ? 1 : 0) - (left ? 1 : 0),
-      attack: k.has(keyOf('strike')) || S.mouse.attack || S.touch.attack || performance.now() < (S.tapAttackUntil ?? 0),
+      attack: (!chargeable && holdingAtk) || S.touch.attack || tap,
+      charging,
       aimX,
     });
   } else {
@@ -3958,9 +4110,11 @@ function battleFrame(dt) {
       S.timeScale = settings.reduceMotion ? 1 : since < 1.4 ? 0.3 : Math.min(1, 0.3 + (since - 1.4) * 0.6);
       if (since > (settings.reduceMotion ? 1.8 : 3.8) && !S.resultShown) showResult();
     }
-    // A commander's speech slows the field for a breath.
+    // A commander's speech slows the field for a breath; Tactical Focus runs at 0.25× speed.
     const breath = S.speech?.slowUntil > performance.now() ? 0.5 : 1;
-    g.tick(dt * S.timeScale * breath * (S.game ? settings.speed * (S.cheatSpeed ?? 1) : 1));
+    const focus = (S.focusToggle || S.keys.has(keyOf('focus'))) && g.status === 'playing' ? 0.25 : 1;
+    const simScale = S.timeScale * breath * focus;
+    g.tick(dt * simScale * (S.game ? settings.speed * (S.cheatSpeed ?? 1) : 1));
     speechTick(g);
     if (g.status === 'playing' && g.time >= S.nextSample) {
       S.nextSample = g.time + 4;
@@ -3976,7 +4130,9 @@ function battleFrame(dt) {
     audio.handleEvents(events, listener(), { controlled: S.game?.teams.player.controlled });
     handleUiEvents(events);
   }
-  renderer.render(g, running ? dt * (S.endReal != null ? Math.max(0.4, S.timeScale) : 1) : 0, S.input);
+  S.input.placing = S.placing;
+  const visScale = S.endReal != null ? Math.max(0.4, S.timeScale) : ((S.focusToggle || S.keys.has(keyOf('focus'))) && g.status === 'playing' ? 0.35 : S.speech?.slowUntil > performance.now() ? 0.55 : 1);
+  renderer.render(g, running ? dt * visScale : 0, S.input);
   const dpr = DPR();
   const mw = miniSize.w;
   const mh = miniSize.h;

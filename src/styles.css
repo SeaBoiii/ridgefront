@@ -241,22 +241,25 @@ kbd {
 @keyframes cardpop { 40% { box-shadow: 0 0 0 2px var(--accent), 0 0 18px rgba(92, 179, 255, 0.5); } }
 .card.new::after { content: "NEW"; position: absolute; right: 4px; top: 4px; padding: 1px 5px; border-radius: 4px; background: var(--gold); color: #2b1d00; font: 800 0.58rem/1.4 var(--display); }
 
-.orders { display: flex; flex-direction: column; gap: 6px; padding-left: 14px; border-left: 1px solid var(--line); min-width: 290px; }
+.orders { display: flex; flex-direction: column; gap: 4px; padding-left: 14px; border-left: 1px solid var(--line); min-width: 294px; }
 .stance { display: flex; gap: 5px; }
 .order {
-  position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; flex: 1; height: 50px; padding: 0 8px;
-  border: 1px solid var(--line-2); border-radius: 8px; background: #1e1a27; font: 700 0.86rem/1 var(--display); letter-spacing: 0.02em;
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; flex: 1; height: 34px; padding: 0 8px;
+  border: 1px solid var(--line-2); border-radius: 7px; background: #1e1a27; font: 700 0.84rem/1 var(--display); letter-spacing: 0.02em;
 }
-.order svg { width: 18px; height: 18px; fill: currentColor; stroke: currentColor; }
-.order kbd { position: absolute; top: 3px; right: 3px; font-size: 0.58rem; border: 0; background: none; color: var(--muted); }
+.order svg { width: 16px; height: 16px; fill: currentColor; stroke: currentColor; }
+.order kbd { position: absolute; top: 2px; right: 3px; font-size: 0.56rem; border: 0; background: none; color: var(--muted); }
 .order:hover { background: #2a2338; }
 .order.active { border-color: var(--accent); background: linear-gradient(#24508f, #17305c); color: #e6f1ff; box-shadow: 0 0 14px rgba(92, 179, 255, 0.25); }
 .order[data-stance="attack"].active { border-color: #ff7a52; background: linear-gradient(#6d2717, #4a170c); color: #ffe1d6; box-shadow: 0 0 14px rgba(255, 90, 60, 0.3); }
 .order-row { display: flex; gap: 5px; }
 .tool {
-  position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; flex: 1; height: 38px; overflow: hidden;
-  border: 1px solid var(--line-2); border-radius: 8px; background: #1a1622; font: 600 0.8rem/1 var(--display);
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 5px; flex: 1; height: 30px; overflow: hidden;
+  border: 1px solid var(--line-2); border-radius: 7px; background: #1a1622; font: 600 0.78rem/1 var(--display);
 }
+.tool.compact { height: 24px; font-size: 0.72rem; }
+.icon-btn.on { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 12px rgba(242, 193, 78, 0.35); }
+.pause-note { margin: -8px 0 14px; font-size: 0.8rem; color: var(--muted); line-height: 1.4; }
 .tool:hover:not(:disabled) { background: #2a2338; }
 .tool:disabled, .tool.closed { opacity: 0.42; cursor: not-allowed; filter: grayscale(0.6); }
 .tool kbd { font-size: 0.58rem; }
@@ -738,10 +741,11 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
   .card { flex: 1 0 44px; min-width: 44px; padding: 2px 2px 3px; }
   .card .name { display: none; }
   .card canvas { height: 40px; }
-  .orders { flex: none; flex-direction: column; gap: 4px; padding-left: 8px; border-left: 1px solid var(--line); min-width: 0; width: 190px; }
-  .order { height: 30px; }
+  .orders { flex: none; flex-direction: column; gap: 3px; padding-left: 8px; border-left: 1px solid var(--line); min-width: 0; width: 196px; }
+  .order { height: 24px; }
   .order span { display: none; }
-  .tool { height: 26px; }
+  .tool { height: 22px; }
+  .tool.compact { height: 20px; font-size: 0.66rem; }
   .command-card { top: 40px; bottom: auto; padding: 6px 8px; }
   .command-portrait { width: 44px; height: 44px; }
   .tip-card { top: 74px; padding: 10px 12px; }
