@@ -359,11 +359,100 @@ const SMOKE_LIGHT = 'rgb(120,112,104)';
 const MAX_PARTS = 1400;
 const MAX_ADD = 900;
 
+// Chunked persistent ground-wear strip: when blood, craters, scorch marks, hoof prints or
+// arrows fade from the active decal list, they stamp permanently at subtle opacity onto 512px
+// offscreen chunks so the contested plain remembers every charge and volley (1 drawImage/chunk).
+export class GroundWear {
+  constructor(y0 = 440, h = 280, chunkW = 512) {
+    this.y0 = y0;
+    this.h = h;
+    this.chunkW = chunkW;
+    this.chunks = new Map();
+    this.stamped = 0;
+  }
+
+  clear() {
+    this.chunks.clear();
+    this.stamped = 0;
+  }
+
+  chunk(idx) {
+    let c = this.chunks.get(idx);
+    if (c) return c;
+    if (typeof document === 'undefined') return null;
+    c = document.createElement('canvas');
+    c.width = this.chunkW;
+    c.height = this.h;
+    this.chunks.set(idx, c);
+    return c;
+  }
+
+  stamp(d, scorchImg = null) {
+    if (!d || d.x == null || d.y == null) return;
+    const idx = Math.floor(d.x / this.chunkW);
+    this.stamped++;
+    const c = this.chunk(idx);
+    if (!c) return;
+    const g = c.getContext('2d');
+    const lx = d.x - idx * this.chunkW;
+    const ly = d.y - this.y0;
+    if (ly < -20 || ly > this.h + 20) return;
+    g.save();
+    g.globalAlpha = 0.32 * (d.alpha ?? 0.7);
+    if (d.kind === 'stain') {
+      g.fillStyle = d.color ?? '#4a0d12';
+      g.beginPath();
+      g.ellipse(lx, ly, (d.r ?? 4) * 1.6, (d.r ?? 4) * 0.45, 0, 0, TAU);
+      g.fill();
+    } else if (d.kind === 'crater') {
+      g.fillStyle = 'rgba(15, 12, 10, 0.65)';
+      g.beginPath();
+      g.ellipse(lx, ly, d.r ?? 24, (d.r ?? 24) * 0.22, 0, 0, TAU);
+      g.fill();
+    } else if (d.kind === 'scorch') {
+      if (scorchImg) g.drawImage(scorchImg, lx - (d.r ?? 40), ly - (d.r ?? 40) * 0.3, (d.r ?? 40) * 2, (d.r ?? 40) * 0.6);
+      else {
+        g.fillStyle = 'rgba(12, 10, 14, 0.55)';
+        g.beginPath();
+        g.ellipse(lx, ly, d.r ?? 40, (d.r ?? 40) * 0.28, 0, 0, TAU);
+        g.fill();
+      }
+    } else if (d.kind === 'arrow') {
+      g.globalAlpha = 0.28;
+      const len = 11;
+      g.lineWidth = 1.1;
+      g.strokeStyle = '#2b241d';
+      g.beginPath();
+      g.moveTo(lx, ly);
+      g.lineTo(lx - Math.cos(d.ang ?? 0.8) * len, ly - Math.sin(d.ang ?? 0.8) * len);
+      g.stroke();
+    } else if (d.kind === 'hoof') {
+      g.globalAlpha = 0.22;
+      g.fillStyle = '#241911';
+      g.beginPath();
+      g.ellipse(lx, ly, d.r ?? 5, 1.8, 0, 0, TAU);
+      g.fill();
+    }
+    g.restore();
+  }
+
+  draw(ctx, x0, x1) {
+    if (!this.chunks.size) return;
+    const lo = Math.floor(x0 / this.chunkW);
+    const hi = Math.floor(x1 / this.chunkW);
+    for (let idx = lo; idx <= hi; idx++) {
+      const c = this.chunks.get(idx);
+      if (c) ctx.drawImage(c, idx * this.chunkW, this.y0);
+    }
+  }
+}
+
 export class Effects {
   constructor() {
     this.parts = [];
     this.add = [];
     this.decals = [];
+    this.wear = new GroundWear();
     this.bodies = [];
     this.bolts = [];
     this.rings = [];
@@ -377,6 +466,7 @@ export class Effects {
     this.parts.length = 0;
     this.add.length = 0;
     this.decals.length = 0;
+    this.wear.clear();
     this.bodies.length = 0;
     this.bolts.length = 0;
     this.rings.length = 0;
@@ -410,7 +500,7 @@ export class Effects {
         life: rand(o.life?.[0] ?? 0.4, o.life?.[1] ?? 0.9), age: 0,
         size: rand(o.size?.[0] ?? 1.5, o.size?.[1] ?? 3.5), color: o.color ?? '#fff',
         g: o.g ?? 0, drag: o.drag ?? 1.5, ground: o.ground ?? Infinity, rot: rand(0, TAU), vr: rand(-10, 10), stain: o.stain ?? false,
-        z: o.z ?? 0.5, grow: o.grow ?? 0,
+        z: o.z ?? 0.5, grow: o.grow ?? 0, gear: o.gear ?? null, accent: o.accent ?? null,
       };
       (o.additive ? this.add : this.parts).push(p);
     }
@@ -418,7 +508,11 @@ export class Effects {
 
   decal(d) {
     this.decals.push({ age: 0, life: d.life ?? 22, ...d });
-    if (this.decals.length > 260) this.decals.splice(0, this.decals.length - 260);
+    if (this.decals.length > 260) {
+      const evicted = this.decals.splice(0, this.decals.length - 260);
+      const sc = typeof document !== 'undefined' ? this.scorchSprite() : null;
+      for (const old of evicted) this.wear.stamp(old, sc);
+    }
   }
 
   body(b) {
@@ -514,8 +608,13 @@ export class Effects {
     };
     upd(this.parts);
     upd(this.add);
+    const sc = typeof document !== 'undefined' && this.decals.length ? this.scorchSprite() : null;
     for (const d of this.decals) d.age += dt;
-    compact(this.decals, (d) => d.age < d.life + 2);
+    compact(this.decals, (d) => {
+      if (d.age < d.life + 2) return true;
+      this.wear.stamp(d, sc);
+      return false;
+    });
     for (const b of this.bodies) b.update(dt);
     compact(this.bodies, (b) => !b.dead);
     const boltProb = dt > 0 ? 1 - Math.pow(0.55, dt * 60) : 0;
@@ -602,6 +701,42 @@ export class Effects {
           ctx.globalAlpha = env * 0.35 * Math.min(1, (t - 0.25) / 0.4);
           ctx.drawImage(puffSprites(SMOKE_LIGHT)[(v + 1) % 3], p.x - rad * 1.05, p.y - rad * 1.05, rad * 2.1, rad * 2.1);
         }
+      } else if (p.kind === 'gear') {
+        ctx.globalAlpha = Math.min(1, a * 2.4);
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        const sz = p.size;
+        ctx.lineWidth = 1.1;
+        ctx.strokeStyle = INK;
+        if (p.gear === 'shield') {
+          ctx.fillStyle = p.accent || '#7a5230';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, sz, sz * 0.72, 0, 0, TAU);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#d6b46c';
+          ctx.beginPath();
+          ctx.arc(0, 0, sz * 0.25, 0, TAU);
+          ctx.fill();
+        } else if (p.gear === 'helm') {
+          ctx.fillStyle = '#8b939e';
+          ctx.beginPath();
+          ctx.arc(0, 1, sz * 0.8, Math.PI, TAU);
+          ctx.lineTo(sz * 0.85, 2.5);
+          ctx.lineTo(-sz * 0.85, 2.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = '#dce2e8';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(-sz, 0);
+          ctx.quadraticCurveTo(0, -sz * 0.35, sz, -sz * 0.15);
+          ctx.stroke();
+        }
+        ctx.restore();
       } else if (p.kind === 'debris') {
         ctx.globalAlpha = Math.min(1, a * 3);
         ctx.save();

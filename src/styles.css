@@ -47,6 +47,7 @@ kbd {
 .app { position: relative; display: flex; flex-direction: column; height: 100vh; height: 100dvh; user-select: none; -webkit-user-select: none; }
 .stage-wrap { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 #stage { display: block; width: 100%; height: 100%; touch-action: none; cursor: default; }
+.postfx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; display: block; }
 #stage.can-command { cursor: pointer; }
 #stage.commanding { cursor: crosshair; }
 #stage.dragging { cursor: grabbing; }

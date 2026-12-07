@@ -19,6 +19,46 @@ const EASE = {
 
 export const INK = '#15120f';
 const INK_FAR = '#302a24';
+
+// Active per-unit lighting context set inside drawUnit (keeps all rig drawers zero-alloc).
+let _ink = INK;
+let _far = INK_FAR;
+let _rim = null;
+let _rimDir = 1;
+
+export function biomeLight(map, dark = 0) {
+  const id = map?.id ?? 'sunscar';
+  const props = map?.props ?? 'desert';
+  if (dark > 0.35 || id === 'nightwadi') {
+    return { dir: -1, rim: 'rgba(155,196,255,0.58)', beam: null, farTint: [34, 40, 58], water: false, night: true };
+  }
+  if (props === 'lava' || id === 'cinder') {
+    return { dir: -1, rim: 'rgba(255,134,68,0.68)', beam: 'rgba(255,120,55,0.055)', farTint: [54, 34, 30], water: false, night: false };
+  }
+  if (props === 'snow' || id === 'frostmere') {
+    return { dir: 1, rim: 'rgba(195,232,255,0.62)', beam: 'rgba(215,236,255,0.05)', farTint: [46, 54, 72], water: false, night: false };
+  }
+  if (props === 'marsh' || id === 'fogfen' || id === 'euphrates' || id === 'nile' || id === 'dongola') {
+    return { dir: 1, rim: 'rgba(248,224,158,0.56)', beam: 'rgba(255,232,168,0.06)', farTint: [52, 48, 36], water: true, night: false };
+  }
+  if (props === 'highland' || props === 'orchard' || props === 'zagros') {
+    return { dir: 1, rim: 'rgba(252,202,132,0.56)', beam: 'rgba(255,212,140,0.06)', farTint: [56, 42, 32], water: false, night: false };
+  }
+  return { dir: 1, rim: 'rgba(255,216,142,0.6)', beam: 'rgba(255,220,148,0.068)', farTint: [60, 44, 32], water: false, night: false };
+}
+
+export function depthInk(z, map, dark = 0) {
+  const t = clamp(1 - (z ?? 0.5), 0, 1); // 0 in front (deepest ink), 1 in back (lifted toward haze)
+  const bl = biomeLight(map, dark);
+  const [fr, fg, fb] = bl.farTint;
+  const r = Math.round(17 + (fr - 17) * t * 0.55);
+  const g = Math.round(14 + (fg - 14) * t * 0.55);
+  const b = Math.round(11 + (fb - 11) * t * 0.55);
+  const r2 = Math.round(38 + (fr - 22) * t * 0.55);
+  const g2 = Math.round(33 + (fg - 20) * t * 0.55);
+  const b2 = Math.round(28 + (fb - 18) * t * 0.55);
+  return { ink: `rgb(${r},${g},${b})`, far: `rgb(${r2},${g2},${b2})` };
+}
 const STEEL = '#dfe4e8';
 const WOOD = '#76502c';
 const WOOD_DARK = '#3f2a17';
@@ -235,8 +275,8 @@ function weapon(ctx, from, ang, len, width, color, edge) {
 }
 
 function body(ctx, J, w, opts = {}) {
-  const ink = opts.ink ?? INK;
-  const far = opts.far ?? INK_FAR;
+  const ink = opts.ink ?? _ink;
+  const far = opts.far ?? _far;
   line(ctx, [J.hip, J.kF, J.fF], w, far);
   if (!opts.hideFarArm) line(ctx, [J.sh, J.eF, J.hF], w * 0.92, far);
   line(ctx, [J.hip, J.neck], w * (opts.torso ?? 1.12), ink);
@@ -245,9 +285,24 @@ function body(ctx, J, w, opts = {}) {
   ctx.fillStyle = ink;
   ctx.fill();
   line(ctx, [J.hip, J.kN, J.fN], w, ink);
+  if (_rim) {
+    const rd = _rimDir;
+    const hr = BODY.head * (opts.headScale ?? 1);
+    ctx.strokeStyle = _rim;
+    ctx.lineWidth = 1.15;
+    ctx.beginPath();
+    // Lit edge of torso & crown of head: gives dark silhouettes 2.5D volume & melee separation.
+    ctx.moveTo(J.hip.x + rd * 1.4, J.hip.y - 1);
+    ctx.lineTo(J.neck.x + rd * 1.4, J.neck.y + 1);
+    const a0 = rd > 0 ? -PI * 0.65 : -PI * 0.85;
+    const a1 = rd > 0 ? -PI * 0.12 : -PI * 0.35;
+    ctx.moveTo(J.head.x + Math.cos(a0) * hr, J.head.y + Math.sin(a0) * hr);
+    ctx.arc(J.head.x, J.head.y, hr, a0, a1);
+    ctx.stroke();
+  }
 }
 
-function nearArm(ctx, J, w, ink = INK) {
+function nearArm(ctx, J, w, ink = _ink) {
   line(ctx, [J.sh, J.eN, J.hN], w * 0.95, ink);
 }
 
@@ -2933,6 +2988,20 @@ export function drawUnit(ctx, u, vis, x, y, scale, now, game, opts = {}) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   if (opts.alpha != null) ctx.globalAlpha = opts.alpha;
+  if (game?.map) {
+    const dark = game.feat?.dark ?? 0;
+    const di = depthInk(u.z, game.map, dark);
+    const bl = biomeLight(game.map, dark);
+    _ink = di.ink;
+    _far = di.far;
+    _rim = opts.noRim ? null : bl.rim;
+    _rimDir = bl.dir * (sx >= 0 ? 1 : -1);
+  } else {
+    _ink = INK;
+    _far = INK_FAR;
+    _rim = null;
+    _rimDir = 1;
+  }
 
   if (u.def.charge || u.def.mount || u.type === 'lancer') {
     const mount = mountOf(u, col);
@@ -2952,6 +3021,9 @@ export function drawUnit(ctx, u, vis, x, y, scale, now, game, opts = {}) {
     J = solve(p);
     R.draw(ctx, J, p, u, col, w, vis, now);
   }
+  _ink = INK;
+  _far = INK_FAR;
+  _rim = null;
   ctx.restore();
   if (!J) return null;
   // Map to world/screen space for effects.

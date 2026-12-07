@@ -2,7 +2,7 @@
 // inked soldiers, projectiles, effects, weather and colour grading.
 import { VIEW_H, GROUND_Y, LANE_DEPTH, TEAM_COLORS, MAPS, FACTIONS, HERO_TYPES, RESEARCH, teamColors } from '../data.mjs';
 import { FORT, STEP, GRAVITY } from '../sim/game.mjs';
-import { drawUnit, newVis, stepVis, INK } from './rig.mjs';
+import { drawUnit, newVis, stepVis, INK, biomeLight } from './rig.mjs';
 import { buildBackProps, drawBackProps, drawProp, loadSprites, propKindsFor } from './props.mjs';
 import { Effects, Ragdoll, Corpse } from './effects.mjs';
 import { FortDamage, drawFire, stageOf } from './fortdamage.mjs';
@@ -10,6 +10,7 @@ import { drawObjectiveUnit, drawObjectiveField } from './objectives.mjs';
 import { drawStandard, citadelBannerPath } from './banner.mjs';
 import { drawMissionField, drawMud, drawChains, drawDarkness, drawNightLights, hiddenInDark, mudSplash, drawSurrender } from './features.mjs';
 import { art, preloadArt, DEPOSIT_STAGES, depositPath, FOREGROUND, foregroundPath } from './art.mjs';
+import { PostFX } from './postfx.mjs';
 
 const TAU = Math.PI * 2;
 const HORIZON_Y = 452;
@@ -89,11 +90,11 @@ export class Renderer {
     this.images = {};
     this.fx = new Effects();
     this.vis = new Map();
-    this.cam = { x: 0, target: 0, manual: 0 };
-    this.view = { w: 1280, h: 600, scale: 1, dpr: 1, cssW: 1280, cssH: 600 };
+    this.cam = { x: 0, target: 0, manual: 0, zoom: 1, userZoom: 1, kickX: 0, kickY: 0, kickRot: 0 };
+    this.view = { w: 1280, h: 600, scale: 1, baseScale: 1, baseW: 1280, baseH: 600, dpr: 1, cssW: 1280, cssH: 600 };
     this.weather = [];
     this.now = 0;
-    this.settings = { shake: 1, bars: false, gore: true, status: true, markers: true };
+    this.settings = { shake: 1, bars: false, gore: true, status: true, markers: true, postFx: true };
     this.hover = null;
     this.fortFx = {};
     this.stuck = { player: [], enemy: [] };
@@ -102,8 +103,45 @@ export class Renderer {
     this.attract = false;
     this.dprCap = 2;
     this.top = 100; // world units cropped off the top of the sky to make soldiers larger
+    this.effTop = 100;
     this._glows = {};
     this._tagW = new Map();
+    this.casualties = 0;
+    this.cinematicZoomUntil = 0;
+    this.postfx = new PostFX(canvas);
+  }
+
+  kick(dx, dy, rot = 0) {
+    if (this.attract || this.settings.reduceMotion) return;
+    this.cam.kickX = clamp(this.cam.kickX + dx, -18, 18);
+    this.cam.kickY = clamp(this.cam.kickY + dy, -12, 12);
+    this.cam.kickRot = clamp(this.cam.kickRot + rot, -0.008, 0.008);
+  }
+
+  setZoom(z) {
+    this.cam.userZoom = clamp(z, 0.82, 1.22);
+  }
+
+  nudgeZoom(delta) {
+    this.setZoom((this.cam.userZoom ?? 1) + delta);
+  }
+
+  applyZoomView() {
+    const z = this.cam.zoom ?? 1;
+    const baseScale = this.view.baseScale ?? this.view.scale;
+    const prevW = this.view.w;
+    const scale = baseScale * z;
+    const w = this.view.cssW / scale;
+    const h = this.view.cssH / scale;
+    this.view.scale = scale;
+    this.view.w = w;
+    this.view.h = h;
+    this.effTop = VIEW_H - h;
+    if (prevW && Math.abs(w - prevW) > 0.01) {
+      const shift = (prevW - w) * 0.5;
+      this.cam.x += shift;
+      this.cam.target += shift;
+    }
   }
 
   glow(name, inner, outer) {
@@ -163,8 +201,13 @@ export class Renderer {
     this.canvas.height = Math.round(cssH * dpr);
     // Crop more sky on wide, short windows; keep it on tall ones.
     this.top = clamp(Math.round(130 - (cssW / cssH - 1.4) * 40), 60, 130);
-    const scale = cssH / (VIEW_H - this.top);
-    this.view = { w: cssW / scale, h: VIEW_H - this.top, scale, dpr, cssW, cssH };
+    const baseScale = cssH / (VIEW_H - this.top);
+    const z = this.cam.zoom ?? 1;
+    const scale = baseScale * z;
+    const w = cssW / scale;
+    const h = cssH / scale;
+    this.effTop = VIEW_H - h;
+    this.view = { w, h, scale, baseScale, baseW: cssW / baseScale, baseH: VIEW_H - this.top, dpr, cssW, cssH };
     this.vignette = null;
   }
 
@@ -187,7 +230,15 @@ export class Renderer {
     this.weatherOverride = null;
     this.surrendered = false;
     this.attractHold = 0;
+    this.casualties = 0;
+    this.cinematicZoomUntil = 0;
     this.cam.v = 0;
+    this.cam.zoom = 1;
+    this.cam.userZoom = 1;
+    this.cam.kickX = 0;
+    this.cam.kickY = 0;
+    this.cam.kickRot = 0;
+    this.applyZoomView();
     this.cam.x = attract ? game.width / 2 - this.view.w / 2 : fortX - 120;
     this.cam.target = this.cam.x;
   }
@@ -419,11 +470,11 @@ export class Renderer {
   // ---------------------------------------------------------------- coordinate helpers
 
   screenToWorld(sx, sy) {
-    return { x: sx / this.view.scale + this.cam.x, y: sy / this.view.scale + this.top };
+    return { x: sx / this.view.scale + this.cam.x, y: sy / this.view.scale + this.effTop };
   }
 
   worldToScreen(x, y) {
-    return { x: (x - this.cam.x) * this.view.scale, y: (y - this.top) * this.view.scale };
+    return { x: (x - this.cam.x) * this.view.scale, y: (y - this.effTop) * this.view.scale };
   }
 
   pick(sx, sy, team = 'player') {
@@ -621,7 +672,9 @@ export class Renderer {
           fx.emit('debris', e.x, y - 4, 10, { color: '#6e675d', speed: [100, 280], life: [0.8, 1.4], size: [1.5, 3.5], g: 700, ground: laneY(Math.random()), angle: -Math.PI / 2, spread: 1.2 });
           fx.ring(e.x, laneY(0.5), e.heavy ? 130 : 95, 'rgba(255,240,210,0.7)', 0.5, 3);
           if (e.y <= 4) fx.decal({ kind: 'crater', x: e.x, y: laneY(e.z ?? 0.5) + 2, r: e.heavy ? 34 : 26, life: 30 });
-          fx.shake((e.heavy ? 0.5 : 0.34) * near(e.x));
+          const nk = near(e.x);
+          fx.shake((e.heavy ? 0.5 : 0.34) * nk);
+          this.kick(0, (e.heavy ? 7 : 4.5) * nk, (e.team === 'player' ? 1 : -1) * 0.003 * nk);
           break;
         }
         case 'fortHit': {
@@ -667,19 +720,31 @@ export class Renderer {
           fx.emit('debris', e.x, FORT_BASE - 150, 60, { color: e.team === 'player' ? '#8f9699' : '#3a3434', speed: [120, 420], life: [1, 2], size: [2, 6], g: 760, ground: laneY(Math.random()), angle: -Math.PI / 2, spread: 1.6 });
           fx.flash = 0.5;
           fx.flashColor = '255,235,210';
+          this.cinematicZoomUntil = now + 2.8;
+          this.kick(0, 10, (e.team === 'enemy' ? 1 : -1) * 0.005);
           fx.shake(1);
           break;
         }
-        case 'arrowHit':
-          // A braced Spearman turns an arrow: a bright glint on the shield, so archers that seem
-          // to do nothing are visibly being blocked.
+        case 'arrowHit': {
+          // A braced Spearman turns an arrow: a bright glint on the shield, and stuck shafts
+          // attach to braced shields, War Elephants and battering rams.
+          const u = this.game.unitMap.get(e.id);
+          if (u && (e.blocked || u.def.beast || u.type === 'ram')) {
+            const vis = this.getVis(u);
+            vis.stuckArrows ??= [];
+            if (vis.stuckArrows.length >= 6) vis.stuckArrows.shift();
+            const f = u.facing || 1;
+            const lx = u.def.beast ? rand(-18, 22) : u.type === 'ram' ? rand(-24, 24) : 11 + rand(-2, 3);
+            const ly = u.def.beast ? -rand(32, 74) : u.type === 'ram' ? -rand(16, 44) : -rand(16, 36);
+            vis.stuckArrows.push({ lx, ly, ang: (e.ang ?? 0) * f, fire: !!e.fire });
+          }
           if (e.blocked) {
-            const u = this.game.unitMap.get(e.id);
             const y = laneY(u?.z ?? 0.5) - (e.y ?? 30) * depth(u?.z ?? 0.5);
             fx.emit('spark', e.x, y, 5, { additive: true, color: '#fff2c0', speed: [60, 180], angle: e.ang + Math.PI, spread: 0.9, life: [0.12, 0.3], size: [0.8, 1.8] });
             fx.ring(e.x, y, 9, 'rgba(255,240,200,0.8)', 0.22, 1.6);
           }
           break;
+        }
         case 'spoils':
           // Ghanima: a little burst of coin where the enemy fell.
           if (e.team === 'player' && !this.attract) {
@@ -730,6 +795,7 @@ export class Renderer {
           // Dust thrown up by the riders coming round the citadel.
           for (let i = 0; i < 4; i++) fx.emit('dust', 40 + i * 70, laneY(rand(0.2, 0.8)), 6, { color: game.map.haze, speed: [30, 120], life: [0.9, 1.6], size: [8, 16], grow: 20 });
           fx.shake(0.35);
+          this.cinematicZoomUntil = now + 2.2;
           break;
         case 'lunge': {
           const y = laneY(e.z ?? 0.5) - 26;
@@ -768,6 +834,7 @@ export class Renderer {
           fx.emit('spark', e.x, y, 18, { additive: true, color: '#ffe89c', speed: [120, 360], life: [0.14, 0.34], size: [1.4, 2.8] });
           fx.text(e.x, y - 26, 'Parry!', '#ffe89c', 15);
           fx.shake(0.18);
+          this.kick(e.team === 'player' ? -5 : 5, -2, (e.team === 'player' ? -1 : 1) * 0.0025);
           const v1 = this.vis.get(e.id);
           if (v1) v1.hitstop = 0.05;
           if (e.by != null) {
@@ -865,8 +932,19 @@ export class Renderer {
     const fx = this.fx;
     const col = teamColors(this.game, e.team);
     const ground = laneY(e.z ?? 0.5);
+    this.casualties = (this.casualties ?? 0) + 1;
     if (this.settings.gore && e.utype !== 'catapult') {
       fx.emit('ink', e.x, ground - 26, 10, { color: '#5c0b12', speed: [60, 200], life: [0.5, 0.9], size: [1.4, 3], g: 600, drag: 0.6, ground: ground + rand(-2, 3), stain: true });
+    }
+    // Tumbling detached helmet, shield or blade on soldier death.
+    if (e.utype !== 'catapult' && e.utype !== 'elephant' && e.utype !== 'wagon' && e.utype !== 'ram') {
+      const gear = e.utype === 'shield' ? 'shield' : (e.utype === 'lancer' || e.utype === 'cataphract' || e.utype === 'guard') ? 'helm' : e.utype === 'blade' || e.utype === 'mubariz' ? (Math.random() < 0.5 ? 'shield' : 'blade') : null;
+      if (gear) {
+        fx.emit('gear', e.x, ground - 34, 1, {
+          gear, accent: col.accent, speed: [85, 190], vy: -140, life: [1.2, 2.0], size: [5, 7], g: 760, drag: 0.5, ground: ground + 1,
+          angle: -Math.PI / 2, spread: 1.1,
+        });
+      }
     }
     if (e.utype === 'catapult' || e.utype === 'wagon' || e.utype === 'ram') {
       fx.body(new Corpse(e.x, ground, e.facing, 'catapult', col.accent, e.z));
@@ -946,6 +1024,25 @@ export class Renderer {
       this.cam.target = input.jump - v.w / 2;
       input.jump = null;
     }
+    // Smooth camera zoom: user zoom (0.82x..1.22x) with gentle cinematic close-up during direct command & collapses.
+    let targetZoom = this.attract || this.settings.reduceMotion ? 1 : (this.cam.userZoom ?? 1);
+    if (!this.attract && !this.settings.reduceMotion) {
+      if (controlled && input?.peekX == null) targetZoom = Math.max(targetZoom, 1.07);
+      if (this.cinematicZoomUntil > this.now) targetZoom = Math.max(targetZoom, 1.13);
+    }
+    targetZoom = clamp(targetZoom, 0.82, 1.22);
+    if (Math.abs((this.cam.zoom ?? 1) - targetZoom) > 0.0005) {
+      this.cam.zoom = (this.cam.zoom ?? 1) + (targetZoom - (this.cam.zoom ?? 1)) * (1 - Math.exp(-Math.max(dt, 1 / 120) * 4.5));
+      this.applyZoomView();
+    }
+    // Exponentially decay directional camera impact kicks.
+    if (dt > 0) {
+      const dk = Math.exp(-dt * 12);
+      this.cam.kickX *= dk;
+      this.cam.kickY *= dk;
+      this.cam.kickRot *= dk;
+    }
+
     const lo = -60;
     const hi = game.width - v.w + 60;
     this.cam.target = hi < lo ? (game.width - v.w) / 2 : clamp(this.cam.target, lo, hi);
@@ -988,23 +1085,42 @@ export class Renderer {
     this.updateWeather(dt, game);
     this.updateFortSmoke(dt, game);
 
-    // No shaking behind the menus: the title battle is scenery.
-    const shake = this.attract ? 0 : Math.max(0, Math.min(1, Number(this.settings.shake) || 0)) * this.fx.trauma * this.fx.trauma;
-    const sx = shake * rand(-14, 14);
-    const sy = shake * rand(-9, 9);
+    // Smooth multi-frequency layered noise + directional kick + subtle rotational jolt.
+    const shakePref = this.attract || this.settings.reduceMotion ? 0 : Math.max(0, Math.min(1, Number(this.settings.shake) || 0));
+    const shake = shakePref * this.fx.trauma * this.fx.trauma;
+    const st = this.now * 26;
+    const nx = Math.sin(st) * 0.55 + Math.sin(st * 2.13 + 1.7) * 0.3 + Math.sin(st * 3.71 + 4.1) * 0.15;
+    const ny = Math.cos(st * 1.17 + 0.9) * 0.55 + Math.sin(st * 2.41 + 3.2) * 0.3 + Math.cos(st * 3.93) * 0.15;
+    const nr = Math.sin(st * 1.47 + 2.1) * 0.65 + Math.cos(st * 2.83) * 0.35;
+    const sx = shake * nx * 13 + (this.cam.kickX ?? 0) * shakePref;
+    const sy = shake * ny * 8 + (this.cam.kickY ?? 0) * shakePref;
+    const rot = shake * nr * 0.006 + (this.cam.kickRot ?? 0) * shakePref;
     const k = v.scale * v.dpr;
     const camX = this.cam.x;
     const alpha = clamp(game.acc / STEP, 0, 1);
 
-    const top = this.top;
+    const top = this.effTop;
+    const setWorldTransform = (tx, ty) => {
+      if (Math.abs(rot) > 1e-4) {
+        const cx = this.canvas.width * 0.5;
+        const cy = this.canvas.height * 0.5;
+        const c = Math.cos(rot);
+        const s = Math.sin(rot);
+        ctx.setTransform(c * k, s * k, -s * k, c * k, cx + (tx * k - cx) * c - (ty * k - cy) * s, cy + (tx * k - cx) * s + (ty * k - cy) * c);
+      } else {
+        ctx.setTransform(k, 0, 0, k, tx * k, ty * k);
+      }
+    };
     ctx.setTransform(k, 0, 0, k, 0, -top * k);
     ctx.imageSmoothingEnabled = true;
     this.drawSky(ctx, game, camX);
+    this.drawSkyExtras(ctx, game, camX);
 
-    ctx.setTransform(k, 0, 0, k, (-camX + sx) * k, (sy - top) * k);
+    setWorldTransform(-camX + sx, sy - top);
     this.drawGround(ctx, camX);
     drawBackProps(ctx, this.props.back, camX, v.w, this.now, game.map);
     this.drawWarCamps(ctx, game);
+    this.fx.wear.draw(ctx, camX, camX + v.w);
     this.fx.drawDecals(ctx, camX, camX + v.w);
     drawMud(ctx, game, this.now, laneY, this.floodAt);
     this.drawHazards(ctx, game, camX, camX + v.w, dt);
@@ -1101,18 +1217,70 @@ export class Renderer {
       if (u.def.objective) {
         // Mission units: wagons, columns, captives and rams have drawings of their own.
         drawObjectiveUnit(ctx, u, it.x, fy, s, this.now, vis, teamColors(game, u.team));
+        if (vis.stuckArrows?.length) {
+          ctx.save();
+          ctx.translate(it.x, fy);
+          ctx.scale((u.facing || 1) * s, s);
+          ctx.lineWidth = 1.4;
+          for (const sa of vis.stuckArrows) {
+            ctx.strokeStyle = '#241d17';
+            ctx.beginPath();
+            ctx.moveTo(sa.lx, sa.ly);
+            ctx.lineTo(sa.lx - Math.cos(sa.ang) * 12, sa.ly - Math.sin(sa.ang) * 12);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
         continue;
       }
       const fac = teamColors(game, u.team).faction;
       const cloth = fac !== 'persian' && fac !== 'byzantine';
-      if (vis.joints && ((cloth && (u.type === 'blade' || u.type === 'lancer')) || u.type === 'rider' || u.type === 'guard')) this.drawScarf(ctx, u, vis, frozen ? 0 : dt, it.x);
+      if (vis.joints && ((cloth && (u.type === 'blade' || u.type === 'lancer')) || u.type === 'rider' || u.type === 'guard' || u.def.hero || u.def.commander)) {
+        this.drawScarf(ctx, u, vis, frozen ? 0 : dt, it.x, !!(u.def.hero || u.def.commander));
+      }
       const born = this.now - vis.born;
       const dodge = (u.dodgeT ?? 0) > 0;
       if (dodge) {
-        drawUnit(ctx, u, vis, it.x - (u.dodgeDir || -u.facing) * 14, fy, s, this.now, game, { alpha: 0.28 });
+        drawUnit(ctx, u, vis, it.x - (u.dodgeDir || -u.facing) * 14, fy, s, this.now, game, { alpha: 0.28, noRim: true });
       }
       const J = drawUnit(ctx, u, vis, it.x, fy, s, this.now, game, born < 0.3 ? { alpha: born / 0.3 } : dodge ? { alpha: 0.78 } : {});
       if (J) vis.joints = J;
+      // Draw arrows stuck in braced shields or War Elephants so they move with the fighter.
+      if (vis.stuckArrows?.length) {
+        ctx.save();
+        ctx.translate(it.x, fy);
+        ctx.scale((u.facing || 1) * s, s);
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 1.4;
+        for (const sa of vis.stuckArrows) {
+          const ex = sa.lx - Math.cos(sa.ang) * 12;
+          const ey = sa.ly - Math.sin(sa.ang) * 12;
+          ctx.strokeStyle = '#241d17';
+          ctx.beginPath();
+          ctx.moveTo(sa.lx, sa.ly);
+          ctx.lineTo(ex, ey);
+          ctx.stroke();
+          ctx.fillStyle = '#e7ddc4';
+          ctx.fillRect(ex - 1.3, ey - 1.3, 2.6, 2.6);
+        }
+        ctx.restore();
+      }
+      // Footfall & hoof dust synced to stride crossings.
+      if (dt > 0 && vis.spd > 15 && !frozen) {
+        const strideIdx = Math.floor(vis.walk / Math.PI);
+        if (vis.lastStride != null && strideIdx !== vis.lastStride) {
+          if (u.def.beast || u.type === 'brute' || u.type === 'warlord') {
+            this.fx.emit('dust', it.x, fy + 1, 3, { color: game.map.haze, speed: [15, 55], vy: -14, life: [0.45, 0.85], size: [5, 11], grow: 12 });
+            if (u.def.beast) this.fx.shake(0.03 * clamp(1 - Math.abs(it.x - (camX + v.w / 2)) / v.w, 0, 1));
+          } else if ((u.def.charge || u.def.mount) && vis.spd > 85) {
+            this.fx.emit('dust', it.x - (u.facing || 1) * 10, fy + 1, 2, { color: game.map.haze, speed: [22, 75], vy: -18, angle: (u.facing || 1) > 0 ? Math.PI : 0, spread: 0.55, life: [0.35, 0.7], size: [4, 9], grow: 11 });
+            if ((u.chargeT ?? 0) >= (u.def.charge?.ready ?? 9) * 0.7) this.fx.wear.stamp({ kind: 'hoof', x: it.x, y: fy + 1, r: 5 });
+          } else if (!this.settings.lowFx && vis.spd > 45 && Math.random() < 0.35) {
+            this.fx.emit('dust', it.x, fy + 1, 1, { color: game.map.haze, speed: [8, 28], vy: -10, life: [0.28, 0.5], size: [2.5, 5], grow: 6 });
+          }
+        }
+        vis.lastStride = strideIdx;
+      }
       if ((u.parryT ?? 0) > 0) {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
@@ -1148,17 +1316,19 @@ export class Renderer {
     this.drawProjectiles(ctx, game, alpha, camX, camX + v.w, dt);
     this.fx.drawParticles(ctx, camX, camX + v.w);
     this.fx.drawAdditive(ctx, camX, camX + v.w);
+    this.drawDynamicLight(ctx, game, camX, camX + v.w);
     this.drawForeground(ctx, game, camX, v.w);
     drawDarkness(ctx, game, camX, v, top, this.now, laneY, this, FORT_BASE);
     drawNightLights(ctx, game, this.now, laneY, depth, alpha, camX, camX + v.w);
 
     // Screen space.
     ctx.setTransform(k, 0, 0, k, 0, 0);
+    this.drawAtmosphere(ctx, game, camX);
     this.drawWeather(ctx, game, dt);
     this.drawGrade(ctx, game);
 
     // Overlays in world space, above the grade.
-    ctx.setTransform(k, 0, 0, k, (-camX + sx) * k, (sy - top) * k);
+    setWorldTransform(-camX + sx, sy - top);
     this.drawCommandOverlays(ctx, game, ctrlId, input);
     this.drawBars(ctx, game, items, ctrlId);
     this.fx.drawTexts(ctx);
@@ -1186,6 +1356,41 @@ export class Renderer {
       ctx.globalAlpha = a;
       ctx.drawImage(this._hitVig, 0, 0, v.w, v.h);
       ctx.globalAlpha = 1;
+    }
+
+    // Optional thin WebGL2 post-process pass (filmic bloom, heat shimmer, paper grain, impact punch).
+    const usePost = !!(this.settings.postFx !== false && !this.settings.lowFx && !this.settings.reduceMotion && this.postfx?.supported);
+    if (this.postfx.enabled !== usePost) this.postfx.setEnabled(usePost);
+    if (usePost) {
+      const heats = [];
+      for (const h of game.hazards ?? []) {
+        if (heats.length >= 8) break;
+        const su = (h.x - camX) / v.w;
+        if (su < -0.15 || su > 1.15) continue;
+        heats.push([su, (laneY(0.5) - top) / v.h, h.r / v.w, clamp(h.t, 0, 1)]);
+      }
+      for (const tid of ['player', 'enemy']) {
+        if (heats.length >= 8) break;
+        const f = game.teams[tid].fortress;
+        if (!f || f.stage < 2) continue;
+        const su = (f.x - camX) / v.w;
+        if (su < -0.25 || su > 1.25) continue;
+        heats.push([su, (FORT_BASE - 90 - top) / v.h, 110 / v.w, 0.35 + f.stage * 0.14]);
+      }
+      for (const p of this.props.back ?? []) {
+        if (heats.length >= 8) break;
+        if (p.kind !== 'vent') continue;
+        const su = (p.x - camX) / v.w;
+        if (su < -0.1 || su > 1.1) continue;
+        heats.push([su, (p.y - top) / v.h, (55 * p.s) / v.w, 0.75]);
+      }
+      this.postfx.render({
+        time: this.now,
+        trauma: this.settings.calmFlash ? 0 : shakePref * this.fx.trauma,
+        bloom: 0.42,
+        grain: 0.02,
+        heats,
+      });
     }
   }
 
@@ -1236,6 +1441,70 @@ export class Renderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(this.skyCache.c, Math.round(x0 * k), Math.round((y0 - this.top) * k), Math.ceil(W * k), Math.ceil(H * k));
     ctx.restore();
+  }
+
+  // Multi-plane living sky: drifting high clouds, circling hawks over battlegrounds,
+  // and animated river/marsh horizon specular shimmer.
+  drawSkyExtras(ctx, game, camX) {
+    if (this.settings.lowFx) return;
+    const v = this.view;
+    const dark = game.feat?.dark ?? 0;
+    const bl = biomeLight(game.map, dark);
+    // 1. Slow drifting high clouds (0.18x parallax).
+    if (!bl.night && !this.settings.reduceMotion) {
+      const cs = this.glow('cloudwisp', 'rgba(255,244,225,0.75)', 'rgba(255,244,225,0)');
+      const span = v.w + 760;
+      ctx.save();
+      ctx.globalAlpha = game.map.props === 'snow' ? 0.14 : 0.1;
+      for (let i = 0; i < 4; i++) {
+        const cx = ((((i * 410 + this.now * (5 + i * 1.8) - camX * 0.18) % span) + span) % span) - 360;
+        const cy = 62 + (i % 3) * 44;
+        ctx.drawImage(cs, cx - 180, cy - 34, 360, 68);
+      }
+      ctx.restore();
+    }
+    // 2. Circling hawks / vultures (0.45x parallax), gathering as casualties mount.
+    if (!bl.night && game.weather !== 'blizzard' && game.weather !== 'rain') {
+      const birds = Math.min(5, 2 + Math.floor((this.casualties ?? 0) / 14));
+      const baseSpan = v.w + 300;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(28,22,18,0.62)';
+      ctx.lineWidth = 1.3;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < birds; i++) {
+        const a = this.now * (0.28 + i * 0.06) + i * 1.7;
+        const anchor = ((((game.width * 0.5 + (i - 2) * 260) - camX * 0.45) % baseSpan) + baseSpan) % baseSpan - 120;
+        const bx = anchor + Math.cos(a) * (75 + i * 18);
+        const by = 110 + (i % 3) * 32 + Math.sin(a) * 14;
+        const flap = Math.sin(this.now * (4.2 + i * 0.4) + i * 2) * 3;
+        const w = 5.5 + (i % 2) * 2;
+        ctx.beginPath();
+        ctx.moveTo(bx - w, by + flap);
+        ctx.quadraticCurveTo(bx - w * 0.45, by - 2.5, bx, by);
+        ctx.quadraticCurveTo(bx + w * 0.45, by - 2.5, bx + w, by + flap);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // 3. Horizon water specular shimmer on river & marsh maps.
+    if (bl.water && !bl.night) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(255,240,195,0.34)';
+      ctx.lineWidth = 1.2;
+      const wy = HORIZON_Y - 12;
+      for (let i = 0; i < 16; i++) {
+        const sx = ((((i * 118 + Math.sin(this.now * 0.9 + i * 2.1) * 14 - camX * 0.22) % (v.w + 120)) + (v.w + 120)) % (v.w + 120)) - 60;
+        const sy = wy + (i % 4) * 4.5;
+        const len = 10 + Math.sin(this.now * 3.1 + i * 1.7) * 6;
+        ctx.globalAlpha = 0.14 + Math.max(0, Math.sin(this.now * 2.4 + i * 1.9)) * 0.26;
+        ctx.beginPath();
+        ctx.moveTo(sx - len, sy);
+        ctx.lineTo(sx + len, sy);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   drawGround(ctx, camX) {
@@ -1743,32 +2012,33 @@ export class Renderer {
     ctx.restore();
   }
 
-  drawScarf(ctx, u, vis, dt, x) {
+  drawScarf(ctx, u, vis, dt, x, cape = false) {
     const J = vis.joints;
-    const head = J.head;
-    const anchor = { x: head.x - u.facing * 4 * J.scale, y: head.y - 1.5 * J.scale };
-    if (!vis.scarf || Math.abs(vis.scarf[0].x - anchor.x) > 60) {
-      vis.scarf = Array.from({ length: 6 }, (_, i) => ({ x: anchor.x - u.facing * i * 4, y: anchor.y + i * 0.5, ox: anchor.x - u.facing * i * 4, oy: anchor.y + i * 0.5 }));
+    const anchorPt = cape ? J.neck : J.head;
+    const anchor = { x: anchorPt.x - u.facing * (cape ? 2.5 : 4) * J.scale, y: anchorPt.y + (cape ? 1.5 : -1.5) * J.scale };
+    const segCount = cape ? 8 : 6;
+    if (!vis.scarf || vis.scarf.length !== segCount || Math.abs(vis.scarf[0].x - anchor.x) > 60) {
+      vis.scarf = Array.from({ length: segCount }, (_, i) => ({ x: anchor.x - u.facing * i * 4, y: anchor.y + i * (cape ? 2.6 : 0.5), ox: anchor.x - u.facing * i * 4, oy: anchor.y + i * (cape ? 2.6 : 0.5) }));
       vis.scarfAcc = 0;
     }
     const pts = vis.scarf;
     pts[0].x = anchor.x;
     pts[0].y = anchor.y;
     const H = 1 / 60;
-    const seg = 4.2 * J.scale;
+    const seg = (cape ? 4.8 : 4.2) * J.scale;
     if (dt > 0) {
       vis.scarfAcc = Math.min((vis.scarfAcc ?? 0) + dt, 0.05);
-      const wind = Math.sin(this.now * 2.3 + vis.seed * 7) * 18;
+      const wind = Math.sin(this.now * 2.3 + vis.seed * 7) * (cape ? 24 : 18) + (this.game?.windAt?.() ?? 0) * 0.25;
       while (vis.scarfAcc >= H) {
         vis.scarfAcc -= H;
         for (let i = 1; i < pts.length; i++) {
           const p = pts[i];
-          const vx = (p.x - p.ox) * 0.86;
-          const vy = (p.y - p.oy) * 0.86;
+          const vx = (p.x - p.ox) * (cape ? 0.89 : 0.86);
+          const vy = (p.y - p.oy) * (cape ? 0.89 : 0.86);
           p.ox = p.x;
           p.oy = p.y;
-          p.x += vx + (wind - u.facing * 10) * H * H * 30;
-          p.y += vy + 140 * H * H;
+          p.x += vx + (wind - u.facing * (cape ? 15 : 10)) * H * H * 30;
+          p.y += vy + (cape ? 220 : 140) * H * H;
         }
         for (let it = 0; it < 3; it++) {
           for (let i = 1; i < pts.length; i++) {
@@ -1784,9 +2054,36 @@ export class Renderer {
         }
       }
     }
-    const col = teamColors(this.game, u.team).accent;
+    const col = teamColors(this.game, u.team);
     ctx.lineCap = 'round';
-    ctx.strokeStyle = col;
+    if (cape) {
+      ctx.strokeStyle = col.dark;
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineWidth = (5.4 - i * 0.35) * J.scale;
+        ctx.beginPath();
+        ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
+        ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = col.accent;
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineWidth = (3.6 - i * 0.28) * J.scale;
+        ctx.beginPath();
+        ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
+        ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.stroke();
+      }
+      const tail = pts[pts.length - 1];
+      const prev = pts[pts.length - 2];
+      ctx.strokeStyle = '#e5be62';
+      ctx.lineWidth = 1.4 * J.scale;
+      ctx.beginPath();
+      ctx.moveTo(prev.x, prev.y);
+      ctx.lineTo(tail.x, tail.y);
+      ctx.stroke();
+      return;
+    }
+    ctx.strokeStyle = col.accent;
     for (let i = 1; i < pts.length; i++) {
       ctx.lineWidth = (3 - i * 0.38) * J.scale;
       ctx.beginPath();
@@ -2379,6 +2676,118 @@ export class Renderer {
       }
       if (p.x < -20) p.x += v.w + 40;
       if (p.x > v.w + 20) p.x -= v.w + 40;
+    }
+  }
+
+  // Universal dynamic lightmap: fires, burning walls, lava vents, fire arrows and lightning
+  // cast warm flickering light across surrounding ground and silhouettes in a single lighter pass.
+  drawDynamicLight(ctx, game, x0, x1) {
+    if (this.settings.lowFx) return;
+    const warm = this.glow('dynwarm', 'rgba(255,155,60,1)', 'rgba(255,70,15,0)');
+    const cool = this.glow('dyncool', 'rgba(165,235,255,1)', 'rgba(80,170,255,0)');
+    const dark = game.feat?.dark ?? 0;
+    const boost = 1 + dark * 0.7;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    // Burning fortresses (stage >= 2) bathe walls and besiegers in flickering firelight.
+    for (const teamId of ['player', 'enemy']) {
+      const f = game.teams[teamId].fortress;
+      if (!f || f.stage < 2) continue;
+      if (f.x < x0 - 300 || f.x > x1 + 300) continue;
+      const flick = 0.85 + Math.sin(this.now * 9.5 + f.x) * 0.15;
+      const r = 180 + f.stage * 45;
+      ctx.globalAlpha = Math.min(0.45, (0.09 + f.stage * 0.04) * flick * boost);
+      ctx.drawImage(warm, f.x - r, FORT_BASE - r * 1.15, r * 2, r * 1.85);
+    }
+    // Ground oil fires.
+    for (const h of game.hazards ?? []) {
+      if (h.x + h.r < x0 - 120 || h.x - h.r > x1 + 120) continue;
+      const flick = 0.85 + Math.sin(this.now * 12 + h.id) * 0.15;
+      const r = h.r * 2.1;
+      ctx.globalAlpha = Math.min(0.45, 0.22 * clamp(h.t, 0, 1) * flick * boost);
+      ctx.drawImage(warm, h.x - r, laneY(0.5) - r * 0.75, r * 2, r * 1.25);
+    }
+    // Harrat lava vents.
+    for (const p of this.props.back ?? []) {
+      if (p.kind !== 'vent' || p.x < x0 - 160 || p.x > x1 + 160) continue;
+      const pulse = 0.75 + Math.sin(this.now * 2.8 + p.seed * 6) * 0.25;
+      const r = 95 * p.s;
+      ctx.globalAlpha = 0.2 * pulse * boost;
+      ctx.drawImage(warm, p.x - r, p.y - r * 0.85, r * 2, r * 1.25);
+    }
+    // Active lightning bolts illuminate nearby warriors.
+    for (const b of this.fx.bolts ?? []) {
+      const pt = b.pts?.[b.pts.length - 1];
+      if (!pt || pt[0] < x0 - 200 || pt[0] > x1 + 200) continue;
+      const a = clamp(b.life / 0.22, 0, 1);
+      ctx.globalAlpha = 0.34 * a;
+      ctx.drawImage(cool, pt[0] - 130, pt[1] - 130, 260, 260);
+    }
+    // Burning soldiers & fire arrows (capped to keep pass lean).
+    let n = 0;
+    for (const u of game.units) {
+      if (n >= 16 || u.dead || u.sheltered || u.burnT <= 0) continue;
+      if (u.x < x0 - 80 || u.x > x1 + 80) continue;
+      ctx.globalAlpha = 0.14 * boost;
+      ctx.drawImage(warm, u.x - 46, laneY(u.z) - 56, 92, 74);
+      n++;
+    }
+    ctx.restore();
+  }
+
+  // Dynamic time-of-day shift, volumetric diagonal sunbeams and rolling cloud shadow bands.
+  drawAtmosphere(ctx, game, camX) {
+    const v = this.view;
+    const dark = game.feat?.dark ?? 0;
+    const bl = biomeLight(game.map, dark);
+    const kind = this.settings.weather === false ? null : this.weatherOverride ?? game.weather;
+    // Battle drama progression: sunlit opening → golden clash → dusky siege haze as walls burn.
+    const maxStage = Math.max(game.teams.player.fortress?.stage ?? 0, game.teams.enemy.fortress?.stage ?? 0);
+    const drama = clamp(game.time / 540, 0, 0.5) + maxStage * 0.1 + (game.siege?.stage ?? 0) * 0.14;
+    if (drama > 0.08 && !bl.night) {
+      ctx.save();
+      const a = Math.min(0.22, drama * 0.18);
+      ctx.fillStyle = game.map.props === 'snow' ? `rgba(75,92,140,${a * 0.7})` : `rgba(175,86,32,${a})`;
+      ctx.fillRect(0, 0, v.w, v.h * 0.72);
+      ctx.restore();
+    }
+    if (this.settings.lowFx || bl.night || kind === 'rain' || kind === 'blizzard') return;
+    // Volumetric diagonal sunbeams slanting across the valley.
+    if (bl.beam) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = bl.beam;
+      const skew = bl.dir * 190;
+      const span = v.w + 520;
+      for (let i = 0; i < 3; i++) {
+        const bw = 110 + i * 48;
+        const bx = ((((i * 420 + this.now * (6 + i * 2) - camX * 0.12) % span) + span) % span) - 260;
+        const pulse = 0.65 + Math.sin(this.now * 0.45 + i * 2.1) * 0.35;
+        ctx.globalAlpha = pulse;
+        ctx.beginPath();
+        ctx.moveTo(bx, 0);
+        ctx.lineTo(bx + bw, 0);
+        ctx.lineTo(bx + bw + skew, v.h);
+        ctx.lineTo(bx + skew, v.h);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    // Soft drifting cloud shadow bands along the ground plane.
+    if (!this.settings.reduceMotion) {
+      ctx.save();
+      const groundTopScreen = GROUND_TOP - this.top;
+      const span = v.w + 900;
+      ctx.fillStyle = 'rgba(12,10,16,0.085)';
+      for (let i = 0; i < 2; i++) {
+        const cw = 320 + i * 160;
+        const cx = ((((i * 680 + this.now * (14 + i * 5) - camX * 0.32) % span) + span) % span) - 420;
+        ctx.beginPath();
+        ctx.ellipse(cx, groundTopScreen + 85 + i * 24, cw * 0.5, 44, 0, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
     }
   }
 

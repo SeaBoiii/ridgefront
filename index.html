@@ -266,6 +266,8 @@
             <label class="slider"><span>Music</span><input type="range" min="0" max="100" name="music"><output></output></label>
             <label class="slider"><span>Sound effects</span><input type="range" min="0" max="100" name="sfx"><output></output></label>
             <label class="slider"><span>Ambience</span><input type="range" min="0" max="100" name="amb"><output></output></label>
+            <label class="slider"><span>Voices</span><input type="range" min="0" max="100" name="voice"><output></output></label>
+            <label class="toggle"><span><b>Mono audio</b><small>Combine left and right channels for one-ear listening</small></span><input type="checkbox" name="mono"><i class="switch"></i></label>
             <label class="toggle"><span><b>Mute everything</b><small>Also on the <kbd data-key="mute">M</kbd> key</small></span><input type="checkbox" name="muted"><i class="switch"></i></label>
           </fieldset>
           <fieldset class="set-group">
@@ -277,6 +279,7 @@
             <label class="toggle"><span><b>Always show health bars</b><small>Otherwise only when a unit is hurt</small></span><input type="checkbox" name="bars"><i class="switch"></i></label>
             <label class="toggle"><span><b>Status symbols</b><small>Braced, ready to charge, burning, panicking</small></span><input type="checkbox" name="status"><i class="switch"></i></label>
             <label class="toggle"><span><b>Team markers</b><small>An arc at their feet: solid for your side, dashed for the enemy</small></span><input type="checkbox" name="markers"><i class="switch"></i></label>
+            <label class="toggle"><span><b>Bloom &amp; heat shimmer</b><small>WebGL2 glow over fire, lightning and lava vents</small></span><input type="checkbox" name="postFx"><i class="switch"></i></label>
             <div class="segmented" role="radiogroup" aria-label="Graphics quality"><span class="seg-label"><b>Graphics quality</b><small>Resolution and particle density</small></span>
               <label><input type="radio" name="quality" value="low"><i>Low</i></label>
               <label><input type="radio" name="quality" value="auto"><i>Auto</i></label>

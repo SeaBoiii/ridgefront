@@ -19,6 +19,12 @@ const AMBIENCE = {
   nile: 'river', dongola: 'river', nahavand: 'mountain_wind', nightwadi: 'desert_wind',
   walaja: 'desert_wind', samawa: 'desert_wind', jerusalem: 'orchard',
 };
+export const BIOME_REVERB = {
+  sunscar: 0.85, walaja: 0.9, samawa: 0.8, nightwadi: 1.05,
+  fogfen: 1.05, euphrates: 1.05, nile: 1.1, dongola: 1.05,
+  damascus: 1.0, jerusalem: 1.25, 'iron-ridge': 1.2, nahavand: 1.4,
+  cinder: 1.45, ctesiphon: 1.35, frostmere: 1.18,
+};
 const AUDIO_BASE = new URL('../assets/audio/', import.meta.url);
 const rand = (a, b) => a + Math.random() * (b - a);
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
@@ -36,11 +42,11 @@ const HIJAZ = [62, 63, 66, 67, 69, 70, 72, 74, 75, 78, 79];
 // Each front has its own colour of the battle score: the same phrases moved to another key and
 // pace, and against Makuria the qanun ripples on a pentatonic line rather than Hijaz.
 const PENTA = [62, 64, 66, 69, 71, 74, 76, 78, 81, 83, 86];
-const VOICES = {
-  ember: { tr: 0, tempo: 112, scale: HIJAZ },
-  persian: { tr: -2, tempo: 104, scale: HIJAZ },
-  byzantine: { tr: 3, tempo: 118, scale: HIJAZ },
-  nubian: { tr: 5, tempo: 110, scale: PENTA },
+export const VOICES = {
+  ember: { id: 'ember', tr: 0, tempo: 112, scale: HIJAZ },
+  persian: { id: 'persian', tr: -2, tempo: 104, scale: HIJAZ },
+  byzantine: { id: 'byzantine', tr: 3, tempo: 118, scale: HIJAZ },
+  nubian: { id: 'nubian', tr: 5, tempo: 110, scale: PENTA },
 };
 
 const MELODY_A = [
@@ -89,10 +95,55 @@ const MELODY_PENTA_B = [
 ];
 const OUD_PENTA_A = [[0, 0], [2, 0], [3, 2], [4, 4], [6, 7], [8, 4], [10, 2], [11, 4], [12, 0], [14, -3]];
 const OUD_PENTA_B = [[0, 0], [1, 0], [2, 7], [4, 4], [6, 7], [7, 9], [8, 7], [10, 4], [12, 7], [14, 4]];
-// Darbuka rhythms: D = doum (low), T = tek (rim), k = ka (soft rim).
+// Sasanian Persian stately Phrygian/Shur brass & barbat motifs.
+const MELODY_PERSIAN_A = [
+  [[0, 62, 6], [6, 63, 2], [8, 67, 4], [12, 66, 4]],
+  [[0, 69, 8], [8, 67, 4], [12, 63, 4]],
+  [[0, 62, 4], [4, 66, 4], [8, 69, 4], [12, 70, 4]],
+  [[0, 69, 12], [12, 67, 4]],
+  [[0, 74, 6], [6, 70, 2], [8, 69, 4], [12, 67, 4]],
+  [[0, 66, 6], [6, 63, 2], [8, 62, 8]],
+  [[0, 63, 4], [4, 66, 4], [8, 67, 4], [12, 63, 4]],
+  [[0, 62, 16]],
+];
+const MELODY_PERSIAN_B = [
+  [[0, 74, 4], [4, 72, 4], [8, 70, 4], [12, 69, 4]],
+  [[0, 67, 6], [6, 69, 2], [8, 70, 8]],
+  [[0, 74, 6], [6, 75, 2], [8, 74, 4], [12, 70, 4]],
+  [[0, 69, 16]],
+  [[0, 70, 4], [4, 69, 4], [8, 67, 4], [12, 66, 4]],
+  [[0, 63, 4], [4, 66, 4], [8, 69, 8]],
+  [[0, 67, 4], [4, 66, 4], [8, 63, 4], [12, 62, 4]],
+  [[0, 62, 16]],
+];
+// Byzantine Roman disciplined brass fifths & modal chant phrases.
+const MELODY_BYZ_A = [
+  [[0, 62, 4], [4, 69, 4], [8, 67, 4], [12, 69, 4]],
+  [[0, 70, 6], [6, 69, 2], [8, 67, 8]],
+  [[0, 62, 4], [4, 67, 4], [8, 69, 4], [12, 74, 4]],
+  [[0, 72, 8], [8, 69, 8]],
+  [[0, 74, 4], [4, 72, 4], [8, 70, 4], [12, 69, 4]],
+  [[0, 67, 4], [4, 69, 4], [8, 62, 8]],
+  [[0, 69, 4], [4, 67, 4], [8, 66, 4], [12, 67, 4]],
+  [[0, 62, 16]],
+];
+const MELODY_BYZ_B = [
+  [[0, 69, 4], [4, 74, 4], [8, 72, 4], [12, 74, 4]],
+  [[0, 75, 6], [6, 74, 2], [8, 72, 8]],
+  [[0, 74, 4], [4, 70, 4], [8, 69, 4], [12, 67, 4]],
+  [[0, 69, 16]],
+  [[0, 72, 4], [4, 70, 4], [8, 69, 4], [12, 67, 4]],
+  [[0, 66, 4], [4, 67, 4], [8, 69, 8]],
+  [[0, 67, 4], [4, 63, 4], [8, 62, 8]],
+  [[0, 62, 16]],
+];
+// Darbuka & faction percussion rhythms: D = doum (low), T = tek (rim), k = ka (soft rim).
 const MAQSUM = { 0: 'D', 2: 'T', 6: 'T', 8: 'D', 12: 'T', 14: 'k' };
 const SAIDI = { 0: 'D', 2: 'T', 6: 'D', 8: 'D', 12: 'T', 14: 'k', 15: 'k' };
 const AYOUB = { 0: 'D', 3: 'k', 4: 'D', 6: 'T', 8: 'D', 11: 'k', 12: 'D', 14: 'T' };
+const PERSIAN_MARCH = { 0: 'D', 4: 'T', 6: 'k', 8: 'D', 10: 'D', 12: 'T', 15: 'k' };
+const ROMAN_MARCH = { 0: 'D', 2: 'k', 4: 'T', 6: 'k', 8: 'D', 10: 'k', 12: 'T', 14: 'T' };
+const NUBIAN_PERC = { 0: 'D', 3: 'T', 6: 'D', 8: 'k', 10: 'T', 12: 'D', 14: 'k' };
 
 const BAYATI = [62, 63.5, 65, 67, 69, 70, 72, 74];
 const MENU_DRONE = ['D', 'D', 'D', 'D', 'F', 'F', 'G', 'D'];
@@ -110,17 +161,20 @@ const MENU_MELODY = [
 export class AudioEngine {
   constructor() {
     this.ctx = null;
-    this.vol = { master: 0.8, music: 0.55, sfx: 0.85 };
+    this.vol = { master: 0.8, music: 0.55, sfx: 0.85, amb: 0.7, voice: 0.9 };
     this.muted = false;
+    this.mono = false;
+    this.biomeWet = 1;
     this.listener = { x: 0, w: 1280 };
     this.last = new Map();
     this.voices = 0;
-    this.music = { mode: 'off', step: 0, bar: 0, next: 0, intensity: 0, target: 0, section: 0, timer: null, tempo: 104 };
+    this.music = { mode: 'off', step: 0, bar: 0, next: 0, intensity: 0, target: 0, section: 0, timer: null, tempo: 104, stealth: false, siegeStage: 0 };
     this.ambienceKind = null;
     this.buffers = {};
     this.ambBuffers = {};
     this.faction = null; // the enemy side, so riders get the right mount's voice
     this.duckState = { paused: false, speech: false };
+    this.crowdGain = null;
   }
 
   // Browsers only allow audio after a user gesture.
@@ -148,24 +202,23 @@ export class AudioEngine {
     this.sfxBus = ctx.createGain();
     this.musicBus = ctx.createGain();
     this.ambBus = ctx.createGain();
+    this.voiceBus = ctx.createGain();
     this.sfxBus.connect(this.master);
     this.musicBus.connect(this.master);
     this.ambBus.connect(this.master);
-    // Each category has its own reverb return into its own bus, so the Music and Effects
-    // sliders (and the music ducking) take the echo down with the dry sound.
-    const impulse = this.impulse(2.6, 2.4);
+    this.voiceBus.connect(this.master);
+    // One shared convolver cuts continuous audio-thread convolution CPU in half while keeping
+    // independent SFX & Music send gains scaled by their own sliders and biome acoustics.
+    const impulse = this.impulse(2.4, 2.5);
     this.reverb = ctx.createConvolver();
     this.reverb.buffer = impulse;
+    this.reverb.connect(this.master);
     this.reverbSend = ctx.createGain();
-    // Send levels keep the default mix as it was when the echo bypassed the sliders
-    // (effects at 0.85, music at 0.44 by default).
     this.reverbSend.gain.value = 1.05;
-    this.reverbSend.connect(this.reverb).connect(this.sfxBus);
-    this.musicReverb = ctx.createConvolver();
-    this.musicReverb.buffer = impulse;
+    this.reverbSend.connect(this.reverb);
     this.musicSend = ctx.createGain();
-    this.musicSend.gain.value = 2.0;
-    this.musicSend.connect(this.musicReverb).connect(this.musicBus);
+    this.musicSend.gain.value = 1.1;
+    this.musicSend.connect(this.reverb);
     // Music layers.
     this.layers = {};
     for (const name of ['pad', 'pulse', 'taiko', 'perc', 'lead', 'harp', 'sting']) {
@@ -187,6 +240,33 @@ export class AudioEngine {
       curve[i] = Math.tanh(x * 2.6);
     }
     this.shaper.curve = curve;
+    // Continuous battle-crowd din & distant steel-clatter bed scaled by active melee count.
+    this.crowdGain = ctx.createGain();
+    this.crowdGain.gain.value = 0;
+    this.crowdGain.connect(this.sfxBus);
+    const din = ctx.createBufferSource();
+    din.buffer = this.brownBuf;
+    din.loop = true;
+    const dinBp = ctx.createBiquadFilter();
+    dinBp.type = 'bandpass';
+    dinBp.frequency.value = 520;
+    dinBp.Q.value = 0.7;
+    const dinG = ctx.createGain();
+    dinG.gain.value = 0.32;
+    din.connect(dinBp).connect(dinG).connect(this.crowdGain);
+    din.start(0);
+    const steel = ctx.createBufferSource();
+    steel.buffer = this.noiseBuf;
+    steel.loop = true;
+    const stBp = ctx.createBiquadFilter();
+    stBp.type = 'bandpass';
+    stBp.frequency.value = 3400;
+    stBp.Q.value = 2.2;
+    const stG = ctx.createGain();
+    stG.gain.value = 0.08;
+    steel.connect(stBp).connect(stG).connect(this.crowdGain);
+    steel.start(0);
+    this.setMono(this.mono);
     this.applyVolumes();
   }
 
@@ -227,16 +307,49 @@ export class AudioEngine {
     this.applyVolumes();
   }
 
+  setMono(on) {
+    this.mono = !!on;
+    if (!this.ctx || !this.master) return;
+    this.master.channelCountMode = this.mono ? 'explicit' : 'max';
+    this.master.channelCount = this.mono ? 1 : 2;
+  }
+
+  setBattleContext({ mapId = null, stealth = false, siegeStage = 0, clashCount = 0 } = {}) {
+    if (mapId) {
+      const wet = BIOME_REVERB[mapId] ?? 1;
+      if (wet !== this.biomeWet) {
+        this.biomeWet = wet;
+        this.applyVolumes(0.3);
+      }
+    }
+    this.music.stealth = !!stealth;
+    this.music.siegeStage = siegeStage ?? 0;
+    if (this.music.mode === 'battle' && this.music.voice) {
+      const boost = siegeStage >= 2 ? 14 : siegeStage === 1 ? 8 : 0;
+      this.music.tempo = this.music.voice.tempo + boost;
+    }
+    if (this.ctx && this.crowdGain) {
+      const lvl = clamp((clashCount - 3) / 26, 0, 1) * 0.42;
+      this.crowdGain.gain.setTargetAtTime(lvl, this.ctx.currentTime, 0.45);
+    }
+  }
+
   applyVolumes(tc = 0.05) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     const mDuck = this.duckState.speech ? 0.18 : this.duckState.paused ? 0.35 : 0.8;
     const sDuck = this.duckState.speech ? 0.55 : 1;
     const aDuck = this.duckState.speech ? 0.35 : 0.85;
+    const sfxLevel = this.vol.sfx * sDuck;
+    const musLevel = this.vol.music * mDuck;
     this.master.gain.setTargetAtTime(this.muted ? 0 : this.vol.master, t, tc);
-    this.sfxBus.gain.setTargetAtTime(this.vol.sfx * sDuck, t, tc);
+    this.sfxBus.gain.setTargetAtTime(sfxLevel, t, tc);
     this.ambBus.gain.setTargetAtTime((this.vol.amb ?? 0.7) * aDuck, t, tc);
-    this.musicBus.gain.setTargetAtTime(this.vol.music * mDuck, t, tc);
+    this.musicBus.gain.setTargetAtTime(musLevel, t, tc);
+    if (this.voiceBus) this.voiceBus.gain.setTargetAtTime(Math.min(1.5, (this.vol.voice ?? 0.9) * 1.35), t, tc);
+    const wet = this.biomeWet ?? 1;
+    if (this.reverbSend) this.reverbSend.gain.setTargetAtTime(sfxLevel * 1.05 * wet, t, tc);
+    if (this.musicSend) this.musicSend.gain.setTargetAtTime(musLevel * 2.0 * wet, t, tc);
   }
 
   setSuspended(on) {
@@ -387,7 +500,7 @@ export class AudioEngine {
   spatial(x) {
     const { x: cx, w } = this.listener;
     const d = x - cx;
-    const pan = clamp(d / (w * 0.75), -0.85, 0.85);
+    const pan = this.mono ? 0 : clamp(d / (w * 0.75), -0.85, 0.85);
     const vol = clamp(1.15 - Math.abs(d) / (w * 1.1), 0.12, 1);
     return { pan, vol };
   }
@@ -822,8 +935,8 @@ export class AudioEngine {
           if (this.gate('trumpet', 0.6)) this.sample('elephant_trumpet', pan, vol * 0.8, { rate: 1.2 }) || this.trumpet(pan, vol, true);
           break;
         case 'heroes':
-          // Fanfare, the war horn, kettle drums and the thunder of hooves.
-          this.horn([[62, 0.22], [66, 0.22], [69, 0.22], [74, 1.1]], 0.45, -0.4, 0.5);
+          // Thematic entrance leitmotif + war horn, kettle drums and hooves.
+          this.playLeitmotif(e.hero ?? 'khalid', -0.4);
           this.sample('war_horn', -0.4, 0.6, { jitter: 0, wet: 0.4 });
           for (let i = 0; i < 6; i++) this.naqqara(this.now + 0.12 + i * 0.16, 0.6 + i * 0.06, this.out(-0.3, 0.8, this.sfxBus, 0.2), i % 2 === 1);
           for (let i = 0; i < 3; i++) this.sample('war_drum', -0.3, 0.6, { delay: 0.1 + i * 0.32, wet: 0.2 });
@@ -1034,7 +1147,7 @@ export class AudioEngine {
           this.sample('war_horn', 0.5, 0.5, { rate: 0.95, jitter: 0, wet: 0.45 }) || this.horn([[41, 0.4], [38, 1.3]], 0.5, 0.5, 0.6);
           break;
         case 'boss':
-          this.horn([[38, 0.6], [39, 0.3], [38, 1.6]], 0.5, 0.5, 0.6);
+          this.playLeitmotif(e.utype ?? 'warlord', 0.5);
           this.sample('war_horn', 0.5, 0.6, { rate: 0.8, jitter: 0, wet: 0.5 });
           this.rumble(0.4, 0.7, 2);
           for (let i = 0; i < 3; i++) this.sample('war_drum', 0.5, 0.65, { delay: 0.3 + i * 0.3, rate: 0.9, wet: 0.25 });
@@ -1251,6 +1364,47 @@ export class AudioEngine {
     this.noise({ t, dur: dur + 0.1, gain: gain * 0.07, attack: 0.08, dest, filter: { type: 'bandpass', f: freq * 2, q: 3 }, curve: 'lin' });
   }
 
+  // Roman cornu / Sasanian brass horn: warm mid-low brass swell for faction stems and leitmotifs.
+  cornu(freq, t, dur, dest, gain = 0.45) {
+    const ctx = this.ctx;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(MIN, t);
+    g.gain.linearRampToValueAtTime(gain * 0.24, t + Math.min(0.08, dur * 0.3));
+    g.gain.setValueAtTime(gain * 0.21, t + Math.max(0.09, dur - 0.08));
+    g.gain.linearRampToValueAtTime(MIN, t + dur + 0.14);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(freq * 2.2, t);
+    lp.frequency.linearRampToValueAtTime(freq * 4.5, t + Math.min(0.16, dur * 0.5));
+    lp.frequency.exponentialRampToValueAtTime(freq * 2.0, t + dur + 0.12);
+    lp.Q.value = 1.6;
+    lp.connect(g).connect(dest);
+    for (const [type, det, a] of [['sawtooth', -5, 0.7], ['sawtooth', 6, 0.65], ['triangle', 0, 0.5]]) {
+      const o = ctx.createOscillator();
+      o.type = type;
+      o.frequency.value = freq;
+      o.detune.value = det;
+      const og = ctx.createGain();
+      og.gain.value = a;
+      o.connect(og).connect(lp);
+      o.start(t);
+      o.stop(t + dur + 0.18);
+    }
+  }
+
+  playLeitmotif(who, pan = 0) {
+    if (!this.ctx) return;
+    const themes = {
+      khalid: [[62, 0.18], [66, 0.18], [69, 0.22], [74, 0.5], [73, 0.18], [74, 0.9]],
+      khawlah: [[69, 0.15], [72, 0.15], [74, 0.2], [78, 0.45], [74, 0.7]],
+      rostam: [[50, 0.35], [51, 0.22], [55, 0.35], [57, 0.9]],
+      vahan: [[53, 0.25], [60, 0.25], [58, 0.25], [60, 0.9]],
+      warlord: [[38, 0.55], [39, 0.32], [44, 0.35], [38, 1.4]],
+    };
+    const notes = themes[who] ?? [[62, 0.22], [66, 0.22], [69, 0.22], [74, 1.0]];
+    this.horn(notes, 0.45, pan, 0.55);
+  }
+
   // Zurna: a loud double reed, nasal and buzzing; the battle lead.
   zurna(freq, t, dur, dest, gain = 0.5) {
     const ctx = this.ctx;
@@ -1409,6 +1563,9 @@ export class AudioEngine {
     } else {
       this.stopLayers();
     }
+    if (mode !== 'battle' && this.ctx && this.crowdGain) {
+      this.crowdGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.25);
+    }
     if (mode === 'victory') this.victorySting();
     if (mode === 'defeat') this.defeatSting();
   }
@@ -1428,6 +1585,7 @@ export class AudioEngine {
 
   duck(on) {
     this.duckState.paused = !!on;
+    if (on && this.ctx && this.crowdGain) this.crowdGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.15);
     this.applyVolumes(0.2);
   }
 
@@ -1457,8 +1615,8 @@ export class AudioEngine {
   playVoice(buf) {
     if (!this.ctx || !buf) return null;
     const g = this.ctx.createGain();
-    g.gain.value = Math.min(1.4, (this.vol.sfx ?? 0.8) * 1.5);
-    g.connect(this.master);
+    g.gain.value = 1;
+    g.connect(this.voiceBus ?? this.master);
     const startAt = (offset) => {
       const s = this.ctx.createBufferSource();
       s.buffer = buf;
@@ -1593,15 +1751,26 @@ export class AudioEngine {
     const sectionB = m.section % 3 === 2;
     const tr = m.voice?.tr ?? 0;
     const scale = m.voice?.scale ?? HIJAZ;
+    const fac = m.voice?.id ?? 'ember';
     const root = DRONE[(sectionB ? DRONE_B : DRONE_A)[bar % 8]].map((n) => n + tr);
+    // Night stealth mode: strip down to eerie drone, sparse oud harmonics and heartbeat daf until battle erupts!
+    const stealth = m.stealth && m.intensity < 0.35;
+    if (stealth) {
+      if (step === 0) this.drone([root[0], root[1]], t, stepDur * 16, L.pad, 520);
+      if (step === 0 || step === 10) this.daf(t, step === 0 ? 0.5 : 0.32, L.taiko);
+      if (step === 4 || step === 12) this.oud(midi(root[0] + 24 + (step === 12 ? 7 : 0)), t, L.pulse, 0.14, 0.7);
+      if (step === 8 && bar % 2 === 1) this.qanun(midi(scale[(bar * 2) % 7] + 12 + tr), t, L.harp, 0.22, 1.1);
+      return;
+    }
     if (step === 0) {
-      this.drone(root, t, stepDur * 16, L.pad, 900 + m.intensity * 700);
+      const droneNotes = fac === 'byzantine' ? [root[0], root[0] + 7, root[0] + 12] : root;
+      this.drone(droneNotes, t, stepDur * 16, L.pad, 900 + m.intensity * 700);
       if (phraseEnd) this.cymbal(t + stepDur * 8, stepDur * 8, L.perc);
     }
     if (on('harp') && step % 2 === 0) {
-      const k = (step / 2 + bar * 2) % 12;
+      const k = (step / 2 + bar * (fac === 'nubian' ? 3 : 2)) % 12;
       const idx = k < 6 ? k : 12 - k;
-      this.qanun(midi(scale[idx] + 12 + tr), t, L.harp, 0.3, 0.7);
+      this.qanun(midi(scale[idx] + 12 + tr), t, L.harp, fac === 'nubian' ? 0.36 : 0.3, 0.7);
     }
     const penta = scale === PENTA;
     if (on('pulse')) {
@@ -1609,18 +1778,26 @@ export class AudioEngine {
       for (const [s, off] of oudPat) if (s === step) this.oud(midi(root[0] + 12 + off), t, L.pulse, s % 4 === 0 ? 0.24 : 0.16, 0.32);
     }
     if (on('taiko')) {
-      const rhythm = m.intensity > 0.55 ? SAIDI : MAQSUM;
+      const rhythm = fac === 'byzantine' ? ROMAN_MARCH : fac === 'persian' ? PERSIAN_MARCH : fac === 'nubian' ? NUBIAN_PERC : (m.intensity > 0.55 ? SAIDI : MAQSUM);
       if (rhythm[step]) this.darbuka(rhythm[step], t, step === 0 ? 1 : 0.8, L.taiko);
-      if (step === 0 && bar % 2 === 0) this.daf(t, 0.8, L.taiko);
+      if (step === 0 && (bar % 2 === 0 || m.siegeStage > 0)) this.daf(t, 0.82, L.taiko);
+      if (m.siegeStage >= 1 && (step === 8 || (m.siegeStage >= 2 && step % 4 === 0))) this.naqqara(t, 0.65, L.taiko, step % 8 === 4);
     }
     if (on('perc')) {
-      if (AYOUB[step] === 'D') this.naqqara(t, step === 0 ? 1 : 0.7, L.perc, step % 8 === 4);
+      if (AYOUB[step] === 'D' || (fac === 'persian' && step === 10)) this.naqqara(t, step === 0 ? 1 : 0.7, L.perc, step % 8 === 4);
       if (step % 2 === 1) this.riq(t, step % 4 === 3 ? 1 : 0.6, L.perc);
       if (phraseEnd && step >= 8) this.darbuka(step % 2 ? 'k' : 'T', t, 0.5 + (step - 8) * 0.07, L.perc);
     }
     if (on('lead')) {
-      const mel = penta ? (sectionB ? MELODY_PENTA_B : MELODY_PENTA_A) : (sectionB ? MELODY_B : MELODY_A);
-      for (const [s, n, len] of mel[bar % 8]) if (s === step) this.zurna(midi(n + tr), t, len * stepDur, L.lead, 0.55);
+      const mel = penta ? (sectionB ? MELODY_PENTA_B : MELODY_PENTA_A)
+        : fac === 'persian' ? (sectionB ? MELODY_PERSIAN_B : MELODY_PERSIAN_A)
+        : fac === 'byzantine' ? (sectionB ? MELODY_BYZ_B : MELODY_BYZ_A)
+        : (sectionB ? MELODY_B : MELODY_A);
+      for (const [s, n, len] of mel[bar % 8]) {
+        if (s !== step) continue;
+        if (fac === 'byzantine' || (fac === 'persian' && bar % 2 === 0)) this.cornu(midi(n + tr - 12), t, len * stepDur, L.lead, 0.58);
+        else this.zurna(midi(n + tr), t, len * stepDur, L.lead, 0.55);
+      }
     }
   }
 

@@ -49,7 +49,7 @@ const store = {
 };
 // The save's layout version; backups carry it so an old file can be read by a newer game.
 const SAVE_VERSION = 2;
-const settings = { master: 80, music: 55, sfx: 85, amb: 70, shake: 100, gore: true, bars: false, status: true, markers: true, quality: 'auto', edge: false, tips: true, speeches: true, follow: true, textScale: 100, calmFlash: false, reduceMotion: false, keys: {}, muted: false, weather: true, tags: true, speed: 1, cheats: false, cheatFlags: {}, ...store.get('settings', {}) };
+const settings = { master: 80, music: 55, sfx: 85, amb: 70, voice: 90, mono: false, shake: 100, gore: true, bars: false, status: true, markers: true, postFx: true, quality: 'auto', edge: false, tips: true, speeches: true, follow: true, textScale: 100, calmFlash: false, reduceMotion: false, keys: {}, muted: false, weather: true, tags: true, speed: 1, cheats: false, cheatFlags: {}, ...store.get('settings', {}) };
 if (store.get('settings', {}).reduceMotion === undefined && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) settings.reduceMotion = true;
 const progress = {
   stars: {}, skirmish: {}, survivalBest: 0, seen: {}, lastMap: 'sunscar', lastDiff: 'soldier', lastSurvivalMap: 'sunscar', lastFaction: 'ember', lastFeature: 'none',
@@ -155,12 +155,14 @@ const S = {
 if (typeof settings.shake === 'boolean') settings.shake = settings.shake ? 100 : 0;
 
 function applySettings() {
-  audio.setVolumes({ master: settings.master / 100, music: settings.music / 100, sfx: settings.sfx / 100, amb: settings.amb / 100 });
+  audio.setVolumes({ master: settings.master / 100, music: settings.music / 100, sfx: settings.sfx / 100, amb: settings.amb / 100, voice: (settings.voice ?? 90) / 100 });
+  audio.setMono(!!settings.mono);
   audio.setMuted(settings.muted);
   // Reduce motion: no shake, no camera jumps (see 'follow'), fewer particles, calmer CSS.
   renderer.settings.shake = settings.reduceMotion ? 0 : settings.shake / 100;
   renderer.settings.calmFlash = !!settings.calmFlash;
   renderer.settings.reduceMotion = !!settings.reduceMotion;
+  renderer.settings.postFx = settings.postFx !== false;
   document.documentElement.style.fontSize = `${settings.textScale ?? 100}%`;
   document.documentElement.classList.toggle('reduce-motion', !!settings.reduceMotion);
   renderer.settings.status = settings.status;
@@ -3551,6 +3553,12 @@ function updateIntensity(dt) {
   if (g.teams.player.stance === 'attack') I = Math.max(I, 0.4);
   if (g.time < 25) I = Math.min(I, 0.2);
   audio.setIntensity(I);
+  audio.setBattleContext({
+    mapId: g.map.id,
+    stealth: (g.feat?.dark ?? 0) > 0.45,
+    siegeStage: g.siege?.stage ?? 0,
+    clashCount: g.status === 'playing' ? fighting : 0,
+  });
 }
 
 // ------------------------------------------------------------------ input
@@ -3663,6 +3671,10 @@ canvas.addEventListener('contextmenu', (e) => {
 canvas.addEventListener('wheel', (e) => {
   if (!S.game || S.menu) return;
   e.preventDefault();
+  if (e.ctrlKey || e.metaKey) {
+    renderer.nudgeZoom(e.deltaY < 0 ? 0.06 : -0.06);
+    return;
+  }
   if (S.game.teams.player.controlled != null) return;
   const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
   renderer.cam.target += d * 1.1;
@@ -3762,6 +3774,18 @@ window.addEventListener('keydown', (e) => {
   }
   if (act === 'mute') {
     $('sound-btn').click();
+    return;
+  }
+  if (code === 'Equal' || code === 'NumpadAdd') {
+    renderer.nudgeZoom(0.08);
+    return;
+  }
+  if (code === 'Minus' || code === 'NumpadSubtract') {
+    renderer.nudgeZoom(-0.08);
+    return;
+  }
+  if (code === 'Digit0' || code === 'Numpad0') {
+    renderer.setZoom(1);
     return;
   }
   if (g.status !== 'playing') return;
