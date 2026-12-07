@@ -54,12 +54,20 @@ export const TEAM_COLORS = {
 // What a unit is called on its side of a given battle.
 export function unitName(type, game, team) {
   if (team === 'enemy') return FACTIONS[game?.faction ?? 'ember']?.names?.[type] ?? UNITS[type]?.name ?? type;
+  if (game?.playerFaction && game.playerFaction !== 'arab') {
+    return FACTIONS[game.playerFaction]?.names?.[type] ?? UNITS[type]?.name ?? type;
+  }
   return UNITS[type]?.name ?? type;
 }
 
 // Colours (and through them, gear) for a team in a given battle.
 export function teamColors(game, team) {
-  if (team !== 'enemy') return TEAM_COLORS.player;
+  if (team !== 'enemy') {
+    if (game?.playerFaction && game.playerFaction !== 'arab') {
+      return { ...TEAM_COLORS.player, faction: game.playerFaction };
+    }
+    return TEAM_COLORS.player;
+  }
   return FACTIONS[game?.faction ?? 'ember']?.colors ?? TEAM_COLORS.enemy;
 }
 

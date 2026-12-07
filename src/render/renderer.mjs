@@ -11,6 +11,7 @@ import { drawStandard, citadelBannerPath } from './banner.mjs';
 import { drawMissionField, drawMud, drawChains, drawDarkness, drawNightLights, hiddenInDark, mudSplash, drawSurrender } from './features.mjs';
 import { art, preloadArt, DEPOSIT_STAGES, depositPath, FOREGROUND, foregroundPath } from './art.mjs';
 import { PostFX } from './postfx.mjs';
+import { PLAYER_FACTIONS } from '../council.mjs';
 
 const TAU = Math.PI * 2;
 const HORIZON_Y = 452;
@@ -170,20 +171,22 @@ export class Renderer {
     }));
   }
 
-  ensure(mapId, faction = 'ember') {
+  ensure(mapId, faction = 'ember', playerFaction = 'arab') {
     const map = MAPS.find((m) => m.id === mapId) ?? MAPS[0];
     const fort = FACTIONS[faction]?.art ?? FACTIONS.ember.art;
+    const pFort = PLAYER_FACTIONS.find((f) => f.id === playerFaction)?.fort ?? 'fort-player.webp';
     return Promise.all([
-      this.image('fort-player.webp'),
+      this.image(pFort),
       this.image(fort),
       this.image(map.art),
       loadSprites(new URL('../../assets/art/props/', import.meta.url), propKindsFor(map.props ?? 'desert')),
     ]);
   }
 
-  ready(mapId, faction = 'ember') {
+  ready(mapId, faction = 'ember', playerFaction = 'arab') {
     const map = MAPS.find((m) => m.id === mapId) ?? MAPS[0];
-    return !!(this.images[map.art] && this.images[FACTIONS[faction]?.art ?? FACTIONS.ember.art] && this.images['fort-player.webp']);
+    const pFort = PLAYER_FACTIONS.find((f) => f.id === playerFaction)?.fort ?? 'fort-player.webp';
+    return !!(this.images[map.art] && this.images[FACTIONS[faction]?.art ?? FACTIONS.ember.art] && this.images[pFort]);
   }
 
   // After the title is up: everything else, one file at a time, so later battles start at once.
@@ -296,7 +299,10 @@ export class Renderer {
 
   fortBox(game, teamId) {
     const fort = game.teams[teamId].fortress;
-    const img = this.images[teamId === 'player' ? 'fort-player.webp' : FACTIONS[game.faction]?.art ?? 'fort-enemy.webp'];
+    const pArt = game.playerFaction && game.playerFaction !== 'arab'
+      ? (PLAYER_FACTIONS.find((f) => f.id === game.playerFaction)?.fort ?? 'fort-player.webp')
+      : 'fort-player.webp';
+    const img = this.images[teamId === 'player' ? pArt : FACTIONS[game.faction]?.art ?? 'fort-enemy.webp'];
     const aspect = img ? img.width / img.height : 340 / FORT_H;
     const w = Math.min(FORT_H * aspect, 430);
     const h = w / aspect;
@@ -883,6 +889,29 @@ export class Renderer {
           fx.ring(e.x, fy - 30, 68, col, 0.55, 3.2);
           fx.emit('glow', e.x, fy - 42, 16, { additive: true, color: col, speed: [25, 110], vy: -70, life: [0.4, 0.9], size: [2, 4] });
           if (e.owner) fx.text(e.x, fy - 104, mine ? 'Waystation ours!' : 'Waystation lost!', col, 16);
+          break;
+        }
+        case 'commanderPower': {
+          const fy = laneY(e.z ?? 0.5) - 34;
+          const col = e.team === 'player' ? teamColors(game, 'player').light : '#ffb37a';
+          if (e.from != null) {
+            for (let k = 0; k <= 7; k++) fx.emit('dust', e.from + (e.x - e.from) * (k / 7), fy + 28, 1, { color: game.map.haze, speed: [15, 65], life: [0.3, 0.65], size: [5, 10], grow: 10 });
+          }
+          fx.ring(e.x, fy, 54, col, 0.45, 3);
+          fx.emit('spark', e.x, fy, 14, { additive: true, color: col, speed: [70, 220], life: [0.2, 0.45], size: [1.3, 2.5] });
+          if (e.label) fx.text(e.x, fy - 48, e.label, col, 14);
+          fx.shake(0.14 * near(e.x));
+          break;
+        }
+        case 'veteranFallen': {
+          const fy = laneY(e.z ?? 0.5) - 52;
+          fx.ring(e.x, fy, 42, 'rgba(255,140,95,0.9)', 0.55, 2.5);
+          fx.text(e.x, fy - 24, `${e.name} has fallen!`, '#ff9c7a', 15);
+          break;
+        }
+        case 'relicApplied': {
+          fx.ring(e.x, laneY(0.5) - 40, 90, 'rgba(242,193,78,0.9)', 0.65, 3.5);
+          fx.emit('glow', e.x, laneY(0.5) - 50, 22, { additive: true, color: 'rgba(255,222,125,0.9)', speed: [30, 140], vy: -70, life: [0.5, 1.1], size: [2, 4.5] });
           break;
         }
         case 'moraleBreak': {
@@ -2485,6 +2514,15 @@ export class Renderer {
       if (HERO_TYPES.includes(u.type) || u.def.commander) {
         if (this.settings.tags !== false) this.drawNameTag(ctx, u, it.x);
         if (u.def.hero) continue;
+      } else if (u.veteran && this.settings.tags !== false) {
+        const s = depth(u.z);
+        const y = laneY(u.z) - (u.def.height + 22) * s;
+        ctx.save();
+        ctx.font = '700 10px Cinzel, serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#f4cf6a';
+        ctx.fillText(`★ ${u.veteran.name}`, it.x, y);
+        ctx.restore();
       }
       // What you must protect (wagons, rams, columns, captives) always shows its health, larger and
       // framed in gold, so it reads first in a crowd.
@@ -2539,6 +2577,7 @@ export class Renderer {
     if ((u.shakenT ?? 0) > 0) icons.push('shaken');
     if ((u.riposteT ?? 0) > 0) icons.push('riposte');
     if (mine && u.braced && u.braceT > 0.7) icons.push('brace');
+    if ((u.testudoT ?? 0) > 0) icons.push('brace');
     if (mine && u.def.charge && u.chargeT >= u.def.charge.ready && (u.moving > 0 || (u.chargeGrace ?? 0) > 0)) icons.push('charge');
     if (!icons.length) return;
     const s = depth(u.z);

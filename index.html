@@ -164,12 +164,27 @@
 
     <section class="screen panel-screen" id="screen-campaign" aria-label="Campaign">
       <div class="panel wide">
-        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Campaign</h2><span class="stars-total" id="stars-total"></span></header>
+        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Campaign</h2>
+          <div class="mode-tabs camp-tabs" role="tablist" aria-label="Campaign view"><button type="button" class="mode-tab selected" role="tab" data-camptab="list">Acts</button><button type="button" class="mode-tab" role="tab" data-camptab="map">War map</button></div>
+          <span class="stars-total" id="stars-total"></span>
+        </header>
+        <div class="council-bar" id="war-council" aria-label="War Council"></div>
         <div class="campaign">
           <div class="campaign-left">
-            <nav class="acts" id="acts" role="tablist" aria-label="Acts"></nav>
-            <ol class="levels" id="levels"></ol>
-            <div class="act-card" id="act-card" aria-live="polite"></div>
+            <div id="camp-list">
+              <nav class="acts" id="acts" role="tablist" aria-label="Acts"></nav>
+              <ol class="levels" id="levels"></ol>
+              <div class="act-card" id="act-card" aria-live="polite"></div>
+            </div>
+            <div class="camp-map" id="camp-map" hidden>
+              <div class="war-map">
+                <img src="assets/art/ui/warmap.webp" alt="Campaign map of Arabia, Iraq, Syria, Egypt and Makuria" width="2000" height="1250" loading="lazy">
+                <svg class="war-route" id="camp-route" viewBox="0 0 1000 625" preserveAspectRatio="none" aria-hidden="true"></svg>
+                <div class="war-pins" id="camp-pins"></div>
+                <div class="war-tag" id="camp-tag" hidden></div>
+              </div>
+              <p class="camp-map-note">Click any unlocked pin to inspect its battle, or double-click to march out. Finishing Act I opens both the Persian (Act II) and Roman (Act III) fronts.</p>
+            </div>
           </div>
           <article class="level-detail" id="level-detail"></article>
         </div>
@@ -184,6 +199,8 @@
         <div id="sk-custom">
           <h4 class="label">Battlefield</h4>
           <div class="maps" id="maps" role="radiogroup" aria-label="Battlefield"></div>
+          <h4 class="label">Your army</h4>
+          <div class="diffs factions" id="sk-player-factions" role="radiogroup" aria-label="Your army"></div>
           <h4 class="label">Enemy</h4>
           <div class="diffs factions" id="factions" role="radiogroup" aria-label="Enemy army"></div>
           <h4 class="label">Enemy commander</h4>
@@ -206,6 +223,8 @@
             <p class="lead">No enemy stronghold, no retreat. The Sa'alik outlaws come in waves out of the lava fields, each larger than the last. The mines never run dry. How long can you hold the wells?</p>
             <h4 class="label">Battlefield</h4>
             <div class="maps compact" id="survival-maps" role="radiogroup" aria-label="Battlefield"></div>
+            <h4 class="label">Besieging force</h4>
+            <div class="diffs factions compact" id="survival-foes" role="radiogroup" aria-label="Besieging force"></div>
           </div>
           <aside class="stand-side">
             <div class="stand-map" id="stand-map"><strong></strong><span></span><em></em></div>
@@ -341,6 +360,8 @@
             <div class="diffs factions" id="muster-factions" role="radiogroup" aria-label="Enemy army"></div>
             <h4 class="label">Enemy commander</h4>
             <div class="diffs" id="muster-diffs" role="radiogroup" aria-label="Difficulty"></div>
+            <h4 class="label">Campaign mode</h4>
+            <div class="diffs two" id="muster-mode" role="radiogroup" aria-label="Muster mode"></div>
           </div>
         </div>
         <footer class="panel-foot"><span class="record">Hotkeys follow your lineup order.</span><button type="button" class="cta" id="muster-start">March out</button></footer>
@@ -561,6 +582,15 @@
         <div class="modal-actions">
           <button type="button" class="cta" data-act="begin">Begin</button>
         </div>
+      </div>
+    </div>
+
+    <div class="modal" id="modal-relic" hidden role="dialog" aria-modal="true" aria-label="Caravan supply">
+      <div class="modal-card relic-card">
+        <p class="result-kicker" id="relic-kicker">Caravan supply</p>
+        <h2>Choose a Supply</h2>
+        <p class="relic-sub">A desert caravan reaches your gate. Pick one blessing for the waves ahead.</p>
+        <div class="relic-grid" id="relic-choices"></div>
       </div>
     </div>
 

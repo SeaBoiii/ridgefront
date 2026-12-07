@@ -10,6 +10,7 @@ import { setupObjective, updateObjective, stepObjectiveUnit } from './objectives
 import { setupFeatures, updateFeatures, featureSpeed, featureDealt, featureTaken, canSee, isLit, struck, linkChain, noteDeath, inMud } from './features.mjs';
 import { applyPreset } from '../challenges.mjs';
 import { trialOf, trialLevel } from '../trials.mjs';
+import { CAMPAIGN_DIFFS, PLAYER_FACTIONS, pickRelics } from '../council.mjs';
 
 export const STEP = 1 / 60;
 export const GRAVITY = 620;
@@ -98,9 +99,18 @@ export class Game {
     this.weather = this.level?.weather ?? this.map.weather;
     this.grade = this.level?.grade ?? this.map.grade;
     this.difficulty = DIFFICULTIES.find((d) => d.id === (this.level?.enemy.difficulty ?? opts.difficulty)) ?? DIFFICULTIES[1];
-    // Which enemy the player faces: the Sa'alik outlaws, the Persians or the Byzantines.
-    const faction = mode === 'survival' ? 'ember' : this.level?.enemy.faction ?? opts.faction ?? 'ember';
+    // Which enemy the player faces: the Sa'alik outlaws, the Persians, the Byzantines or Makuria.
+    this.playerFaction = mode === 'skirmish' && opts.playerFaction && PLAYER_FACTIONS.some((f) => f.id === opts.playerFaction) ? opts.playerFaction : 'arab';
+    this.survivalFaction = mode === 'survival' ? (opts.survivalFaction ?? 'ember') : null;
+    const faction = mode === 'survival'
+      ? (this.survivalFaction === 'coalition' ? 'ember' : this.survivalFaction)
+      : this.level?.enemy.faction ?? opts.faction ?? 'ember';
     this.faction = FACTIONS[faction] ? faction : 'ember';
+    this.campaignDiff = mode === 'campaign' ? (CAMPAIGN_DIFFS.find((d) => d.id === opts.campaignDiff) ?? CAMPAIGN_DIFFS[1]) : null;
+    this.doctrine = opts.doctrine && opts.doctrine !== 'none' ? opts.doctrine : null;
+    this.relics = new Set();
+    this.fallenVeterans = [];
+    this.spawnedVeterans = [];
 
     this.time = 0;
     this.acc = 0;
@@ -124,42 +134,46 @@ export class Game {
     this.siege = (mode === 'skirmish' || (mode === 'campaign' && !fortFloor && !this.level?.objective)) && !opts.levelDef ? { stage: 0, warned: false } : null;
     // Last Stand: waves start on a timer and can overlap, so `cleared` counts the waves whose
     // every soldier has actually fallen (or fled), which is what the record measures.
-    this.wave = mode === 'survival' ? { n: 0, next: SURVIVAL.firstWave, alive: 0, cleared: 0 } : null;
+    this.wave = mode === 'survival' ? { n: 0, next: SURVIVAL.firstWave, alive: 0, cleared: 0, relicOffered: new Set(), mutator: null } : null;
     this.bossId = null;
 
     const diff = this.difficulty;
     const lvl = this.level;
     const attract = mode === 'attract';
+    const cDiff = this.campaignDiff;
     // The Grand Muster: the player fields any lineup of units, whichever side they come from.
     this.lineup = opts.lineup ? ['miner', ...opts.lineup.filter((t) => ALL_TRAINABLE.includes(t) && t !== 'miner')] : null;
+    const pfDef = this.playerFaction !== 'arab' ? PLAYER_FACTIONS.find((f) => f.id === this.playerFaction) : null;
     const playerOpts = {
-      gold: lvl?.player.gold ?? (mode === 'survival' ? SURVIVAL.gold : attract ? 900 : 400),
-      units: this.lineup ?? lvl?.units ?? TRAINABLE,
+      gold: (lvl?.player.gold ?? (mode === 'survival' ? SURVIVAL.gold : attract ? 900 : 400)) + (cDiff?.playerGold ?? 0),
+      units: this.lineup ?? lvl?.units ?? pfDef?.units ?? TRAINABLE,
     };
     const enemyOpts = {
       gold: lvl?.enemy.gold ?? (attract ? 900 : 400),
       units: lvl?.enemy.units ?? FACTIONS[this.faction].units,
-      incomeMult: lvl?.enemy.incomeMult ?? diff.incomeMult,
+      incomeMult: (lvl?.enemy.incomeMult ?? diff.incomeMult) * (cDiff?.enemyIncome ?? 1),
       turret: lvl?.enemy.turret ?? 1,
     };
     this.teams = { player: makeTeam('player', playerOpts), enemy: makeTeam('enemy', enemyOpts) };
     // Makurian archers were famed for their aim ("pupil-smiters" in the Arabic sources).
-    // They also shoot further, which their massed-archer plan relies on (Makuria has no siege
-    // engines or fire, and fell well behind the other sides in balance runs without it).
-    if (this.faction === 'nubian') {
-      this.teams.enemy.mods.arrow *= 1.25;
-      this.teams.enemy.unitMods.archer = { range: 1.15 };
-      // A massed archer line behind cowhide-shielded spearmen: archers come cheaper, and the
-      // spearmen who screen them stand longer.
-      this.teams.enemy.unitMods.shield = { hp: 1.2 };
-      this.teams.enemy.costMult = { ...(this.teams.enemy.costMult ?? {}), archer: (this.teams.enemy.costMult?.archer ?? 1) * 0.85 };
-    }
+    const applyNubian = (t) => {
+      t.mods.arrow *= 1.25;
+      t.unitMods.archer = { ...(t.unitMods.archer ?? {}), range: (t.unitMods.archer?.range ?? 1) * 1.15 };
+      t.unitMods.shield = { ...(t.unitMods.shield ?? {}), hp: (t.unitMods.shield?.hp ?? 1) * 1.2 };
+      t.costMult = { ...(t.costMult ?? {}), archer: (t.costMult?.archer ?? 1) * 0.85 };
+      delete t.defs.archer;
+      delete t.defs.shield;
+    };
+    if (this.faction === 'nubian') applyNubian(this.teams.enemy);
+    if (this.playerFaction === 'nubian') applyNubian(this.teams.player);
+    if (this.doctrine) this.applyDoctrine(this.doctrine);
 
     const W = this.width;
     // A battle can set the player's walls (Dongola's camp is weaker than a citadel).
     this.teams.player.fortress = this.makeFortress('player', FORT.offset, this.level?.player?.fortressHp ?? PLAYER_FORTRESS_HP);
     if (mode !== 'survival') {
-      this.teams.enemy.fortress = this.makeFortress('enemy', W - FORT.offset, lvl?.enemy.fortressHp ?? diff.fortressHp);
+      const eHp = Math.round((lvl?.enemy.fortressHp ?? diff.fortressHp) * (cDiff?.enemyFort ?? 1));
+      this.teams.enemy.fortress = this.makeFortress('enemy', W - FORT.offset, eHp);
     }
     for (const team of Object.values(this.teams)) {
       team.marchX = this.defendLine(team);
@@ -201,6 +215,19 @@ export class Game {
     for (const [i, type] of (lvl?.player.start ?? []).entries()) {
       const u = this.spawn('player', type, this.door('player') + 60 + i * 24, { z: i === 0 ? 0.55 : undefined });
       u.leash = true; // a commander at your side keeps to your stance rather than charging alone
+    }
+    // Persistent Veteran Retinue (War Council): up to 3 battle-hardened survivors join beside your gate.
+    if (opts.veterans?.length && !attract) {
+      let vi = 0;
+      for (const v of opts.veterans) {
+        if (vi >= 3 || !this.teams.player.allowed.has(v.type)) continue;
+        const u = this.spawn('player', v.type, this.door('player') + 38 + vi * 22);
+        u.veteran = { name: v.name, kills: v.kills ?? 0, battles: v.battles ?? 1 };
+        u.maxHp *= 1.12;
+        u.hp = u.maxHp;
+        this.spawnedVeterans.push(v.name);
+        vi++;
+      }
     }
 
     // Controllers.
@@ -348,6 +375,8 @@ export class Game {
   speedOf(u) {
     let s = u.def.speed;
     if (u.buffT > 0) s *= 1.15;
+    if ((u.hasteT ?? 0) > 0) s *= 1.15;
+    if ((u.siegeMasterT ?? 0) > 0) s *= 1.25;
     if (u.gallopT > 0) s *= 1.55;
     if (this.teams[u.team].controlled === u.id) s *= 1.18;
     if (u.braced) s *= 0;
@@ -366,6 +395,8 @@ export class Game {
     if (u.type === 'archer') m *= team.mods.arrow;
     if (u.type === 'storm') m *= team.mods.magic;
     if (u.buffT > 0) m *= 1.35;
+    if ((u.bannerAuraT ?? 0) > 0) m *= 1.08;
+    if (u.veteran) m *= 1.1;
     if ((u.riposteT ?? 0) > 0) m *= 1.5;
     if ((u.shakenT ?? 0) > 0) m *= 0.88;
     if (team.controlled === u.id) m *= 1.4;
@@ -442,12 +473,76 @@ export class Game {
     return picked.length;
   }
 
+  applyDoctrine(id) {
+    const t = this.teams.player;
+    const modU = (type, patch) => {
+      const um = (t.unitMods[type] ??= {});
+      for (const [k, v] of Object.entries(patch)) um[k] = (um[k] ?? 1) * v;
+      delete t.defs[type];
+    };
+    if (id === 'mobile') {
+      t.mods.spoils *= 1.3;
+      t.costMult = { ...(t.costMult ?? {}), lancer: (t.costMult?.lancer ?? 1) * 0.85, cataphract: (t.costMult?.cataphract ?? 1) * 0.85 };
+      modU('lancer', { speed: 1.12 });
+      modU('cataphract', { speed: 1.12 });
+    } else if (id === 'oasis') {
+      modU('shield', { hp: 1.15 });
+      t.mods.turretRate *= 0.85;
+      t.mods.vein *= 1.25;
+    } else if (id === 'siege') {
+      t.mods.magic *= 1.15;
+      modU('catapult', { dmg: 1.15, splash: 1.2 });
+    } else if (id === 'ridge') {
+      modU('archer', { range: 1.1, speed: 1.12 });
+      t.mods.carry *= 1.15;
+    }
+  }
+
+  applyRelic(id) {
+    const t = this.teams.player;
+    this.relics.add(id);
+    if (id === 'boilingOil') {
+      t.mods.fire = true;
+      t.mods.turretRate *= 0.75;
+      t.mods.turretRange *= 1.2;
+    } else if (id === 'cataphracts') {
+      t.allowed.add('cataphract');
+      for (let i = 0; i < 2; i++) this.spawn('player', 'cataphract', this.door('player') + 36 + i * 28);
+    } else if (id === 'gildedPicks') {
+      t.mods.mineSpeed *= 1.25;
+      t.mods.carry *= 1.25;
+    } else if (id === 'masons' && t.fortress?.alive) {
+      t.fortress.maxHp *= 1.2;
+      t.fortress.hp = Math.min(t.fortress.maxHp, t.fortress.hp + t.fortress.maxHp * 0.35);
+      t.fortress.stage = Math.min(t.fortress.stage, Math.floor((1 - t.fortress.hp / t.fortress.maxHp) * 5));
+    } else if (id === 'damascus') {
+      t.mods.melee *= 1.2;
+    } else if (id === 'greekFire') {
+      t.mods.boulderFire = true;
+      t.mods.chain += 1;
+    } else if (id === 'warCamp') {
+      t.popCap += 10;
+      t.mods.train *= 0.85;
+    } else if (id === 'banner') {
+      t.mods.hp *= 1.15;
+      for (const u of this.units) {
+        if (u.team === 'player' && !u.dead && u.def.combat) {
+          u.maxHp *= 1.15;
+          u.hp *= 1.15;
+        }
+      }
+      this.rally('player', 8);
+    }
+    this.emit({ type: 'relicApplied', id, x: this.door('player') });
+    return true;
+  }
+
   moraleShock(teamId, x, radius, dur = 3.2) {
     const heroes = this.units.filter((h) => h.team === teamId && !h.dead && (h.def.hero || h.def.commander));
     const ctrl = this.teams[teamId]?.controlled;
     let affected = 0;
     for (const u of this.units) {
-      if (u.team !== teamId || u.dead || u.sheltered || u.bound || !u.def.combat) continue;
+      if (u.team !== teamId || u.dead || u.sheltered || u.bound || !u.def.combat || u.veteran) continue;
       if (u.id === ctrl || u.def.hero || u.def.commander || u.def.beast || u.type === 'catapult' || u.type === 'brute' || u.type === 'warlord' || u.chain) continue;
       if ((u.rallyT ?? 0) > 0 || Math.abs(u.x - x) > radius) continue;
       if (heroes.some((h) => Math.abs(h.x - u.x) <= 220)) continue;
@@ -588,6 +683,8 @@ export class Game {
       burnT: 0, buffT: 0, abilityCd: def.ability ? def.ability.cd * 0.4 : 0,
       panicT: 0, panicMeter: 0, panicImmunity: 0,
       atkBuf: 0, dodgeT: 0, dodgeCd: 0, dodgeDir: 0, parryT: 0, parryCd: 0, riposteT: 0, drawT: 0, shakenT: 0,
+      hasteT: 0, siegeMasterT: 0, bannerAuraT: 0, testudoT: 0,
+      powerCd: def.hero || def.commander ? 5 + this.rng.range(0, 3) : 0,
       lastHit: -9, born: this.time, sheltered: false, dead: false, heavyNext: false,
     };
     this.units.push(u);
@@ -624,6 +721,11 @@ export class Game {
       if (opt.dtype === 'fire' || src?.type === 'storm') killer.stats.fireKills++;
     }
     if (u.type === 'warlord') this.ifritDown = this.time;
+    if (u.veteran) {
+      const totalKills = (u.veteran.kills ?? 0) + (u.kills ?? 0);
+      this.fallenVeterans.push({ name: u.veteran.name, type: u.type, kills: totalKills });
+      this.emit({ type: 'veteranFallen', name: u.veteran.name, utype: u.type, kills: totalKills, x: u.x, z: u.z });
+    }
     if (this.feat) noteDeath(this, u, src, killer?.id ?? null);
     if (this.objective?.onDeath) this.objective.onDeath(this, u);
     if (team.controlled === u.id) {
@@ -633,6 +735,7 @@ export class Game {
     if (this.bossId === u.id) this.emit({ type: 'bossDown', x: u.x });
     if (opt.heavy && opt.dtype === 'crush') this.moraleShock(u.team, u.x, 140, 2.6);
     else if (opt.flank) this.moraleShock(u.team, u.x, 120, 2.4);
+    else if (src?.type === 'dirar') this.moraleShock(u.team, u.x, 190, 3.2);
     const away = src ? sign(u.x - src.x) || -u.facing : -u.facing;
     this.emit({
       type: 'death', id: u.id, utype: u.type, team: u.team, x: u.x, z: u.z, facing: u.facing,
@@ -720,6 +823,12 @@ export class Game {
       mult *= 1.25;
     }
     if (this.teams[target.team].controlled === target.id) mult *= 0.7;
+    if ((target.testudoT ?? 0) > 0 && dtype === 'pierce') {
+      mult *= 0.2;
+      blocked = true;
+    }
+    if ((target.siegeMasterT ?? 0) > 0) mult *= 0.78;
+    if (src?.type === 'dirar' && this.isChampion(target)) mult *= 1.45;
     if (target.panicT > 0) mult *= 1.6;
     if (this.feat) {
       mult *= featureTaken(this, target, dtype);
@@ -1066,14 +1175,43 @@ export class Game {
     }
     if (this.wave && this.time >= this.wave.next) {
       this.wave.n++;
-      this.wave.next = this.time + SURVIVAL.interval + Math.min(20, this.wave.n * 1.5);
-      const group = this.waveGroup(this.wave.n);
-      for (const u of this.spawnGroup('enemy', group, this.wave.n % 10 === 0, true)) u.wave = this.wave.n;
+      const wn = this.wave.n;
+      this.wave.next = this.time + SURVIVAL.interval + Math.min(20, wn * 1.5);
+      // Coalition rotates waves across all four empires; single-faction Last Stand stays thematic.
+      const waveFac = this.survivalFaction === 'coalition'
+        ? ['ember', 'persian', 'byzantine', 'nubian'][(wn - 1) % 4]
+        : (this.survivalFaction ?? 'ember');
+      if (FACTIONS[waveFac]) this.faction = waveFac;
+      // Scale enemy strength beyond wave 10 with periodic Forge tech & wave mutators.
+      const foe = this.teams.enemy;
+      const techOrder = ['blades', 'armor', 'fletching', 'fire', 'steeds', 'pikes'];
+      if (wn >= 6 && wn % 3 === 0) {
+        const tech = techOrder[Math.floor((wn - 6) / 3) % techOrder.length];
+        if (!foe.research.done.has(tech)) {
+          foe.research.done.add(tech);
+          this.applyResearch(foe, tech);
+        }
+      }
+      const mutator = wn >= 7 && wn % 4 === 3 ? this.rng.pick(['swift', 'ironclad', 'fiery']) : null;
+      this.wave.mutator = mutator;
+      const group = this.waveGroup(wn, waveFac);
+      for (const u of this.spawnGroup('enemy', group, wn % 10 === 0, true)) {
+        u.wave = wn;
+        if (mutator === 'swift') u.buffT = 18;
+        else if (mutator === 'ironclad') { u.maxHp *= 1.25; u.hp = u.maxHp; }
+      }
       this.teams.enemy.stance = 'attack';
-      this.emit({ type: 'wave', n: this.wave.n, size: group.length });
+      this.emit({ type: 'wave', n: wn, size: group.length, faction: waveFac, mutator });
     }
     if (this.wave) {
-      while (this.wave.cleared < this.wave.n && !this.units.some((u) => !u.dead && u.wave === this.wave.cleared + 1)) this.wave.cleared++;
+      while (this.wave.cleared < this.wave.n && !this.units.some((u) => !u.dead && u.wave === this.wave.cleared + 1)) {
+        this.wave.cleared++;
+        const c = this.wave.cleared;
+        if (c > 0 && c % 3 === 0 && !this.wave.relicOffered.has(c)) {
+          this.wave.relicOffered.add(c);
+          this.emit({ type: 'relicChoice', wave: c, choices: pickRelics(this.rng, this.relics, 3) });
+        }
+      }
     }
   }
 
@@ -1283,19 +1421,26 @@ export class Game {
     }
   }
 
-  waveGroup(n) {
+  waveGroup(n, fac = this.faction) {
     const pool = ['blade'];
     if (n >= 2) pool.push('archer');
-    if (n >= 3) pool.push('blade');
+    if (n >= 3) pool.push(fac === 'nubian' ? 'archer' : 'blade');
     if (n >= 4) pool.push('shield');
-    if (n >= 5) pool.push('lancer');
-    if (n >= 6) pool.push('storm', 'archer');
-    if (n >= 8) pool.push('catapult');
+    if (n >= 5) pool.push(fac === 'byzantine' ? 'cataphract' : 'lancer');
+    if (n >= 6) pool.push(fac === 'ember' ? 'storm' : fac === 'persian' ? 'elephant' : 'shield', 'archer');
+    if (n >= 8 && (fac === 'persian' || fac === 'byzantine' || fac === 'ember')) pool.push('catapult');
     let budget = 260 + n * 200 + n * n * 14;
     const group = [];
-    if (n % 5 === 0) for (let i = 0; i < Math.floor(n / 5); i++) group.push('brute');
-    if (n % 10 === 0) group.push('warlord');
-    while (budget > 100 && group.length < 34) {
+    if (n % 5 === 0) {
+      const heavy = fac === 'persian' ? 'elephant' : fac === 'byzantine' ? 'cataphract' : fac === 'nubian' ? 'shield' : 'brute';
+      for (let i = 0; i < Math.floor(n / 5); i++) group.push(heavy);
+    }
+    if (n % 10 === 0) {
+      const boss = fac === 'persian' ? 'bahman' : fac === 'byzantine' ? 'vahan' : fac === 'nubian' ? 'qalidurut' : 'warlord';
+      group.push(boss);
+    }
+    const maxUnits = Math.min(44, 34 + Math.max(0, n - 10) * 2);
+    while (budget > 100 && group.length < maxUnits) {
       const type = this.rng.pick(pool);
       group.push(type);
       budget -= UNITS[type].cost;
@@ -1517,6 +1662,11 @@ export class Game {
     if ((u.parryT ?? 0) > 0) u.parryT -= dt;
     if ((u.parryCd ?? 0) > 0) u.parryCd -= dt;
     if ((u.riposteT ?? 0) > 0) u.riposteT -= dt;
+    if ((u.hasteT ?? 0) > 0) u.hasteT -= dt;
+    if ((u.siegeMasterT ?? 0) > 0) u.siegeMasterT -= dt;
+    if ((u.bannerAuraT ?? 0) > 0) u.bannerAuraT -= dt;
+    if ((u.testudoT ?? 0) > 0) u.testudoT -= dt;
+    if (this.status === 'playing' && (u.def.hero || u.def.commander) && !u.withdrawing) this.stepCommanderPowers(u, dt);
     if ((u.shakenT ?? 0) > 0) {
       if ((u.rallyT ?? 0) > 0 || this.units.some((h) => h.team === u.team && !h.dead && (h.def.hero || h.def.commander) && Math.abs(h.x - u.x) <= 220)) {
         u.shakenT = 0;
@@ -1693,9 +1843,149 @@ export class Game {
     if (def.charge) u.chargeT = u.moving > def.speed * 0.7 ? u.chargeT + dt : 0;
   }
 
+  // Signature battlefield auras & active tactics for named heroes and enemy commanders.
+  stepCommanderPowers(u, dt) {
+    // Passive battlefield auras (refreshed gently every ~0.25s).
+    u.auraT = (u.auraT ?? 0) - dt;
+    if (u.auraT <= 0) {
+      u.auraT = 0.25;
+      for (const a of this.units) {
+        if (a.dead || a.sheltered || a.team !== u.team || a.id === u.id) continue;
+        const d = Math.abs(a.x - u.x);
+        if (u.type === 'khalid' && d <= 240 && a.def.combat) a.hasteT = Math.max(a.hasteT ?? 0, 0.45);
+        else if (u.type === 'amr' && d <= 280 && (a.type === 'catapult' || a.type === 'ram' || a.type === 'wagon')) a.siegeMasterT = Math.max(a.siegeMasterT ?? 0, 0.45);
+        else if (u.def.hero && d <= 230 && a.def.combat) a.bannerAuraT = Math.max(a.bannerAuraT ?? 0, 0.45);
+      }
+    }
+    if (u.stun > 0 || u.atk || u.panicT > 0) return;
+    u.powerCd = (u.powerCd ?? 6) - dt;
+    if (u.powerCd > 0) return;
+
+    if (u.type === 'khalid') {
+      // Breakthrough Charge: surges through the enemy front rank with shock knockback.
+      const foes = this.enemiesNear(u, 220, false);
+      if (!foes.length) { u.powerCd = 1.5; return; }
+      const dir = sign(foes[0].x - u.x) || u.facing;
+      u.facing = dir;
+      const from = u.x;
+      u.x += dir * 92;
+      this.clampX(u);
+      let hits = 0;
+      for (const e of this.units) {
+        if (hits >= 3 || e.dead || e.sheltered || e.bound || e.team === u.team) continue;
+        const lo = Math.min(from, u.x) - 24;
+        const hi = Math.max(from, u.x) + 32;
+        if (e.x >= lo && e.x <= hi) {
+          this.damage(e, 90, 'slash', u, { knock: dir * 185, stun: 0.5, heavy: true });
+          hits++;
+        }
+      }
+      u.powerCd = 10;
+      this.emit({ type: 'commanderPower', id: u.id, hero: 'khalid', power: 'breakthrough', label: 'Breakthrough Charge!', from, x: u.x, z: u.z, team: u.team });
+      return;
+    }
+
+    if (u.type === 'qaqa') {
+      // Banner of Waves: war-horn burst spiking enemy War Elephant panic and rallying allies.
+      const beasts = this.units.filter((e) => e.team !== u.team && !e.dead && e.def.beast && Math.abs(e.x - u.x) <= 360);
+      const allies = this.units.filter((a) => a.team === u.team && !a.dead && a.def.combat && Math.abs(a.x - u.x) <= 320);
+      if (!beasts.length && allies.length < 3) { u.powerCd = 2; return; }
+      for (const b of beasts) {
+        if ((b.panicT ?? 0) <= 0 && (b.panicImmunity ?? 0) <= 0) {
+          b.panicMeter = Math.min(100, (b.panicMeter ?? 0) + (b.def.commander ? 22 : 48));
+          if (b.panicMeter >= 100) {
+            b.panicMeter = 0;
+            b.panicImmunity = 5;
+            this.panic(b, 6.5);
+            this.emit({ type: 'elephantPanic', id: b.id, x: b.x, team: b.team });
+          }
+        }
+      }
+      for (const a of allies) a.buffT = Math.max(a.buffT, 4.5);
+      u.powerCd = 9.5;
+      this.emit({ type: 'commanderPower', id: u.id, hero: 'qaqa', power: 'waves', label: 'Banner of Waves!', x: u.x, z: u.z, team: u.team });
+      return;
+    }
+
+    if (u.type === 'khawlah') {
+      // Veiled Dash: pierces straight through front ranks to strike enemy archers or siege.
+      let prey = null;
+      let bd = 340;
+      for (const e of this.units) {
+        if (e.dead || e.sheltered || e.bound || e.team === u.team) continue;
+        if (e.type !== 'archer' && e.type !== 'storm' && e.type !== 'catapult') continue;
+        if (this.feat && !canSee(this, u, e)) continue;
+        const d = Math.abs(e.x - u.x);
+        if (d < bd) { bd = d; prey = e; }
+      }
+      if (!prey) { u.powerCd = 2; return; }
+      const from = u.x;
+      u.facing = sign(prey.x - u.x) || u.facing;
+      u.x = prey.x - u.facing * 20;
+      this.clampX(u);
+      this.damage(prey, 115, 'slash', u, { knock: u.facing * 130, stun: 0.45, heavy: true });
+      u.powerCd = 8.5;
+      this.emit({ type: 'commanderPower', id: u.id, hero: 'khawlah', power: 'veiledDash', label: 'Veiled Dash!', from, x: u.x, z: u.z, team: u.team });
+      return;
+    }
+
+    if (u.type === 'bahman') {
+      // Elephant Drive: steadies nearby Persian War Elephants and spurs them forward.
+      const beasts = this.units.filter((a) => a.team === u.team && !a.dead && a.def.beast && a.id !== u.id && Math.abs(a.x - u.x) <= 360);
+      if (!beasts.length) { u.powerCd = 2.5; return; }
+      for (const b of beasts) {
+        b.panicMeter = Math.max(0, (b.panicMeter ?? 0) - 55);
+        b.panicT = 0;
+        b.buffT = Math.max(b.buffT, 5);
+      }
+      u.powerCd = 11;
+      this.emit({ type: 'commanderPower', id: u.id, hero: 'bahman', power: 'elephantDrive', label: 'Elephant Drive!', x: u.x, z: u.z, team: u.team });
+      return;
+    }
+
+    if (u.type === 'vahan' || u.type === 'theodore' || u.type === 'george') {
+      // Roman Testudo: locks nearby infantry shields against arrows while advancing.
+      const foot = this.units.filter((a) => a.team === u.team && !a.dead && (a.type === 'shield' || a.type === 'blade') && Math.abs(a.x - u.x) <= 270);
+      if (foot.length < 2) { u.powerCd = 2.5; return; }
+      for (const a of foot) {
+        a.testudoT = Math.max(a.testudoT ?? 0, 4.2);
+        a.shakenT = 0;
+      }
+      u.powerCd = 12;
+      this.emit({ type: 'commanderPower', id: u.id, hero: u.type, power: 'testudo', label: 'Testudo!', x: u.x, z: u.z, team: u.team });
+      return;
+    }
+
+    if (u.type === 'qalidurut') {
+      // Pupil-Smiter Volley: synchronized volley from nearby Makurian archers.
+      const archers = this.units.filter((a) => a.team === u.team && !a.dead && a.type === 'archer' && Math.abs(a.x - u.x) <= 360).slice(0, 5);
+      const foes = this.units.filter((e) => e.team !== u.team && !e.dead && !e.sheltered && !e.bound && Math.abs(e.x - u.x) <= 580);
+      if (archers.length < 2 || !foes.length) { u.powerCd = 2.5; return; }
+      for (const a of archers) {
+        const tgt = foes[Math.floor(this.rng.next() * foes.length)];
+        this.fireArrow(a, tgt, null, this.dmgMult(a) * 0.85);
+      }
+      u.powerCd = 10;
+      this.emit({ type: 'commanderPower', id: u.id, hero: 'qalidurut', power: 'volleyOrder', label: 'Pupil-Smiter Volley!', x: u.x, z: u.z, team: u.team });
+      return;
+    }
+
+    if (u.def.commander || u.def.hero) {
+      // Imperial Banner / Commander Rally: steadies & inspires nearby troops.
+      const allies = this.units.filter((a) => a.team === u.team && !a.dead && a.def.combat && a.id !== u.id && Math.abs(a.x - u.x) <= 260).slice(0, 6);
+      if (allies.length < 2) { u.powerCd = 3; return; }
+      for (const a of allies) {
+        a.buffT = Math.max(a.buffT, 4.5);
+        a.shakenT = 0;
+      }
+      u.powerCd = 11.5;
+      this.emit({ type: 'commanderPower', id: u.id, hero: u.type, power: 'banner', label: u.def.hero ? 'Rally!' : 'Imperial Banner!', x: u.x, z: u.z, team: u.team });
+    }
+  }
+
   progressAttack(u, dt) {
     const a = u.atk;
-    const rate = u.buffT > 0 ? 1.15 : 1;
+    const rate = (u.buffT > 0 ? 1.15 : 1) * ((u.hasteT ?? 0) > 0 ? 1.15 : 1);
     a.t += dt * rate;
     const windup = a.windup ?? u.def.atk.windup;
     if (!a.fired && a.t >= windup) {

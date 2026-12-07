@@ -1432,3 +1432,67 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 .war-detail p { margin: 0; color: var(--soft); font-size: 0.86rem; line-height: 1.5; }
 .war-detail .tale { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--gold-line); color: var(--gold); font: 700 0.62rem/1.5 var(--display); letter-spacing: 0.1em; text-transform: uppercase; }
 .war-detail .cta.small { margin-top: 10px; padding: 6px 14px; font-size: 0.78rem; }
+
+/* ------------------------------------------------------------------ phase 4: war council, campaign war map, playable factions & last stand relics */
+.camp-tabs { margin-left: auto; margin-right: 12px; }
+.council-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+  margin-bottom: 12px; padding: 8px 12px; border-radius: 10px;
+  border: 1px solid var(--gold-line); background: linear-gradient(90deg, rgba(240, 193, 75, 0.09), rgba(20, 16, 26, 0.65));
+}
+.council-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.council-label { font: 700 0.66rem/1 var(--display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); margin-right: 2px; }
+.council-btn {
+  padding: 4px 9px; border-radius: 999px; border: 1px solid var(--line-2);
+  background: rgba(255, 255, 255, 0.04); color: var(--soft); font: 600 0.74rem/1.2 var(--display);
+  cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease;
+}
+.council-btn:hover { border-color: var(--gold-line); color: var(--text); }
+.council-btn.selected { border-color: var(--gold); background: linear-gradient(#f3cd63, #c99a2c); color: #1a1208; }
+.council-btn.hard.selected { background: linear-gradient(#e06c48, #a9321b); color: #fff6ea; border-color: #ff9a76; }
+.council-retinue { margin-left: auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.vet-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px;
+  border: 1px solid rgba(240, 193, 75, 0.45); background: rgba(240, 193, 75, 0.12);
+  color: #f9e3a6; font: 600 0.72rem/1.2 var(--display);
+}
+.vet-chip.muted { border-color: var(--line-2); background: rgba(255, 255, 255, 0.03); color: var(--muted); font-weight: 500; }
+.vet-chip.fallen { border-color: rgba(235, 110, 88, 0.45); background: rgba(235, 110, 88, 0.12); color: #ffb3a1; cursor: pointer; }
+.vet-chip.fallen:hover { border-color: #ff927a; }
+.iron-badge {
+  display: inline-block; margin-left: 5px; padding: 1px 6px; border-radius: 999px;
+  background: linear-gradient(135deg, #dce6f0, #7c8c9e); color: #11161d;
+  font: 800 0.58rem/1.4 var(--display); letter-spacing: 0.08em; text-transform: uppercase; vertical-align: middle;
+}
+.camp-map { display: flex; flex-direction: column; gap: 8px; }
+.camp-map[hidden], #camp-list[hidden] { display: none; }
+.camp-map .war-map { width: 100%; }
+.camp-map-note { margin: 0; font-size: 0.78rem; color: var(--muted); line-height: 1.4; }
+.war-pin.next { background: radial-gradient(circle at 35% 30%, #9fd0ff, #3888e0 60%, #1d4e89); color: #fff; animation: trap-pulse 1.5s ease-in-out infinite; }
+.war-pin.hard { box-shadow: 0 0 0 2px #dce6f0, 0 2px 8px rgba(0, 0, 0, 0.6); }
+.diffs.factions.compact { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.diffs.factions.compact .diff { padding: 8px 9px; }
+.diffs.factions.compact .diff strong { font-size: 0.86rem; }
+.diffs.factions.compact .diff span { font-size: 0.7rem; }
+.diffs.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.relic-card { width: min(640px, 100%); }
+.relic-sub { margin: 0 0 14px; font-size: 0.9rem; color: var(--soft); }
+.relic-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.relic-choice {
+  display: flex; flex-direction: column; gap: 6px; padding: 14px 12px; text-align: left;
+  border-radius: 12px; border: 1px solid var(--gold-line);
+  background: linear-gradient(180deg, rgba(240, 193, 75, 0.12), rgba(20, 15, 24, 0.9));
+  color: var(--text); cursor: pointer; transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.relic-choice:hover, .relic-choice:focus-visible {
+  transform: translateY(-3px); border-color: var(--gold);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55), 0 0 18px rgba(240, 193, 75, 0.25); outline: none;
+}
+.relic-choice strong { font: 800 1rem/1.15 var(--display); color: var(--gold); }
+.relic-choice span { font-size: 0.8rem; color: var(--soft); line-height: 1.4; }
+.relic-choice em { margin-top: auto; padding-top: 6px; font: 700 0.68rem/1 var(--display); letter-spacing: 0.12em; text-transform: uppercase; color: #f6e6c0; font-style: normal; }
+@media (max-width: 860px) {
+  .diffs.factions.compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .relic-grid { grid-template-columns: 1fr; }
+  .council-retinue { margin-left: 0; }
+}

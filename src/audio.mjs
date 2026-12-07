@@ -1058,6 +1058,13 @@ export class AudioEngine {
         case 'formation':
           this.sample('shield_block', pan, vol * 0.3, { rate: e.mode === 'tight' ? 0.9 : 1.15 }) || this.blip(e.mode === 'tight');
           break;
+        case 'commanderPower':
+          if (e.power === 'waves' || e.power === 'elephantDrive') this.horn([[62, 0.16], [69, 0.35]], 0.38, pan, 0.45);
+          else if (e.power === 'testudo') this.sample('shield_block', pan, vol * 0.7, { rate: 0.85 }) || this.clang(pan, vol * 0.6, 0.8);
+          else if (e.power === 'volleyOrder') this.sample('bow_release', pan, vol * 0.7, { rate: 1.05 });
+          else if (e.power === 'breakthrough' || e.power === 'veiledDash') this.sample('swing_whoosh', pan, vol * 0.75, { rate: 0.9 }) || this.whoosh(pan, vol * 0.7, true);
+          else this.horn([[57, 0.18], [62, 0.32]], 0.3, pan, 0.4);
+          break;
         case 'moraleBreak':
           if (this.gate('morale', 2.5)) this.horn([[52, 0.3], [48, 0.5]], 0.25, pan, 0.45);
           break;
