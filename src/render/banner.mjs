@@ -15,6 +15,8 @@ export const BANNER_SHAPES = {
   swallowtail: { w: 38, h: 26, outline: [[0, 0], [1, 0], [0.68, 0.5], [1, 1], [0, 1]], emblem: [0.36, 0.5, 17] },
   // A deeper banner edged in gold, with a fringe of tassels and a spear-point finial.
   royal: { w: 38, h: 30, outline: [[0, 0], [1, 0], [1, 1], [0, 1]], emblem: [0.5, 0.48, 19], fringe: true, spear: true },
+  // The Black Standard (al-Uqab): a long war-pennon trimmed in brass and gold.
+  black: { w: 46, h: 28, outline: [[0, 0], [0.92, 0.08], [1, 0.5], [0.92, 0.92], [0, 1]], emblem: [0.44, 0.5, 18], fringe: true, spear: true },
 };
 
 const shapeOf = (style) => BANNER_SHAPES[style] ?? BANNER_SHAPES.pennant;

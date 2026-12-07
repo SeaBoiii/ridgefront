@@ -1,8 +1,8 @@
 // Battlefield renderer: parallax painting, textured ground, fortresses, mines,
 // inked soldiers, projectiles, effects, weather and colour grading.
 import { VIEW_H, GROUND_Y, LANE_DEPTH, TEAM_COLORS, MAPS, FACTIONS, HERO_TYPES, RESEARCH, teamColors } from '../data.mjs';
-import { FORT, STEP } from '../sim/game.mjs';
-import { drawUnit, newVis, stepVis, INK } from './rig.mjs';
+import { FORT, STEP, GRAVITY } from '../sim/game.mjs';
+import { drawUnit, newVis, stepVis, INK, biomeLight } from './rig.mjs';
 import { buildBackProps, drawBackProps, drawProp, loadSprites, propKindsFor } from './props.mjs';
 import { Effects, Ragdoll, Corpse } from './effects.mjs';
 import { FortDamage, drawFire, stageOf } from './fortdamage.mjs';
@@ -10,6 +10,8 @@ import { drawObjectiveUnit, drawObjectiveField } from './objectives.mjs';
 import { drawStandard, citadelBannerPath } from './banner.mjs';
 import { drawMissionField, drawMud, drawChains, drawDarkness, drawNightLights, hiddenInDark, mudSplash, drawSurrender } from './features.mjs';
 import { art, preloadArt, DEPOSIT_STAGES, depositPath, FOREGROUND, foregroundPath } from './art.mjs';
+import { PostFX } from './postfx.mjs';
+import { PLAYER_FACTIONS } from '../council.mjs';
 
 const TAU = Math.PI * 2;
 const HORIZON_Y = 452;
@@ -19,6 +21,33 @@ const FORT_BASE = 490;
 const FG_PARALLAX = 0.25;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const rand = (a, b) => a + Math.random() * (b - a);
+const rate = (p, dt) => dt > 0 && Math.random() < 1 - Math.pow(1 - p, dt * 60);
+
+function glowCanvas(inner, outer, sz = 64) {
+  const c = document.createElement('canvas');
+  c.width = c.height = sz;
+  const g = c.getContext('2d');
+  const h = sz / 2;
+  const gr = g.createRadialGradient(h, h, sz * 0.03, h, h, h);
+  gr.addColorStop(0, inner);
+  gr.addColorStop(1, outer);
+  g.fillStyle = gr;
+  g.fillRect(0, 0, sz, sz);
+  return c;
+}
+function rrect(ctx, x, y, w, h, r) {
+  if (ctx.roundRect) {
+    ctx.roundRect(x, y, w, h, r);
+    return;
+  }
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
 
 export const laneY = (z) => GROUND_Y - LANE_DEPTH / 2 + z * LANE_DEPTH;
 export const depth = (z) => 0.9 + z * 0.16;
@@ -62,18 +91,70 @@ export class Renderer {
     this.images = {};
     this.fx = new Effects();
     this.vis = new Map();
-    this.cam = { x: 0, target: 0, manual: 0 };
-    this.view = { w: 1280, h: 600, scale: 1, dpr: 1, cssW: 1280, cssH: 600 };
+    this.cam = { x: 0, target: 0, manual: 0, zoom: 1, userZoom: 1, kickX: 0, kickY: 0, kickRot: 0 };
+    this.view = { w: 1280, h: 600, scale: 1, baseScale: 1, baseW: 1280, baseH: 600, dpr: 1, cssW: 1280, cssH: 600 };
     this.weather = [];
     this.now = 0;
-    this.settings = { shake: 1, bars: false, gore: true, status: true, markers: true };
+    this.settings = { shake: 1, bars: false, gore: true, status: true, markers: true, postFx: true };
     this.hover = null;
     this.fortFx = {};
     this.stuck = { player: [], enemy: [] };
     this.game = null;
     this.vignette = null;
     this.attract = false;
+    this.dprCap = 2;
     this.top = 100; // world units cropped off the top of the sky to make soldiers larger
+    this.effTop = 100;
+    this._glows = {};
+    this._tagW = new Map();
+    this.casualties = 0;
+    this.alerts = [];
+    this.alertBoxes = [];
+    this.cinematicZoomUntil = 0;
+    this.postfx = new PostFX(canvas);
+  }
+
+  kick(dx, dy, rot = 0) {
+    if (this.attract || this.settings.reduceMotion) return;
+    this.cam.kickX = clamp(this.cam.kickX + dx, -18, 18);
+    this.cam.kickY = clamp(this.cam.kickY + dy, -12, 12);
+    this.cam.kickRot = clamp(this.cam.kickRot + rot, -0.008, 0.008);
+  }
+
+  setZoom(z) {
+    this.cam.userZoom = clamp(z, 0.82, 1.22);
+  }
+
+  nudgeZoom(delta) {
+    this.setZoom((this.cam.userZoom ?? 1) + delta);
+  }
+
+  applyZoomView() {
+    const z = this.cam.zoom ?? 1;
+    const baseScale = this.view.baseScale ?? this.view.scale;
+    const prevW = this.view.w;
+    const scale = baseScale * z;
+    const w = this.view.cssW / scale;
+    const h = this.view.cssH / scale;
+    this.view.scale = scale;
+    this.view.w = w;
+    this.view.h = h;
+    this.effTop = VIEW_H - h;
+    if (prevW && Math.abs(w - prevW) > 0.01) {
+      const shift = (prevW - w) * 0.5;
+      this.cam.x += shift;
+      this.cam.target += shift;
+    }
+  }
+
+  glow(name, inner, outer) {
+    return (this._glows[name] ??= glowCanvas(inner, outer));
+  }
+
+  setDprCap(cap) {
+    if (this.dprCap === cap) return;
+    this.dprCap = cap;
+    this.resize();
   }
 
   // Art is loaded per battle: its map, the enemy fortress and the scenery its set uses. The
@@ -92,39 +173,47 @@ export class Renderer {
     }));
   }
 
-  ensure(mapId, faction = 'ember') {
+  ensure(mapId, faction = 'ember', playerFaction = 'arab') {
     const map = MAPS.find((m) => m.id === mapId) ?? MAPS[0];
     const fort = FACTIONS[faction]?.art ?? FACTIONS.ember.art;
+    const pFort = PLAYER_FACTIONS.find((f) => f.id === playerFaction)?.fort ?? 'fort-player.webp';
     return Promise.all([
-      this.image('fort-player.webp'),
+      this.image(pFort),
       this.image(fort),
       this.image(map.art),
       loadSprites(new URL('../../assets/art/props/', import.meta.url), propKindsFor(map.props ?? 'desert')),
     ]);
   }
 
-  ready(mapId, faction = 'ember') {
+  ready(mapId, faction = 'ember', playerFaction = 'arab') {
     const map = MAPS.find((m) => m.id === mapId) ?? MAPS[0];
-    return !!(this.images[map.art] && this.images[FACTIONS[faction]?.art ?? FACTIONS.ember.art] && this.images['fort-player.webp']);
+    const pFort = PLAYER_FACTIONS.find((f) => f.id === playerFaction)?.fort ?? 'fort-player.webp';
+    return !!(this.images[map.art] && this.images[FACTIONS[faction]?.art ?? FACTIONS.ember.art] && this.images[pFort]);
   }
 
   // After the title is up: everything else, one file at a time, so later battles start at once.
   async warmUp() {
+    if (typeof navigator !== 'undefined' && navigator.connection?.saveData) return;
     for (const m of MAPS) await this.ensure(m.id, 'ember');
     for (const f of Object.values(FACTIONS)) await this.image(f.art);
   }
 
   resize() {
     const rect = this.canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, this.dprCap);
     const cssW = Math.max(320, rect.width);
     const cssH = Math.max(200, rect.height);
     this.canvas.width = Math.round(cssW * dpr);
     this.canvas.height = Math.round(cssH * dpr);
     // Crop more sky on wide, short windows; keep it on tall ones.
     this.top = clamp(Math.round(130 - (cssW / cssH - 1.4) * 40), 60, 130);
-    const scale = cssH / (VIEW_H - this.top);
-    this.view = { w: cssW / scale, h: VIEW_H - this.top, scale, dpr, cssW, cssH };
+    const baseScale = cssH / (VIEW_H - this.top);
+    const z = this.cam.zoom ?? 1;
+    const scale = baseScale * z;
+    const w = cssW / scale;
+    const h = cssH / scale;
+    this.effTop = VIEW_H - h;
+    this.view = { w, h, scale, baseScale, baseW: cssW / baseScale, baseH: VIEW_H - this.top, dpr, cssW, cssH };
     this.vignette = null;
   }
 
@@ -147,7 +236,17 @@ export class Renderer {
     this.weatherOverride = null;
     this.surrendered = false;
     this.attractHold = 0;
+    this.casualties = 0;
+    this.alerts = [];
+    this.alertBoxes = [];
+    this.cinematicZoomUntil = 0;
     this.cam.v = 0;
+    this.cam.zoom = 1;
+    this.cam.userZoom = 1;
+    this.cam.kickX = 0;
+    this.cam.kickY = 0;
+    this.cam.kickRot = 0;
+    this.applyZoomView();
     this.cam.x = attract ? game.width / 2 - this.view.w / 2 : fortX - 120;
     this.cam.target = this.cam.x;
   }
@@ -205,7 +304,10 @@ export class Renderer {
 
   fortBox(game, teamId) {
     const fort = game.teams[teamId].fortress;
-    const img = this.images[teamId === 'player' ? 'fort-player.webp' : FACTIONS[game.faction]?.art ?? 'fort-enemy.webp'];
+    const pArt = game.playerFaction && game.playerFaction !== 'arab'
+      ? (PLAYER_FACTIONS.find((f) => f.id === game.playerFaction)?.fort ?? 'fort-player.webp')
+      : 'fort-player.webp';
+    const img = this.images[teamId === 'player' ? pArt : FACTIONS[game.faction]?.art ?? 'fort-enemy.webp'];
     const aspect = img ? img.width / img.height : 340 / FORT_H;
     const w = Math.min(FORT_H * aspect, 430);
     const h = w / aspect;
@@ -379,11 +481,11 @@ export class Renderer {
   // ---------------------------------------------------------------- coordinate helpers
 
   screenToWorld(sx, sy) {
-    return { x: sx / this.view.scale + this.cam.x, y: sy / this.view.scale + this.top };
+    return { x: sx / this.view.scale + this.cam.x, y: sy / this.view.scale + this.effTop };
   }
 
   worldToScreen(x, y) {
-    return { x: (x - this.cam.x) * this.view.scale, y: (y - this.top) * this.view.scale };
+    return { x: (x - this.cam.x) * this.view.scale, y: (y - this.effTop) * this.view.scale };
   }
 
   pick(sx, sy, team = 'player') {
@@ -434,6 +536,13 @@ export class Renderer {
             fx.ring(e.x, y, 18, 'rgba(255,245,220,0.9)', 0.18, 2.2);
             fx.emit('spark', e.x, y, 10, { additive: true, color: '#fff2c8', speed: [140, 360], life: [0.08, 0.2], size: [1.2, 2.4] });
             fx.shake(0.16);
+            if (vis) vis.hitstop = Math.max(vis.hitstop ?? 0, 0.045);
+            const avis = this.vis.get(e.by);
+            if (avis) avis.hitstop = Math.max(avis.hitstop ?? 0, 0.04);
+          }
+          if (e.flank && !e.blocked) {
+            fx.emit('spark', e.x, y, 7, { additive: true, color: '#ffcf6e', speed: [100, 260], life: [0.1, 0.24], size: [1.3, 2.4] });
+            if (e.heavy || e.amount >= 36) fx.text(e.x, y - 22, 'Flank!', '#ffd67a', 12);
           }
           if (e.blocked) {
             fx.emit('spark', e.x - e.dir * 6, y, 9, { additive: true, color: '#ffe7a8', speed: [120, 320], life: [0.12, 0.3], size: [1.5, 2.5], angle: e.dir > 0 ? Math.PI : 0, spread: 1.1 });
@@ -574,7 +683,9 @@ export class Renderer {
           fx.emit('debris', e.x, y - 4, 10, { color: '#6e675d', speed: [100, 280], life: [0.8, 1.4], size: [1.5, 3.5], g: 700, ground: laneY(Math.random()), angle: -Math.PI / 2, spread: 1.2 });
           fx.ring(e.x, laneY(0.5), e.heavy ? 130 : 95, 'rgba(255,240,210,0.7)', 0.5, 3);
           if (e.y <= 4) fx.decal({ kind: 'crater', x: e.x, y: laneY(e.z ?? 0.5) + 2, r: e.heavy ? 34 : 26, life: 30 });
-          fx.shake((e.heavy ? 0.5 : 0.34) * near(e.x));
+          const nk = near(e.x);
+          fx.shake((e.heavy ? 0.5 : 0.34) * nk);
+          this.kick(0, (e.heavy ? 7 : 4.5) * nk, (e.team === 'player' ? 1 : -1) * 0.003 * nk);
           break;
         }
         case 'fortHit': {
@@ -620,19 +731,31 @@ export class Renderer {
           fx.emit('debris', e.x, FORT_BASE - 150, 60, { color: e.team === 'player' ? '#8f9699' : '#3a3434', speed: [120, 420], life: [1, 2], size: [2, 6], g: 760, ground: laneY(Math.random()), angle: -Math.PI / 2, spread: 1.6 });
           fx.flash = 0.5;
           fx.flashColor = '255,235,210';
+          this.cinematicZoomUntil = now + 2.8;
+          this.kick(0, 10, (e.team === 'enemy' ? 1 : -1) * 0.005);
           fx.shake(1);
           break;
         }
-        case 'arrowHit':
-          // A braced Spearman turns an arrow: a bright glint on the shield, so archers that seem
-          // to do nothing are visibly being blocked.
+        case 'arrowHit': {
+          // A braced Spearman turns an arrow: a bright glint on the shield, and stuck shafts
+          // attach to braced shields, War Elephants and battering rams.
+          const u = this.game.unitMap.get(e.id);
+          if (u && (e.blocked || u.def.beast || u.type === 'ram')) {
+            const vis = this.getVis(u);
+            vis.stuckArrows ??= [];
+            if (vis.stuckArrows.length >= 6) vis.stuckArrows.shift();
+            const f = u.facing || 1;
+            const lx = u.def.beast ? rand(-18, 22) : u.type === 'ram' ? rand(-24, 24) : 11 + rand(-2, 3);
+            const ly = u.def.beast ? -rand(32, 74) : u.type === 'ram' ? -rand(16, 44) : -rand(16, 36);
+            vis.stuckArrows.push({ lx, ly, ang: (e.ang ?? 0) * f, fire: !!e.fire });
+          }
           if (e.blocked) {
-            const u = this.game.unitMap.get(e.id);
             const y = laneY(u?.z ?? 0.5) - (e.y ?? 30) * depth(u?.z ?? 0.5);
             fx.emit('spark', e.x, y, 5, { additive: true, color: '#fff2c0', speed: [60, 180], angle: e.ang + Math.PI, spread: 0.9, life: [0.12, 0.3], size: [0.8, 1.8] });
             fx.ring(e.x, y, 9, 'rgba(255,240,200,0.8)', 0.22, 1.6);
           }
           break;
+        }
         case 'spoils':
           // Ghanima: a little burst of coin where the enemy fell.
           if (e.team === 'player' && !this.attract) {
@@ -683,6 +806,7 @@ export class Renderer {
           // Dust thrown up by the riders coming round the citadel.
           for (let i = 0; i < 4; i++) fx.emit('dust', 40 + i * 70, laneY(rand(0.2, 0.8)), 6, { color: game.map.haze, speed: [30, 120], life: [0.9, 1.6], size: [8, 16], grow: 20 });
           fx.shake(0.35);
+          this.cinematicZoomUntil = now + 2.2;
           break;
         case 'lunge': {
           const y = laneY(e.z ?? 0.5) - 26;
@@ -715,10 +839,182 @@ export class Renderer {
           }
           break;
         }
+        case 'parry': {
+          const y = laneY(e.z ?? 0.5) - 34;
+          fx.ring(e.x, y, 36, 'rgba(255,226,120,0.95)', 0.25, 3);
+          fx.emit('spark', e.x, y, 18, { additive: true, color: '#ffe89c', speed: [120, 360], life: [0.14, 0.34], size: [1.4, 2.8] });
+          fx.text(e.x, y - 26, 'Parry!', '#ffe89c', 15);
+          fx.shake(0.18);
+          this.kick(e.team === 'player' ? -5 : 5, -2, (e.team === 'player' ? -1 : 1) * 0.0025);
+          const v1 = this.vis.get(e.id);
+          if (v1) v1.hitstop = 0.05;
+          if (e.by != null) {
+            const v2 = this.vis.get(e.by);
+            if (v2) v2.hitstop = 0.055;
+          }
+          break;
+        }
+        case 'dodge': {
+          const fy = laneY(e.z ?? 0.5);
+          fx.emit('dust', e.x, fy, 7, { color: game.map.haze, speed: [30, 120], life: [0.25, 0.55], size: [4, 9], grow: 10 });
+          break;
+        }
+        case 'heavyStrike': {
+          const fy = laneY(e.z ?? 0.5) - 28;
+          fx.ring(e.x, fy, 42, 'rgba(255,196,105,0.92)', 0.26, 3.2);
+          fx.emit('spark', e.x, fy, 16, { additive: true, color: '#ffd98a', speed: [120, 340], life: [0.12, 0.3], size: [1.4, 2.6] });
+          fx.text(e.x, fy - 28, 'Guard break!', '#ffd27a', 14);
+          fx.shake(0.22 * near(e.x));
+          const av = this.vis.get(e.id);
+          if (av) av.hitstop = 0.045;
+          break;
+        }
+        case 'domino': {
+          const fy = laneY(e.z ?? 0.5);
+          fx.emit('dust', e.x, fy, 4, { color: game.map.haze, speed: [20, 80], life: [0.3, 0.6], size: [4, 8], grow: 8 });
+          break;
+        }
+        case 'elephantPanic': {
+          const fy = laneY(0.5);
+          fx.emit('dust', e.x, fy, 16, { color: game.map.haze, speed: [40, 160], life: [0.6, 1.2], size: [8, 16], grow: 20 });
+          fx.text(e.x, fy - 120, 'Stampede!', '#ff8a54', 18);
+          fx.shake(0.32 * near(e.x));
+          break;
+        }
+        case 'trample': {
+          const fy = laneY(e.z ?? 0.5);
+          fx.emit('dust', e.x, fy, 8, { color: game.map.haze, speed: [30, 110], life: [0.4, 0.9], size: [5, 11], grow: 14 });
+          fx.shake(0.14 * near(e.x));
+          break;
+        }
+        case 'waystation': {
+          const fy = laneY(0.1);
+          const mine = e.owner === 'player';
+          const col = mine ? teamColors(game, 'player').light : e.owner === 'enemy' ? '#ff8a6a' : '#e6d8b4';
+          fx.ring(e.x, fy - 30, 68, col, 0.55, 3.2);
+          fx.emit('glow', e.x, fy - 42, 16, { additive: true, color: col, speed: [25, 110], vy: -70, life: [0.4, 0.9], size: [2, 4] });
+          if (e.owner) fx.text(e.x, fy - 104, mine ? 'Waystation ours!' : 'Waystation lost!', col, 16);
+          break;
+        }
+        case 'commanderPower': {
+          const fy = laneY(e.z ?? 0.5) - 34;
+          const col = e.team === 'player' ? teamColors(game, 'player').light : '#ffb37a';
+          if (e.from != null) {
+            for (let k = 0; k <= 7; k++) fx.emit('dust', e.from + (e.x - e.from) * (k / 7), fy + 28, 1, { color: game.map.haze, speed: [15, 65], life: [0.3, 0.65], size: [5, 10], grow: 10 });
+          }
+          fx.ring(e.x, fy, 54, col, 0.45, 3);
+          fx.emit('spark', e.x, fy, 14, { additive: true, color: col, speed: [70, 220], life: [0.2, 0.45], size: [1.3, 2.5] });
+          if (e.label) fx.text(e.x, fy - 48, e.label, col, 14);
+          fx.shake(0.14 * near(e.x));
+          break;
+        }
+        case 'veteranFallen': {
+          const fy = laneY(e.z ?? 0.5) - 52;
+          fx.ring(e.x, fy, 42, 'rgba(255,140,95,0.9)', 0.55, 2.5);
+          fx.text(e.x, fy - 24, `${e.name} has fallen!`, '#ff9c7a', 15);
+          break;
+        }
+        case 'relicApplied': {
+          fx.ring(e.x, laneY(0.5) - 40, 90, 'rgba(242,193,78,0.9)', 0.65, 3.5);
+          fx.emit('glow', e.x, laneY(0.5) - 50, 22, { additive: true, color: 'rgba(255,222,125,0.9)', speed: [30, 140], vy: -70, life: [0.5, 1.1], size: [2, 4.5] });
+          break;
+        }
+        case 'moraleBreak': {
+          const fy = laneY(0.5);
+          fx.emit('dust', e.x, fy - 30, 6, { color: 'rgba(210,190,150,0.55)', speed: [15, 65], vy: -35, life: [0.5, 1], size: [5, 10], grow: 10 });
+          break;
+        }
+        case 'underAttack': {
+          if (e.team === 'player') {
+            const x = e.miners ? (game.mines[0]?.x ?? 420) : (game.teams.player.fortress?.x ?? 200);
+            this.pushAlert(x, e.miners ? 'Miners under attack!' : 'Citadel under attack!', 'danger');
+          }
+          break;
+        }
+        case 'beaconThreat': {
+          const bx = game.objective?.beacons?.[e.n]?.x;
+          if (bx != null) this.pushAlert(bx, `Beacon ${e.n + 1} threatened!`, 'danger');
+          break;
+        }
+        case 'boss': {
+          const bu = game.unitMap.get(e.id);
+          if (bu) this.pushAlert(bu.x, 'Enemy champion arrives!', 'gold');
+          break;
+        }
+        case 'reliefArrives': {
+          this.pushAlert(game.width * 0.25, 'Enemy relief arriving!', 'danger');
+          break;
+        }
         default:
           break;
       }
     }
+  }
+
+  pushAlert(x, label, kind = 'danger') {
+    this.alerts ??= [];
+    const existing = this.alerts.find((a) => a.label === label);
+    if (existing) {
+      existing.x = x;
+      existing.until = this.now + 4.2;
+      return;
+    }
+    this.alerts.push({ x, label, kind, until: this.now + 4.2 });
+    if (this.alerts.length > 4) this.alerts.shift();
+  }
+
+  pickAlert(cssX, cssY) {
+    for (const box of this.alertBoxes ?? []) {
+      if (cssX >= box.x && cssX <= box.x + box.w && cssY >= box.y && cssY <= box.y + box.h) return box.worldX;
+    }
+    return null;
+  }
+
+  drawOffscreenAlerts(ctx, game) {
+    this.alertBoxes = [];
+    const alerts = (this.alerts ?? []).filter((a) => a.until > this.now);
+    this.alerts = alerts;
+    // Also auto-alert if an objective ward (ram/wagon/column) was just hit off-camera.
+    const camL = this.cam.x;
+    const camR = this.cam.x + this.view.w;
+    for (const u of game.units) {
+      if (u.team === 'player' && u.def.objective && game.time - u.lastHit < 1.5 && (u.x < camL || u.x > camR)) {
+        this.pushAlert(u.x, `${u.def.name} under fire!`, 'danger');
+      }
+    }
+    let leftY = 82;
+    let rightY = 82;
+    const v = this.view;
+    ctx.save();
+    ctx.font = '700 11px Cinzel, serif';
+    for (const a of this.alerts) {
+      if (a.x >= camL + 30 && a.x <= camR - 30) continue;
+      const isLeft = a.x < camL + 30;
+      const text = isLeft ? `◀  ${a.label}` : `${a.label}  ▶`;
+      const tw = ctx.measureText(text).width + 20;
+      const bh = 24;
+      const bx = isLeft ? 14 : v.w - tw - 14;
+      const by = isLeft ? leftY : rightY;
+      if (isLeft) leftY += 30; else rightY += 30;
+      const pulse = 0.78 + 0.22 * Math.sin(this.now * 7);
+      ctx.globalAlpha = pulse * clamp((a.until - this.now) * 1.4, 0, 1);
+      ctx.fillStyle = a.kind === 'gold' ? 'rgba(42, 28, 10, 0.88)' : 'rgba(54, 14, 12, 0.9)';
+      ctx.strokeStyle = a.kind === 'gold' ? '#f2c14e' : '#ff6b4a';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(bx, by, tw, bh, 99);
+      else ctx.rect(bx, by, tw, bh);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = a.kind === 'gold' ? '#fbe6ad' : '#ffd5c8';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, bx + tw / 2, by + bh / 2);
+      // Record clickable hit box in CSS coordinates.
+      const k = v.scale;
+      this.alertBoxes.push({ x: bx * k, y: by * k, w: tw * k, h: bh * k, worldX: a.x });
+    }
+    ctx.restore();
   }
 
   // Naffat fire: the pot's flight leaves a streak of flame, then fire leaps from target to target.
@@ -757,8 +1053,19 @@ export class Renderer {
     const fx = this.fx;
     const col = teamColors(this.game, e.team);
     const ground = laneY(e.z ?? 0.5);
+    this.casualties = (this.casualties ?? 0) + 1;
     if (this.settings.gore && e.utype !== 'catapult') {
       fx.emit('ink', e.x, ground - 26, 10, { color: '#5c0b12', speed: [60, 200], life: [0.5, 0.9], size: [1.4, 3], g: 600, drag: 0.6, ground: ground + rand(-2, 3), stain: true });
+    }
+    // Tumbling detached helmet, shield or blade on soldier death.
+    if (e.utype !== 'catapult' && e.utype !== 'elephant' && e.utype !== 'wagon' && e.utype !== 'ram') {
+      const gear = e.utype === 'shield' ? 'shield' : (e.utype === 'lancer' || e.utype === 'cataphract' || e.utype === 'guard') ? 'helm' : e.utype === 'blade' || e.utype === 'mubariz' ? (Math.random() < 0.5 ? 'shield' : 'blade') : null;
+      if (gear) {
+        fx.emit('gear', e.x, ground - 34, 1, {
+          gear, accent: col.accent, speed: [85, 190], vy: -140, life: [1.2, 2.0], size: [5, 7], g: 760, drag: 0.5, ground: ground + 1,
+          angle: -Math.PI / 2, spread: 1.1,
+        });
+      }
     }
     if (e.utype === 'catapult' || e.utype === 'wagon' || e.utype === 'ram') {
       fx.body(new Corpse(e.x, ground, e.facing, 'catapult', col.accent, e.z));
@@ -777,7 +1084,7 @@ export class Renderer {
       const big = e.utype === 'brute' || e.utype === 'warlord';
       fx.body(new Ragdoll(J, {
         vx: e.kx * (big ? 0.4 : 1), vy: e.ky * (big ? 0.4 : 1), ground: ground + rand(-1, 2), z: e.z,
-        accent: null, thick: big ? 1.3 : 1, weapon: WEAPON_DROP[e.utype] ? { ...WEAPON_DROP[e.utype] } : null,
+        accent: col.accent, thick: big ? 1.3 : 1, weapon: WEAPON_DROP[e.utype] ? { ...WEAPON_DROP[e.utype] } : null,
         life: big ? 12 : 7,
       }));
       if (big) {
@@ -824,7 +1131,13 @@ export class Renderer {
       const f = this.attractFocus ?? game.width / 2;
       this.cam.target = f - v.w / 2 + Math.sin(this.now * 0.13) * 40;
     } else if (controlled) {
-      this.cam.target = controlled.x - v.w * (0.5 - controlled.facing * 0.12);
+      if (input?.peekX != null) {
+        this.cam.target = input.peekX - v.w / 2;
+      } else {
+        const wantAhead = controlled.facing * v.w * 0.12;
+        this.cam.lookAhead = (this.cam.lookAhead ?? wantAhead) + (wantAhead - (this.cam.lookAhead ?? wantAhead)) * (1 - Math.exp(-dt * 2.8));
+        this.cam.target = controlled.x - v.w * 0.5 + this.cam.lookAhead;
+      }
     } else if (input?.pan) {
       this.cam.target += input.pan * dt * 900;
     }
@@ -832,6 +1145,25 @@ export class Renderer {
       this.cam.target = input.jump - v.w / 2;
       input.jump = null;
     }
+    // Smooth camera zoom: user zoom (0.82x..1.22x) with gentle cinematic close-up during direct command & collapses.
+    let targetZoom = this.attract || this.settings.reduceMotion ? 1 : (this.cam.userZoom ?? 1);
+    if (!this.attract && !this.settings.reduceMotion) {
+      if (controlled && input?.peekX == null) targetZoom = Math.max(targetZoom, 1.07);
+      if (this.cinematicZoomUntil > this.now) targetZoom = Math.max(targetZoom, 1.13);
+    }
+    targetZoom = clamp(targetZoom, 0.82, 1.22);
+    if (Math.abs((this.cam.zoom ?? 1) - targetZoom) > 0.0005) {
+      this.cam.zoom = (this.cam.zoom ?? 1) + (targetZoom - (this.cam.zoom ?? 1)) * (1 - Math.exp(-Math.max(dt, 1 / 120) * 4.5));
+      this.applyZoomView();
+    }
+    // Exponentially decay directional camera impact kicks.
+    if (dt > 0) {
+      const dk = Math.exp(-dt * 12);
+      this.cam.kickX *= dk;
+      this.cam.kickY *= dk;
+      this.cam.kickRot *= dk;
+    }
+
     const lo = -60;
     const hi = game.width - v.w + 60;
     this.cam.target = hi < lo ? (game.width - v.w) / 2 : clamp(this.cam.target, lo, hi);
@@ -874,30 +1206,51 @@ export class Renderer {
     this.updateWeather(dt, game);
     this.updateFortSmoke(dt, game);
 
-    // No shaking behind the menus: the title battle is scenery.
-    const shake = this.attract ? 0 : Math.max(0, Math.min(1, Number(this.settings.shake) || 0)) * this.fx.trauma * this.fx.trauma;
-    const sx = shake * rand(-14, 14);
-    const sy = shake * rand(-9, 9);
+    // Smooth multi-frequency layered noise + directional kick + subtle rotational jolt.
+    const shakePref = this.attract || this.settings.reduceMotion ? 0 : Math.max(0, Math.min(1, Number(this.settings.shake) || 0));
+    const shake = shakePref * this.fx.trauma * this.fx.trauma;
+    const st = this.now * 26;
+    const nx = Math.sin(st) * 0.55 + Math.sin(st * 2.13 + 1.7) * 0.3 + Math.sin(st * 3.71 + 4.1) * 0.15;
+    const ny = Math.cos(st * 1.17 + 0.9) * 0.55 + Math.sin(st * 2.41 + 3.2) * 0.3 + Math.cos(st * 3.93) * 0.15;
+    const nr = Math.sin(st * 1.47 + 2.1) * 0.65 + Math.cos(st * 2.83) * 0.35;
+    const sx = shake * nx * 13 + (this.cam.kickX ?? 0) * shakePref;
+    const sy = shake * ny * 8 + (this.cam.kickY ?? 0) * shakePref;
+    const rot = shake * nr * 0.006 + (this.cam.kickRot ?? 0) * shakePref;
     const k = v.scale * v.dpr;
     const camX = this.cam.x;
     const alpha = clamp(game.acc / STEP, 0, 1);
 
-    const top = this.top;
+    const top = this.effTop;
+    const setWorldTransform = (tx, ty) => {
+      if (Math.abs(rot) > 1e-4) {
+        const cx = this.canvas.width * 0.5;
+        const cy = this.canvas.height * 0.5;
+        const c = Math.cos(rot);
+        const s = Math.sin(rot);
+        ctx.setTransform(c * k, s * k, -s * k, c * k, cx + (tx * k - cx) * c - (ty * k - cy) * s, cy + (tx * k - cx) * s + (ty * k - cy) * c);
+      } else {
+        ctx.setTransform(k, 0, 0, k, tx * k, ty * k);
+      }
+    };
     ctx.setTransform(k, 0, 0, k, 0, -top * k);
     ctx.imageSmoothingEnabled = true;
     this.drawSky(ctx, game, camX);
+    this.drawSkyExtras(ctx, game, camX);
 
-    ctx.setTransform(k, 0, 0, k, (-camX + sx) * k, (sy - top) * k);
+    setWorldTransform(-camX + sx, sy - top);
     this.drawGround(ctx, camX);
     drawBackProps(ctx, this.props.back, camX, v.w, this.now, game.map);
     this.drawWarCamps(ctx, game);
+    this.fx.wear.draw(ctx, camX, camX + v.w);
     this.fx.drawDecals(ctx, camX, camX + v.w);
     drawMud(ctx, game, this.now, laneY, this.floodAt);
-    this.drawMines(ctx, game);
-    for (const team of ['player', 'enemy']) this.drawFort(ctx, game, team);
+    this.drawHazards(ctx, game, camX, camX + v.w, dt);
+    this.drawWaystation(ctx, game, camX, camX + v.w);
+    this.drawMines(ctx, game, camX, camX + v.w, dt);
+    for (const team of ['player', 'enemy']) this.drawFort(ctx, game, team, camX, camX + v.w);
     this.drawBanners(ctx, game);
     drawObjectiveField(ctx, game, this.now, laneY, teamColors);
-    drawMissionField(ctx, game, this.now, laneY, teamColors, this.fx);
+    drawMissionField(ctx, game, this.now, laneY, teamColors, this.fx, dt, camX, camX + v.w);
 
     // Gather depth-sorted drawables.
     const items = [];
@@ -911,35 +1264,59 @@ export class Renderer {
       // Heroes are always drawn over everyone else.
       items.push({ z: u.z + (HERO_TYPES.includes(u.type) ? 5 : 0), u, x });
     }
-    for (const b of this.fx.bodies) items.push({ z: (b.z ?? 0.5) - 0.001, body: b });
+    for (const b of this.fx.bodies) {
+      const bx = b.pts ? b.pts.hip.x : b.x;
+      if (bx < camX - 120 || bx > camX + v.w + 120) continue;
+      items.push({ z: (b.z ?? 0.5) - 0.001, body: b });
+    }
     items.sort((a, b) => a.z - b.z);
 
-    // Shadows first.
+    // Shadows first (batched into one fill).
     ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.beginPath();
     for (const it of items) {
       if (!it.u) continue;
       const s = depth(it.u.z);
-      ctx.beginPath();
-      ctx.ellipse(it.x, laneY(it.u.z) + 1, Math.max(9, it.u.def.hw) * s * 1.2, 3 * s, 0, 0, TAU);
-      ctx.fill();
+      const rx = Math.max(9, it.u.def.hw) * s * 1.2;
+      const sy0 = laneY(it.u.z) + 1;
+      ctx.moveTo(it.x + rx, sy0);
+      ctx.ellipse(it.x, sy0, rx, 3 * s, 0, 0, TAU);
     }
-    // Team markers: a thin arc of each side's colour at every fighter's feet, so the two armies can
-    // be told apart where they mingle.
+    ctx.fill();
+    // Team markers: solid arc for player, dashed for enemy, batched into 2 strokes.
     if (this.settings.markers !== false) {
       ctx.lineWidth = 1.6;
+      ctx.globalAlpha = 0.55;
+      const pCol = teamColors(game, 'player').accent;
+      const eCol = teamColors(game, 'enemy').accent;
+      ctx.strokeStyle = pCol;
+      ctx.beginPath();
       for (const it of items) {
         const u = it.u;
-        if (!u || !u.def.combat || u.def.objective) continue;
+        if (!u || u.team !== 'player' || !u.def.combat || u.def.objective) continue;
         const s = depth(u.z);
-        ctx.strokeStyle = teamColors(game, u.team).accent;
-        ctx.globalAlpha = 0.55;
-        // Allegiance by shape as well as colour: your side a solid arc, the enemy's dashed (some
-        // army colours sit close to a faction's, and not everyone tells red from green).
-        ctx.setLineDash(u.team === 'player' ? [] : [3 * s, 2.4 * s]);
-        ctx.beginPath();
-        ctx.ellipse(it.x, laneY(u.z) + 1, Math.max(9, u.def.hw) * s * 1.15, 3.2 * s, 0, 0.15 * Math.PI, 0.85 * Math.PI);
-        ctx.stroke();
+        const rx = Math.max(9, u.def.hw) * s * 1.15;
+        const ry = 3.2 * s;
+        const sy0 = laneY(u.z) + 1;
+        ctx.moveTo(it.x + rx * Math.cos(0.15 * Math.PI), sy0 + ry * Math.sin(0.15 * Math.PI));
+        ctx.ellipse(it.x, sy0, rx, ry, 0, 0.15 * Math.PI, 0.85 * Math.PI);
       }
+      ctx.stroke();
+      ctx.strokeStyle = eCol;
+      ctx.setLineDash([3, 2.4]);
+      ctx.beginPath();
+      for (const it of items) {
+        const u = it.u;
+        if (!u || u.team !== 'enemy' || !u.def.combat || u.def.objective) continue;
+        if (hiddenInDark(game, u)) continue;
+        const s = depth(u.z);
+        const rx = Math.max(9, u.def.hw) * s * 1.15;
+        const ry = 3.2 * s;
+        const sy0 = laneY(u.z) + 1;
+        ctx.moveTo(it.x + rx * Math.cos(0.15 * Math.PI), sy0 + ry * Math.sin(0.15 * Math.PI));
+        ctx.ellipse(it.x, sy0, rx, ry, 0, 0.15 * Math.PI, 0.85 * Math.PI);
+      }
+      ctx.stroke();
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
     }
@@ -951,7 +1328,9 @@ export class Renderer {
       }
       const u = it.u;
       const vis = this.getVis(u);
-      stepVis(vis, u, dt);
+      const frozen = (vis.hitstop ?? 0) > 0;
+      if (frozen) vis.hitstop = Math.max(0, vis.hitstop - dt);
+      stepVis(vis, u, frozen ? 0 : dt);
       const fy = laneY(u.z);
       const s = depth(u.z);
       if (u.id === ctrlId || (this.hover && this.hover.id === u.id)) this.drawRing(ctx, u, it.x, fy, s, u.id === ctrlId);
@@ -959,35 +1338,119 @@ export class Renderer {
       if (u.def.objective) {
         // Mission units: wagons, columns, captives and rams have drawings of their own.
         drawObjectiveUnit(ctx, u, it.x, fy, s, this.now, vis, teamColors(game, u.team));
+        if (vis.stuckArrows?.length) {
+          ctx.save();
+          ctx.translate(it.x, fy);
+          ctx.scale((u.facing || 1) * s, s);
+          ctx.lineWidth = 1.4;
+          for (const sa of vis.stuckArrows) {
+            ctx.strokeStyle = '#241d17';
+            ctx.beginPath();
+            ctx.moveTo(sa.lx, sa.ly);
+            ctx.lineTo(sa.lx - Math.cos(sa.ang) * 12, sa.ly - Math.sin(sa.ang) * 12);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
         continue;
       }
       const fac = teamColors(game, u.team).faction;
       const cloth = fac !== 'persian' && fac !== 'byzantine';
-      if (vis.joints && ((cloth && (u.type === 'blade' || u.type === 'lancer')) || u.type === 'rider' || u.type === 'guard')) this.drawScarf(ctx, u, vis, dt, it.x);
+      if (vis.joints && ((cloth && (u.type === 'blade' || u.type === 'lancer')) || u.type === 'rider' || u.type === 'guard' || u.def.hero || u.def.commander)) {
+        this.drawScarf(ctx, u, vis, frozen ? 0 : dt, it.x, !!(u.def.hero || u.def.commander));
+      }
       const born = this.now - vis.born;
-      const J = drawUnit(ctx, u, vis, it.x, fy, s, this.now, game, born < 0.3 ? { alpha: born / 0.3 } : {});
+      const dodge = (u.dodgeT ?? 0) > 0;
+      if (dodge) {
+        drawUnit(ctx, u, vis, it.x - (u.dodgeDir || -u.facing) * 14, fy, s, this.now, game, { alpha: 0.28, noRim: true });
+      }
+      const J = drawUnit(ctx, u, vis, it.x, fy, s, this.now, game, born < 0.3 ? { alpha: born / 0.3 } : dodge ? { alpha: 0.78 } : {});
       if (J) vis.joints = J;
-      if (u.type === 'blade') this.trackTrail(ctx, u, vis, J);
-      if (game.feat?.mud) mudSplash(game, u, it.x, fy, this.fx);
-      if (u.burnT > 0) this.fx.emit('flame', it.x + rand(-6, 6), fy - rand(10, 40) * s, 1, { additive: true, color: 'rgba(255,130,40,0.7)', speed: [5, 20], vy: -40, life: [0.25, 0.5], size: [1.5, 3] });
-      if (u.buffT > 0 && Math.random() < 0.3) this.fx.emit('glow', it.x + rand(-6, 6), fy - rand(5, 40) * s, 1, { additive: true, color: 'rgba(255,80,40,0.5)', speed: [5, 15], vy: -30, life: [0.4, 0.7], size: [2, 3] });
+      // Draw arrows stuck in braced shields or War Elephants so they move with the fighter.
+      if (vis.stuckArrows?.length) {
+        ctx.save();
+        ctx.translate(it.x, fy);
+        ctx.scale((u.facing || 1) * s, s);
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 1.4;
+        for (const sa of vis.stuckArrows) {
+          const ex = sa.lx - Math.cos(sa.ang) * 12;
+          const ey = sa.ly - Math.sin(sa.ang) * 12;
+          ctx.strokeStyle = '#241d17';
+          ctx.beginPath();
+          ctx.moveTo(sa.lx, sa.ly);
+          ctx.lineTo(ex, ey);
+          ctx.stroke();
+          ctx.fillStyle = '#e7ddc4';
+          ctx.fillRect(ex - 1.3, ey - 1.3, 2.6, 2.6);
+        }
+        ctx.restore();
+      }
+      // Footfall & hoof dust synced to stride crossings.
+      if (dt > 0 && vis.spd > 15 && !frozen) {
+        const strideIdx = Math.floor(vis.walk / Math.PI);
+        if (vis.lastStride != null && strideIdx !== vis.lastStride) {
+          if (u.def.beast || u.type === 'brute' || u.type === 'warlord') {
+            this.fx.emit('dust', it.x, fy + 1, 3, { color: game.map.haze, speed: [15, 55], vy: -14, life: [0.45, 0.85], size: [5, 11], grow: 12 });
+            if (u.def.beast) this.fx.shake(0.03 * clamp(1 - Math.abs(it.x - (camX + v.w / 2)) / v.w, 0, 1));
+          } else if ((u.def.charge || u.def.mount) && vis.spd > 85) {
+            this.fx.emit('dust', it.x - (u.facing || 1) * 10, fy + 1, 2, { color: game.map.haze, speed: [22, 75], vy: -18, angle: (u.facing || 1) > 0 ? Math.PI : 0, spread: 0.55, life: [0.35, 0.7], size: [4, 9], grow: 11 });
+            if ((u.chargeT ?? 0) >= (u.def.charge?.ready ?? 9) * 0.7) this.fx.wear.stamp({ kind: 'hoof', x: it.x, y: fy + 1, r: 5 });
+          } else if (!this.settings.lowFx && vis.spd > 45 && Math.random() < 0.35) {
+            this.fx.emit('dust', it.x, fy + 1, 1, { color: game.map.haze, speed: [8, 28], vy: -10, life: [0.28, 0.5], size: [2.5, 5], grow: 6 });
+          }
+        }
+        vis.lastStride = strideIdx;
+      }
+      if ((u.parryT ?? 0) > 0) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = 'rgba(255,228,130,0.92)';
+        ctx.lineWidth = 3 * s;
+        ctx.beginPath();
+        const a0 = u.facing > 0 ? -0.9 : Math.PI - 0.9;
+        ctx.arc(it.x + u.facing * 8 * s, fy - u.def.height * 0.52 * s, 20 * s, a0, a0 + 1.8);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if ((u.drawT ?? 0) > 0.12) {
+        const frac = clamp((u.drawT - 0.12) / 0.43, 0, 1);
+        const gx = J?.hN?.x ?? (it.x + u.facing * 10 * s);
+        const gy = J?.hN?.y ?? (fy - u.def.height * 0.55 * s);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = frac >= 1 ? 'rgba(255,225,110,0.95)' : 'rgba(240,193,75,0.65)';
+        ctx.lineWidth = frac >= 1 ? 2.4 : 1.5;
+        ctx.beginPath();
+        ctx.arc(gx, gy, (6 + (1 - frac) * 10) * s, 0, TAU);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (u.type === 'blade' || u.type === 'mubariz' || u.def.hero || u.def.commander) this.trackTrail(ctx, u, vis, J);
+      if (game.feat?.mud) mudSplash(game, u, it.x, fy, this.fx, dt);
+      if (u.burnT > 0 && rate(0.85, dt)) this.fx.emit('flame', it.x + rand(-6, 6), fy - rand(10, 40) * s, 1, { additive: true, color: 'rgba(255,130,40,0.7)', speed: [5, 20], vy: -40, life: [0.25, 0.5], size: [1.5, 3] });
+      if (u.buffT > 0 && rate(0.3, dt)) this.fx.emit('glow', it.x + rand(-6, 6), fy - rand(5, 40) * s, 1, { additive: true, color: 'rgba(255,80,40,0.5)', speed: [5, 15], vy: -30, life: [0.4, 0.7], size: [2, 3] });
+      if ((u.riposteT ?? 0) > 0 && rate(0.45, dt)) this.fx.emit('spark', it.x + rand(-8, 8), fy - rand(18, 42) * s, 1, { additive: true, color: '#ffe89c', speed: [10, 40], vy: -35, life: [0.16, 0.3], size: [1.2, 2.2] });
     }
 
-    drawChains(ctx, game, this.now, laneY, depth, alpha);
-    this.drawProjectiles(ctx, game, alpha);
-    this.fx.drawParticles(ctx);
-    this.fx.drawAdditive(ctx);
+    drawChains(ctx, game, this.now, laneY, depth, alpha, camX, camX + v.w);
+    this.drawProjectiles(ctx, game, alpha, camX, camX + v.w, dt);
+    this.fx.drawParticles(ctx, camX, camX + v.w);
+    this.fx.drawAdditive(ctx, camX, camX + v.w);
+    this.drawDynamicLight(ctx, game, camX, camX + v.w);
     this.drawForeground(ctx, game, camX, v.w);
     drawDarkness(ctx, game, camX, v, top, this.now, laneY, this, FORT_BASE);
-    drawNightLights(ctx, game, this.now, laneY, depth, alpha);
+    drawNightLights(ctx, game, this.now, laneY, depth, alpha, camX, camX + v.w);
 
     // Screen space.
     ctx.setTransform(k, 0, 0, k, 0, 0);
-    this.drawWeather(ctx, game);
+    this.drawAtmosphere(ctx, game, camX);
+    this.drawWeather(ctx, game, dt);
     this.drawGrade(ctx, game);
 
     // Overlays in world space, above the grade.
-    ctx.setTransform(k, 0, 0, k, (-camX + sx) * k, (sy - top) * k);
+    setWorldTransform(-camX + sx, sy - top);
+    this.drawCommandOverlays(ctx, game, ctrlId, input);
     this.drawBars(ctx, game, items, ctrlId);
     this.fx.drawTexts(ctx);
 
@@ -999,20 +1462,68 @@ export class Renderer {
     const ff = this.fortFx.player;
     if (!this.attract && !this.settings.calmFlash && ff && this.now - ff.hitAt < 1.2 && game.status === 'playing') {
       const a = (1 - (this.now - ff.hitAt) / 1.2) * 0.35;
-      const g = ctx.createRadialGradient(v.w / 2, v.h / 2, v.h * 0.45, v.w / 2, v.h / 2, v.w * 0.7);
-      g.addColorStop(0, 'rgba(200,20,10,0)');
-      g.addColorStop(1, `rgba(200,20,10,${a})`);
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, v.w, v.h);
+      if (!this._hitVig) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 128;
+        const g = c.getContext('2d');
+        const gr = g.createRadialGradient(128, 64, 58, 128, 64, 179);
+        gr.addColorStop(0, 'rgba(200,20,10,0)');
+        gr.addColorStop(1, 'rgba(200,20,10,1)');
+        g.fillStyle = gr;
+        g.fillRect(0, 0, 256, 128);
+        this._hitVig = c;
+      }
+      ctx.globalAlpha = a;
+      ctx.drawImage(this._hitVig, 0, 0, v.w, v.h);
+      ctx.globalAlpha = 1;
+    }
+    if (!this.attract && game.status === 'playing') this.drawOffscreenAlerts(ctx, game);
+
+    // Optional thin WebGL2 post-process pass (filmic bloom, heat shimmer, paper grain, impact punch).
+    const usePost = !!(this.settings.postFx !== false && !this.settings.lowFx && !this.settings.reduceMotion && this.postfx?.supported);
+    if (this.postfx.enabled !== usePost) this.postfx.setEnabled(usePost);
+    if (usePost) {
+      const heats = [];
+      for (const h of game.hazards ?? []) {
+        if (heats.length >= 8) break;
+        const su = (h.x - camX) / v.w;
+        if (su < -0.15 || su > 1.15) continue;
+        heats.push([su, (laneY(0.5) - top) / v.h, h.r / v.w, clamp(h.t, 0, 1)]);
+      }
+      for (const tid of ['player', 'enemy']) {
+        if (heats.length >= 8) break;
+        const f = game.teams[tid].fortress;
+        if (!f || f.stage < 2) continue;
+        const su = (f.x - camX) / v.w;
+        if (su < -0.25 || su > 1.25) continue;
+        heats.push([su, (FORT_BASE - 90 - top) / v.h, 110 / v.w, 0.35 + f.stage * 0.14]);
+      }
+      for (const p of this.props.back ?? []) {
+        if (heats.length >= 8) break;
+        if (p.kind !== 'vent') continue;
+        const su = (p.x - camX) / v.w;
+        if (su < -0.1 || su > 1.1) continue;
+        heats.push([su, (p.y - top) / v.h, (55 * p.s) / v.w, 0.75]);
+      }
+      this.postfx.render({
+        time: this.now,
+        trauma: this.settings.calmFlash ? 0 : shakePref * this.fx.trauma,
+        bloom: 0.42,
+        grain: 0.02,
+        heats,
+      });
     }
   }
 
   drawSky(ctx, game, camX) {
     const v = this.view;
     const img = this.images[game.map.art];
-    ctx.fillStyle = '#1a2026';
-    ctx.fillRect(0, 0, v.w, VIEW_H);
-    if (!img) return;
+    if (!img) {
+      ctx.fillStyle = '#1a2026';
+      ctx.fillRect(0, 0, v.w, VIEW_H);
+      return;
+    }
     const aspect = img.width / img.height;
     let H = HORIZON_Y / game.map.horizon;
     let W = H * aspect;
@@ -1025,30 +1536,97 @@ export class Renderer {
     }
     const y0 = HORIZON_Y - game.map.horizon * H;
     const x0 = -(camX + 60) * f;
-    // The painting is scaled once into a cache at the screen's pixel size (with its haze band
-    // baked in), so each frame copies pixels instead of resampling a large image.
+    // Cap the offscreen sky cache to the source image's resolution so Retina displays never
+    // allocate huge (>4096px) textures while still baking the horizon haze once.
     const k = v.scale * v.dpr;
-    const key = `${game.map.art}|${W.toFixed(1)}|${H.toFixed(1)}|${k.toFixed(4)}`;
+    const cw = Math.min(img.width, Math.ceil(W * k));
+    const ch = Math.min(img.height, Math.ceil(H * k));
+    const key = `${game.map.art}|${cw}|${ch}|${game.map.haze}`;
     if (this.skyCache?.key !== key) {
       const c = document.createElement('canvas');
-      c.width = Math.ceil(W * k);
-      c.height = Math.ceil(H * k);
+      c.width = cw;
+      c.height = ch;
       const g = c.getContext('2d');
       g.imageSmoothingQuality = 'high';
-      g.drawImage(img, 0, 0, c.width, c.height);
-      const hy0 = (HORIZON_Y - 80 - y0) * k;
-      const grad = g.createLinearGradient(0, hy0, 0, hy0 + 90 * k);
+      g.drawImage(img, 0, 0, cw, ch);
+      const sy = ch / H;
+      const hy0 = (HORIZON_Y - 80 - y0) * sy;
+      const grad = g.createLinearGradient(0, hy0, 0, hy0 + 90 * sy);
       const [r, gg, b] = hexToRgb(game.map.haze);
       grad.addColorStop(0, `rgba(${r},${gg},${b},0)`);
       grad.addColorStop(1, `rgba(${r},${gg},${b},0.35)`);
       g.fillStyle = grad;
-      g.fillRect(0, hy0, c.width, 90 * k);
+      g.fillRect(0, hy0, cw, 90 * sy);
       this.skyCache = { key, c };
     }
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(this.skyCache.c, Math.round(x0 * k), Math.round((y0 - this.top) * k));
+    ctx.drawImage(this.skyCache.c, Math.round(x0 * k), Math.round((y0 - this.top) * k), Math.ceil(W * k), Math.ceil(H * k));
     ctx.restore();
+  }
+
+  // Multi-plane living sky: drifting high clouds, circling hawks over battlegrounds,
+  // and animated river/marsh horizon specular shimmer.
+  drawSkyExtras(ctx, game, camX) {
+    if (this.settings.lowFx) return;
+    const v = this.view;
+    const dark = game.feat?.dark ?? 0;
+    const bl = biomeLight(game.map, dark);
+    // 1. Slow drifting high clouds (0.18x parallax).
+    if (!bl.night && !this.settings.reduceMotion) {
+      const cs = this.glow('cloudwisp', 'rgba(255,244,225,0.75)', 'rgba(255,244,225,0)');
+      const span = v.w + 760;
+      ctx.save();
+      ctx.globalAlpha = game.map.props === 'snow' ? 0.14 : 0.1;
+      for (let i = 0; i < 4; i++) {
+        const cx = ((((i * 410 + this.now * (5 + i * 1.8) - camX * 0.18) % span) + span) % span) - 360;
+        const cy = 62 + (i % 3) * 44;
+        ctx.drawImage(cs, cx - 180, cy - 34, 360, 68);
+      }
+      ctx.restore();
+    }
+    // 2. Circling hawks / vultures (0.45x parallax), gathering as casualties mount.
+    if (!bl.night && game.weather !== 'blizzard' && game.weather !== 'rain') {
+      const birds = Math.min(5, 2 + Math.floor((this.casualties ?? 0) / 14));
+      const baseSpan = v.w + 300;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(28,22,18,0.62)';
+      ctx.lineWidth = 1.3;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < birds; i++) {
+        const a = this.now * (0.28 + i * 0.06) + i * 1.7;
+        const anchor = ((((game.width * 0.5 + (i - 2) * 260) - camX * 0.45) % baseSpan) + baseSpan) % baseSpan - 120;
+        const bx = anchor + Math.cos(a) * (75 + i * 18);
+        const by = 110 + (i % 3) * 32 + Math.sin(a) * 14;
+        const flap = Math.sin(this.now * (4.2 + i * 0.4) + i * 2) * 3;
+        const w = 5.5 + (i % 2) * 2;
+        ctx.beginPath();
+        ctx.moveTo(bx - w, by + flap);
+        ctx.quadraticCurveTo(bx - w * 0.45, by - 2.5, bx, by);
+        ctx.quadraticCurveTo(bx + w * 0.45, by - 2.5, bx + w, by + flap);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // 3. Horizon water specular shimmer on river & marsh maps.
+    if (bl.water && !bl.night) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(255,240,195,0.34)';
+      ctx.lineWidth = 1.2;
+      const wy = HORIZON_Y - 12;
+      for (let i = 0; i < 16; i++) {
+        const sx = ((((i * 118 + Math.sin(this.now * 0.9 + i * 2.1) * 14 - camX * 0.22) % (v.w + 120)) + (v.w + 120)) % (v.w + 120)) - 60;
+        const sy = wy + (i % 4) * 4.5;
+        const len = 10 + Math.sin(this.now * 3.1 + i * 1.7) * 6;
+        ctx.globalAlpha = 0.14 + Math.max(0, Math.sin(this.now * 2.4 + i * 1.9)) * 0.26;
+        ctx.beginPath();
+        ctx.moveTo(sx - len, sy);
+        ctx.lineTo(sx + len, sy);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   drawGround(ctx, camX) {
@@ -1059,23 +1637,22 @@ export class Renderer {
     }
   }
 
-  drawMines(ctx, game) {
+  drawMines(ctx, game, x0 = -Infinity, x1 = Infinity, dt = 1 / 60) {
     const host = ['#8d7f6f', '#6e6258'];
     game.mines.forEach((m, i) => {
+      if (m.x < x0 - 140 || m.x > x1 + 140) return;
       const shape = this.mineShapes[i];
       const y = laneY(0.02) + 4;
       const frac = clamp(m.gold / m.max, 0, 1);
-      if (this.drawMineSprite(ctx, m, i, shape, frac, y)) return;
+      if (this.drawMineSprite(ctx, m, i, shape, frac, y, dt)) return;
       ctx.save();
       ctx.translate(m.x, y);
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
       if (m.rich && frac > 0) {
-        const g = ctx.createRadialGradient(0, -14, 2, 0, -14, 70);
-        g.addColorStop(0, `rgba(255,210,110,${0.2 * frac})`);
-        g.addColorStop(1, 'rgba(255,210,110,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(-70, -84, 140, 90);
+        ctx.globalAlpha = 0.2 * frac;
+        ctx.drawImage(this.glow('gold', 'rgba(255,210,110,1)', 'rgba(255,210,110,0)'), -70, -84, 140, 140);
+        ctx.globalAlpha = 1;
       }
       ctx.fillStyle = 'rgba(0,0,0,0.28)';
       ctx.beginPath();
@@ -1196,7 +1773,7 @@ export class Renderer {
         line2(ctx, [[shape.width * 0.3 - 6, -30], [shape.width * 0.3 + 7, -34]], 2.4, '#8f969e');
       }
       ctx.restore();
-      if (frac > 0 && Math.random() < (m.rich ? 0.06 : 0.025) * (0.4 + frac)) {
+      if (frac > 0 && rate((m.rich ? 0.06 : 0.025) * (0.4 + frac), dt)) {
         this.fx.emit('glow', m.x + rand(-shape.width * 0.35, shape.width * 0.35), y - rand(4, 22), 1, { additive: true, color: 'rgba(255,220,120,0.7)', speed: [0, 8], vy: -8, life: [0.4, 0.8], size: [1, 2] });
       }
     });
@@ -1204,18 +1781,16 @@ export class Renderer {
 
   // The painted deposit: full of gold, half worked (chisel scars, chips at the foot), then spent
   // (cracked, rubble, an abandoned pick). Neighbouring stages cross-fade as the gold runs out.
-  drawMineSprite(ctx, m, i, shape, frac, y) {
+  drawMineSprite(ctx, m, i, shape, frac, y, dt = 1 / 60) {
     const [full, worked, spent] = DEPOSIT_STAGES.map((st) => art(depositPath(shape.style, st)));
     if (!full || !worked || !spent) return false;
     const W = shape.width * (m.rich ? 1.45 : 1.32);
     ctx.save();
     ctx.translate(m.x, y);
     if (m.rich && frac > 0) {
-      const g = ctx.createRadialGradient(0, -18, 2, 0, -18, 80);
-      g.addColorStop(0, `rgba(255,210,110,${0.22 * frac})`);
-      g.addColorStop(1, 'rgba(255,210,110,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(-80, -96, 160, 100);
+      ctx.globalAlpha = 0.22 * frac;
+      ctx.drawImage(this.glow('gold', 'rgba(255,210,110,1)', 'rgba(255,210,110,0)'), -80, -98, 160, 160);
+      ctx.globalAlpha = 1;
     }
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.beginPath();
@@ -1238,18 +1813,20 @@ export class Renderer {
       draw(worked, frac / 0.1);
     } else draw(spent, 1);
     ctx.restore();
-    if (frac > 0 && Math.random() < (m.rich ? 0.07 : 0.03) * (0.4 + frac)) {
+    if (frac > 0 && rate((m.rich ? 0.07 : 0.03) * (0.4 + frac), dt)) {
       this.fx.emit('glow', m.x + rand(-W * 0.32, W * 0.32), y - rand(6, W * 0.32), 1, { additive: true, color: 'rgba(255,220,120,0.75)', speed: [0, 8], vy: -8, life: [0.4, 0.8], size: [1, 2.2] });
     }
     return true;
   }
 
-  drawFort(ctx, game, teamId) {
+  drawFort(ctx, game, teamId, x0 = -Infinity, x1 = Infinity) {
     const fort = game.teams[teamId].fortress;
     if (!fort) return;
-    const { img, w, h } = this.fortBox(game, teamId);
+    const box = this.fortBox(game, teamId);
+    const { img, w, h } = box;
+    let { x, y } = box;
+    if (x + w < x0 - 80 || x > x1 + 80) return;
     const ff = this.fortFx[teamId];
-    let { x, y } = this.fortBox(game, teamId);
     const dmg = this.fortDamage(teamId, img, w, h);
     const frac = fort.hp / fort.maxHp;
     const stage = stageOf(frac);
@@ -1489,7 +2066,7 @@ export class Renderer {
 
   // Repaint the citadel's two hanging banners in the player's colour and emblem.
   // The painting already shows lapis swallowtails with the falcon; anything else is painted over.
-  drawCitadelBanners(ctx, x, y, w, h) {
+  drawCitadelBanners(ctx, x, y, w, h, stage = 0) {
     const c = this.cosmetics;
     if (!c) return;
     const style = c.banner ?? 'pennant';
@@ -1497,6 +2074,7 @@ export class Renderer {
     const k = h / 720;
     const col = TEAM_COLORS.player;
     const emb = this.emblem(c.emblem);
+    const soot = stage >= 2 ? 0.14 * (stage - 1) : 0;
     for (const [x0, x1] of [[63, 116], [153, 206]]) {
       const bx = x + x0 * k;
       const bw = (x1 - x0) * k;
@@ -1512,6 +2090,11 @@ export class Renderer {
       ctx.strokeStyle = '#d9a83c';
       ctx.stroke();
       if (emb) ctx.drawImage(emb, bx + bw * 0.12, top + 50 * k, bw * 0.76, bw * 0.76);
+      if (soot > 0) {
+        citadelBannerPath(ctx, style, bx, bw, top, k);
+        ctx.fillStyle = `rgba(18,12,10,${soot})`;
+        ctx.fill();
+      }
       if (style === 'royal') {
         // A fringe of gold tassels under the royal standard.
         ctx.strokeStyle = '#f2c14e';
@@ -1551,43 +2134,78 @@ export class Renderer {
     ctx.restore();
   }
 
-  drawScarf(ctx, u, vis, dt, x) {
+  drawScarf(ctx, u, vis, dt, x, cape = false) {
     const J = vis.joints;
-    const head = u.type === 'lancer' ? J.head : J.head;
-    const anchor = { x: head.x - u.facing * 4 * J.scale, y: head.y - 1.5 * J.scale };
-    if (!vis.scarf || Math.abs(vis.scarf[0].x - anchor.x) > 60) {
-      vis.scarf = Array.from({ length: 6 }, (_, i) => ({ x: anchor.x - u.facing * i * 4, y: anchor.y + i * 0.5, ox: anchor.x - u.facing * i * 4, oy: anchor.y + i * 0.5 }));
+    const anchorPt = cape ? J.neck : J.head;
+    const anchor = { x: anchorPt.x - u.facing * (cape ? 2.5 : 4) * J.scale, y: anchorPt.y + (cape ? 1.5 : -1.5) * J.scale };
+    const segCount = cape ? 8 : 6;
+    if (!vis.scarf || vis.scarf.length !== segCount || Math.abs(vis.scarf[0].x - anchor.x) > 60) {
+      vis.scarf = Array.from({ length: segCount }, (_, i) => ({ x: anchor.x - u.facing * i * 4, y: anchor.y + i * (cape ? 2.6 : 0.5), ox: anchor.x - u.facing * i * 4, oy: anchor.y + i * (cape ? 2.6 : 0.5) }));
+      vis.scarfAcc = 0;
     }
     const pts = vis.scarf;
     pts[0].x = anchor.x;
     pts[0].y = anchor.y;
-    const wind = Math.sin(this.now * 2.3 + vis.seed * 7) * 18;
-    const step = Math.min(dt, 1 / 30);
-    for (let i = 1; i < pts.length; i++) {
-      const p = pts[i];
-      const vx = (p.x - p.ox) * 0.86;
-      const vy = (p.y - p.oy) * 0.86;
-      p.ox = p.x;
-      p.oy = p.y;
-      p.x += vx + (wind - u.facing * 10) * step * step * 30;
-      p.y += vy + 140 * step * step;
-    }
-    const seg = 4.2 * J.scale;
-    for (let it = 0; it < 3; it++) {
-      for (let i = 1; i < pts.length; i++) {
-        const a = pts[i - 1];
-        const b = pts[i];
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const d = Math.hypot(dx, dy) || 0.001;
-        const diff = (d - seg) / d;
-        b.x -= dx * diff;
-        b.y -= dy * diff;
+    const H = 1 / 60;
+    const seg = (cape ? 4.8 : 4.2) * J.scale;
+    if (dt > 0) {
+      vis.scarfAcc = Math.min((vis.scarfAcc ?? 0) + dt, 0.05);
+      const wind = Math.sin(this.now * 2.3 + vis.seed * 7) * (cape ? 24 : 18) + (this.game?.windAt?.() ?? 0) * 0.25;
+      while (vis.scarfAcc >= H) {
+        vis.scarfAcc -= H;
+        for (let i = 1; i < pts.length; i++) {
+          const p = pts[i];
+          const vx = (p.x - p.ox) * (cape ? 0.89 : 0.86);
+          const vy = (p.y - p.oy) * (cape ? 0.89 : 0.86);
+          p.ox = p.x;
+          p.oy = p.y;
+          p.x += vx + (wind - u.facing * (cape ? 15 : 10)) * H * H * 30;
+          p.y += vy + (cape ? 220 : 140) * H * H;
+        }
+        for (let it = 0; it < 3; it++) {
+          for (let i = 1; i < pts.length; i++) {
+            const a = pts[i - 1];
+            const b = pts[i];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const d = Math.hypot(dx, dy) || 0.001;
+            const diff = (d - seg) / d;
+            b.x -= dx * diff;
+            b.y -= dy * diff;
+          }
+        }
       }
     }
-    const col = teamColors(this.game, u.team).accent;
+    const col = teamColors(this.game, u.team);
     ctx.lineCap = 'round';
-    ctx.strokeStyle = col;
+    if (cape) {
+      ctx.strokeStyle = col.dark;
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineWidth = (5.4 - i * 0.35) * J.scale;
+        ctx.beginPath();
+        ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
+        ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = col.accent;
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineWidth = (3.6 - i * 0.28) * J.scale;
+        ctx.beginPath();
+        ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
+        ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.stroke();
+      }
+      const tail = pts[pts.length - 1];
+      const prev = pts[pts.length - 2];
+      ctx.strokeStyle = '#e5be62';
+      ctx.lineWidth = 1.4 * J.scale;
+      ctx.beginPath();
+      ctx.moveTo(prev.x, prev.y);
+      ctx.lineTo(tail.x, tail.y);
+      ctx.stroke();
+      return;
+    }
+    ctx.strokeStyle = col.accent;
     for (let i = 1; i < pts.length; i++) {
       ctx.lineWidth = (3 - i * 0.38) * J.scale;
       ctx.beginPath();
@@ -1598,14 +2216,14 @@ export class Renderer {
   }
 
   trackTrail(ctx, u, vis, J) {
+    const tr = vis.trail;
     const swinging = u.atk && J?.tip;
     if (swinging) {
-      vis.trail.push({ x: J.tip.x, y: J.tip.y, hx: J.hN.x, hy: J.hN.y });
-      if (vis.trail.length > 7) vis.trail.shift();
-    } else if (vis.trail.length) {
-      vis.trail.shift();
+      const prev = tr[tr.length - 1];
+      if (!prev || this.now - prev.t >= 1 / 90) tr.push({ x: J.tip.x, y: J.tip.y, hx: J.hN.x, hy: J.hN.y, t: this.now });
     }
-    const tr = vis.trail;
+    const cut = this.now - 0.11;
+    while (tr.length && tr[0].t < cut) tr.shift();
     if (tr.length < 3) return;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -1622,9 +2240,10 @@ export class Renderer {
     ctx.restore();
   }
 
-  drawProjectiles(ctx, game, alpha) {
+  drawProjectiles(ctx, game, alpha, x0 = -Infinity, x1 = Infinity, dt = 1 / 60) {
     for (const p of game.projectiles) {
       const x = p.px + (p.x - p.px) * alpha;
+      if (x < x0 - 60 || x > x1 + 60) continue;
       const h = p.py + (p.y - p.py) * alpha;
       const y = laneY(p.z ?? 0.5) - h;
       if (p.kind === 'arrow') {
@@ -1653,7 +2272,7 @@ export class Renderer {
           ctx.arc(x, y, 3, 0, TAU);
           ctx.fill();
           ctx.restore();
-          if (Math.random() < 0.5) this.fx.emit('flame', x, y, 1, { additive: true, color: 'rgba(255,120,30,0.5)', speed: [2, 10], life: [0.15, 0.3], size: [1.5, 2.5] });
+          if (rate(0.5, dt)) this.fx.emit('flame', x, y, 1, { additive: true, color: 'rgba(255,120,30,0.5)', speed: [2, 10], life: [0.15, 0.3], size: [1.5, 2.5] });
         }
       } else if (p.kind === 'boulder') {
         const r = p.heavy ? 10 : 7;
@@ -1679,9 +2298,9 @@ export class Renderer {
         ctx.restore();
         if (p.fire) {
           // Fire Pots: the stone flies wrapped in burning rags, trailing flame and smoke.
-          this.fx.emit('flame', x + rand(-3, 3), y + rand(-3, 3), 2, { additive: true, color: 'rgba(255,130,40,0.85)', speed: [5, 30], life: [0.2, 0.45], size: [2.5, 5] });
-          if (Math.random() < 0.5) this.fx.emit('smoke', x, y, 1, { color: '#2a2420', speed: [0, 8], life: [0.5, 0.9], size: [3, 5], grow: 8 });
-        } else if (Math.random() < 0.5) this.fx.emit('dust', x, y, 1, { color: 'rgba(200,190,170,0.6)', speed: [0, 6], life: [0.3, 0.5], size: [2, 4], grow: 6 });
+          if (rate(0.95, dt)) this.fx.emit('flame', x + rand(-3, 3), y + rand(-3, 3), 2, { additive: true, color: 'rgba(255,130,40,0.85)', speed: [5, 30], life: [0.2, 0.45], size: [2.5, 5] });
+          if (rate(0.5, dt)) this.fx.emit('smoke', x, y, 1, { color: '#2a2420', speed: [0, 8], life: [0.5, 0.9], size: [3, 5], grow: 8 });
+        } else if (rate(0.5, dt)) this.fx.emit('dust', x, y, 1, { color: 'rgba(200,190,170,0.6)', speed: [0, 6], life: [0.3, 0.5], size: [2, 4], grow: 6 });
       }
     }
   }
@@ -1771,6 +2390,214 @@ export class Renderer {
     }
   }
 
+  drawHazards(ctx, game, x0, x1, dt) {
+    if (!game.hazards?.length) return;
+    const glow = this.glow('firepatch', 'rgba(255,125,35,0.8)', 'rgba(255,60,10,0)');
+    for (const h of game.hazards) {
+      if (h.x + h.r < x0 - 40 || h.x - h.r > x1 + 40) continue;
+      const a = clamp(h.t / Math.min(1.2, h.maxT), 0, 1);
+      const y = laneY(0.5);
+      ctx.save();
+      ctx.globalAlpha = 0.55 * a;
+      ctx.fillStyle = '#1b110d';
+      ctx.beginPath();
+      ctx.ellipse(h.x, y + 2, h.r, 8, 0, 0, TAU);
+      ctx.fill();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.42 * a * (0.85 + Math.sin(this.now * 11 + h.id) * 0.15);
+      ctx.drawImage(glow, h.x - h.r * 1.15, y - 24, h.r * 2.3, 42);
+      const tongues = Math.max(4, Math.round(h.r / 11));
+      for (let i = 0; i < tongues; i++) {
+        const t = (i / (tongues - 1 || 1)) * 2 - 1;
+        const fx = h.x + t * h.r * 0.82;
+        const fh = (10 + Math.sin(this.now * 10 + i * 2.3 + h.id) * 5) * a * (1 - Math.abs(t) * 0.35);
+        ctx.fillStyle = i % 2 ? 'rgba(255,196,82,0.78)' : 'rgba(255,108,28,0.72)';
+        ctx.beginPath();
+        ctx.moveTo(fx - 4, y + 1);
+        ctx.quadraticCurveTo(fx - 2, y - fh * 0.6, fx + Math.sin(this.now * 8 + i) * 2.5, y - fh);
+        ctx.quadraticCurveTo(fx + 3, y - fh * 0.5, fx + 4, y + 1);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+      if (rate(0.35 * a, dt)) {
+        this.fx.emit('flame', h.x + rand(-h.r * 0.75, h.r * 0.75), y - 2, 1, { additive: true, color: 'rgba(255,150,45,0.75)', speed: [6, 22], vy: -38, life: [0.25, 0.55], size: [1.5, 3] });
+      }
+    }
+  }
+
+  drawWaystation(ctx, game, x0, x1) {
+    const w = game.waystation;
+    if (!w || w.x < x0 - 180 || w.x > x1 + 180) return;
+    const y = laneY(0.06);
+    const pCol = teamColors(game, 'player');
+    const eCol = teamColors(game, 'enemy');
+    const col = w.owner === 'player' ? pCol.accent : w.owner === 'enemy' ? eCol.accent : '#c9b38c';
+    ctx.save();
+    // Contested capture ring on the ground.
+    ctx.strokeStyle = w.owner === 'player' ? pCol.light : w.owner === 'enemy' ? '#ff7c5e' : 'rgba(240,193,75,0.55)';
+    ctx.globalAlpha = Math.abs(w.cap) > 0.02 && Math.abs(w.cap) < 0.99 ? 0.5 + Math.sin(this.now * 5) * 0.2 : 0.25;
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([7, 6]);
+    ctx.beginPath();
+    ctx.ellipse(w.x, laneY(0.5), w.r, 14, 0, 0, TAU);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    // Stone plinth & caravan awning post behind the rich center mine.
+    ctx.fillStyle = '#4e4134';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(w.x - 24, y + 2);
+    ctx.lineTo(w.x - 18, y - 10);
+    ctx.lineTo(w.x + 18, y - 10);
+    ctx.lineTo(w.x + 24, y + 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Pole & rising banner.
+    ctx.strokeStyle = '#332418';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(w.x, y - 10);
+    ctx.lineTo(w.x, y - 82);
+    ctx.stroke();
+    ctx.fillStyle = '#e0b455';
+    ctx.beginPath();
+    ctx.arc(w.x, y - 84, 3.2, 0, TAU);
+    ctx.fill();
+    const raise = clamp(Math.abs(w.cap), 0.12, 1);
+    const by = y - 24 - raise * 54;
+    const wave = Math.sin(this.now * 3.8) * 3;
+    ctx.fillStyle = w.cap > 0.05 ? pCol.accent : w.cap < -0.05 ? eCol.accent : '#8d806e';
+    ctx.beginPath();
+    ctx.moveTo(w.x + 1, by);
+    ctx.quadraticCurveTo(w.x + 16, by + wave, w.x + 30, by + 4 + wave);
+    ctx.lineTo(w.x + 23, by + 11 + wave * 0.7);
+    ctx.lineTo(w.x + 30, by + 18 + wave);
+    ctx.quadraticCurveTo(w.x + 16, by + 16 + wave * 0.5, w.x + 1, by + 18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    // Subtle gold emblem & capture bar when contested.
+    if (Math.abs(w.cap) > 0.01 && Math.abs(w.cap) < 0.999) {
+      const bw = 46;
+      ctx.fillStyle = 'rgba(10,10,12,0.75)';
+      ctx.fillRect(w.x - bw / 2 - 1, y - 96, bw + 2, 5);
+      ctx.fillStyle = w.cap > 0 ? pCol.light : '#ff6b4a';
+      ctx.fillRect(w.x - bw / 2, y - 95, bw * Math.abs(w.cap), 3);
+    }
+    ctx.fillStyle = col;
+    ctx.globalAlpha = 0.85;
+    ctx.font = '600 10px Cinzel, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(w.owner === 'player' ? 'Waystation · Drop-off' : w.owner === 'enemy' ? 'Enemy Waystation' : 'Waystation', w.x, y - 101);
+    ctx.restore();
+  }
+
+  drawCommandOverlays(ctx, game, ctrlId, input) {
+    const team = game.teams.player;
+    const u = ctrlId != null ? game.unitMap.get(ctrlId) : null;
+    const foeFort = game.teams.enemy.fortress;
+    // Show enemy fortress tower range line when commanding ranged/siege or placing Hold.
+    if (foeFort?.alive && (input?.placing === 'hold' || (u && (u.def.ranged || u.type === 'catapult')))) {
+      const reach = 600 * game.teams.enemy.mods.turretRange;
+      const tx = game.frontX(foeFort) - reach;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,115,82,0.5)';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(tx, GROUND_TOP + 12);
+      ctx.lineTo(tx, laneY(1) + 8);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(255,150,120,0.82)';
+      ctx.font = '600 10px Cinzel, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Enemy tower range', tx, GROUND_TOP + 8);
+      ctx.restore();
+    }
+    if (!u || u.dead || u.sheltered) return;
+    const aimX = team.input.aimX;
+    if (!u.def.ranged || aimX == null) return;
+    const fy = laneY(u.z);
+    ctx.save();
+    if (u.type === 'catapult') {
+      // Min-range dead-zone ring on the ground.
+      const minR = u.def.atk.minRange ?? 260;
+      ctx.strokeStyle = 'rgba(255,110,80,0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.ellipse(u.x, fy, minR, 14, 0, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const maxR = u.def.atk.range * 1.2;
+      const dx = clamp(aimX - u.x, -maxR, maxR);
+      if (Math.abs(dx) >= minR) {
+        const sx = u.x - u.facing * 10;
+        const sy = 92;
+        const tx = u.x + dx;
+        const T = clamp(1.05 + Math.abs(tx - sx) / 900, 1.1, 2.0);
+        const vx = (tx - sx) / T;
+        const vy = (-sy + 0.5 * GRAVITY * T * T) / T;
+        ctx.strokeStyle = 'rgba(245,210,130,0.55)';
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([5, 6]);
+        ctx.beginPath();
+        for (let i = 0; i <= 18; i++) {
+          const t = (i / 18) * T;
+          const px = sx + vx * t;
+          const py = fy - (sy + vy * t - 0.5 * GRAVITY * t * t);
+          i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = 'rgba(255,190,90,0.75)';
+        ctx.beginPath();
+        ctx.ellipse(tx, fy, u.def.atk.splash, 11, 0, 0, TAU);
+        ctx.stroke();
+      }
+    } else if (u.type === 'archer') {
+      const maxR = u.def.atk.range * 1.3;
+      const sx = u.x + u.facing * 12;
+      const sy = 42;
+      const tx = u.x + clamp(aimX - u.x, -maxR, maxR);
+      const ap = (u.drawT ?? 0) >= 0.55;
+      const T = clamp(Math.abs(tx - sx) / (ap ? 800 : 560) + (ap ? 0.2 : 0.32), ap ? 0.22 : 0.35, ap ? 0.92 : 1.3);
+      const vx = (tx - sx) / T;
+      const vy = (-sy + 0.5 * GRAVITY * T * T) / T;
+      const wind = game.windAt?.() ?? 0;
+      ctx.strokeStyle = ap ? 'rgba(255,226,115,0.88)' : (u.drawT ?? 0) > 0.1 ? 'rgba(240,210,145,0.68)' : 'rgba(220,235,245,0.34)';
+      ctx.lineWidth = ap ? 2.1 : 1.4;
+      ctx.setLineDash(ap ? [8, 4] : [4, 6]);
+      ctx.beginPath();
+      for (let i = 0; i <= 14; i++) {
+        const t = (i / 14) * T;
+        const px = sx + vx * t + 0.5 * wind * 0.38 * t * t;
+        const py = fy - (sy + vy * t - 0.5 * GRAVITY * t * t);
+        i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (u.type === 'storm') {
+      const maxR = u.def.atk.range * 1.4;
+      const tx = u.x + clamp(aimX - u.x, -maxR, maxR);
+      ctx.strokeStyle = 'rgba(255,155,75,0.6)';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.ellipse(tx, fy, 55, 10, 0, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+  }
+
   drawBars(ctx, game, items, ctrlId) {
     for (const it of items) {
       const u = it.u;
@@ -1780,13 +2607,23 @@ export class Renderer {
       if (HERO_TYPES.includes(u.type) || u.def.commander) {
         if (this.settings.tags !== false) this.drawNameTag(ctx, u, it.x);
         if (u.def.hero) continue;
+      } else if (u.veteran && this.settings.tags !== false) {
+        const s = depth(u.z);
+        const y = laneY(u.z) - (u.def.height + 22) * s;
+        ctx.save();
+        ctx.font = '700 10px Cinzel, serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#f4cf6a';
+        ctx.fillText(`★ ${u.veteran.name}`, it.x, y);
+        ctx.restore();
       }
       // What you must protect (wagons, rams, columns, captives) always shows its health, larger and
       // framed in gold, so it reads first in a crowd.
       const ward = u.def.objective && u.team === 'player';
-      const recent = game.time - u.lastHit < 2.5 || u.def.commander;
+      const beastPanic = u.def.beast && ((u.panicMeter ?? 0) > 2 || u.panicT > 0);
+      const recent = game.time - u.lastHit < 2.5 || u.def.commander || beastPanic;
       if (!(ward || recent || u.id === ctrlId || this.settings.bars || (this.hover && this.hover.id === u.id))) continue;
-      if (!ward && u.hp >= u.maxHp && u.id !== ctrlId && !this.settings.bars) continue;
+      if (!ward && !beastPanic && u.hp >= u.maxHp && u.id !== ctrlId && !this.settings.bars) continue;
       const s = depth(u.z);
       const top = laneY(u.z) - (u.def.height + 12) * s;
       const w = Math.max(ward ? 38 : 22, u.def.hw * 2) * Math.min(1.6, s);
@@ -1802,6 +2639,13 @@ export class Renderer {
       ctx.fillStyle = u.team === 'player' ? (frac > 0.35 ? '#46d9a8' : '#f3c34f') : '#ff5a3c';
       if (ward && frac <= 0.35) ctx.fillStyle = Math.sin(this.now * 8) > 0 ? '#ff5a3c' : '#f3c34f';
       ctx.fillRect(it.x - w / 2, top, w * frac, bh);
+      if (beastPanic) {
+        const pf = u.panicT > 0 ? 1 : clamp((u.panicMeter ?? 0) / 100, 0, 1);
+        ctx.fillStyle = 'rgba(8,10,12,0.75)';
+        ctx.fillRect(it.x - w / 2 - 1, top + bh + 2, w + 2, 4);
+        ctx.fillStyle = u.panicT > 0 ? (Math.sin(this.now * 14) > 0 ? '#ff5030' : '#ffd25a') : '#ff9a38';
+        ctx.fillRect(it.x - w / 2, top + bh + 3, w * pf, 2);
+      }
       if (u.id === ctrlId) {
         const bob = Math.sin(this.now * 5) * 2;
         ctx.fillStyle = TEAM_COLORS.player.light;
@@ -1823,8 +2667,11 @@ export class Renderer {
     const icons = [];
     if (u.panicT > 0) icons.push('panic');
     if (u.burnT > 0) icons.push('fire');
+    if ((u.shakenT ?? 0) > 0) icons.push('shaken');
+    if ((u.riposteT ?? 0) > 0) icons.push('riposte');
     if (mine && u.braced && u.braceT > 0.7) icons.push('brace');
-    if (mine && u.def.charge && u.chargeT >= u.def.charge.ready && u.moving > 0) icons.push('charge');
+    if ((u.testudoT ?? 0) > 0) icons.push('brace');
+    if (mine && u.def.charge && u.chargeT >= u.def.charge.ready && (u.moving > 0 || (u.chargeGrace ?? 0) > 0)) icons.push('charge');
     if (!icons.length) return;
     const s = depth(u.z);
     const y = laneY(u.z) - (u.def.height + (HERO_TYPES.includes(u.type) || u.def.commander ? 36 : 22)) * s;
@@ -1867,6 +2714,18 @@ export class Renderer {
         ctx.fillStyle = '#ff5a3c';
         ctx.fillRect(ix - 1.1, y - 4.5, 2.2, 5.5);
         ctx.fillRect(ix - 1.1, y + 2.2, 2.2, 2.2);
+      } else if (k === 'shaken') {
+        ctx.fillStyle = '#d8b778';
+        ctx.fillRect(ix - 1, y - 4, 2, 4.5);
+        ctx.fillRect(ix - 1, y + 2, 2, 1.8);
+      } else if (k === 'riposte') {
+        ctx.strokeStyle = '#ffe88a';
+        ctx.moveTo(ix - 3.5, y + 3.5);
+        ctx.lineTo(ix + 3.5, y - 3.5);
+        ctx.moveTo(ix + 0.5, y - 3.5);
+        ctx.lineTo(ix + 3.5, y - 3.5);
+        ctx.lineTo(ix + 3.5, y - 0.5);
+        ctx.stroke();
       }
       ix += 15;
     }
@@ -1878,21 +2737,26 @@ export class Renderer {
     const s = depth(u.z);
     const top = laneY(u.z) - (u.def.height + 22) * s;
     const ally = u.team === 'player';
-    const name = u.def.name;
+    const label = u.withdrawing ? `${u.def.name} (withdrawing)` : u.def.name;
     ctx.save();
     ctx.font = '600 11px "Reem Kufi", "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const w = ctx.measureText(name).width + 16;
+    let tw = this._tagW.get(label);
+    if (tw == null) {
+      tw = ctx.measureText(label).width;
+      this._tagW.set(label, tw);
+    }
+    const w = tw + 16;
     ctx.fillStyle = 'rgba(14,10,18,0.78)';
     ctx.beginPath();
-    ctx.roundRect(x - w / 2, top - 8, w, 16, 8);
+    rrect(ctx, x - w / 2, top - 8, w, 16, 8);
     ctx.fill();
     ctx.lineWidth = 1;
     ctx.strokeStyle = ally ? 'rgba(240,193,75,0.85)' : u.withdrawing ? 'rgba(160,160,160,0.6)' : 'rgba(255,120,90,0.8)';
     ctx.stroke();
     ctx.fillStyle = ally ? '#f6d27a' : u.withdrawing ? '#bdb3a0' : '#ffd0c0';
-    ctx.fillText(u.withdrawing ? `${name} (withdrawing)` : name, x, top + 0.5);
+    ctx.fillText(label, x, top + 0.5);
     ctx.restore();
   }
 
@@ -1947,20 +2811,130 @@ export class Renderer {
     }
   }
 
-  drawWeather(ctx, game) {
+  // Universal dynamic lightmap: fires, burning walls, lava vents, fire arrows and lightning
+  // cast warm flickering light across surrounding ground and silhouettes in a single lighter pass.
+  drawDynamicLight(ctx, game, x0, x1) {
+    if (this.settings.lowFx) return;
+    const warm = this.glow('dynwarm', 'rgba(255,155,60,1)', 'rgba(255,70,15,0)');
+    const cool = this.glow('dyncool', 'rgba(165,235,255,1)', 'rgba(80,170,255,0)');
+    const dark = game.feat?.dark ?? 0;
+    const boost = 1 + dark * 0.7;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    // Burning fortresses (stage >= 2) bathe walls and besiegers in flickering firelight.
+    for (const teamId of ['player', 'enemy']) {
+      const f = game.teams[teamId].fortress;
+      if (!f || f.stage < 2) continue;
+      if (f.x < x0 - 300 || f.x > x1 + 300) continue;
+      const flick = 0.85 + Math.sin(this.now * 9.5 + f.x) * 0.15;
+      const r = 180 + f.stage * 45;
+      ctx.globalAlpha = Math.min(0.45, (0.09 + f.stage * 0.04) * flick * boost);
+      ctx.drawImage(warm, f.x - r, FORT_BASE - r * 1.15, r * 2, r * 1.85);
+    }
+    // Ground oil fires.
+    for (const h of game.hazards ?? []) {
+      if (h.x + h.r < x0 - 120 || h.x - h.r > x1 + 120) continue;
+      const flick = 0.85 + Math.sin(this.now * 12 + h.id) * 0.15;
+      const r = h.r * 2.1;
+      ctx.globalAlpha = Math.min(0.45, 0.22 * clamp(h.t, 0, 1) * flick * boost);
+      ctx.drawImage(warm, h.x - r, laneY(0.5) - r * 0.75, r * 2, r * 1.25);
+    }
+    // Harrat lava vents.
+    for (const p of this.props.back ?? []) {
+      if (p.kind !== 'vent' || p.x < x0 - 160 || p.x > x1 + 160) continue;
+      const pulse = 0.75 + Math.sin(this.now * 2.8 + p.seed * 6) * 0.25;
+      const r = 95 * p.s;
+      ctx.globalAlpha = 0.2 * pulse * boost;
+      ctx.drawImage(warm, p.x - r, p.y - r * 0.85, r * 2, r * 1.25);
+    }
+    // Active lightning bolts illuminate nearby warriors.
+    for (const b of this.fx.bolts ?? []) {
+      const pt = b.pts?.[b.pts.length - 1];
+      if (!pt || pt[0] < x0 - 200 || pt[0] > x1 + 200) continue;
+      const a = clamp(b.life / 0.22, 0, 1);
+      ctx.globalAlpha = 0.34 * a;
+      ctx.drawImage(cool, pt[0] - 130, pt[1] - 130, 260, 260);
+    }
+    // Burning soldiers & fire arrows (capped to keep pass lean).
+    let n = 0;
+    for (const u of game.units) {
+      if (n >= 16 || u.dead || u.sheltered || u.burnT <= 0) continue;
+      if (u.x < x0 - 80 || u.x > x1 + 80) continue;
+      ctx.globalAlpha = 0.14 * boost;
+      ctx.drawImage(warm, u.x - 46, laneY(u.z) - 56, 92, 74);
+      n++;
+    }
+    ctx.restore();
+  }
+
+  // Dynamic time-of-day shift, volumetric diagonal sunbeams and rolling cloud shadow bands.
+  drawAtmosphere(ctx, game, camX) {
+    const v = this.view;
+    const dark = game.feat?.dark ?? 0;
+    const bl = biomeLight(game.map, dark);
+    const kind = this.settings.weather === false ? null : this.weatherOverride ?? game.weather;
+    // Battle drama progression: sunlit opening → golden clash → dusky siege haze as walls burn.
+    const maxStage = Math.max(game.teams.player.fortress?.stage ?? 0, game.teams.enemy.fortress?.stage ?? 0);
+    const drama = clamp(game.time / 540, 0, 0.5) + maxStage * 0.1 + (game.siege?.stage ?? 0) * 0.14;
+    if (drama > 0.08 && !bl.night) {
+      ctx.save();
+      const a = Math.min(0.22, drama * 0.18);
+      ctx.fillStyle = game.map.props === 'snow' ? `rgba(75,92,140,${a * 0.7})` : `rgba(175,86,32,${a})`;
+      ctx.fillRect(0, 0, v.w, v.h * 0.72);
+      ctx.restore();
+    }
+    if (this.settings.lowFx || bl.night || kind === 'rain' || kind === 'blizzard') return;
+    // Volumetric diagonal sunbeams slanting across the valley.
+    if (bl.beam) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = bl.beam;
+      const skew = bl.dir * 190;
+      const span = v.w + 520;
+      for (let i = 0; i < 3; i++) {
+        const bw = 110 + i * 48;
+        const bx = ((((i * 420 + this.now * (6 + i * 2) - camX * 0.12) % span) + span) % span) - 260;
+        const pulse = 0.65 + Math.sin(this.now * 0.45 + i * 2.1) * 0.35;
+        ctx.globalAlpha = pulse;
+        ctx.beginPath();
+        ctx.moveTo(bx, 0);
+        ctx.lineTo(bx + bw, 0);
+        ctx.lineTo(bx + bw + skew, v.h);
+        ctx.lineTo(bx + skew, v.h);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    // Soft drifting cloud shadow bands along the ground plane.
+    if (!this.settings.reduceMotion) {
+      ctx.save();
+      const groundTopScreen = GROUND_TOP - this.top;
+      const span = v.w + 900;
+      ctx.fillStyle = 'rgba(12,10,16,0.085)';
+      for (let i = 0; i < 2; i++) {
+        const cw = 320 + i * 160;
+        const cx = ((((i * 680 + this.now * (14 + i * 5) - camX * 0.32) % span) + span) % span) - 420;
+        ctx.beginPath();
+        ctx.ellipse(cx, groundTopScreen + 85 + i * 24, cw * 0.5, 44, 0, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  drawWeather(ctx, game, dt = 1 / 60) {
     const kind = this.settings.weather === false ? null : this.weatherOverride ?? game.weather;
     const v = this.view;
     if (kind === 'mist' || kind === 'fireflies' || kind === 'blizzard') {
+      const ms = this.glow('mist', 'rgba(220,230,235,1)', 'rgba(220,230,235,0)');
+      ctx.globalAlpha = kind === 'blizzard' ? 0.16 : 0.1;
       for (let i = 0; i < 3; i++) {
         const x = ((this.now * (8 + i * 5) - this.cam.x * (0.2 + i * 0.1)) % (v.w * 1.6)) - v.w * 0.3;
         const y = HORIZON_Y - this.top - 40 + i * 26;
-        const g = ctx.createRadialGradient(x, y, 10, x, y, 360);
-        const a = kind === 'blizzard' ? 0.16 : 0.1;
-        g.addColorStop(0, `rgba(220,230,235,${a})`);
-        g.addColorStop(1, 'rgba(220,230,235,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(x - 360, y - 120, 720, 240);
+        ctx.drawImage(ms, x - 360, y - 120, 720, 240);
       }
+      ctx.globalAlpha = 1;
     }
     if (kind === 'snow' || kind === 'blizzard') {
       ctx.fillStyle = 'rgba(255,255,255,0.85)';
@@ -1986,7 +2960,7 @@ export class Renderer {
         ctx.lineTo(p.x - 4, p.y + 14 + p.s * 8);
       }
       ctx.stroke();
-      if (Math.random() < 0.002) this.fx.flash = Math.max(this.fx.flash, 0.25);
+      if (rate(0.002, dt)) this.fx.flash = Math.max(this.fx.flash, 0.25);
     } else if (kind === 'embers' || kind === 'inferno' || kind === 'fireflies') {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
@@ -2007,16 +2981,15 @@ export class Renderer {
       const gust = Math.max(0, Math.sin(this.now * 0.35));
       ctx.fillStyle = `rgba(196,132,66,${0.1 + gust * 0.08})`;
       ctx.fillRect(0, 0, v.w, v.h);
+      const sb = this.glow('sand', 'rgba(214,160,96,1)', 'rgba(214,160,96,0)');
+      ctx.globalAlpha = 0.2 + gust * 0.1;
       for (let i = 0; i < 4; i++) {
         const span = v.w * 1.8;
         const x = (((this.now * (90 + i * 45) - this.cam.x * (0.3 + i * 0.15)) % span) + span) % span - v.w * 0.4;
         const y = v.h * (0.3 + i * 0.17);
-        const g = ctx.createRadialGradient(x, y, 20, x, y, 420);
-        g.addColorStop(0, `rgba(214,160,96,${0.2 + gust * 0.1})`);
-        g.addColorStop(1, 'rgba(214,160,96,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(x - 420, y - 160, 840, 320);
+        ctx.drawImage(sb, x - 420, y - 160, 840, 320);
       }
+      ctx.globalAlpha = 1;
       ctx.strokeStyle = 'rgba(236,196,140,0.42)';
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -2068,6 +3041,13 @@ export class Renderer {
     mctx.fillRect(0, 0, w, h);
     mctx.fillStyle = 'rgba(255,255,255,0.08)';
     mctx.fillRect(0, h * 0.62, w, h * 0.38);
+    // Mud zones (Fihl / Skirmish Flooded Mud mutator).
+    if (game.feat?.mud?.active) {
+      mctx.fillStyle = 'rgba(130,92,48,0.45)';
+      for (const [z0, z1] of game.feat.mud.zones ?? []) {
+        mctx.fillRect(z0 * w, h * 0.6, (z1 - z0) * w, h * 0.4);
+      }
+    }
     for (const m of game.mines) {
       mctx.fillStyle = m.gold > 0 ? '#f2c14e' : '#555';
       mctx.fillRect(m.x * sx - 2, h * 0.55, 4, 4);
@@ -2078,11 +3058,79 @@ export class Renderer {
       mctx.fillStyle = f.alive ? teamColors(this.game, teamId).accent : '#444';
       mctx.fillRect(f.x * sx - 5, h * 0.18, 10, h * 0.62);
     }
+    const pCol = teamColors(this.game, 'player');
+    const eCol = teamColors(this.game, 'enemy');
+    if (game.waystation) {
+      const ws = game.waystation;
+      const wx = ws.x * sx;
+      mctx.fillStyle = ws.owner === 'player' ? pCol.light : ws.owner === 'enemy' ? eCol.accent : '#f2c14e';
+      mctx.beginPath();
+      mctx.moveTo(wx, h * 0.14);
+      mctx.lineTo(wx + 4, h * 0.28);
+      mctx.lineTo(wx, h * 0.42);
+      mctx.lineTo(wx - 4, h * 0.28);
+      mctx.closePath();
+      mctx.fill();
+    }
+    const ob = game.objective;
+    if (ob) {
+      if (ob.zone) {
+        mctx.fillStyle = ob.control === 'player' ? 'rgba(90,220,180,0.28)' : ob.control === 'enemy' ? 'rgba(255,90,60,0.25)' : 'rgba(240,193,75,0.24)';
+        mctx.fillRect(ob.zone[0] * sx, 2, (ob.zone[1] - ob.zone[0]) * sx, h - 4);
+      }
+      if (ob.line != null && ob.phase === 0) {
+        mctx.fillStyle = 'rgba(240,193,75,0.85)';
+        mctx.fillRect(ob.line * sx - 0.5, 2, 1, h - 4);
+      }
+      if (ob.beacons) for (const b of ob.beacons) {
+        mctx.fillStyle = b.lit ? '#ffd460' : '#6c6a72';
+        mctx.fillRect(b.x * sx - 2, h * 0.16, 4, 5);
+      }
+      if (ob.wells) for (const wl of ob.wells) {
+        mctx.fillStyle = wl.owner === 'player' ? '#70c8ff' : '#d67a54';
+        mctx.fillRect(wl.x * sx - 2, h * 0.16, 4, 5);
+      }
+      if (ob.posts) for (const pt of ob.posts) {
+        mctx.fillStyle = pt.owner === 'player' ? pCol.accent : pt.owner === 'enemy' ? eCol.accent : '#c9c2b2';
+        mctx.fillRect(pt.x * sx - 2, h * 0.16, 4, 5);
+      }
+    }
     for (const u of game.units) {
-      if (u.sheltered) continue;
-      mctx.fillStyle = u.team === 'player' ? (u.type === 'miner' ? '#9ff6ea' : '#2fd8c4') : u.type === 'miner' ? '#ffb39f' : '#ff5233';
-      const big = u.type === 'brute' || u.type === 'warlord';
-      mctx.fillRect(u.x * sx - (big ? 2 : 1), h * (0.35 + u.z * 0.3), big ? 4 : 2, big ? 5 : 3);
+      if (u.sheltered || hiddenInDark(game, u)) continue;
+      const ux = u.x * sx;
+      const uy = h * (0.35 + u.z * 0.3);
+      if (u.def.objective) {
+        mctx.fillStyle = '#ffe07a';
+        mctx.fillRect(ux - 2.5, uy - 2, 5, 5);
+        mctx.strokeStyle = '#1b130a';
+        mctx.lineWidth = 0.8;
+        mctx.strokeRect(ux - 2.5, uy - 2, 5, 5);
+        continue;
+      }
+      if (u.def.hero || u.def.commander) {
+        mctx.fillStyle = u.team === 'player' ? '#ffe07a' : '#ff9452';
+        mctx.beginPath();
+        mctx.moveTo(ux, uy - 3.5);
+        mctx.lineTo(ux + 3.5, uy);
+        mctx.lineTo(ux, uy + 3.5);
+        mctx.lineTo(ux - 3.5, uy);
+        mctx.closePath();
+        mctx.fill();
+        continue;
+      }
+      mctx.fillStyle = u.veteran ? '#f4cf6a' : (u.team === 'player' ? (u.type === 'miner' ? pCol.light : pCol.accent) : u.type === 'miner' ? '#ffb39f' : '#ff5233');
+      const big = u.type === 'brute' || u.type === 'warlord' || u.def.beast;
+      mctx.fillRect(ux - (big ? 2 : 1), uy, big ? 4 : 2, big ? 5 : 3);
+    }
+    // Pulsing danger rings on active tactical alerts.
+    for (const a of this.alerts ?? []) {
+      if (a.until <= this.now) continue;
+      const pr = 3 + ((this.now * 14) % 9);
+      mctx.strokeStyle = a.kind === 'gold' ? 'rgba(242,193,78,0.85)' : 'rgba(255,90,65,0.9)';
+      mctx.lineWidth = 1.2;
+      mctx.beginPath();
+      mctx.arc(a.x * sx, h * 0.5, pr, 0, TAU);
+      mctx.stroke();
     }
     const team = game.teams.player;
     if (team.stance === 'hold' && team.holdX != null) {

@@ -353,16 +353,40 @@ export class FortDamage {
     }
   }
 
+  // Pre-cut each falling wall piece once so collapse animation blits without nested clipping.
+  pieceCanvases() {
+    if (this._pieces) return this._pieces;
+    const src = this.canvas(4);
+    this._pieces = this.pieces.map((p) => {
+      const c = canvas(this.cw, this.ch);
+      const g = c.getContext('2d');
+      g.beginPath();
+      p.poly.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+      g.closePath();
+      g.clip();
+      g.beginPath();
+      g.moveTo(-40 * SCALE, -400 * SCALE);
+      g.lineTo(this.cw + 40 * SCALE, -400 * SCALE);
+      for (let i = this.ruin.length - 1; i >= 0; i--) g.lineTo(this.ruin[i][0], this.ruin[i][1]);
+      g.closePath();
+      g.clip();
+      g.drawImage(src, 0, 0);
+      return c;
+    });
+    return this._pieces;
+  }
+
   // Draw the fall, `t` seconds after the walls gave way. `base` is the ground line.
   drawCollapse(ctx, x, y, t, base) {
     const k = this.w / this.cw;
     ctx.drawImage(this.ruinCanvas(), x, y, this.w, this.h);
-    const src = this.canvas(4);
+    const slabs = this.pieceCanvases();
     ctx.save();
     ctx.beginPath();
     ctx.rect(x - this.w, y - this.h, this.w * 3, base - (y - this.h));
     ctx.clip();
-    for (const p of this.pieces) {
+    for (let i = 0; i < this.pieces.length; i++) {
+      const p = this.pieces[i];
       const q = clamp((t - p.delay) / p.dur, 0, 1);
       if (q >= 1) continue;
       const e = q * q;
@@ -373,18 +397,7 @@ export class FortDamage {
       ctx.rotate(e * p.tip);
       ctx.translate(-pivotX, -pivotY);
       ctx.globalAlpha = q > 0.75 ? 1 - (q - 0.75) / 0.25 : 1;
-      // Clip to this piece, above the ruin line.
-      ctx.beginPath();
-      p.poly.forEach(([px, py], i) => (i ? ctx.lineTo(x + px * k, y + py * k) : ctx.moveTo(x + px * k, y + py * k)));
-      ctx.closePath();
-      ctx.clip();
-      ctx.beginPath();
-      ctx.moveTo(x - 40, y - 400);
-      ctx.lineTo(x + this.w + 40, y - 400);
-      for (let i = this.ruin.length - 1; i >= 0; i--) ctx.lineTo(x + this.ruin[i][0] * k, y + this.ruin[i][1] * k);
-      ctx.closePath();
-      ctx.clip();
-      ctx.drawImage(src, x, y, this.w, this.h);
+      ctx.drawImage(slabs[i], x, y, this.w, this.h);
       ctx.restore();
     }
     ctx.restore();
@@ -404,14 +417,28 @@ export class FortDamage {
   firesAt(stage, ruined) {
     if (ruined) {
       // A few fires smoulder along the broken top of the ruin.
-      return this.ruin.filter((_, i) => i % 4 === 2).map(([px, py], i) => ({ u: px / this.cw, v: py / this.ch + 0.02, size: 0.7 + (i % 2) * 0.3, seed: i * 3.1 }));
+      return (this._ruinFires ??= this.ruin.filter((_, i) => i % 4 === 2).map(([px, py], i) => ({ u: px / this.cw, v: py / this.ch + 0.02, size: 0.7 + (i % 2) * 0.3, seed: i * 3.1 })));
     }
-    return this.fires.filter((f) => f.stage <= stage);
+    this._stageFires ??= [];
+    return (this._stageFires[stage] ??= this.fires.filter((f) => f.stage <= stage));
   }
 
   notchFor(stage) {
     return this.notches.find((n) => n.stage === stage);
   }
+}
+
+let _fireGlow = null;
+function fireGlowSprite() {
+  if (_fireGlow) return _fireGlow;
+  const c = canvas(64, 64);
+  const g = c.getContext('2d');
+  const glow = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  glow.addColorStop(0, 'rgba(255,140,40,0.30)');
+  glow.addColorStop(1, 'rgba(255,90,20,0)');
+  g.fillStyle = glow;
+  g.fillRect(0, 0, 64, 64);
+  return (_fireGlow = c);
 }
 
 // Flickering flames, drawn additively: several licking tongues of different heights over a
@@ -420,15 +447,10 @@ export function drawFire(ctx, x, y, now, size, seed) {
   const f = (k, o = 0) => Math.sin(now * k + seed * 3.7 + o);
   const h = 24 * size * (1 + 0.1 * f(9.3));
   const w = 11 * size;
+  const rad = h * 1.6;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  const glow = ctx.createRadialGradient(x, y - h * 0.35, 0, x, y - h * 0.35, h * 1.6);
-  glow.addColorStop(0, 'rgba(255,140,40,0.30)');
-  glow.addColorStop(1, 'rgba(255,90,20,0)');
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(x, y - h * 0.35, h * 1.6, 0, TAU);
-  ctx.fill();
+  ctx.drawImage(fireGlowSprite(), x - rad, y - h * 0.35 - rad, rad * 2, rad * 2);
   // One licking tongue: a curved flame whose tip sways and stretches over time.
   const tongue = (dx, hh, ww, color, k) => {
     const sway = ww * 0.9 * f(k, dx);

@@ -22,8 +22,9 @@ export const COUNTERS = {
   lancer: ['shield', 'blade', 'elephant'],
   storm: ['lancer', 'blade'],
   catapult: ['lancer', 'blade'],
-  brute: ['archer', 'storm', 'mubariz'],
-  warlord: ['archer', 'storm', 'shield', 'mubariz'],
+  cataphract: ['shield', 'storm', 'mubariz'],
+  brute: ['storm', 'mubariz', 'catapult'],
+  warlord: ['storm', 'shield', 'mubariz'],
   elephant: ['shield', 'archer', 'mubariz'],
   mubariz: ['archer', 'lancer'],
   miner: [],
@@ -146,16 +147,27 @@ export class AIController {
       else saving = true;
     }
 
-    // Production (paused while saving for the Forge).
+    // Production (paused while saving for the Forge). When booming, allow a second parallel queue pick.
     if (!this.plan && !saving) this.plan = this.choose(army);
     if (this.plan && !saving) {
       const res = g.train(this.id, this.plan);
       if (res.ok || res.reason === 'pop' || res.reason === 'locked' || res.reason === 'queue' || res.reason === 'unavailable') {
         this.plan = null;
+        if (res.ok && team.gold > 320) {
+          const extra = this.choose(army);
+          if (extra) g.train(this.id, extra);
+        }
       } else if (res.reason === 'gold' && threatPower > myPower && UNITS[this.plan].cost > 200 && team.allowed.has('blade')) {
         this.plan = 'blade';
       }
     }
+
+    // Tactical formation adaptation: spread against heavy AoE (Naffatun / Mangonels), tighten shield lines vs arrows/cavalry.
+    const foeSplash = (this.seen.storm ?? 0) + (this.seen.catapult ?? 0);
+    const foePoke = (this.seen.archer ?? 0) + (this.seen.lancer ?? 0) + (this.seen.cataphract ?? 0);
+    const myShields = army.filter((u) => u.type === 'shield').length;
+    const wantForm = foeSplash >= 4 ? 'loose' : (myShields >= 3 && foePoke >= 4) ? 'tight' : 'normal';
+    if (team.formationMode !== wantForm) g.setFormation(this.id, wantForm);
 
     // Stance.
     let stance;
@@ -206,6 +218,22 @@ export class AIController {
     }
     const full = g.popUsed(this.id) >= team.popCap - 2 || (team.soldierCap != null && g.soldierPop(this.id) >= team.soldierCap - 1);
     if (!regrouping && full && army.length >= (team.soldierCap != null ? 4 : 6) && !threats.length) stance = 'attack';
+    // Contest the center Waystation in Skirmish when the army is ready.
+    if (g.waystation && !threats.length && !regrouping && stance === 'hold' && g.time > 25 && army.length >= 3
+      && g.waystation.owner !== this.id && myPower >= foePower * 0.82 && this.planHoldX == null) {
+      this.planHoldX = g.waystation.x - team.dir * 30;
+    }
+    // Avoid parking a cavalry-heavy hold line inside Fihl's flooded mud.
+    if (g.feat?.mud?.on && stance === 'hold' && this.planHoldX != null) {
+      const mountedN = army.filter((u) => u.def.charge || u.def.mount || u.def.beast).length;
+      if (mountedN >= army.length * 0.35) {
+        for (const [za, zb] of g.feat.mud.zones) {
+          if (this.planHoldX >= za && this.planHoldX <= zb) {
+            this.planHoldX = team.dir > 0 ? za - 45 : zb + 45;
+          }
+        }
+      }
+    }
     // A mission objective overrides the usual plan (see sim/objectives.mjs).
     const ov = threats.length && this.id === 'enemy' ? null : this.objectiveStance(team, army, myPower, foePower, home);
     if (ov) {
@@ -265,7 +293,7 @@ export class AIController {
       if (st.kind === 'lure' && st.phase === 0) {
         if (st.provoked && army.length >= 6 && g.teams[team.foe].stance === 'defend') return { stance: 'attack' };
         const ef = team.fortress;
-        return ef?.alive ? { stance: 'hold', holdX: g.frontX(ef) - team.dir * 220 } : null;
+        return ef?.alive ? { stance: 'hold', holdX: g.frontX(ef) + team.dir * 220 } : null;
       }
       return null;
     }
@@ -310,10 +338,14 @@ export class AIController {
         return lit.length ? { stance: 'hold', holdX: lit[lit.length - 1].x + 20 } : { stance: 'defend' };
       }
       case 'chains': {
-        // Khalid's feint: fall back while the chains march, strike when they are exhausted.
+        // Khalid's feint: meet approaching chains and fall back ahead of them so they tire; strike when exhausted.
         const blocks = g.feat?.blocks?.filter((b) => !b.broken) ?? [];
         if (blocks.some((b) => b.tired) && myPower >= foePower * 0.6) return { stance: 'attack' };
-        return blocks.length ? { stance: 'defend' } : strong ? { stance: 'attack' } : { stance: 'defend' };
+        if (!blocks.length) return strong ? { stance: 'attack' } : { stance: 'defend' };
+        const lead = blocks.reduce((a, b) => (b.x < a.x ? b : a));
+        const stop = g.feat?.chainMin ?? home + 400;
+        if (lead.x > stop + 40) return { stance: 'hold', holdX: Math.max(home + 160, lead.x - 320) };
+        return strong ? { stance: 'attack' } : { stance: 'defend' };
       }
       case 'trap': {
         if (st.phase === 0) {
@@ -351,12 +383,16 @@ export class AIController {
     }
   }
 
-  // The siege line: where the shield wall must stand for its mangonels to reach the walls.
+  // The siege line: where the shield wall must stand for its mangonels to reach the walls,
+  // staying outside the enemy tower's range (including Watchmen) whenever possible.
   siegeLine(team) {
     const g = this.game;
     const foeFort = g.teams[team.foe].fortress;
     if (this.style !== 'siege' || !foeFort?.alive) return null;
-    const reach = UNITS.catapult.atk.range - 285 - 30; // the mangonels stand 285 behind the line
+    const catRange = g.defOf(team, 'catapult').atk.range;
+    const foeTower = 600 * g.teams[team.foe].mods.turretRange;
+    const ideal = Math.max(catRange - 285 - 30, foeTower - 245);
+    const reach = Math.min(catRange - 295, ideal);
     return g.frontX(foeFort) - team.dir * reach;
   }
 
@@ -473,7 +509,8 @@ export class AIController {
     let best = null;
     let bestScore = 0.12;
     for (const r of RESEARCH) {
-      if (!g.canResearch(this.id, r.id).ok) continue;
+      const chk = g.canResearch(this.id, r.id);
+      if (!chk.ok && chk.reason !== 'gold') continue;
       let score = 0;
       for (const t of r.for ?? []) score += (weight[t] ?? 0) / (total || 1);
       if (r.id === 'barracks') score = g.popUsed(this.id) >= team.popCap - 4 ? 0.9 : 0.1;

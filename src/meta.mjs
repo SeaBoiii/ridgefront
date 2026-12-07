@@ -11,6 +11,7 @@ export const PALETTES = [
   { id: 'emerald', name: 'Emerald', accent: '#34c07a', light: '#b9f0d2', dark: '#145a36', bolt: '#d8ffe8', glow: 'rgba(70, 220, 140, 0.5)', unlock: 'hoard' },
   { id: 'indigo', name: 'Indigo', accent: '#8a7bff', light: '#d6d0ff', dark: '#2c2470', bolt: '#e6e2ff', glow: 'rgba(140, 120, 255, 0.55)', unlock: 'conqueror' },
   { id: 'carnelian', name: 'Carnelian', accent: '#e0704a', light: '#ffc9b0', dark: '#6e2410', bolt: '#ffe2d4', glow: 'rgba(240, 120, 80, 0.55)', unlock: 'daily' },
+  { id: 'damascus', name: 'Damascus steel', accent: '#7da6c8', light: '#dcecf8', dark: '#273a4c', bolt: '#e8f6ff', glow: 'rgba(130, 185, 230, 0.55)', unlock: 'iron' },
   { id: 'gilded', name: 'Gilded', accent: '#f2c14e', light: '#fff1bf', dark: '#7a5a12', bolt: '#fff6d8', glow: 'rgba(255, 210, 90, 0.55)', unlock: 'perfect' },
 ];
 
@@ -26,6 +27,7 @@ export const EMBLEMS = [
 export const BANNERS = [
   { id: 'pennant', name: 'Pennant' },
   { id: 'swallowtail', name: 'Swallowtail', unlock: 'duel' },
+  { id: 'black', name: 'Black standard', unlock: 'trials' },
   { id: 'royal', name: 'Royal standard', unlock: 'campaign' },
 ];
 
@@ -69,6 +71,8 @@ export const ACHIEVEMENTS = [
   { id: 'rules', name: 'By Every Rule', desc: 'Win a skirmish under each of the four challenge rules.' },
   { id: 'campaign', name: 'The Long Road', desc: `Win the ${CORE_LEVELS.length} battles from the Wells to the Ifrit.` },
   { id: 'farroads', name: 'Beyond the Rivers', desc: 'Win every battle on the Road to Nahavand and on the Nile.' },
+  { id: 'trials', name: 'Tested in Fire', desc: 'Win any Heroic battle or Act Challenge.' },
+  { id: 'iron', name: 'Iron Will', desc: 'Win a campaign battle on Hard difficulty.' },
   { id: 'perfect', name: 'Without Equal', desc: `Earn all ${CAMPAIGN.length * 3} campaign stars.` },
 ];
 
@@ -117,6 +121,8 @@ export function checkAchievements(progress, summary) {
     grant('conqueror', victory && mode === 'skirmish' && summary.difficulty === 'warlord');
     grant('flawless', victory && summary.lost === 0);
     grant('muster', victory && !!summary.muster);
+    grant('trials', victory && !!summary.trial);
+    grant('iron', victory && mode === 'campaign' && summary.campaignDiff === 'hard');
     if (victory && summary.preset && RULES.includes(summary.preset)) progress.ruleWins = { ...(progress.ruleWins ?? {}), [summary.preset]: true };
     if (victory && mode === 'skirmish') {
       progress.fronts = { ...(progress.fronts ?? {}), [summary.faction]: true };
@@ -135,6 +141,8 @@ export function checkAchievements(progress, summary) {
   grant('duel', (c.commanders ?? 0) >= 1);
   grant('campaign', CORE_LEVELS.every((id) => (progress.stars?.[id] ?? 0) > 0));
   grant('farroads', ACTS.filter((a) => !a.core).every((a) => a.levels.every((id) => (progress.stars?.[id] ?? 0) > 0)));
+  grant('trials', Object.values(progress.trials ?? {}).some(Boolean));
+  grant('iron', Object.values(progress.hardWins ?? {}).some(Boolean));
   grant('perfect', CAMPAIGN.every((l) => (progress.stars?.[l.id] ?? 0) >= 3));
   progress.achievements = have;
   return earned;

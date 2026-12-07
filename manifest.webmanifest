@@ -1,0 +1,25 @@
+{
+  "name": "Ridgefront",
+  "short_name": "Ridgefront",
+  "description": "Hand-inked stick-figure strategy war in the deserts of legendary Arabia.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0d0b12",
+  "theme_color": "#0d0b12",
+  "categories": ["games", "strategy"],
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/art/emblems/falcon.webp",
+      "sizes": "512x512",
+      "type": "image/webp"
+    }
+  ]
+}

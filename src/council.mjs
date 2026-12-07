@@ -1,0 +1,147 @@
+// War Council (doctrines, campaign difficulty, veteran retinue), playable Skirmish factions,
+// and Last Stand Caravan Supply relics. Pure data + deterministic helpers (Node-testable).
+
+export const DOCTRINES = [
+  {
+    id: 'none', name: 'Balanced Banner', tag: 'Default',
+    desc: 'No special emphasis — fight by the standard order of battle.',
+  },
+  {
+    id: 'mobile', name: 'Mobile Guard', tag: 'Cavalry & Spoils',
+    desc: 'Cavalry cost 15% less and ride 12% faster; spoils (ghanima) pay +30%.',
+  },
+  {
+    id: 'oasis', name: 'Shield of the Oasis', tag: 'Defence & Economy',
+    desc: 'Spearmen gain +15% health, citadel tower fires 15% faster, inner vein pays +25%.',
+  },
+  {
+    id: 'siege', name: 'Greek Fire & Siege', tag: 'Fire & Engines',
+    desc: 'Naffatun and Mangonels deal +15% damage with +20% blast splash.',
+  },
+  {
+    id: 'ridge', name: 'Skirmishers of the Ridge', tag: 'Range & Veins',
+    desc: 'Archers gain +10% range and +12% speed; miners haul +15% more gold.',
+  },
+];
+
+export const CAMPAIGN_DIFFS = [
+  { id: 'story', name: 'Story', enemyIncome: 0.78, enemyFort: 0.85, playerGold: 120, desc: 'Gentler enemy economy and +120 starting gold.' },
+  { id: 'normal', name: 'Normal', enemyIncome: 1.0, enemyFort: 1.0, playerGold: 0, desc: 'The canonical balance of the conquests.' },
+  { id: 'hard', name: 'Hard', enemyIncome: 1.22, enemyFort: 1.2, playerGold: 0, medal: true, desc: 'Richer enemy economy & stronger walls. Earns an Iron Medal.' },
+];
+
+export const PLAYER_FACTIONS = [
+  {
+    id: 'arab', name: 'Free Tribes', fort: 'fort-player.webp',
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'mubariz', 'storm', 'catapult'],
+    blurb: 'Camel riders, champions (Mubarizun), Naffatun fire throwers and mangonels.',
+  },
+  {
+    id: 'persian', name: 'Sasanian Persia', fort: 'fort-persian.webp',
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'catapult', 'elephant'],
+    blurb: 'War Elephants, wicker-shield spearmen, Savaran horsemen and siege engines.',
+  },
+  {
+    id: 'byzantine', name: 'Byzantine Rome', fort: 'fort-roman.webp',
+    units: ['miner', 'blade', 'archer', 'shield', 'cataphract', 'catapult'],
+    blurb: 'Heavy Cataphracts, Skoutatoi shield walls, Toxotes archers and mangonels.',
+  },
+  {
+    id: 'nubian', name: 'Makurian Nubia', fort: 'fort-nubian.webp',
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer'],
+    blurb: 'Pupil-smiter long-range archers (+25% dmg, +15% range, cheaper) & sturdy spearmen.',
+  },
+];
+
+export const LAST_STAND_FOES = [
+  { id: 'ember', name: "Sa'alik Outlaws", desc: 'Raiders, kahins, ghuls and the Ifrit.' },
+  { id: 'persian', name: 'Sasanian Persia', desc: 'Savaran riders, spearmen and war elephants.' },
+  { id: 'byzantine', name: 'Byzantine Rome', desc: 'Skoutatoi walls, cataphracts and mangonels.' },
+  { id: 'nubian', name: 'Makurian Nubia', desc: 'Massed pupil-smiter archers and shield lines.' },
+  { id: 'coalition', name: 'Imperial Coalition', desc: 'Rotating waves drawn from every empire.' },
+];
+
+export const RELICS = [
+  { id: 'boilingOil', name: 'Boiling Oil Gate', desc: 'Citadel tower shoots fire arrows 25% faster with +20% range.' },
+  { id: 'cataphracts', name: 'Mercenary Cataphracts', desc: 'Two heavy Cataphracts ride out now and join your roster.' },
+  { id: 'gildedPicks', name: 'Gilded Picks', desc: 'Miners dig 25% faster and carry +25% gold per haul.' },
+  { id: 'masons', name: 'Master Masons', desc: 'Repair 35% of your citadel and reinforce its walls +20%.' },
+  { id: 'damascus', name: 'Damascus Blades', desc: 'All melee soldiers deal +20% damage.' },
+  { id: 'greekFire', name: 'Greek Fire Pots', desc: 'Mangonels throw burning fire pots and Naffatun gain +1 chain.' },
+  { id: 'warCamp', name: 'War Camp Tents', desc: '+10 army limit and 15% faster unit training.' },
+  { id: 'banner', name: 'Mobile Guard Banner', desc: 'All soldiers gain +15% health and rally immediately.' },
+];
+
+export function pickRelics(rng, owned = new Set(), count = 3) {
+  const pool = RELICS.filter((r) => !owned.has(r.id) || r.id === 'masons' || r.id === 'cataphracts');
+  const copy = [...pool];
+  const out = [];
+  while (out.length < count && copy.length) {
+    const idx = Math.floor(rng.next() * copy.length);
+    out.push(copy.splice(idx, 1)[0]);
+  }
+  return out;
+}
+
+const VETERAN_NAMES = [
+  'Tariq', 'Salim', 'Zayd', 'Harith', 'Malik', 'Sa\'id', 'Bilal', 'Hisham',
+  'Hamza', 'Qays', 'Amir', 'Rashid', 'Faris', 'Nadir', 'Kamil', 'Hakim',
+];
+
+export function nextVeteranName(usedSet, seed = 0) {
+  for (let i = 0; i < VETERAN_NAMES.length; i++) {
+    const name = VETERAN_NAMES[(i + seed) % VETERAN_NAMES.length];
+    if (!usedSet.has(name)) return name;
+  }
+  return `Veteran ${usedSet.size + 1}`;
+}
+
+// Promote up to 3 surviving player combat soldiers with >= 3 kills into the persistent Veteran Retinue,
+// carrying over veteran totals and recording any fallen veterans into progress.fallen.
+export function updateVeteransAfterBattle(game, progress, victory) {
+  progress.veterans ??= [];
+  progress.fallen ??= [];
+  const fallenNow = game.fallenVeterans ?? [];
+  if (fallenNow.length) {
+    const levelName = game.level?.name ?? game.map?.name ?? 'Battle';
+    for (const f of fallenNow) {
+      progress.fallen.unshift({ name: f.name, type: f.type, kills: f.kills, battle: levelName });
+    }
+    if (progress.fallen.length > 30) progress.fallen.length = 30;
+    const deadNames = new Set(fallenNow.map((f) => f.name));
+    progress.veterans = progress.veterans.filter((v) => !deadNames.has(v.name));
+  }
+  if (!victory) return { promoted: [], fallen: fallenNow };
+  const survivors = game.units
+    .filter((u) => u.team === 'player' && !u.dead && u.def.combat && !u.def.hero && !u.def.objective && (u.veteran || (u.kills ?? 0) >= 3))
+    .sort((a, b) => ((b.veteran?.kills ?? 0) + (b.kills ?? 0)) - ((a.veteran?.kills ?? 0) + (a.kills ?? 0)));
+  const usedNames = new Set([...progress.veterans.map((v) => v.name), ...progress.fallen.map((f) => f.name)]);
+  const promoted = [];
+  const updated = [];
+  for (const u of survivors) {
+    if (updated.length >= 3) break;
+    if (u.veteran) {
+      const entry = {
+        name: u.veteran.name,
+        type: u.type,
+        kills: (u.veteran.kills ?? 0) + (u.kills ?? 0),
+        battles: (u.veteran.battles ?? 1) + 1,
+      };
+      updated.push(entry);
+    } else {
+      const name = nextVeteranName(usedNames, u.id + (game.level?.id ?? 0));
+      usedNames.add(name);
+      const entry = { name, type: u.type, kills: u.kills ?? 0, battles: 1 };
+      updated.push(entry);
+      promoted.push(entry);
+    }
+  }
+  // Keep veterans whose unit type was locked out of this battle so they aren't lost on restricted missions.
+  const spawnedNames = new Set(game.spawnedVeterans ?? []);
+  for (const old of progress.veterans) {
+    if (updated.length >= 3) break;
+    if (!spawnedNames.has(old.name) && !updated.some((v) => v.name === old.name)) updated.push(old);
+  }
+  progress.veterans = updated.slice(0, 3);
+  return { promoted, fallen: fallenNow };
+}

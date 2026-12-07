@@ -10,7 +10,7 @@
 
 export const TRIALS = [
   { id: 'heroic-1', act: 0, kind: 'heroic', level: 20, name: 'The Oasis Raid', rule: 'More raiders, and a beacon goes out in three seconds.', mods: { waves: 1.6, objective: { douse: 3 } } },
-  { id: 'challenge-1', act: 0, kind: 'challenge', level: 1, name: 'Swords Only', rule: 'Win the Caravan Road with nothing but Miners and Swordsmen.', mods: { units: ['miner', 'blade'] } },
+  { id: 'challenge-1', act: 0, kind: 'challenge', level: 2, name: 'Swords Only', rule: 'Take the Ridge Road against outlaw archers with nothing but Miners and Swordsmen.', mods: { units: ['miner', 'blade'] } },
   { id: 'heroic-2', act: 1, kind: 'heroic', level: 22, name: 'Walaja', rule: 'The Persian army is half as strong again, and only ten riders wait behind the hills.', mods: { waves: 1.5, objective: { max: 10 } } },
   { id: 'challenge-2', act: 1, kind: 'challenge', level: 21, name: "Khalid's Feint", rule: 'Break the chains without a single Camel Rider.', mods: { without: ['lancer'] } },
   { id: 'heroic-3', act: 2, kind: 'heroic', level: 12, name: 'The Yarmouk', rule: 'The Romans earn half as much again, and Khalid rides in a minute later.', mods: { enemyIncome: 1.5, allyDelay: 60 } },

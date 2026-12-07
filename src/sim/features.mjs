@@ -42,7 +42,7 @@ export const THIRST = { slow: 0.85, weak: 0.85 };
 export const RALLY = { dmg: 1.1 };
 
 export function setupFeatures(game) {
-  const f = game.level?.features;
+  const f = game.level?.features ?? game.skirmishFeatures;
   if (!f) return null;
   const at = (x) => game.width * x;
   const st = { def: f, lights: [] };
@@ -78,6 +78,7 @@ export function computeLights(game) {
   const ob = game.objective;
   if (ob?.beacons) for (const b of ob.beacons) if (b.lit || b.flareT > 0) out.push([b.x, LIGHT.beacon]);
   if (ob?.wells) for (const w of ob.wells) if (w.owner === 'player') out.push([w.x, LIGHT.well]);
+  if (game.hazards) for (const h of game.hazards) if (h.kind === 'fire') out.push([h.x, h.r + 75]);
   st.lights = out;
   return out;
 }
@@ -162,7 +163,7 @@ function updateChains(game, dt) {
     }
     // March on your army as one, but stop short of your tower.
     const goal = Math.max(st.chainMin, front + 30);
-    const anchor = Math.min(goal, men.reduce((s, u) => s + u.slotX, 0) / men.length);
+    const anchor = Math.max(st.chainMin, Math.min(goal, men.reduce((s, u) => s + u.slotX, 0) / men.length));
     men.forEach((u, i) => {
       u.slotX = anchor + (i - (men.length - 1) / 2) * CHAIN.gap;
     });
@@ -260,7 +261,7 @@ export function inMud(game, x) {
 
 // ---------------------------------------------------------------- effects on soldiers
 
-const mounted = (u) => u.def.charge || u.def.mounted || u.def.beast;
+const mounted = (u) => u.def.charge || u.def.mount || u.def.beast;
 const engine = (u) => u.type === 'catapult' || u.type === 'ram' || u.type === 'wagon';
 
 export function featureSpeed(game, u) {
@@ -279,10 +280,10 @@ export function featureSpeed(game, u) {
 export function featureDealt(game, u) {
   const st = game.feat;
   let m = u.rallyT > 0 ? RALLY.dmg : 1;
+  if (u.encircledT > 0) m *= 0.8;
   if (!st) return m;
   if (u.chain && blockOf(game, u)?.tired) m *= CHAIN.tiredDmg;
   if (st.water?.dry && u.team === 'player' && u.def.combat && !u.def.hero) m *= THIRST.weak;
-  if (u.encircledT > 0) m *= 0.8;
   return m;
 }
 
