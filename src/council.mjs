@@ -33,16 +33,16 @@ export const GAMBITS = [
 ];
 
 export const RESOLVE_ORDERS = [
-  { id: 'rally', cost: 50, name: 'Sound the Rally', short: 'Rally', desc: 'Cleanse fear and surge army speed & attack rate +15% for 6s.' },
-  { id: 'barrage', cost: 75, name: 'Arrow Storm', short: 'Barrage', desc: 'Citadel and every living archer loose a synchronized volley at the front.' },
-  { id: 'vanguard', cost: 100, name: 'Doctrine Vanguard', short: 'Vanguard', desc: 'Summon an immediate elite reinforcement band matching your Doctrine.' },
+  { id: 'rally', cost: 50, name: 'Sound the Rally', short: 'Rally', key: 'horn', desc: 'Clears fear from your army; for 6 seconds it moves and strikes 15% faster.' },
+  { id: 'barrage', cost: 75, name: 'Arrow Storm', short: 'Barrage', key: 'barrage', desc: 'Your tower and every archer loose one volley together: at the enemy front, or where you point when you use the key.' },
+  { id: 'vanguard', cost: 100, name: 'Doctrine Vanguard', short: 'Vanguard', key: 'vanguard', desc: 'A fresh band suited to your Doctrine marches out of your gate.' },
 ];
 
 export const VETERAN_TRAITS = {
-  ironclad: { id: 'ironclad', name: 'Ironclad', desc: '+15% extra HP & 15% less damage taken.' },
-  slayer: { id: 'slayer', name: 'Giant-Slayer', desc: '+30% damage against elephants, Ghuls & commanders.' },
-  marksman: { id: 'marksman', name: 'Marksman', desc: '+14% range & 10% faster shots.' },
-  guard: { id: 'guard', name: 'Banner-Guard', desc: 'Projects a 130px rally aura to adjacent soldiers.' },
+  ironclad: { id: 'ironclad', name: 'Ironclad', desc: '15% more health, and takes 15% less damage.' },
+  slayer: { id: 'slayer', name: 'Giant-Slayer', desc: '30% more damage against elephants, Ghuls and commanders.' },
+  marksman: { id: 'marksman', name: 'Marksman', desc: 'Shoots 14% farther and 10% faster.' },
+  guard: { id: 'guard', name: 'Banner-Guard', desc: 'Steadies the soldiers around him.' },
 };
 
 export function veteranRank(v) {

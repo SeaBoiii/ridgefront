@@ -103,7 +103,7 @@ const saveProgress = () => store.set('progress', { ...progress, v: SAVE_VERSION 
 const KEY_ACTIONS = [
   ['defend', 'Defend', 'KeyQ'], ['hold', 'Hold at the banner', 'KeyW'], ['attack', 'Attack', 'KeyE'],
   ['formation', 'Cycle formation (Tight / Loose)', 'KeyX'], ['raid', 'Send cavalry flank raid', 'KeyV'],
-  ['horn', 'Sound the Rally (Resolve)', 'KeyH'],
+  ['horn', 'Sound the Rally (50 Resolve)', 'KeyH'], ['barrage', 'Arrow Storm (75 Resolve)', 'KeyJ'], ['vanguard', 'Doctrine Vanguard (100 Resolve)', 'KeyK'],
   ['miners', 'Shelter or send out the miners', 'KeyR'], ['forge', 'Open the Forge', 'KeyG'], ['command', 'Command a soldier', 'KeyC'],
   ['cycle', 'Command the next soldier', 'Tab'], ['ability', 'Ability, while commanding', 'KeyF'], ['dodge', 'Parry / quick-step dodge', 'ShiftLeft'],
   ['strike', 'Strike (hold charge), or jump to front', 'Space'], ['focus', 'Tactical slow-motion (0.25×)', 'AltLeft'],
@@ -2884,7 +2884,7 @@ function springTrap() {
 }
 $('trap-btn').addEventListener('click', springTrap);
 
-function issueResolveOrder(orderId) {
+function issueResolveOrder(orderId, { aim = false } = {}) {
   const g = S.game;
   if (!g || g.status !== 'playing' || S.briefing || S.replay) return;
   const tid = localTeam();
@@ -2895,7 +2895,7 @@ function issueResolveOrder(orderId) {
     toast(`Need ${ord.cost} Resolve for ${ord.name}`, 'warn');
     return;
   }
-  const aimX = orderId === 'barrage' && S.mouse.inside ? renderer.screenToWorld(S.mouse.x, S.mouse.y).x : null;
+  const aimX = aim && orderId === 'barrage' && S.mouse.inside ? renderer.screenToWorld(S.mouse.x, S.mouse.y).x : null;
   const cmd = aimX != null ? { c: 'order', id: orderId, x: Math.round(aimX) } : { c: 'order', id: orderId };
   if (sendOrRun(cmd, () => g.useResolveOrder(tid, orderId, aimX).ok)) {
     audio.ui('click');
@@ -4292,7 +4292,16 @@ function updateHud(dt, running = true) {
       const ord = RESOLVE_ORDERS.find((o) => o.id === b.dataset.order);
       const ready = !!ord && res >= ord.cost && g.status === 'playing';
       toggle(b, 'ready', ready);
-      if (b.disabled === ready) b.disabled = !ready;
+      if (ready && ord.id === 'rally' && !g.resolveTaught) {
+        g.resolveTaught = true;
+        teach('resolve', { once: true });
+      }
+      // Each order fills toward its own cost, so you can see which one is nearly there.
+      const fill = ord ? Math.min(1, res / ord.cost).toFixed(2) : '0';
+      if (b._fill !== fill) {
+        b._fill = fill;
+        b.style.setProperty('--fill', fill);
+      }
     }
   }
 
@@ -4614,6 +4623,12 @@ window.addEventListener('keydown', (e) => {
       return;
     case 'horn':
       if (!e.repeat) issueResolveOrder('rally');
+      return;
+    case 'barrage':
+      if (!e.repeat) issueResolveOrder('barrage', { aim: true });
+      return;
+    case 'vanguard':
+      if (!e.repeat) issueResolveOrder('vanguard');
       return;
     case 'miners':
       if (!e.repeat) toggleMiners();

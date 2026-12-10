@@ -1502,7 +1502,7 @@ export const TIPS = {
   banner: { title: 'Standard-Bearers', text: 'Standard-Bearers carry your banner into battle, boosting nearby attack speed, steadying morale and bandaging light wounds. Keep archers off them!' },
   horsearcher: { title: 'Horse Archers', text: 'Horse Archers ride back when melee closes in, loosing Parthian shots over the saddle. Foot archers outrange them.' },
   ballista: { title: 'Heavy Ballistae', text: 'Heavy Ballistae fire flat iron bolts that pierce three soldiers in a line and shred War Elephants, Ghuls and Cataphracts.' },
-  resolve: { title: 'War-Horn Resolve', text: 'Slaying foes and holding ground fills your Resolve horn. Spend 50 for a Rally, 75 for an Arrow Storm, or 100 to call your Doctrine Vanguard ([horn]).' },
+  resolve: { title: 'The war horn', text: 'Your army\'s Resolve grows as it kills, parries and holds its ground. Spend it in the dock: a Rally for 50 ([horn]), an Arrow Storm for 75 ([barrage]), or your Doctrine\'s Vanguard for 100 ([vanguard]).' },
 };
 
 // Practice drills: short battles outside the campaign, each built around one decision.

@@ -55,18 +55,6 @@
           <span class="cheat-badge" id="cheat-badge" title="Cheats used: this battle will not be recorded" hidden><svg aria-hidden="true"><use href="#i-lamp"/></svg>Cheats used</span>
         </div>
         <div class="objective-strip" id="objective" hidden><span class="obj-badge" id="objective-kind"></span><b id="objective-text"></b><div class="obj-meter"><i id="objective-bar"></i></div></div>
-        <div class="resolve-strip" id="resolve-strip" aria-label="Commander Resolve orders">
-          <div class="resolve-meter" title="Commander Resolve: builds from kills, parries, and holding ground">
-            <span class="resolve-lbl">Resolve</span>
-            <div class="resolve-bar"><i id="resolve-bar"></i></div>
-            <b id="resolve-val">20</b>
-          </div>
-          <div class="resolve-btns" role="group" aria-label="War-horn orders">
-            <button type="button" class="resolve-btn" data-order="rally" data-title="Sound the Rally ([horn]): 50 Resolve — cleanse fear and boost army speed &amp; attack rate +15% for 6s" title="Sound the Rally (H): 50 Resolve"><span>Rally</span><small>50</small><kbd data-key="horn">H</kbd></button>
-            <button type="button" class="resolve-btn" data-order="barrage" title="Arrow Storm: 75 Resolve — citadel and every archer loose a synchronized volley"><span>Barrage</span><small>75</small></button>
-            <button type="button" class="resolve-btn" data-order="vanguard" title="Doctrine Vanguard: 100 Resolve — summon an elite reinforcement band matching your Doctrine"><span>Vanguard</span><small>100</small></button>
-          </div>
-        </div>
         <button type="button" class="trap-btn" id="trap-btn" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20c6 0 10-2 14-6l8-8 2 2-8 8c-4 4-6 8-6 14z"/><path d="M4 20l2 6 6 2"/></svg><span><b>Spring the trap</b><small id="trap-sub"></small></span><kbd id="trap-key"></kbd></button>
         <div class="water-meter" id="water" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3 5 6 8 6 12a6 6 0 0 1-12 0c0-4 3-7 6-12z"/></svg><div class="water-bar"><i id="water-bar"></i></div><span id="water-text"></span></div>
       </div>
@@ -134,6 +122,12 @@
         <div class="purse-row miners-row"><span title="Miners at work">⛏ <b id="miner-count">0</b></span><span class="src vein" id="vein-rate" hidden title="Gold a minute from the inner vein: sheltered miners earn 0.8 a second each, safe inside the walls">vein +0</span><span class="src spoils" id="spoils-rate" hidden title="Gold a minute in spoils: enemies who fall in your own third of the field leave a fifth of their cost">spoils +0</span></div>
       </div>
       <div class="cards" id="cards" role="toolbar" aria-label="Train units"></div>
+      <div class="horn" id="resolve-strip" role="group" aria-label="Resolve orders" hidden>
+        <div class="horn-head" data-title="Resolve: your army's fighting spirit. It grows as your soldiers kill, parry and hold their ground, and pays for the three war-horn orders below."><span>Resolve</span><span class="horn-bar"><i id="resolve-bar"></i></span><b id="resolve-val">0</b></div>
+        <button type="button" class="horn-btn" data-order="rally" data-title="Sound the Rally ([horn]) · 50 Resolve: clears fear from your army; for 6 seconds it moves and strikes 15% faster"><img src="./assets/art/ui/order-rally.webp" alt=""><span>Rally</span><small>50</small><kbd data-key="horn">H</kbd></button>
+        <button type="button" class="horn-btn" data-order="barrage" data-title="Arrow Storm ([barrage]) · 75 Resolve: your tower and every archer loose one volley together. The button aims at the enemy front; the key aims where you point"><img src="./assets/art/ui/order-barrage.webp" alt=""><span>Barrage</span><small>75</small><kbd data-key="barrage">J</kbd></button>
+        <button type="button" class="horn-btn" data-order="vanguard" data-title="Doctrine Vanguard ([vanguard]) · 100 Resolve: a fresh band suited to your Doctrine marches out of your gate"><img src="./assets/art/ui/order-vanguard.webp" alt=""><span>Vanguard</span><small>100</small><kbd data-key="vanguard">K</kbd></button>
+      </div>
       <div class="orders">
         <div class="stance" role="radiogroup" aria-label="Army orders">
           <button type="button" class="order" data-stance="defend" role="radio" data-title="Defend ([defend]): gather in front of the citadel" title="Defend (Q): gather in front of the citadel"><svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/></svg><span>Defend</span><kbd data-key="defend">Q</kbd></button>

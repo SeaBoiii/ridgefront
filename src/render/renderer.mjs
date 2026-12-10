@@ -111,6 +111,7 @@ export class Renderer {
     this.effTop = 100;
     this._glows = {};
     this._tagW = new Map();
+    this._tagsPlaced = [];
     this.casualties = 0;
     this.alerts = [];
     this.alertBoxes = [];
@@ -2833,7 +2834,21 @@ export class Renderer {
     ctx.restore();
   }
 
+  // Name tags claim their space as they are drawn; a tag that would cover one already drawn
+  // steps up above it, so a crowd of named soldiers reads as a short stack.
+  placeTag(x, y, w, h = 15) {
+    const placed = this._tagsPlaced;
+    for (let tries = 0; tries < 4; tries++) {
+      const hit = placed.some((r) => Math.abs(r.x - x) < (r.w + w) / 2 && Math.abs(r.y - y) < (r.h + h) / 2);
+      if (!hit) break;
+      y -= h + 2;
+    }
+    placed.push({ x, y, w, h });
+    return y;
+  }
+
   drawBars(ctx, game, items, ctrlId) {
+    this._tagsPlaced = [];
     for (const it of items) {
       const u = it.u;
       if (!u) continue;
@@ -2849,10 +2864,20 @@ export class Renderer {
         const tr = u.veteran.trait ? VETERAN_TRAITS[u.veteran.trait]?.name : null;
         const label = tr ? `${stars} ${u.veteran.name} · ${tr}` : `${stars} ${u.veteran.name}`;
         ctx.save();
-        ctx.font = '700 10px Cinzel, serif';
+        ctx.font = '700 10px "Reem Kufi", "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        let tw = this._tagW.get(label);
+        if (tw == null) {
+          tw = ctx.measureText(label).width;
+          this._tagW.set(label, tw);
+        }
+        const ty = this.placeTag(it.x, y, tw + 8, 13);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(14,10,18,0.75)';
+        ctx.strokeText(label, it.x, ty);
         ctx.fillStyle = '#f4cf6a';
-        ctx.fillText(label, it.x, y);
+        ctx.fillText(label, it.x, ty);
         ctx.restore();
       }
       // What you must protect (wagons, rams, columns, captives) always shows its health, larger and
@@ -2973,7 +2998,7 @@ export class Renderer {
   // Heroes and enemy commanders carry their names over their heads.
   drawNameTag(ctx, u, x) {
     const s = depth(u.z);
-    const top = laneY(u.z) - ridgeAt(this.game, x).h - (u.def.height + 22) * s;
+    let top = laneY(u.z) - ridgeAt(this.game, x).h - (u.def.height + 22) * s;
     const ally = u.team === 'player';
     const label = u.withdrawing ? `${u.def.name} (withdrawing)` : u.def.name;
     ctx.save();
@@ -2986,6 +3011,7 @@ export class Renderer {
       this._tagW.set(label, tw);
     }
     const w = tw + 16;
+    top = this.placeTag(x, top, w, 16);
     ctx.fillStyle = 'rgba(14,10,18,0.78)';
     ctx.beginPath();
     rrect(ctx, x - w / 2, top - 8, w, 16, 8);
