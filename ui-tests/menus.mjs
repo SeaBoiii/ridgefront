@@ -43,13 +43,18 @@ const VETERAN = {
   })),
   achievements: Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, 1])),
   veterans: [
-    { name: 'Abd al-Rahman ibn Awf', type: 'blade', kills: 41, battles: 9 },
-    { name: 'Dirar ibn al-Azwar', type: 'lancer', kills: 37, battles: 8 },
-    { name: 'Qa\'qa ibn Amr al-Tamimi', type: 'archer', kills: 29, battles: 7 },
+    { name: 'Abd al-Rahman ibn Awf', type: 'blade', kills: 41, battles: 9, trait: 'ironclad' },
+    { name: 'Dirar ibn al-Azwar', type: 'lancer', kills: 37, battles: 8, trait: 'slayer' },
+    { name: 'Qa\'qa ibn Amr al-Tamimi', type: 'archer', kills: 29, battles: 1, trait: 'marksman' },
   ],
   fallen: Array.from({ length: 6 }, (_, i) => ({ name: `Fallen soldier ${i + 1}`, kills: 5 + i, battle: CAMPAIGN[i].name })),
   campaignDiff: 'hard',
-  doctrine: 'none',
+  doctrine: 'mobile',
+  gambit: 'forcedMarch',
+  campaignCustomLineup: true,
+  campaignLineup: ['blade', 'archer', 'shield', 'sapper', 'banner', 'horsearcher', 'ballista'],
+  skirmishDoctrine: 'siege',
+  skirmishGambit: 'ironDiscipline',
   v: 2,
 };
 const PROFILES = {
@@ -58,8 +63,8 @@ const PROFILES = {
 };
 
 // Screens, and the steps that reach each state. `tabs` visits every tab of the screen.
-const SCREENS = ['campaign', 'skirmish', 'daily', 'survival', 'muster', 'history', 'armoury', 'multi', 'settings', 'howto', 'credits'];
-const FRESH_SCREENS = ['campaign', 'skirmish', 'daily', 'armoury', 'settings'];
+const SCREENS = ['campaign', 'council', 'skirmish', 'daily', 'survival', 'muster', 'history', 'armoury', 'multi', 'settings', 'howto', 'credits'];
+const FRESH_SCREENS = ['campaign', 'council', 'skirmish', 'daily', 'survival', 'armoury', 'settings'];
 
 // ------------------------------------------------------------------ the in-page audit
 function audit({ touch }) {
@@ -230,7 +235,12 @@ async function goTo(page, screen) {
     await settle(page);
   }
   await page.waitForSelector('#screen-title.active');
-  await page.evaluate((s) => document.querySelector(`#screen-title [data-go="${s}"], [data-go="${s}"]`).click(), screen);
+  // The War Council opens from the campaign.
+  if (screen === 'council') {
+    await page.evaluate(() => document.querySelector('#screen-title [data-go="campaign"]').click());
+    await page.waitForSelector('#screen-campaign.active');
+    await page.evaluate(() => document.querySelector('#war-council .council-edit').click());
+  } else await page.evaluate((s) => document.querySelector(`#screen-title [data-go="${s}"], [data-go="${s}"]`).click(), screen);
   await page.waitForSelector(`#screen-${screen}.active`);
   await settle(page);
 }
@@ -267,7 +277,7 @@ for (const vp of VIEWPORTS) {
         test(screen, async () => {
           await goTo(page, screen);
           await check(page, vp, screen);
-          if (['skirmish', 'settings', 'history'].includes(screen)) await eachTab(page, vp, screen);
+          if (['council', 'skirmish', 'survival', 'settings', 'history'].includes(screen)) await eachTab(page, vp, screen);
         });
       }
       if (profile !== 'veteran') {
@@ -303,6 +313,26 @@ for (const vp of VIEWPORTS) {
         }
         await press(page, vp, '#levels .level.trial >> nth=0');
         await check(page, vp, 'campaign → a trial');
+        // A battle's epilogue sits in the details, never inside the pinned "March out" footer.
+        if (phone) await press(page, vp, '#level-detail .detail-back');
+        await press(page, vp, `#acts .act-tab >> nth=0`);
+        await press(page, vp, '#levels .level:not(:disabled):not(.trial) >> nth=0');
+        assert.equal(await page.locator('#level-detail .detail-foot p').count(), 0, `${vp.name}: the pinned footer holds only the button`);
+      });
+
+      test('lineup picker: take a unit out, put one in, and the keys follow the slots', async () => {
+        await goTo(page, 'skirmish');
+        await press(page, vp, '[data-sk="lineup"]');
+        const count = () => page.locator('#sk-lineup .slot:not(.empty):not(.fixed)').count();
+        const before = await count();
+        assert.ok(before >= 2, `${vp.name}: the skirmish lineup starts with units`);
+        await press(page, vp, '#sk-lineup .slot:not(.empty):not(.fixed) >> nth=0');
+        assert.equal(await count(), before - 1, `${vp.name}: picking a slot takes the unit out`);
+        await press(page, vp, '#sk-lineup .pool-unit:not(.chosen):not(:disabled) >> nth=0');
+        assert.equal(await count(), before, `${vp.name}: picking a unit puts it in`);
+        const keys = await page.locator('#sk-lineup .slot kbd').allTextContents();
+        assert.deepEqual(keys.slice(0, 3), ['1', '2', '3'], `${vp.name}: the slots carry the train keys in order`);
+        await check(page, vp, 'skirmish lineup after changes');
       });
 
       test('daily challenge: into battle, pause, and back to the daily screen', async () => {
@@ -324,6 +354,29 @@ for (const vp of VIEWPORTS) {
             return r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 ? '' : el.className || el.id;
           }).filter(Boolean));
           assert.deepEqual(hud, [], `${vp.name}: the battle HUD fits the screen`);
+          const hudIssues = await page.evaluate(() => {
+            const out = [];
+            const box = (el) => el.getBoundingClientRect();
+            const dock = box(document.querySelector('.dock'));
+            const horn = document.querySelector('#resolve-strip');
+            if (!horn || horn.hidden) out.push('the war horn is not in the dock');
+            else {
+              const r = box(horn);
+              if (r.top < dock.top - 1 || r.bottom > dock.bottom + 1) out.push('the war horn spills out of the dock');
+              for (const b of horn.querySelectorAll('.horn-btn')) {
+                const s = b.querySelector('span');
+                if (s.scrollWidth > s.clientWidth + 1) out.push(`war-horn label cut off: ${s.textContent}`);
+                const k = b.querySelector('kbd');
+                const c = b.querySelector('small');
+                if (k && getComputedStyle(k).display !== 'none' && box(c).right > box(k).left + 1) out.push(`${s.textContent}: its cost runs into its key`);
+              }
+            }
+            for (const n of document.querySelectorAll('.card .name')) if (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1) out.push(`unit card name cut off: ${n.textContent}`);
+            const top = [...document.querySelectorAll('.topbar, .hud-stack > :not([hidden])')].filter((e) => getComputedStyle(e).display !== 'none').map(box);
+            for (const r of top) if (r.bottom > dock.top + 1 && r.height) out.push('something at the top of the screen reaches into the dock');
+            return out;
+          });
+          if (vp.height >= 600) assert.deepEqual(hudIssues, [], `${vp.name}: the dock, the war horn and the unit cards`);
         }
         await page.evaluate(() => document.querySelector('#pause-btn').click());
         await page.waitForSelector('#modal-pause:not([hidden])');

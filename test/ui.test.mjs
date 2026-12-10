@@ -199,6 +199,54 @@ test('settings: every control saves to a real setting, and every group has a tab
   for (const g of within(form, (n) => n.tag === 'fieldset')) assert.ok(g.attrs['data-setpane'], 'every settings group is a tab page');
 });
 
+// ------------------------------------------------------------------ footers, keys and the war horn
+test('pinned footers hold only the main action and a short note', () => {
+  for (const foot of all.filter((n) => has(n, 'panel-foot'))) {
+    const where = closest(foot, (n) => n.tag === 'section')?.attrs.id;
+    for (const k of kids(foot)) {
+      assert.ok(k.tag === 'button' || (k.tag === 'span' && has(k, 'record')), `${where}: only buttons and a .record note in the footer, not <${k.tag} class="${k.attrs.class ?? ''}">`);
+    }
+  }
+  // The campaign's battle details pin their footer too: the code must not put text inside it.
+  assert.ok(!/detail-foot[^;]*\.before\(|cta\.before\(/.test(main.replace(/d\.querySelector\('\.detail-foot'\)\.before\(/g, '')), 'nothing is inserted into the pinned .detail-foot');
+});
+
+const keyActions = new Set([...main.matchAll(/\['(\w+)', '[^']*', '(?:Key|Digit|Shift|Alt|Tab|Space|Arrow)\w*'\]/g)].map((m) => m[1]));
+for (let n = 1; n <= 8; n++) keyActions.add(`train${n}`);
+
+test('every key shown on screen is a real, rebindable key', () => {
+  assert.ok(keyActions.has('defend') && keyActions.has('horn'), 'read the key list from main.mjs');
+  const shown = new Set([...all.filter((n) => n.attrs['data-key']).map((n) => n.attrs['data-key']), ...[...js.matchAll(/data-key="([\w$]+)"/g)].map((m) => m[1]).filter((k) => !k.includes('$'))]);
+  const unknown = [...shown].filter((k) => !keyActions.has(k));
+  assert.deepEqual(unknown, [], `data-key names with no key binding: ${unknown.join(', ')}`);
+  for (const n of all.filter((x) => x.attrs['data-title'])) {
+    for (const m of n.attrs['data-title'].matchAll(/\[(\w+)\]/g)) assert.ok(keyActions.has(m[1]), `a tooltip names [${m[1]}], which is not a key`);
+  }
+});
+
+test('every war-horn order has a button in the dock, a key, and a tooltip naming that key', async () => {
+  const { RESOLVE_ORDERS } = await import('../src/council.mjs');
+  const dock = byId.get('dock');
+  for (const o of RESOLVE_ORDERS) {
+    const b = within(dock, (n) => n.attrs['data-order'] === o.id)[0];
+    assert.ok(b, `${o.name} has a button in the dock`);
+    assert.ok(o.key && keyActions.has(o.key), `${o.name} has a key binding`);
+    assert.ok(b.attrs['data-title']?.includes(`[${o.key}]`), `${o.name}'s tooltip names its key`);
+    assert.ok(within(b, (n) => n.tag === 'kbd' && n.attrs['data-key'] === o.key).length, `${o.name} shows its key`);
+    assert.ok(within(b, (n) => n.tag === 'img').length, `${o.name} has its icon`);
+  }
+});
+
+test('every unit offered in a lineup is a real unit', async () => {
+  const { UNITS, COMBAT_TYPES, MUSTER_POOL } = await import('../src/data.mjs');
+  for (const t of [...COMBAT_TYPES, ...MUSTER_POOL]) assert.ok(UNITS[t], `${t} is a unit`);
+});
+
+test('every Forge project has its painted icon', async () => {
+  const { ALL_RESEARCH } = await import('../src/data.mjs');
+  for (const r of ALL_RESEARCH) assert.ok(existsSync(new URL(`assets/art/forge/${r.id}.webp`, root)), `assets/art/forge/${r.id}.webp`);
+});
+
 // ------------------------------------------------------------------ the app shell
 const pngSize = (path) => {
   const b = readFileSync(new URL(path, root));
