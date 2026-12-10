@@ -69,7 +69,7 @@ export const PLAYER_FACTIONS = [
   {
     id: 'arab', name: 'Free Tribes', fort: 'fort-player.webp',
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'mubariz', 'storm', 'catapult', 'sapper', 'banner', 'horsearcher', 'ballista'],
-    blurb: 'Camel riders, champions (Mubarizun), Naffatun, Sappers, Standard-Bearers, Horse Archers & Ballistae.',
+    blurb: 'Camel riders, champions (Mubarizun), Naffatun, Sappers, Standard-Bearers, Horse Archers and Ballistae.',
   },
   {
     id: 'persian', name: 'Sasanian Persia', fort: 'fort-persian.webp',
@@ -84,17 +84,17 @@ export const PLAYER_FACTIONS = [
   {
     id: 'nubian', name: 'Makurian Nubia', fort: 'fort-nubian.webp',
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'sapper', 'banner'],
-    blurb: 'Pupil-smiter long-range archers (+25% dmg, +15% range, cheaper), Sappers & sturdy spearmen.',
+    blurb: 'The pupil-smiters: archers who shoot farther, hit harder and cost less, with Sappers and sturdy spearmen.',
   },
   {
     id: 'carthage', name: 'Exarchate of Carthage', fort: 'fort-carthage.webp',
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'sapper', 'banner', 'catapult'],
-    blurb: 'Swift Numidian horse (+12% speed, cheaper), rapid Amazigh skirmishers, Africana shields & onagers.',
+    blurb: 'Swift, cheaper Numidian horse, quick Amazigh skirmishers, African shield-men and onagers.',
   },
   {
     id: 'khorasan', name: 'Sogdian Coalition', fort: 'fort-khorasan.webp',
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'horsearcher', 'banner', 'ballista'],
-    blurb: 'Deadly Steppe Horse Archers (+15% dmg, cheaper), armoured Sogdian lancers & fast Heavy Ballistae.',
+    blurb: 'Cheaper, deadlier steppe Horse Archers, armoured Sogdian lancers and quick Heavy Ballistae.',
   },
 ];
 
