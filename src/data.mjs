@@ -545,7 +545,7 @@ MAPS.push(
     grade: { top: 'rgba(255, 215, 170, 0.06)', bottom: 'rgba(24, 20, 10, 0.3)' }, haze: '#d8c6a4', props: 'orchard',
   },
   {
-    id: 'isfahan', name: 'Plains of Isfahan', art: 'isfahan.webp', horizon: 0.765, width: 3400, weather: 'dust',
+    id: 'isfahan', name: 'Plains of Isfahan', art: 'isfahan.webp', horizon: 0.74, width: 3400, weather: 'dust',
     blurb: 'Golden steppe along the Zayanderud river, before the mud-brick towers of Jayy and the snow-capped Zagros.',
     ground: { top: '#cc9c5c', mid: '#a2763e', low: '#583d1e', fleck: '#f2d39c', grass: '#7d8e46', path: '#bf8e4e' },
     grade: { top: 'rgba(255, 200, 120, 0.06)', bottom: 'rgba(42, 24, 10, 0.30)' }, haze: '#e4c79a', props: 'persian',
@@ -557,13 +557,13 @@ MAPS.push(
     grade: { top: 'rgba(130, 200, 255, 0.06)', bottom: 'rgba(28, 22, 12, 0.28)' }, haze: '#c4d8e4', props: 'orchard',
   },
   {
-    id: 'carthage', name: 'Plains of Carthage', art: 'carthage.webp', horizon: 0.78, width: 3400, weather: 'dust',
+    id: 'carthage', name: 'Plains of Carthage', art: 'carthage.webp', horizon: 0.74, width: 3400, weather: 'dust',
     blurb: 'Roman forum ruins, limestone aqueduct arches and sunlit olive groves overlooking the Mediterranean coast of Ifriqiya.',
     ground: { top: '#d6ac6a', mid: '#ae8448', low: '#5c4220', fleck: '#f5d9a4', grass: '#7a8a48', path: '#c99f60' },
     grade: { top: 'rgba(255, 206, 128, 0.07)', bottom: 'rgba(38, 24, 10, 0.28)' }, haze: '#ebd1a0', props: 'orchard',
   },
   {
-    id: 'khorasan', name: 'Steppe of Khorasan', art: 'khorasan.webp', horizon: 0.78, width: 3500, weather: 'dust',
+    id: 'khorasan', name: 'Steppe of Khorasan', art: 'khorasan.webp', horizon: 0.74, width: 3500, weather: 'dust',
     blurb: 'Jade river canals and mud-brick Silk Road walls beneath the snow-dusted peaks beyond the Oxus.',
     ground: { top: '#d0a360', mid: '#a87d42', low: '#583f1e', fleck: '#f3d6a0', grass: '#7a9050', path: '#c49656' },
     grade: { top: 'rgba(145, 215, 210, 0.05)', bottom: 'rgba(42, 26, 10, 0.30)' }, haze: '#e5cc9c', props: 'plain',
