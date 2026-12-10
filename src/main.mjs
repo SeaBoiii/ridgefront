@@ -87,6 +87,13 @@ if (!Array.isArray(progress.campaignLineup) || !progress.campaignLineup.length) 
 progress.campaignLineup = progress.campaignLineup.filter((t) => COMBAT_TYPES.includes(t)).slice(0, MUSTER_SLOTS);
 if (!progress.campaignLineup.length) progress.campaignLineup = ['blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'];
 progress.campaignCustomLineup = !!progress.campaignCustomLineup;
+// Each mode keeps its own doctrine, gambit and lineup. Saves from before carry the campaign's
+// choices into each, so nothing changes until the player changes it.
+progress.skirmishDoctrine ??= progress.doctrine ?? 'none';
+progress.skirmishGambit ??= progress.gambit ?? 'none';
+progress.survivalDoctrine ??= progress.doctrine ?? 'none';
+if (!Array.isArray(progress.survivalLineup) || !progress.survivalLineup.length) progress.survivalLineup = [...progress.skirmishLineup];
+progress.survivalLineup = progress.survivalLineup.filter((t) => COMBAT_TYPES.includes(t)).slice(0, MUSTER_SLOTS);
 for (const [id, n] of Object.entries(progress.stars)) if (typeof n !== 'number' || n < 0 || n > 3) delete progress.stars[id];
 if (typeof progress.survivalBest !== 'number') progress.survivalBest = 0;
 // Saves from before mission honours have star counts only: carry them over as honours.
@@ -319,6 +326,7 @@ function showMenu(name) {
   S.menu = name;
   for (const sec of document.querySelectorAll('.screen')) sec.classList.toggle('active', sec.id === `screen-${name}`);
   if (name === 'title') renderTitle();
+  if (name === 'council') renderCouncil();
   if (name === 'campaign') {
     campView = 'list';
     renderCampaign();
@@ -438,147 +446,117 @@ const launchCampaign = (levelId) => {
   });
 };
 
+// The War Council's choices, in one line above the campaign; "Change" opens its own screen.
+const COUNCIL_LINEUP = [
+  { id: 'default', name: "Each battle's own army", desc: 'Every battle brings the units it was written for, and new units join as you earn them.' },
+  { id: 'custom', name: 'Your own seven', desc: 'Choose any seven units you have unlocked, and bring them to every battle.' },
+];
+const nameOf = (list, id) => list.find((x) => x.id === id)?.name ?? list[0].name;
+function councilSummary() {
+  const custom = !!activeCampaignLineup();
+  return [
+    ['Difficulty', nameOf(CAMPAIGN_DIFFS, progress.campaignDiff ?? 'normal')],
+    ['Doctrine', nameOf(DOCTRINES, progress.doctrine ?? 'none')],
+    ['Gambit', nameOf(GAMBITS, progress.gambit ?? 'none')],
+    ['Lineup', custom ? 'Your own seven' : "Each battle's own"],
+    ['Retinue', `${(progress.veterans ?? []).length} of 3`],
+  ];
+}
 function renderWarCouncil() {
   const bar = $('war-council');
   if (!bar) return;
-  bar.innerHTML = '';
-  const diffG = el('div', 'council-group');
-  diffG.append(Object.assign(el('span', 'council-label'), { textContent: 'Difficulty' }));
-  for (const d of CAMPAIGN_DIFFS) {
-    const b = el('button', `council-btn${d.id === 'hard' ? ' hard' : ''}${(progress.campaignDiff ?? 'normal') === d.id ? ' selected' : ''}`);
-    b.type = 'button';
-    b.textContent = d.name;
-    b.title = d.desc;
-    b.addEventListener('click', () => {
-      audio.ui('click');
-      progress.campaignDiff = d.id;
-      saveProgress();
-      renderCampaign();
-    });
-    diffG.append(b);
+  bar.innerHTML = '<span class="council-title">War Council</span><span class="council-sum"></span><button type="button" class="council-edit" data-go="council">Change</button>';
+  const sum = bar.querySelector('.council-sum');
+  for (const [k, v] of councilSummary()) {
+    const c = el('span', 'council-chip');
+    c.innerHTML = '<small></small><b></b>';
+    c.querySelector('small').textContent = k;
+    c.querySelector('b').textContent = v;
+    sum.append(c);
   }
-  const docG = el('div', 'council-group');
-  docG.append(Object.assign(el('span', 'council-label'), { textContent: 'Doctrine' }));
-  for (const doc of DOCTRINES) {
-    const b = el('button', `council-btn${(progress.doctrine ?? 'none') === doc.id ? ' selected' : ''}`);
-    b.type = 'button';
-    b.textContent = doc.name;
-    b.title = `${doc.tag}: ${doc.desc}`;
-    b.addEventListener('click', () => {
-      audio.ui('click');
-      progress.doctrine = doc.id;
-      saveProgress();
-      renderCampaign();
+}
+
+let wcPane = 'difficulty';
+wireTabs('[data-wc]', 'wc', (id) => {
+  wcPane = id;
+  renderCouncil();
+});
+function renderCouncil() {
+  const save = () => {
+    saveProgress();
+    renderCouncil();
+  };
+  choiceCards($('wc-diffs'), CAMPAIGN_DIFFS, progress.campaignDiff ?? 'normal', (id) => {
+    progress.campaignDiff = id;
+    save();
+  });
+  choiceCards($('wc-doctrines'), DOCTRINES, progress.doctrine ?? 'none', (id) => {
+    progress.doctrine = id;
+    save();
+  });
+  choiceCards($('wc-gambits'), GAMBITS, progress.gambit ?? 'none', (id) => {
+    progress.gambit = id;
+    save();
+  });
+  // Lineup: each battle's own army, or seven of your choosing once you have more than seven.
+  const pool = unlockedCampaignUnits();
+  const canCustom = pool.length > MUSTER_SLOTS;
+  const custom = canCustom && progress.campaignCustomLineup;
+  choiceCards($('wc-lineup-mode'), COUNCIL_LINEUP.map((o) => (o.id === 'custom' && !canCustom ? { ...o, desc: `Unlock more than ${MUSTER_SLOTS} units in the campaign to choose your own.`, disabled: true } : o)), custom ? 'custom' : 'default', (id) => {
+    progress.campaignCustomLineup = id === 'custom';
+    if (id === 'custom') {
+      const valid = (progress.campaignLineup ?? []).filter((t) => pool.includes(t)).slice(0, MUSTER_SLOTS);
+      progress.campaignLineup = valid.length ? valid : pool.slice(0, MUSTER_SLOTS);
+    }
+    save();
+  });
+  const lineBox = $('wc-lineup');
+  lineBox.hidden = !custom;
+  if (custom) {
+    const chosen = (progress.campaignLineup ?? []).filter((t) => pool.includes(t)).slice(0, MUSTER_SLOTS);
+    lineupPicker(lineBox, {
+      pool, chosen, onChange: (next) => {
+        progress.campaignLineup = next;
+        save();
+      },
+      note: "Miners always march, on key 1. A battle's new unit is still yours to keep, even if it is not in your seven.",
     });
-    docG.append(b);
   }
-  const gamG = el('div', 'council-group');
-  gamG.append(Object.assign(el('span', 'council-label'), { textContent: 'Gambit' }));
-  for (const gam of GAMBITS) {
-    const b = el('button', `council-btn${(progress.gambit ?? 'none') === gam.id ? ' selected' : ''}`);
-    b.type = 'button';
-    b.textContent = gam.name;
-    b.title = `${gam.tag}: ${gam.desc}`;
-    b.addEventListener('click', () => {
-      audio.ui('click');
-      progress.gambit = gam.id;
-      saveProgress();
-      renderCampaign();
-    });
-    gamG.append(b);
-  }
-  const retG = el('div', 'council-retinue');
+  // The retinue, and the roll of those who fell.
+  const ret = $('wc-retinue');
+  ret.innerHTML = '';
   const vets = progress.veterans ?? [];
-  if (vets.length) {
-    for (const v of vets) {
+  for (let i = 0; i < 3; i++) {
+    const v = vets[i];
+    const card = el('div', `vet-card${v ? '' : ' empty'}`);
+    if (v) {
       const vr = veteranRank(v);
       const tr = v.trait ? VETERAN_TRAITS[v.trait] : null;
-      const chip = el('span', 'vet-chip');
-      chip.textContent = `${vr.stars} ${v.name}${tr ? ` · ${tr.name}` : ''} (${v.kills})`;
-      chip.title = `${v.name} (Rank ${vr.rank} ${UNITS[v.type]?.name ?? v.type}): ${v.battles ?? 1} battle${(v.battles ?? 1) > 1 ? 's' : ''}, ${v.kills} slain · +${Math.round((vr.hpMult - 1) * 100)}% HP, +${Math.round((vr.dmgMult - 1) * 100)}% dmg${tr ? ` · ${tr.name}: ${tr.desc}` : ''}`;
-      retG.append(chip);
-    }
-  } else {
-    const empty = el('span', 'vet-chip muted');
-    empty.textContent = 'Retinue: 0/3 (win with 3+ kill survivors)';
-    empty.title = 'Soldiers who survive a campaign victory with 3+ kills join your persistent Veteran Retinue and level up across battles.';
-    retG.append(empty);
+      card.innerHTML = '<canvas></canvas><div><span class="vet-rank"></span><strong></strong><small class="vet-unit"></small><span class="vet-stats"></span><span class="vet-trait"></span></div>';
+      card.querySelector('.vet-rank').textContent = `${vr.stars} Rank ${vr.rank}`;
+      card.querySelector('strong').textContent = v.name;
+      card.querySelector('.vet-unit').textContent = UNITS[v.type]?.name ?? v.type;
+      card.querySelector('.vet-stats').textContent = `${v.kills} slain in ${v.battles ?? 1} battle${(v.battles ?? 1) > 1 ? 's' : ''} · ${Math.round((vr.hpMult - 1) * 100)}% more health, ${Math.round((vr.dmgMult - 1) * 100)}% more damage`;
+      card.querySelector('.vet-trait').textContent = tr ? `${tr.name}: ${tr.desc}` : '';
+      portrait(card.querySelector('canvas'), v.type, { w: 64, h: 64 });
+    } else card.innerHTML = '<div><strong>An empty place</strong><small class="vet-unit">Win a campaign battle with a soldier who has three kills or more.</small></div>';
+    ret.append(card);
   }
   const fallen = progress.fallen ?? [];
   if (fallen.length) {
-    const fb = el('button', 'vet-chip fallen');
-    fb.type = 'button';
-    fb.textContent = `Fallen (${fallen.length})`;
-    fb.title = 'View the Roll of the Fallen';
-    fb.addEventListener('click', () => {
-      audio.ui('click');
-      const names = fallen.slice(0, 5).map((f) => `${f.name} (${f.kills} slain, ${f.battle})`).join(' · ');
-      toast(`Roll of the Fallen: ${names}`, 'warn');
-    });
-    retG.append(fb);
+    ret.append(Object.assign(el('h4', 'label'), { textContent: `The fallen (${fallen.length})` }));
+    const ol = el('ol', 'fallen-roll');
+    for (const f of fallen.slice(0, 12)) ol.append(Object.assign(el('li'), { textContent: `${f.name}: ${f.kills} slain, fell at ${f.battle}` }));
+    ret.append(ol);
   }
-  const pool = unlockedCampaignUnits();
-  const canCustom = pool.length > MUSTER_SLOTS;
-  let lineG = null;
-  let lineRow = null;
-  if (canCustom) {
-    // Keep campaignLineup synced with unlocked units so the count is always accurate.
-    const valid = (progress.campaignLineup ?? []).filter((t) => pool.includes(t)).slice(0, MUSTER_SLOTS);
-    const chosen = valid.length ? valid : pool.slice(0, MUSTER_SLOTS);
-    lineG = el('div', 'council-group');
-    lineG.append(Object.assign(el('span', 'council-label'), { textContent: 'Lineup' }));
-    const defB = el('button', `council-btn${!progress.campaignCustomLineup ? ' selected' : ''}`);
-    defB.type = 'button';
-    defB.textContent = 'Battle default';
-    defB.title = 'Use each battle’s curated 7-slot roster.';
-    defB.addEventListener('click', () => {
-      audio.ui('click');
-      progress.campaignCustomLineup = false;
-      saveProgress();
-      renderCampaign();
-    });
-    const cusB = el('button', `council-btn${progress.campaignCustomLineup ? ' selected' : ''}`);
-    cusB.type = 'button';
-    cusB.textContent = `Custom (${chosen.length}/${MUSTER_SLOTS})`;
-    cusB.title = `Choose any ${MUSTER_SLOTS} unlocked units to bring into campaign battles.`;
-    cusB.addEventListener('click', () => {
-      audio.ui('click');
-      progress.campaignCustomLineup = true;
-      progress.campaignLineup = chosen;
-      saveProgress();
-      renderCampaign();
-    });
-    lineG.append(defB, cusB);
-    if (progress.campaignCustomLineup) {
-      lineRow = el('div', 'council-lineup');
-      for (const t of pool) {
-        const def = UNITS[t];
-        const on = chosen.includes(t);
-        const chip = el('button', `sk-unit-chip compact${on ? ' chosen' : ''}`);
-        chip.type = 'button';
-        chip.disabled = !on && chosen.length >= MUSTER_SLOTS;
-        chip.title = `${def.name} (${def.cost}g · ${def.role}): ${def.desc}`;
-        chip.innerHTML = `<canvas></canvas><span></span><small>${def.cost}g</small>`;
-        chip.querySelector('span').textContent = def.name;
-        chip.addEventListener('click', () => {
-          audio.ui('click');
-          if (on) {
-            if (chosen.length > 1) progress.campaignLineup = chosen.filter((x) => x !== t);
-          } else if (chosen.length < MUSTER_SLOTS) {
-            progress.campaignLineup = [...chosen, t];
-          }
-          saveProgress();
-          renderCampaign();
-        });
-        lineRow.append(chip);
-        portrait(chip.querySelector('canvas'), t, { w: 24, h: 20 });
-      }
-    }
-  }
-  bar.append(diffG, docG, gamG);
-  if (lineG) bar.append(lineG);
-  bar.append(retG);
-  if (lineRow) bar.append(lineRow);
+  setTabs('[data-wc]', 'wc', '[data-wcpane]', 'wcpane', wcPane, {
+    difficulty: nameOf(CAMPAIGN_DIFFS, progress.campaignDiff ?? 'normal'),
+    doctrine: nameOf(DOCTRINES, progress.doctrine ?? 'none'),
+    gambit: nameOf(GAMBITS, progress.gambit ?? 'none'),
+    lineup: custom ? 'Your own seven' : "Each battle's own",
+    retinue: `${vets.length} of 3`,
+  });
+  $('wc-summary').textContent = 'These apply to every campaign battle, until you change them.';
 }
 
 // The campaign: acts along the top, the chosen act's battles below, the battle's details on the
@@ -738,13 +716,13 @@ function renderCampaign(focus = false) {
   if (customLineup) {
     const tag = el('span', 'chip gold lineup-tag');
     tag.textContent = lvl.unlock && !customLineup.includes(lvl.unlock)
-      ? `Custom lineup · Unlocks ${UNITS[lvl.unlock].name}`
-      : 'Custom 7-slot lineup';
+      ? `Your own seven · this battle unlocks the ${UNITS[lvl.unlock].name}`
+      : 'Your own seven, from the War Council';
     strip.append(tag);
   }
   const cta = d.querySelector('.cta');
   // What really happened, once the battle is won.
-  if (stars && lvl.epilogue) cta.before(Object.assign(el('p', 'level-epilogue'), { textContent: lvl.epilogue }));
+  if (stars && lvl.epilogue) d.querySelector('.detail-foot').before(Object.assign(el('p', 'level-epilogue'), { textContent: lvl.epilogue }));
   cta.disabled = !unlocked(lvl);
   cta.addEventListener('click', () => launchCampaign(lvl.id));
 }
@@ -850,6 +828,100 @@ function mapCards(container, selected, onPick) {
 
 // What a difficulty really changes, stated plainly: the enemy's income and walls.
 const diffEdge = (d) => `Enemy income ×${d.incomeMult} · walls ${d.fortressHp}`;
+
+// A row of choice cards (doctrines, gambits, difficulties): a name, a sentence, and a short tag.
+function choiceCards(box, items, current, onPick) {
+  box.innerHTML = '';
+  for (const it of items) {
+    const b = el('button', `diff${it.id === current ? ' selected' : ''}`);
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(it.id === current));
+    b.disabled = !!it.disabled;
+    b.innerHTML = '<strong></strong><span></span>';
+    b.querySelector('strong').textContent = it.name;
+    b.querySelector('span').textContent = it.desc;
+    if (it.tag) b.append(Object.assign(el('small', 'diff-edge'), { textContent: it.tag }));
+    b.addEventListener('click', () => {
+      audio.ui('click');
+      onPick(it.id);
+    });
+    box.append(b);
+  }
+}
+
+// The lineup picker, shared by the Grand Muster, Skirmish, Last Stand and the War Council:
+// Miners always on key 1, then up to seven units in the order of their keys, over the pool.
+function lineupPicker(box, { pool, chosen, onChange, origin = null, note = '', minimum = 1 }) {
+  box.innerHTML = '<h4 class="label">Your lineup <span class="lineup-count"></span></h4><div class="lineup-slots"></div><p class="lineup-note"></p><h4 class="label">Choose from</h4><div class="lineup-pool"></div>';
+  box.querySelector('.lineup-count').textContent = `${chosen.length} of ${MUSTER_SLOTS}`;
+  box.querySelector('.lineup-note').textContent = note || 'Miners always march, on key 1. Pick a unit to put it in the next free slot; pick a slot to take it out. The keys follow the slots.';
+  const slots = box.querySelector('.lineup-slots');
+  ['miner', ...chosen].forEach((t, i) => {
+    const b = el('button', `slot${t === 'miner' ? ' fixed' : ''}`);
+    b.type = 'button';
+    b.innerHTML = '<kbd></kbd><canvas></canvas><span></span>';
+    b.querySelector('kbd').textContent = keyLabel(keyOf(`train${i + 1}`));
+    b.querySelector('span').textContent = UNITS[t].name;
+    b.title = t === 'miner' ? 'Miners always march.' : `Take ${UNITS[t].name} out of the lineup`;
+    if (t === 'miner') b.disabled = true;
+    else {
+      b.addEventListener('click', () => {
+        if (chosen.length <= minimum) {
+          audio.ui('error');
+          toast(`Keep at least ${minimum} unit${minimum > 1 ? 's' : ''} beside the Miners`, 'warn');
+          return;
+        }
+        audio.ui('click');
+        onChange(chosen.filter((x) => x !== t));
+      });
+    }
+    slots.append(b);
+    portrait(b.querySelector('canvas'), t, { w: 64, h: 54 });
+  });
+  for (let i = chosen.length + 1; i <= MUSTER_SLOTS; i++) {
+    const e = el('div', 'slot empty');
+    e.innerHTML = '<kbd></kbd><span>Empty</span>';
+    e.querySelector('kbd').textContent = keyLabel(keyOf(`train${i + 1}`));
+    slots.append(e);
+  }
+  const poolBox = box.querySelector('.lineup-pool');
+  for (const t of pool) {
+    const def = UNITS[t];
+    const inLineup = chosen.includes(t);
+    const b = el('button', `pool-unit${inLineup ? ' chosen' : ''}`);
+    b.type = 'button';
+    b.disabled = !inLineup && chosen.length >= MUSTER_SLOTS;
+    b.setAttribute('aria-pressed', String(inLineup));
+    b.innerHTML = '<canvas></canvas><strong></strong><small></small>';
+    b.querySelector('strong').textContent = def.name;
+    b.querySelector('small').textContent = `${origin ? `${origin(t)} · ` : ''}${def.cost} gold · ${def.role}`;
+    b.title = def.desc;
+    b.addEventListener('click', () => {
+      if (inLineup && chosen.length <= minimum) {
+        audio.ui('error');
+        toast(`Keep at least ${minimum} unit${minimum > 1 ? 's' : ''} beside the Miners`, 'warn');
+        return;
+      }
+      audio.ui('click');
+      onChange(inLineup ? chosen.filter((x) => x !== t) : [...chosen, t]);
+    });
+    poolBox.append(b);
+    portrait(b.querySelector('canvas'), t, { w: 70, h: 60 });
+  }
+}
+
+// Battlefield conditions for Skirmish.
+const SK_FEATURES = [
+  { id: 'none', name: 'Clear field', desc: 'A contested waystation stands at the centre.' },
+  { id: 'ridge', name: 'High ground', desc: 'A ridge mid-field: whoever holds it shoots 20% farther, hits 15% harder and takes less in melee.' },
+  { id: 'trench', name: 'Earthworks', desc: 'A palisade across the middle stops horsemen until Sappers or siege engines break it.' },
+  { id: 'phases', name: 'Three days of battle', desc: 'Dawn, high sun, then a sandstorm. Each new day brings gold and steadies your soldiers.' },
+  { id: 'coast', name: 'Fire-ships', desc: 'Galleys offshore rain Greek fire until you take both signal towers.' },
+  { id: 'night', name: 'Night battle', desc: 'Darkness hides the enemy beyond lantern light.' },
+  { id: 'mud', name: 'Flooded mud', desc: 'The waters rise at 0:40, and horses bog down.' },
+  { id: 'storms', name: 'Sandstorms', desc: 'Gusts sweep the field and bend arrows in flight.' },
+];
 function renderSkirmish() {
   mapCards($('maps'), progress.lastMap, (id) => {
     progress.lastMap = id;
@@ -895,39 +967,33 @@ function renderSkirmish() {
       pfBox.append(b);
     }
   }
-  const lw = $('sk-lineup-wrap');
-  const lp = $('sk-lineup-pool');
-  if (lw && lp) {
-    const isArab = (progress.lastPlayerFaction ?? 'arab') === 'arab';
-    lw.hidden = !isArab;
-    if (isArab) {
-      lp.innerHTML = '';
-      const chosen = progress.skirmishLineup;
-      $('sk-lineup-count').textContent = `${chosen.length}/${MUSTER_SLOTS}`;
-      for (const t of COMBAT_TYPES) {
-        const def = UNITS[t];
-        const on = chosen.includes(t);
-        const b = el('button', `sk-unit-chip${on ? ' chosen' : ''}`);
-        b.type = 'button';
-        b.disabled = !on && chosen.length >= MUSTER_SLOTS;
-        b.title = `${def.name} (${def.cost}g · ${def.role}): ${def.desc}`;
-        b.innerHTML = `<canvas></canvas><span></span><small>${def.cost}g</small>`;
-        b.querySelector('span').textContent = def.name;
-        b.addEventListener('click', () => {
-          audio.ui('click');
-          if (on) {
-            if (chosen.length > 1) progress.skirmishLineup = chosen.filter((x) => x !== t);
-          } else if (chosen.length < MUSTER_SLOTS) {
-            progress.skirmishLineup = [...chosen, t];
-          }
-          saveProgress();
-          renderSkirmish();
-        });
-        lp.append(b);
-        portrait(b.querySelector('canvas'), t, { w: 28, h: 24 });
-      }
+  // Lineup: the Free Tribes choose seven; every other army marches with its own.
+  const pfId = progress.lastPlayerFaction ?? 'arab';
+  const pf = PLAYER_FACTIONS.find((f) => f.id === pfId) ?? PLAYER_FACTIONS[0];
+  const lineBox = $('sk-lineup');
+  if (pfId === 'arab') {
+    lineupPicker(lineBox, {
+      pool: COMBAT_TYPES, chosen: progress.skirmishLineup, onChange: (next) => {
+        progress.skirmishLineup = next;
+        saveProgress();
+        renderSkirmish();
+      },
+    });
+  } else {
+    lineBox.innerHTML = '<p class="lead lineup-fixed"></p><div class="unit-strip"></div>';
+    lineBox.querySelector('p').textContent = `${pf.name} march with their own army. Choose the Free Tribes on the Armies tab to pick your own seven.`;
+    for (const t of pf.units ?? []) {
+      const c = el('canvas');
+      c.title = UNITS[t]?.name ?? t;
+      lineBox.querySelector('.unit-strip').append(c);
+      portrait(c, t, { w: 46, h: 46 });
     }
   }
+  choiceCards($('sk-doctrines'), DOCTRINES, progress.skirmishDoctrine, (id) => {
+    progress.skirmishDoctrine = id;
+    saveProgress();
+    renderSkirmish();
+  });
   const fbox = $('factions');
   fbox.innerHTML = '';
   for (const f of Object.values(FACTIONS)) {
@@ -966,61 +1032,23 @@ function renderSkirmish() {
     });
     rbox.append(b);
   }
-  const ftrBox = $('sk-features');
-  if (ftrBox) {
-    ftrBox.innerHTML = '';
-    const SK_FEATURES = [
-      { id: 'none', name: 'Clear field', desc: 'Contested Waystation at the centre.' },
-      { id: 'ridge', name: 'High-ground ridge', desc: 'Raised plateau: +20% range, +15% damage, 0.85× melee taken.' },
-      { id: 'trench', name: 'Earthwork trench', desc: 'Mid-field palisade stops cavalry until breached by Sappers or siege.' },
-      { id: 'phases', name: 'Multi-day battle', desc: 'Dawn → High Sun → Sandstorm with supply bursts & morale cleanse.' },
-      { id: 'coast', name: 'Coastal fire-ships', desc: 'Offshore galleys rain Greek Fire until both Signal Towers are captured.' },
-      { id: 'night', name: 'Night battle', desc: 'Darkness hides foes beyond lantern light.' },
-      { id: 'mud', name: 'Flooded mud', desc: 'Waters rise at 0:40; horses bog down.' },
-      { id: 'storms', name: 'Sandstorms', desc: 'Gusts sweep the field and shift arrow arcs.' },
-    ];
-    const curF = progress.lastFeature ?? 'none';
-    for (const f of SK_FEATURES) {
-      const b = el('button', `diff${f.id === curF ? ' selected' : ''}`);
-      b.type = 'button';
-      b.setAttribute('role', 'radio');
-      b.setAttribute('aria-checked', String(f.id === curF));
-      b.innerHTML = `<strong>${f.name}</strong><span>${f.desc}</span>`;
-      b.addEventListener('click', () => {
-        audio.ui('click');
-        progress.lastFeature = f.id;
-        saveProgress();
-        renderSkirmish();
-      });
-      ftrBox.append(b);
-    }
-  }
-  const gamBox = $('sk-gambits');
-  if (gamBox) {
-    gamBox.innerHTML = '';
-    const curG = progress.gambit ?? 'none';
-    for (const gam of GAMBITS) {
-      const b = el('button', `diff${gam.id === curG ? ' selected' : ''}`);
-      b.type = 'button';
-      b.setAttribute('role', 'radio');
-      b.setAttribute('aria-checked', String(gam.id === curG));
-      b.innerHTML = `<strong>${gam.name}</strong><span>${gam.desc}</span><small class="diff-edge">${gam.tag}</small>`;
-      b.addEventListener('click', () => {
-        audio.ui('click');
-        progress.gambit = gam.id;
-        saveProgress();
-        renderSkirmish();
-      });
-      gamBox.append(b);
-    }
-  }
-  const pfName = PLAYER_FACTIONS.find((f) => f.id === (progress.lastPlayerFaction ?? 'arab'))?.name ?? 'Arabs';
-  const featName = { none: 'Clear field', ridge: 'High ridge', trench: 'Earthworks', phases: 'Multi-day', coast: 'Fire-ships', night: 'Night', mud: 'Mud', storms: 'Sandstorms' }[progress.lastFeature ?? 'none'];
+  choiceCards($('sk-features'), SK_FEATURES, progress.lastFeature ?? 'none', (id) => {
+    progress.lastFeature = id;
+    saveProgress();
+    renderSkirmish();
+  });
+  choiceCards($('sk-gambits'), GAMBITS, progress.skirmishGambit, (id) => {
+    progress.skirmishGambit = id;
+    saveProgress();
+    renderSkirmish();
+  });
+  const feat = progress.lastFeature ?? 'none';
   const picked = {
-    field: MAPS.find((m) => m.id === progress.lastMap)?.name ?? '',
-    armies: `${pfName} vs ${FACTIONS[progress.lastFaction]?.name ?? ''}`,
-    commander: DIFFICULTIES.find((d) => d.id === progress.lastDiff)?.name ?? '',
-    rules: `${presetOf(progress.lastPreset).name}${featName !== 'Clear field' ? ` · ${featName}` : ''}`,
+    field: `${MAPS.find((m) => m.id === progress.lastMap)?.name ?? ''}${feat !== 'none' ? ` · ${nameOf(SK_FEATURES, feat)}` : ''}`,
+    armies: `${pf.name} vs ${FACTIONS[progress.lastFaction]?.name ?? ''}`,
+    lineup: pfId === 'arab' ? `${progress.skirmishLineup.length} of ${MUSTER_SLOTS} chosen` : 'Their own army',
+    commander: `${DIFFICULTIES.find((d) => d.id === progress.lastDiff)?.name ?? ''} · ${nameOf(DOCTRINES, progress.skirmishDoctrine)}`,
+    rules: `${presetOf(progress.lastPreset).name}${progress.skirmishGambit !== 'none' ? ` · ${nameOf(GAMBITS, progress.skirmishGambit)}` : ''}`,
   };
   setTabs('[data-sk]', 'sk', '[data-skpane]', 'skpane', skPane, picked);
   const total = Object.values(progress.skirmish).reduce((a, b) => a + b, 0);
@@ -1126,7 +1154,7 @@ $('skirmish-start').addEventListener('click', () => {
   startBattle({
     mode: 'skirmish', mapId: progress.lastMap, difficulty: progress.lastDiff, faction: progress.lastFaction,
     playerFaction: pf, lineup: pf === 'arab' ? progress.skirmishLineup : undefined,
-    doctrine: progress.doctrine ?? 'none', gambit: progress.gambit ?? 'none',
+    doctrine: progress.skirmishDoctrine, gambit: progress.skirmishGambit,
     preset: progress.lastPreset, feature: progress.lastFeature ?? 'none',
   });
 });
@@ -1243,10 +1271,32 @@ function renderSurvival() {
   const best = progress.survivalBest;
   $('stand-stars').innerHTML = STAND_STARS.map(([w, k]) => `<span class="${best >= w ? 'got' : ''}">${'★'.repeat(k)} ${w} waves</span>`).join('');
   $('survival-record').textContent = best ? `Best: ${best} waves held` : 'No record yet.';
+  lineupPicker($('survival-lineup'), {
+    pool: COMBAT_TYPES, chosen: progress.survivalLineup, onChange: (next) => {
+      progress.survivalLineup = next;
+      saveProgress();
+      renderSurvival();
+    },
+  });
+  choiceCards($('survival-doctrines'), DOCTRINES, progress.survivalDoctrine, (id) => {
+    progress.survivalDoctrine = id;
+    saveProgress();
+    renderSurvival();
+  });
+  setTabs('[data-ls]', 'ls', '[data-lspane]', 'lspane', lsPane, {
+    field: map.name,
+    foe: LAST_STAND_FOES.find((f) => f.id === foeId)?.name ?? '',
+    army: `${progress.survivalLineup.length} of ${MUSTER_SLOTS} · ${nameOf(DOCTRINES, progress.survivalDoctrine)}`,
+  });
 }
+let lsPane = 'field';
+wireTabs('[data-ls]', 'ls', (id) => {
+  lsPane = id;
+  renderSurvival();
+});
 $('survival-start').addEventListener('click', () => startBattle({
   mode: 'survival', mapId: progress.lastSurvivalMap, survivalFaction: progress.lastSurvivalFoe ?? 'ember',
-  lineup: progress.skirmishLineup, doctrine: progress.doctrine ?? 'none',
+  lineup: progress.survivalLineup, doctrine: progress.survivalDoctrine,
 }));
 
 // ------------------------------------------------------------------ practice drills
@@ -1472,53 +1522,18 @@ function renderMuster() {
       mbox.append(b);
     }
   }
-  // The lineup: Miners always come first, then up to seven chosen units.
-  const slots = $('muster-slots');
-  slots.innerHTML = '';
-  const shown = ['miner', ...m.lineup];
-  shown.forEach((t, i) => {
-    const b = el('button', `slot${t === 'miner' ? ' fixed' : ''}`);
-    b.type = 'button';
-    b.innerHTML = `<kbd>${i + 1}</kbd><canvas></canvas><span></span>`;
-    b.querySelector('span').textContent = UNITS[t].name;
-    b.title = t === 'miner' ? 'Miners are always in the lineup.' : 'Click to remove from the lineup.';
-    if (t !== 'miner') {
-      b.addEventListener('click', () => {
-        audio.ui('click');
-        m.lineup = m.lineup.filter((x) => x !== t);
-        save();
-      });
-    }
-    slots.append(b);
-    portrait(b.querySelector('canvas'), t, { w: 64, h: 54 });
-  });
-  for (let i = shown.length; i <= MUSTER_SLOTS; i++) {
-    const e = el('div', 'slot empty');
-    e.innerHTML = `<kbd>${i + 1}</kbd>`;
-    slots.append(e);
-  }
-  const pool = $('muster-pool');
-  pool.innerHTML = '';
-  for (const t of MUSTER_POOL) {
-    const def = UNITS[t];
-    const inLineup = m.lineup.includes(t);
-    const full = m.lineup.length >= MUSTER_SLOTS;
-    const b = el('button', `pool-unit${inLineup ? ' chosen' : ''}`);
-    b.type = 'button';
-    b.disabled = !inLineup && full;
-    const origin = t === 'elephant' ? 'Persian' : t === 'cataphract' ? 'Roman' : t === 'brute' ? 'Outlaw legend' : 'Free Tribes';
-    b.innerHTML = `<canvas></canvas><strong></strong><small>${origin} · ${def.cost}g · ${def.pop} army</small>`;
-    b.querySelector('strong').textContent = def.name;
-    b.title = def.desc;
-    b.addEventListener('click', () => {
-      audio.ui('click');
-      m.lineup = inLineup ? m.lineup.filter((x) => x !== t) : [...m.lineup, t];
+  const origin = (t) => (t === 'elephant' ? 'Persian' : t === 'cataphract' ? 'Roman' : t === 'brute' ? 'Outlaw legend' : 'Free Tribes');
+  lineupPicker($('muster-lineup'), {
+    pool: MUSTER_POOL, chosen: m.lineup, origin, minimum: 0, onChange: (next) => {
+      m.lineup = next;
       save();
-    });
-    pool.append(b);
-    portrait(b.querySelector('canvas'), t, { w: 70, h: 60 });
-  }
-  $('muster-count').textContent = `${m.lineup.length} of ${MUSTER_SLOTS} chosen`;
+    },
+  });
+  m.doctrine ??= progress.doctrine ?? 'none';
+  choiceCards($('muster-doctrines'), DOCTRINES, m.doctrine, (id) => {
+    m.doctrine = id;
+    save();
+  });
   $('muster-start').textContent = m.expedition ? 'Begin expedition (1/3)' : 'March out';
   $('muster-start').disabled = m.lineup.length === 0;
 }
@@ -1530,10 +1545,10 @@ $('muster-start').addEventListener('click', () => {
       mode: 'skirmish', muster: true,
       expedition: { stage: 0, stages: EXPEDITION_STAGES },
       mapId: st.mapId, difficulty: st.difficulty, faction: st.faction,
-      lineup: m.lineup, doctrine: progress.doctrine ?? 'none', veterans: progress.veterans ?? [],
+      lineup: m.lineup, doctrine: m.doctrine ?? 'none', veterans: progress.veterans ?? [],
     });
   } else {
-    startBattle({ mode: 'skirmish', muster: true, mapId: m.map, difficulty: m.difficulty, faction: m.faction, lineup: m.lineup });
+    startBattle({ mode: 'skirmish', muster: true, mapId: m.map, difficulty: m.difficulty, faction: m.faction, lineup: m.lineup, doctrine: m.doctrine ?? 'none' });
   }
 });
 
@@ -1850,21 +1865,72 @@ function renderHistory() {
 
 // The war: every battle on the painted map and in time, filling in as you win them. The route
 // of your victories is drawn across the map in the order they happened.
+// The regions of the war: the summary names those reached, and each is a chip that brings its
+// battles forward on the map (zooming in where the map shows them; Ifriqiya and Khorasan lie
+// beyond its edges, so their pins wait at the margin).
+const WAR_REGIONS = [
+  ['Iraq', [3, 4, 21, 22, 5, 6, 7, 15, 28]],
+  ['Syria and Palestine', [8, 9, 10, 23, 12, 25]],
+  ['Egypt', [17, 31, 18, 32]],
+  ['Iran', [16, 29, 30]],
+  ['Ifriqiya', [33, 34, 35, 36]],
+  ['Khorasan', [37, 38, 39, 40]],
+  ['Makuria', [19]],
+];
+let warRegion = null;
+function zoomWar() {
+  const zoom = $('war-zoom');
+  const ids = WAR_REGIONS.find(([n]) => n === warRegion)?.[1];
+  const ps = ids ? TIMELINE.filter((e) => ids.includes(e.level)).map((e) => mapPoint(e)).filter((p) => !p.off) : [];
+  if (ps.length < 2) {
+    zoom.style.transform = '';
+    zoom.style.setProperty('--z', '1');
+    return;
+  }
+  const pad = 0.08;
+  const x0 = Math.min(...ps.map((p) => p.x)) - pad;
+  const x1 = Math.max(...ps.map((p) => p.x)) + pad;
+  const y0 = Math.min(...ps.map((p) => p.y)) - pad;
+  const y1 = Math.max(...ps.map((p) => p.y)) + pad;
+  const k = Math.min(3, 1 / Math.max(x1 - x0, y1 - y0, 0.3));
+  const clamp01 = (v, lo) => Math.min(0, Math.max(lo, v));
+  const tx = clamp01(0.5 - ((x0 + x1) / 2) * k, 1 - k);
+  const ty = clamp01(0.5 - ((y0 + y1) / 2) * k, 1 - k);
+  zoom.style.transform = `translate(${(tx * 100).toFixed(2)}%, ${(ty * 100).toFixed(2)}%) scale(${k.toFixed(3)})`;
+  zoom.style.setProperty('--z', k.toFixed(3));
+}
+
 function renderWar(animate = true) {
   const won = (e) => (progress.stars[e.level] ?? 0) > 0;
   const lvlOf = (e) => CAMPAIGN.find((l) => l.id === e.level);
   const done = TIMELINE.filter(won);
   if (!TIMELINE.some((e) => e.level === warPick)) warPick = (done.at(-1) ?? TIMELINE[0]).level;
   // Summary: how far the conquest has reached.
-  const regions = [
-    ['Iraq', [3, 4, 21, 22, 5, 6, 7, 15, 28]],
-    ['Syria and Palestine', [8, 9, 10, 23, 12, 25]],
-    ['Egypt', [17, 31, 18, 32]],
-    ['Iran', [16, 29, 30]],
-    ['Ifriqiya', [33, 34, 35, 36]],
-    ['Khorasan', [37, 38, 39, 40]],
-    ['Makuria', [19]],
-  ];
+  const regions = WAR_REGIONS;
+  const chips = $('war-regions');
+  chips.innerHTML = '';
+  for (const [name, ids] of [['The whole war', null], ...regions]) {
+    const on = (name === 'The whole war' && !warRegion) || name === warRegion;
+    const c = el('button', `war-region${on ? ' selected' : ''}`);
+    c.type = 'button';
+    c.setAttribute('aria-pressed', String(on));
+    c.innerHTML = '<span></span><small></small>';
+    c.querySelector('span').textContent = name;
+    c.querySelector('small').textContent = ids ? `${ids.filter((id) => progress.stars[id] > 0).length}/${ids.length}` : `${done.length}/${TIMELINE.length}`;
+    c.addEventListener('click', () => {
+      audio.ui('click');
+      warRegion = ids ? name : null;
+      if (ids) {
+        const first = TIMELINE.find((e) => ids.includes(e.level));
+        if (first) warPick = first.level;
+      }
+      renderWar(false);
+      document.querySelector(`.war-entry[data-level="${warPick}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+    chips.append(c);
+  }
+  const inRegion = warRegion ? new Set(regions.find(([n]) => n === warRegion)?.[1] ?? []) : null;
+  zoomWar();
   const reached = regions.filter(([, ids]) => ids.some((id) => progress.stars[id] > 0)).map(([n]) => n);
   const years = done.map((e) => e.year).filter(Boolean);
   $('war-summary').innerHTML = `<strong></strong><span></span><div class="meter small"><i style="width:${(done.length / TIMELINE.length) * 100}%"></i></div>`;
@@ -1872,8 +1938,9 @@ function renderWar(animate = true) {
   $('war-summary').querySelector('span').textContent = years.length
     ? `Your war has reached ${reached.join(', ') || 'beyond Arabia'}, from ${Math.min(...years)} to ${Math.max(...years)}.`
     : 'Win battles to add them to the map and the chronicle of the war.';
-  // The route of victories, in the order they happened.
-  const pts = done.filter((e) => !e.tale).map((e) => mapPoint(e));
+  // The route of victories, in the order they happened (battles beyond the map's edges wait at
+  // the margin, so the line does not run off to them).
+  const pts = done.filter((e) => !e.tale).map((e) => mapPoint(e)).filter((p) => !p.off);
   const svg = $('war-route');
   svg.innerHTML = '';
   if (pts.length > 1) {
@@ -1900,7 +1967,7 @@ function renderWar(animate = true) {
   for (const e of TIMELINE) {
     const p = mapPoint(e);
     const lvl = lvlOf(e);
-    const b = el('button', `war-pin${won(e) ? ' won' : unlocked(lvl) ? '' : ' locked'}${e.tale ? ' tale' : ''}${e.level === warPick ? ' selected' : ''}${p.off ? ` off off-${p.offDir}` : ''}`);
+    const b = el('button', `war-pin${won(e) ? ' won' : unlocked(lvl) ? '' : ' locked'}${e.tale ? ' tale' : ''}${e.level === warPick ? ' selected' : ''}${p.off ? ` off off-${p.offDir}` : ''}${inRegion && !inRegion.has(e.level) ? ' dim' : ''}`);
     b.type = 'button';
     b.style.left = `${p.x * 100}%`;
     b.style.top = `${p.y * 100}%`;
@@ -2606,7 +2673,7 @@ document.addEventListener('click', (e) => {
         mode: 'skirmish', muster: true,
         expedition: { stage: nextStage, stages: cfg.expedition.stages },
         mapId: st.mapId, difficulty: st.difficulty, faction: st.faction,
-        lineup: cfg.lineup, doctrine: progress.doctrine ?? 'none', veterans: progress.veterans ?? [],
+        lineup: cfg.lineup, doctrine: cfg.doctrine ?? 'none', veterans: progress.veterans ?? [],
       });
     } else if (cfg.mode === 'campaign') {
       const next = nextLevel(CAMPAIGN.find((l) => l.id === cfg.level));
@@ -3522,18 +3589,18 @@ function handleUiEvents(events) {
         break;
       case 'battlePhase':
         S.moments?.push({ t: g.time, label: e.name, ally: true });
-        announce(e.name, `${e.sub ? `${e.sub} · ` : ''}+${e.gold} gold & troops steadied`, e.storm ? 'warn' : 'gold');
+        announce(e.name, `${e.sub ? `${e.sub} · ` : ''}${e.gold} gold, and your soldiers steady`, e.storm ? 'warn' : 'gold');
         break;
       case 'coastWarn':
-        toast('Offshore fire-ships take aim — move out of the burning zone!', 'warn');
+        toast('The fire-ships take aim: move out of the marked ground!', 'warn');
         break;
       case 'coastTower':
         S.moments?.push({ t: g.time, label: `${e.name} seized`, ally: true });
-        toast(`${e.name} captured! Take all signal towers to drive off the fleet.`, 'gold');
+        toast(`${e.name} taken! Hold every signal tower to drive the fleet off.`, 'gold');
         break;
       case 'coastSilenced':
         S.moments?.push({ t: g.time, label: 'Fire-ships driven off', ally: true });
-        announce('The fire-ships withdraw!', 'All coastal signal towers are yours', 'gold');
+        announce('The fire-ships withdraw!', 'Every signal tower is yours', 'gold');
         break;
       case 'postTaken':
         toast(`${e.name} is yours: the city's hope fades faster`, 'gold');

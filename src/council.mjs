@@ -3,33 +3,33 @@
 
 export const DOCTRINES = [
   {
-    id: 'none', name: 'Balanced Banner', tag: 'Default',
-    desc: 'No special emphasis — fight by the standard order of battle.',
+    id: 'none', name: 'Balanced Banner', tag: 'No emphasis',
+    desc: 'Fight by the standard order of battle.',
   },
   {
-    id: 'mobile', name: 'Mobile Guard', tag: 'Cavalry & Spoils',
-    desc: 'Cavalry cost 15% less and ride 12% faster; spoils (ghanima) pay +30%.',
+    id: 'mobile', name: 'Mobile Guard', tag: 'Cavalry and spoils',
+    desc: 'Cavalry cost 15% less and ride 12% faster, and spoils pay 30% more.',
   },
   {
-    id: 'oasis', name: 'Shield of the Oasis', tag: 'Defence & Economy',
-    desc: 'Spearmen gain +15% health, citadel tower fires 15% faster, inner vein pays +25%.',
+    id: 'oasis', name: 'Shield of the Oasis', tag: 'Defence and gold',
+    desc: 'Spearmen have 15% more health, your tower shoots 15% faster, and the inner vein pays 25% more.',
   },
   {
-    id: 'siege', name: 'Greek Fire & Siege', tag: 'Fire & Engines',
-    desc: 'Naffatun and Mangonels deal +15% damage with +20% blast splash.',
+    id: 'siege', name: 'Greek Fire & Siege', tag: 'Fire and engines',
+    desc: 'Naffatun and Mangonels hit 15% harder, and their blasts spread 20% wider.',
   },
   {
-    id: 'ridge', name: 'Skirmishers of the Ridge', tag: 'Range & Veins',
-    desc: 'Archers gain +10% range and +12% speed; miners haul +15% more gold.',
+    id: 'ridge', name: 'Skirmishers of the Ridge', tag: 'Archers and miners',
+    desc: 'Archers shoot 10% farther and move 12% faster, and miners carry 15% more gold.',
   },
 ];
 
 export const GAMBITS = [
-  { id: 'none', name: 'No Gambit', tag: 'Standard', desc: 'Fight with standard starting supplies and camp rules.' },
-  { id: 'forcedMarch', name: 'Forced March', tag: '+2 Riders · -140g', desc: 'Begin with two Camel Riders at the gate, but -140 starting gold.' },
-  { id: 'nightSabotage', name: 'Night Sabotage', tag: '-18% Foe Wall · +12% Foe Gold', desc: 'Sappers weaken the enemy stronghold to 82% HP, but their mines run 12% richer.' },
-  { id: 'fullCoffers', name: 'War Chest', tag: '+250g · -4 Army Cap', desc: 'Open with +250 treasury gold, but a smaller camp (-4 army limit).' },
-  { id: 'ironDiscipline', name: 'Iron Discipline', tag: '+12% Dmg · +10% Cost', desc: 'Every soldier strikes 12% harder, at +10% training cost.' },
+  { id: 'none', name: 'No gambit', tag: 'No risk', desc: 'Start with the usual gold and camp.' },
+  { id: 'forcedMarch', name: 'Forced March', tag: '2 riders, 140 less gold', desc: 'Two Camel Riders wait at your gate, but you start with 140 less gold.' },
+  { id: 'nightSabotage', name: 'Night Sabotage', tag: 'Weaker walls, richer enemy', desc: 'Sappers weaken the enemy\'s walls to 82% of their strength, but the enemy\'s mines pay 12% more.' },
+  { id: 'fullCoffers', name: 'War Chest', tag: '250 more gold, smaller camp', desc: 'Start with 250 more gold, but your army can be 4 smaller.' },
+  { id: 'ironDiscipline', name: 'Iron Discipline', tag: 'Harder blows, dearer troops', desc: 'Every soldier strikes 12% harder, but costs 10% more to train.' },
 ];
 
 export const RESOLVE_ORDERS = [
@@ -60,9 +60,9 @@ export function traitForUnit(type) {
 }
 
 export const CAMPAIGN_DIFFS = [
-  { id: 'story', name: 'Story', enemyIncome: 0.78, enemyFort: 0.85, playerGold: 120, desc: 'Gentler enemy economy and +120 starting gold.' },
-  { id: 'normal', name: 'Normal', enemyIncome: 1.0, enemyFort: 1.0, playerGold: 0, desc: 'The canonical balance of the conquests.' },
-  { id: 'hard', name: 'Hard', enemyIncome: 1.22, enemyFort: 1.2, playerGold: 0, medal: true, desc: 'Richer enemy economy & stronger walls. Earns an Iron Medal.' },
+  { id: 'story', name: 'Story', enemyIncome: 0.78, enemyFort: 0.85, playerGold: 120, desc: 'The enemy earns less gold, and you start with 120 more.' },
+  { id: 'normal', name: 'Normal', enemyIncome: 1.0, enemyFort: 1.0, playerGold: 0, desc: 'The conquests as they were balanced.' },
+  { id: 'hard', name: 'Hard', enemyIncome: 1.22, enemyFort: 1.2, playerGold: 0, medal: true, desc: 'The enemy earns more gold and builds stronger walls. Winning earns an Iron Medal.' },
 ];
 
 export const PLAYER_FACTIONS = [

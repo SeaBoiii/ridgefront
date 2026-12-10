@@ -622,7 +622,6 @@ kbd {
 .map-card span { font-size: 0.72rem; color: var(--soft); line-height: 1.25; }
 .map-card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .diffs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-.diffs.factions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .diff { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; text-align: left; border: 1px solid var(--line-2); border-radius: 10px; background: #1a1622; }
 .diff strong { font: 800 1rem/1.1 var(--display); }
 .diff span { font-size: 0.76rem; color: var(--muted); }
@@ -963,7 +962,7 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 /* ------------------------------------------------------------------ grand muster */
 .muster-panel { height: min(90vh, 820px); }
 .muster-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; min-height: 0; flex: 1; overflow-y: auto; }
-.muster-slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.lineup-slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .slot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 84px; padding: 16px 2px 4px; border-radius: 9px; border: 1px solid var(--gold-line); background: rgba(255, 255, 255, 0.04); }
 .slot kbd { position: absolute; top: 3px; left: 4px; font-size: 0.6rem; }
 .slot canvas { width: 56px; height: 48px; }
@@ -971,7 +970,7 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 .slot.fixed { border-style: dashed; opacity: 0.85; }
 .slot:not(.fixed):not(.empty):hover { border-color: var(--red); }
 .slot.empty { border-style: dashed; border-color: var(--line-2); background: none; }
-.muster-pool { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.lineup-pool { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
 .pool-unit { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 10px; border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.03); text-align: center; }
 .pool-unit canvas { width: 70px; height: 60px; }
 .pool-unit strong { font: 600 0.82rem/1.1 var(--display); }
@@ -1440,25 +1439,6 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
   margin-bottom: 9px; padding: 6px 10px; border-radius: 10px;
   border: 1px solid var(--gold-line); background: linear-gradient(90deg, rgba(240, 193, 75, 0.09), rgba(20, 16, 26, 0.65));
 }
-.council-group { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.council-label { font: 700 0.62rem/1 var(--display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); margin-right: 2px; }
-.council-btn {
-  padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line-2);
-  background: rgba(255, 255, 255, 0.04); color: var(--soft); font: 600 0.7rem/1.15 var(--display);
-  cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease;
-}
-.council-btn:hover { border-color: var(--gold-line); color: var(--text); }
-.council-btn.selected { border-color: var(--gold); background: linear-gradient(#f3cd63, #c99a2c); color: #1a1208; }
-.council-btn.hard.selected { background: linear-gradient(#e06c48, #a9321b); color: #fff6ea; border-color: #ff9a76; }
-.council-retinue { margin-left: auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.vet-chip {
-  display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px;
-  border: 1px solid rgba(240, 193, 75, 0.45); background: rgba(240, 193, 75, 0.12);
-  color: #f9e3a6; font: 600 0.72rem/1.2 var(--display);
-}
-.vet-chip.muted { border-color: var(--line-2); background: rgba(255, 255, 255, 0.03); color: var(--muted); font-weight: 500; }
-.vet-chip.fallen { border-color: rgba(235, 110, 88, 0.45); background: rgba(235, 110, 88, 0.12); color: #ffb3a1; cursor: pointer; }
-.vet-chip.fallen:hover { border-color: #ff927a; }
 .iron-badge {
   display: inline-block; margin-left: 5px; padding: 1px 6px; border-radius: 999px;
   background: linear-gradient(135deg, #dce6f0, #7c8c9e); color: #11161d;
@@ -1487,9 +1467,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 .relic-choice em { margin-top: auto; padding-top: 6px; font: 700 0.68rem/1 var(--display); letter-spacing: 0.12em; text-transform: uppercase; color: #f6e6c0; font-style: normal; }
 @media (max-width: 860px) {
   .diffs.factions.compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .relic-grid { grid-template-columns: 1fr; }
-  .council-retinue { margin-left: 0; }
-}
+  .relic-grid { grid-template-columns: 1fr; }}
 
 /* ------------------------------------------------------------------ phase 5: replays, multiplayer, gamepad & pwa */
 .replay-bar {
@@ -1608,7 +1586,6 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 .detail-back { display: none; }
 
 /* Last Stand: the choices scroll inside the panel on short screens, so "Hold the line" stays in view. */
-#screen-survival .stand { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 4px; }
 
 /* Chronicle: the same tab bar as Skirmish and Settings, each count under its name, so all seven fit. */
 .history-tabs { display: flex; flex-wrap: nowrap; gap: 4px; margin-bottom: 12px; padding: 4px; border: 1px solid var(--line-2); border-radius: 12px; background: rgba(0, 0, 0, 0.28); }
@@ -1628,7 +1605,6 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
 @media (pointer: coarse) {
   .back { min-height: 40px; padding: 8px 14px; }
   .tab-btn { min-height: 46px; }
-  .council-btn { min-height: 34px; padding: 7px 12px; }
   .link-btn { padding: 9px 4px; }
   .segmented i { padding: 10px 13px; }
   .switch { width: 46px; height: 26px; border-radius: 13px; }
@@ -1636,8 +1612,9 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
   .toggle input:checked + .switch::after { transform: translateX(20px); }
   .title-foot .hint { display: none; }
   .history-tabs .tab { min-height: 40px; }
+  .council-edit { min-height: 36px; }
+  .war-region { min-height: 34px; align-items: center; }
   .cta.small, .ghost.small { min-height: 36px; }
-  .vet-chip.fallen { min-height: 32px; }
   .link-btn { display: inline-flex; align-items: center; min-height: 34px; }
   .title-sound .icon-btn { width: 36px; height: 36px; }
 }
@@ -1696,8 +1673,6 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
   .council-bar { flex: none; flex-wrap: nowrap; gap: 14px; margin-bottom: 8px; padding: 6px 10px; overflow-x: auto; scrollbar-width: none; }
   .council-bar::-webkit-scrollbar { display: none; }
   .council-bar, .acts { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
-  .council-group, .council-retinue, .council-lineup { flex: none; flex-wrap: nowrap; margin-left: 0; padding-top: 0; border-top: 0; }
-  .council-btn, .vet-chip { white-space: nowrap; }
   .acts { display: flex; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; padding-bottom: 2px; }
   .acts::-webkit-scrollbar { display: none; }
   .act-tab { flex: 0 0 auto; width: 150px; min-height: 54px; scroll-snap-align: start; }
@@ -1823,6 +1798,71 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
   #modal-pause .modal-actions.vertical .cta { grid-column: 1 / -1; }
 }
 
+/* ------------------------------------------------------------------ the Chronicle's war map: regions that zoom */
+.war-regions { display: flex; flex-wrap: wrap; gap: 5px; }
+.war-region { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 10px; border: 1px solid var(--line-2); border-radius: 999px; background: rgba(255, 255, 255, 0.03); color: var(--soft); font: 600 0.76rem/1 var(--display); }
+.war-region small { font: 600 0.66rem/1 var(--body); color: var(--gold); }
+.war-region:hover { border-color: var(--gold-line); color: var(--text); }
+.war-region.selected { border-color: var(--gold); background: linear-gradient(#f6d673, #c99a2c); color: #1a1208; }
+.war-region.selected small { color: rgba(26, 18, 8, 0.75); }
+.war-zoom { position: absolute; inset: 0; transform-origin: 0 0; transition: transform 0.5s cubic-bezier(0.3, 0.8, 0.3, 1); --z: 1; }
+/* Pins and the label keep their size as the map zooms. */
+.war-zoom .war-pin { transform: translate(-50%, -50%) scale(calc(1 / var(--z))); }
+.war-zoom .war-pin:hover { transform: translate(-50%, -50%) scale(calc(1.2 / var(--z))); }
+.war-zoom .war-pin.selected { transform: translate(-50%, -50%) scale(calc(1.3 / var(--z))); }
+.war-zoom .war-tag { transform: translate(-50%, calc(-100% - 18px / var(--z))) scale(calc(1 / var(--z))); transform-origin: 50% 100%; }
+.war-zoom .war-route path { stroke-width: calc(2.4px / var(--z)); stroke-dasharray: calc(7px / var(--z)) calc(5px / var(--z)); }
+.war-pin.dim { opacity: 0.28; filter: grayscale(0.6); }
+
+/* ------------------------------------------------------------------ the War Council: a summary line, and its own screen */
+.council-bar { flex-wrap: nowrap; gap: 12px; padding: 8px 10px 8px 14px; }
+.council-title { flex: none; font: 700 0.7rem/1 var(--display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); }
+.council-sum { display: flex; flex: 1; min-width: 0; gap: 6px; overflow: hidden; }
+.council-chip { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 3px 10px; border-left: 1px solid var(--line-2); }
+.council-chip:first-child { border-left: 0; padding-left: 0; }
+.council-chip small { font: 600 0.62rem/1 var(--display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.council-chip b { font: 700 0.84rem/1.1 var(--display); color: #f6e6c0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.council-edit { flex: none; padding: 8px 16px; border: 1px solid var(--gold-line); border-radius: 8px; background: rgba(240, 193, 75, 0.1); color: #f6e6c0; font: 700 0.8rem/1 var(--display); letter-spacing: 0.06em; text-transform: uppercase; }
+.council-edit:hover { border-color: var(--gold); background: rgba(240, 193, 75, 0.2); }
+.diffs.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.diffs.doctrines { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.diff:disabled { opacity: 0.5; cursor: not-allowed; }
+.tab-pane > .lead:first-child { margin: 0 0 12px; }
+
+/* The retinue: three places, each a veteran card. */
+.retinue { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.retinue > .label, .fallen-roll { grid-column: 1 / -1; }
+.vet-card { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--gold-line); border-radius: 12px; background: linear-gradient(rgba(240, 193, 75, 0.08), rgba(255, 255, 255, 0.02)); }
+.vet-card.empty { grid-template-columns: 1fr; border-style: dashed; border-color: var(--line-2); background: none; }
+.vet-card canvas { width: 64px; height: 64px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); }
+.vet-card div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.vet-card strong { font: 800 1rem/1.15 var(--display); color: #f6e6c0; }
+.vet-rank { font: 700 0.7rem/1 var(--display); letter-spacing: 0.08em; color: var(--gold); }
+.vet-unit { font-size: 0.78rem; color: var(--muted); }
+.vet-stats { font-size: 0.78rem; color: var(--soft); }
+.vet-trait { font-size: 0.78rem; color: #cdeeff; }
+.vet-trait:empty { display: none; }
+.fallen-roll { margin: 0; padding-left: 18px; color: var(--soft); font-size: 0.84rem; line-height: 1.6; columns: 2; }
+
+/* The lineup picker (Grand Muster, Skirmish, Last Stand, War Council). */
+.lineup > .label:first-child { margin-top: 0; }
+.lineup-slots { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.muster-army .lineup-slots { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.slot { color: var(--text); }
+.slot:disabled { cursor: default; }
+.slot.empty span { margin-top: auto; margin-bottom: auto; color: var(--muted); font-style: italic; }
+.lineup-note { margin: 8px 0 0; font-size: 0.8rem; color: var(--muted); }
+.pool-unit.chosen strong::after { content: " ✓"; color: var(--gold); }
+.lineup-fixed { margin-bottom: 10px; }
+.lineup[hidden] { display: none; }
+#wc-lineup-mode { margin-bottom: 14px; }
+
+/* Last Stand inside its tabs: the field beside its card, the besiegers beside their waves. */
+#screen-survival .tab-pane.stand { display: grid; }
+#screen-survival .tab-pane.stand[hidden] { display: none; }
+#screen-survival .stand { overflow: visible; flex: none; min-height: 0; padding-right: 0; }
+#screen-survival .diffs.factions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
 /* ------------------------------------------------------------------ the war horn: Resolve orders in the dock */
 .horn { display: flex; flex-direction: column; justify-content: center; gap: 4px; flex: none; width: 166px; padding-left: 14px; border-left: 1px solid var(--line); }
 .horn[hidden] { display: none; }
@@ -1861,23 +1901,5 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
   background: rgba(240, 193, 75, 0.16); border: 1px solid rgba(240, 193, 75, 0.35);
   color: #f4d378; font: 700 0.58rem/1.3 var(--display); letter-spacing: 0.06em; text-transform: uppercase; vertical-align: middle;
 }
-.sk-lineup-wrap { margin: 8px 0 4px; }
-.sk-lineup-wrap[hidden] { display: none; }
-.sk-lineup-pool { display: flex; flex-wrap: wrap; gap: 6px; }
-.sk-unit-chip {
-  display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px 4px 5px; border-radius: 10px;
-  border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.03); color: var(--soft);
-  font: 700 0.74rem/1.1 var(--display); cursor: pointer; transition: border-color 0.14s ease, background 0.14s ease;
-}
-.sk-unit-chip canvas { width: 28px; height: 24px; flex: none; }
-.sk-unit-chip small { font: 500 0.66rem/1 var(--body); color: var(--muted); }
-.sk-unit-chip.chosen { border-color: var(--gold); background: rgba(240, 193, 75, 0.15); color: #fff2cc; }
-.sk-unit-chip:disabled { opacity: 0.42; cursor: not-allowed; }
-.council-lineup {
-  flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
-  padding-top: 6px; border-top: 1px solid var(--line);
-}
-.sk-unit-chip.compact { padding: 2px 6px 2px 3px; gap: 4px; font-size: 0.66rem; border-radius: 7px; }
-.sk-unit-chip.compact canvas { width: 20px; height: 18px; }
 .unit-strip .lineup-tag { align-self: center; font-size: 0.7rem; }
 
