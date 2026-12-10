@@ -37,6 +37,8 @@ CAST = {
     'amr': 'Youssef', 'abuubayd': 'Youssef', 'shurahbil': 'Youssef', 'hashim': 'Youssef', 'abdallah': 'Youssef', 'khawlah': 'Noura',
     'hormozd': 'Reza', 'rostam': 'Reza', 'bahman': 'Arash', 'mardanshah': 'Arash', 'khurrazad': 'Nima',
     'theodore': 'Nikolaos', 'vahan': 'Nikos', 'george': 'Giorgos',
+    # Phases 6-9: never in a battle with anyone sharing their voice.
+    'ahnaf': 'Fahad', 'gregory': 'Nikos', 'mahoe': 'Nima', 'theodoreEgypt': 'Giorgos',
 }
 # Stage directions, in brackets, performed by the model: a commander rallying his own men, or
 # an enemy commander giving orders.
