@@ -1105,6 +1105,32 @@ export class AudioEngine {
           this.hooves(pan, vol * 0.65, 3);
           this.sample('bow_release', pan, vol * 0.55, { rate: 1.15 });
           break;
+        case 'trenchHit':
+          if (this.gate('trenchHit', 0.12)) this.sample('gate_impact', pan, vol * 0.45, { rate: 1.05 }) || this.stone(pan, vol * 0.5, false);
+          break;
+        case 'trenchBreached':
+          this.sample('wall_collapse', pan, vol * 0.7, { rate: 1.25, dur: 1.2 }) || this.boom(pan, vol * 0.75, true);
+          this.horn([[62, 0.16], [69, 0.45]], 0.34, pan, 0.45);
+          break;
+        case 'battlePhase':
+          this.sample('war_horn', 0, 0.62, { jitter: 0, wet: 0.45 }) || this.horn([[57, 0.25], [62, 0.25], [69, 0.85]], 0.42, 0, 0.55);
+          for (let i = 0; i < 3; i++) this.sample('war_drum', 0, 0.55, { delay: 0.15 + i * 0.24, wet: 0.22 });
+          break;
+        case 'coastWarn':
+          this.horn([[50, 0.35], [48, 0.85]], 0.34, pan, 0.6);
+          break;
+        case 'coastVolley':
+          this.boom(pan, vol * 0.7, true);
+          this.firePot(pan, vol * 0.8, true);
+          this.sample('fire_whoosh', pan, vol * 0.75, { rate: 0.9 });
+          break;
+        case 'coastTower':
+          this.ui('ready');
+          this.horn([[62, 0.16], [69, 0.45]], 0.28, pan, 0.45);
+          break;
+        case 'coastSilenced':
+          this.horn([[62, 0.2], [66, 0.2], [74, 0.75]], 0.4, pan, 0.55);
+          break;
         case 'sandstorm':
           if (e.on) this.noise({ t: this.now, dur: 4, gain: 0.25, attack: 1.2, dest: this.out(0, 1, this.sfxBus, 0.2), filter: { type: 'bandpass', f: 900, q: 0.5 } });
           break;

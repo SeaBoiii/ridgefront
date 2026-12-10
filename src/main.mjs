@@ -869,6 +869,10 @@ function renderSkirmish() {
     ftrBox.innerHTML = '';
     const SK_FEATURES = [
       { id: 'none', name: 'Clear field', desc: 'Contested Waystation at the centre.' },
+      { id: 'ridge', name: 'High-ground ridge', desc: 'Raised plateau: +20% range, +15% damage, 0.85× melee taken.' },
+      { id: 'trench', name: 'Earthwork trench', desc: 'Mid-field palisade stops cavalry until breached by Sappers or siege.' },
+      { id: 'phases', name: 'Multi-day battle', desc: 'Dawn → High Sun → Sandstorm with supply bursts & morale cleanse.' },
+      { id: 'coast', name: 'Coastal fire-ships', desc: 'Offshore galleys rain Greek Fire until both Signal Towers are captured.' },
       { id: 'night', name: 'Night battle', desc: 'Darkness hides foes beyond lantern light.' },
       { id: 'mud', name: 'Flooded mud', desc: 'Waters rise at 0:40; horses bog down.' },
       { id: 'storms', name: 'Sandstorms', desc: 'Gusts sweep the field and shift arrow arcs.' },
@@ -909,7 +913,7 @@ function renderSkirmish() {
     }
   }
   const pfName = PLAYER_FACTIONS.find((f) => f.id === (progress.lastPlayerFaction ?? 'arab'))?.name ?? 'Arabs';
-  const featName = { none: 'Clear field', night: 'Night', mud: 'Mud', storms: 'Sandstorms' }[progress.lastFeature ?? 'none'];
+  const featName = { none: 'Clear field', ridge: 'High ridge', trench: 'Earthworks', phases: 'Multi-day', coast: 'Fire-ships', night: 'Night', mud: 'Mud', storms: 'Sandstorms' }[progress.lastFeature ?? 'none'];
   const picked = {
     field: MAPS.find((m) => m.id === progress.lastMap)?.name ?? '',
     armies: `${pfName} vs ${FACTIONS[progress.lastFaction]?.name ?? ''}`,
@@ -3403,6 +3407,25 @@ function handleUiEvents(events) {
         break;
       case 'sandstorm':
         if (e.on) toast('A sandstorm sweeps across the Samawa', 'warn');
+        break;
+      case 'trenchBreached':
+        S.moments?.push({ t: g.time, label: 'Earthworks breached', ally: e.by === 'player' });
+        announce(`${e.label ?? 'Earthworks'} breached!`, 'The road ahead is open', 'gold');
+        break;
+      case 'battlePhase':
+        S.moments?.push({ t: g.time, label: e.name, ally: true });
+        announce(e.name, `${e.sub ? `${e.sub} · ` : ''}+${e.gold} gold & troops steadied`, e.storm ? 'warn' : 'gold');
+        break;
+      case 'coastWarn':
+        toast('Offshore fire-ships take aim — move out of the burning zone!', 'warn');
+        break;
+      case 'coastTower':
+        S.moments?.push({ t: g.time, label: `${e.name} seized`, ally: true });
+        toast(`${e.name} captured! Take all signal towers to drive off the fleet.`, 'gold');
+        break;
+      case 'coastSilenced':
+        S.moments?.push({ t: g.time, label: 'Fire-ships driven off', ally: true });
+        announce('The fire-ships withdraw!', 'All coastal signal towers are yours', 'gold');
         break;
       case 'postTaken':
         toast(`${e.name} is yours: the city's hope fades faster`, 'gold');

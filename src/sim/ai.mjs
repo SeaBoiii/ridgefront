@@ -227,6 +227,16 @@ export class AIController {
       && g.waystation.owner !== this.id && myPower >= foePower * 0.82 && this.planHoldX == null) {
       this.planHoldX = g.waystation.x - team.dir * 30;
     }
+    // Capture Coastal Signal Towers to silence offshore Greek Fire galleys.
+    if (g.feat?.coast && !g.feat.coast.silenced && this.id === 'player' && !threats.length && !regrouping && stance === 'hold' && army.length >= 4 && myPower >= foePower * 0.85) {
+      const nextTower = g.feat.coast.towers.find((tw) => tw.owner !== 'player');
+      if (nextTower) this.planHoldX = nextTower.x + 10;
+    }
+    // Seize High-Ground Ridge terraces when unthreatened.
+    if (g.feat?.ridges?.length && !threats.length && !regrouping && stance === 'hold' && army.length >= 3 && myPower >= foePower * 0.82 && this.planHoldX == null) {
+      const r = g.feat.ridges[0];
+      this.planHoldX = (r.a + r.b) / 2;
+    }
     // Avoid parking a cavalry-heavy hold line inside Fihl's flooded mud.
     if (g.feat?.mud?.on && stance === 'hold' && this.planHoldX != null) {
       const mountedN = army.filter((u) => u.def.charge || u.def.mount || u.def.beast).length;
@@ -545,9 +555,14 @@ export class AIController {
       if (u.def.ranged) ranged++;
       else front++;
     }
+    const hasTrench = g.feat?.trenches?.some((tr) => tr.intact && tr.team !== this.id);
+    const hasRidge = !!g.feat?.ridges?.length;
     const weights = allowed.map((t) => {
       let w = (BASE_MIX[t] ?? 0.5) * (PLAN_MIX[this.style]?.[t] ?? 1);
       for (const [ft, n] of Object.entries(foeCounts)) if (COUNTERS[ft]?.includes(t)) w += n * 0.32;
+      if (hasTrench && t === 'sapper') w *= 2.2;
+      if (hasTrench && (t === 'catapult' || t === 'ballista')) w *= 1.45;
+      if (hasRidge && (t === 'archer' || t === 'horsearcher')) w *= 1.2;
       w /= 1 + (ownCounts[t] ?? 0) * 0.14;
       if (UNITS[t].cost > 250) w *= Math.min(1, 0.3 + g.time / 240);
       if (UNITS[t].ranged && front < ranged * 0.9) w *= 0.55;

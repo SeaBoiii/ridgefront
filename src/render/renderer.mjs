@@ -8,7 +8,8 @@ import { Effects, Ragdoll, Corpse } from './effects.mjs';
 import { FortDamage, drawFire, stageOf } from './fortdamage.mjs';
 import { drawObjectiveUnit, drawObjectiveField } from './objectives.mjs';
 import { drawStandard, citadelBannerPath } from './banner.mjs';
-import { drawMissionField, drawMud, drawChains, drawDarkness, drawNightLights, hiddenInDark, mudSplash, drawSurrender } from './features.mjs';
+import { drawMissionField, drawMud, drawChains, drawDarkness, drawNightLights, hiddenInDark, mudSplash, drawSurrender, drawRidges, drawTrenches, drawCoastHorizon, drawPhaseRibbon } from './features.mjs';
+import { ridgeAt } from '../sim/features.mjs';
 import { art, preloadArt, DEPOSIT_STAGES, depositPath, FOREGROUND, foregroundPath } from './art.mjs';
 import { PostFX } from './postfx.mjs';
 import { PLAYER_FACTIONS, VETERAN_TRAITS } from '../council.mjs';
@@ -500,7 +501,7 @@ export class Renderer {
     for (const u of game.units) {
       if (u.team !== team || u.dead || u.sheltered || u.def.hero || u.withdrawing) continue;
       const s = depth(u.z);
-      const fy = laneY(u.z);
+      const fy = laneY(u.z) - ridgeAt(game, u.x).h;
       const top = fy - u.def.height * s - 6;
       const hw = Math.max(u.def.hw, 11) * s;
       if (p.y < top || p.y > fy + 8) continue;
@@ -993,6 +994,56 @@ export class Renderer {
           this.pushAlert(game.width * 0.25, 'Enemy relief arriving!', 'danger');
           break;
         }
+        case 'trenchHit': {
+          const ty = laneY(0.5) - ridgeAt(game, e.x).h - 14;
+          fx.emit('debris', e.x, ty, e.dtype === 'crush' || e.dtype === 'fire' ? 8 : 4, { color: '#7a5230', speed: [55, 190], life: [0.45, 0.9], size: [1.5, 3.6], g: 680, ground: laneY(0.6) - ridgeAt(game, e.x).h, angle: -Math.PI / 2, spread: 1.4 });
+          if (e.dtype === 'crush' || e.dtype === 'fire') fx.emit('dust', e.x, ty + 8, 5, { color: game.map.haze, speed: [20, 80], life: [0.5, 0.9], size: [5, 10], grow: 12 });
+          break;
+        }
+        case 'trenchBreached': {
+          const ty = laneY(0.5) - ridgeAt(game, e.x).h - 10;
+          fx.emit('debris', e.x, ty, 26, { color: '#7a5230', speed: [90, 290], life: [0.65, 1.3], size: [2, 5], g: 720, ground: laneY(0.7) - ridgeAt(game, e.x).h, angle: -Math.PI / 2, spread: 1.6 });
+          fx.emit('dust', e.x, ty, 14, { color: game.map.haze, speed: [40, 150], life: [0.8, 1.5], size: [8, 16], grow: 20 });
+          fx.ring(e.x, ty, 95, 'rgba(246, 214, 140, 0.85)', 0.55, 3.5);
+          fx.text(e.x, ty - 56, 'Earthworks breached!', '#ffe29c', 17);
+          fx.shake(0.36 * near(e.x));
+          break;
+        }
+        case 'battlePhase': {
+          fx.flash = Math.max(fx.flash, 0.16);
+          fx.flashColor = e.storm ? '235,175,95' : '255,226,162';
+          fx.shake(0.14);
+          break;
+        }
+        case 'coastWarn': {
+          this.pushAlert(e.x, 'Greek Fire incoming!', 'danger');
+          break;
+        }
+        case 'coastVolley': {
+          const rh = ridgeAt(game, e.x).h;
+          const cy = laneY(0.5) - rh;
+          for (const ox of [-42, 0, 42]) {
+            fx.emit('flame', e.x + ox, cy - 6, 16, { additive: true, color: 'rgba(255,140,38,0.88)', speed: [40, 180], vy: -95, life: [0.35, 0.85], size: [2.5, 6.5] });
+            fx.emit('smoke', e.x + ox, cy - 12, 6, { color: '#241e1a', speed: [12, 48], vy: -45, life: [1.0, 1.8], size: [8, 16], grow: 14 });
+            fx.decal({ kind: 'scorch', x: e.x + ox, y: cy + 4, r: 34, life: 22 });
+          }
+          fx.ring(e.x, cy, e.r ?? 82, 'rgba(255, 130, 44, 0.9)', 0.5, 4);
+          fx.shake(0.38 * near(e.x));
+          break;
+        }
+        case 'coastTower': {
+          const ty = laneY(0) - ridgeAt(game, e.x).h - 60;
+          fx.ring(e.x, ty, 58, 'rgba(130, 232, 195, 0.85)', 0.55, 3);
+          fx.text(e.x, ty - 28, `${e.name} seized!`, '#bdf4da', 15);
+          break;
+        }
+        case 'coastSilenced': {
+          const ty = laneY(0) - ridgeAt(game, e.x).h - 80;
+          fx.ring(e.x, ty, 95, 'rgba(246, 214, 120, 0.9)', 0.65, 3.5);
+          fx.text(e.x, ty - 26, 'Fire-ships driven off!', '#ffe49e', 17);
+          fx.shake(0.2);
+          break;
+        }
         default:
           break;
       }
@@ -1287,6 +1338,8 @@ export class Renderer {
 
     setWorldTransform(-camX + sx, sy - top);
     this.drawGround(ctx, camX);
+    drawCoastHorizon(ctx, game, this.now, HORIZON_Y, camX, v.w);
+    drawRidges(ctx, game, this.now, laneY, camX, camX + v.w);
     drawBackProps(ctx, this.props.back, camX, v.w, this.now, game.map);
     this.drawWarCamps(ctx, game);
     this.fx.wear.draw(ctx, camX, camX + v.w);
@@ -1299,6 +1352,7 @@ export class Renderer {
     this.drawBanners(ctx, game);
     drawObjectiveField(ctx, game, this.now, laneY, teamColors);
     drawMissionField(ctx, game, this.now, laneY, teamColors, this.fx, dt, camX, camX + v.w);
+    drawTrenches(ctx, game, this.now, laneY, teamColors, camX, camX + v.w);
 
     // Gather depth-sorted drawables.
     const items = [];
@@ -1326,7 +1380,7 @@ export class Renderer {
       if (!it.u) continue;
       const s = depth(it.u.z);
       const rx = Math.max(9, it.u.def.hw) * s * 1.2;
-      const sy0 = laneY(it.u.z) + 1;
+      const sy0 = laneY(it.u.z) - ridgeAt(game, it.x).h + 1;
       ctx.moveTo(it.x + rx, sy0);
       ctx.ellipse(it.x, sy0, rx, 3 * s, 0, 0, TAU);
     }
@@ -1345,7 +1399,7 @@ export class Renderer {
         const s = depth(u.z);
         const rx = Math.max(9, u.def.hw) * s * 1.15;
         const ry = 3.2 * s;
-        const sy0 = laneY(u.z) + 1;
+        const sy0 = laneY(u.z) - ridgeAt(game, it.x).h + 1;
         ctx.moveTo(it.x + rx * Math.cos(0.15 * Math.PI), sy0 + ry * Math.sin(0.15 * Math.PI));
         ctx.ellipse(it.x, sy0, rx, ry, 0, 0.15 * Math.PI, 0.85 * Math.PI);
       }
@@ -1360,7 +1414,7 @@ export class Renderer {
         const s = depth(u.z);
         const rx = Math.max(9, u.def.hw) * s * 1.15;
         const ry = 3.2 * s;
-        const sy0 = laneY(u.z) + 1;
+        const sy0 = laneY(u.z) - ridgeAt(game, it.x).h + 1;
         ctx.moveTo(it.x + rx * Math.cos(0.15 * Math.PI), sy0 + ry * Math.sin(0.15 * Math.PI));
         ctx.ellipse(it.x, sy0, rx, ry, 0, 0.15 * Math.PI, 0.85 * Math.PI);
       }
@@ -1379,7 +1433,8 @@ export class Renderer {
       const frozen = (vis.hitstop ?? 0) > 0;
       if (frozen) vis.hitstop = Math.max(0, vis.hitstop - dt);
       stepVis(vis, u, frozen ? 0 : dt);
-      const fy = laneY(u.z);
+      const rh = ridgeAt(game, it.x).h;
+      const fy = laneY(u.z) - rh;
       const s = depth(u.z);
       if (u.id === ctrlId || (this.hover && this.hover.id === u.id)) this.drawRing(ctx, u, it.x, fy, s, u.id === ctrlId);
       else if (HERO_TYPES.includes(u.type)) this.drawHeroRing(ctx, u, it.x, fy, s);
@@ -1509,6 +1564,7 @@ export class Renderer {
     this.drawAtmosphere(ctx, game, camX);
     this.drawWeather(ctx, game, dt);
     this.drawGrade(ctx, game);
+    if (!this.attract) drawPhaseRibbon(ctx, game, v, this.now);
 
     // Overlays in world space, above the grade.
     setWorldTransform(-camX + sx, sy - top);
@@ -1704,7 +1760,7 @@ export class Renderer {
     game.mines.forEach((m, i) => {
       if (m.x < x0 - 140 || m.x > x1 + 140) return;
       const shape = this.mineShapes[i];
-      const y = laneY(0.02) + 4;
+      const y = laneY(0.02) + 4 - ridgeAt(game, m.x).h;
       const frac = clamp(m.gold / m.max, 0, 1);
       if (this.drawMineSprite(ctx, m, i, shape, frac, y, dt)) return;
       ctx.save();
@@ -2503,7 +2559,7 @@ export class Renderer {
     for (const h of game.hazards) {
       if (h.x + h.r < x0 - 40 || h.x - h.r > x1 + 40) continue;
       const a = clamp(h.t / Math.min(1.2, h.maxT), 0, 1);
-      const y = laneY(0.5);
+      const y = laneY(0.5) - ridgeAt(game, h.x).h;
       if (h.kind === 'stakes') {
         const dir = h.facing || (h.team === 'player' ? 1 : -1);
         const count = Math.max(2, Math.ceil((h.uses ?? 3) * 2));
@@ -2591,7 +2647,8 @@ export class Renderer {
   drawWaystation(ctx, game, x0, x1) {
     const w = game.waystation;
     if (!w || w.x < x0 - 180 || w.x > x1 + 180) return;
-    const y = laneY(0.06);
+    const rh = ridgeAt(game, w.x).h;
+    const y = laneY(0.06) - rh;
     const pCol = teamColors(game, 'player');
     const eCol = teamColors(game, 'enemy');
     const col = w.owner === 'player' ? pCol.accent : w.owner === 'enemy' ? eCol.accent : '#c9b38c';
@@ -2602,7 +2659,7 @@ export class Renderer {
     ctx.lineWidth = 1.6;
     ctx.setLineDash([7, 6]);
     ctx.beginPath();
-    ctx.ellipse(w.x, laneY(0.5), w.r, 14, 0, 0, TAU);
+    ctx.ellipse(w.x, laneY(0.5) - rh, w.r, 14, 0, 0, TAU);
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
@@ -2787,7 +2844,7 @@ export class Renderer {
         if (u.def.hero) continue;
       } else if (u.veteran && this.settings.tags !== false) {
         const s = depth(u.z);
-        const y = laneY(u.z) - (u.def.height + 22) * s;
+        const y = laneY(u.z) - ridgeAt(game, it.x).h - (u.def.height + 22) * s;
         const stars = u.veteran.stars ?? '★';
         const tr = u.veteran.trait ? VETERAN_TRAITS[u.veteran.trait]?.name : null;
         const label = tr ? `${stars} ${u.veteran.name} · ${tr}` : `${stars} ${u.veteran.name}`;
@@ -2806,7 +2863,7 @@ export class Renderer {
       if (!(ward || recent || u.id === ctrlId || this.settings.bars || (this.hover && this.hover.id === u.id))) continue;
       if (!ward && !beastPanic && u.hp >= u.maxHp && u.id !== ctrlId && !this.settings.bars) continue;
       const s = depth(u.z);
-      const top = laneY(u.z) - (u.def.height + 12) * s;
+      const top = laneY(u.z) - ridgeAt(game, it.x).h - (u.def.height + 12) * s;
       const w = Math.max(ward ? 38 : 22, u.def.hw * 2) * Math.min(1.6, s);
       const frac = clamp(u.hp / u.maxHp, 0, 1);
       const bh = ward ? 5 : 3;
@@ -2855,7 +2912,7 @@ export class Renderer {
     if (mine && u.def.charge && u.chargeT >= u.def.charge.ready && (u.moving > 0 || (u.chargeGrace ?? 0) > 0)) icons.push('charge');
     if (!icons.length) return;
     const s = depth(u.z);
-    const y = laneY(u.z) - (u.def.height + (HERO_TYPES.includes(u.type) || u.def.commander ? 36 : 22)) * s;
+    const y = laneY(u.z) - ridgeAt(this.game, x).h - (u.def.height + (HERO_TYPES.includes(u.type) || u.def.commander ? 36 : 22)) * s;
     let ix = x - ((icons.length - 1) * 15) / 2;
     ctx.save();
     ctx.lineWidth = 1.4;
@@ -2916,7 +2973,7 @@ export class Renderer {
   // Heroes and enemy commanders carry their names over their heads.
   drawNameTag(ctx, u, x) {
     const s = depth(u.z);
-    const top = laneY(u.z) - (u.def.height + 22) * s;
+    const top = laneY(u.z) - ridgeAt(this.game, x).h - (u.def.height + 22) * s;
     const ally = u.team === 'player';
     const label = u.withdrawing ? `${u.def.name} (withdrawing)` : u.def.name;
     ctx.save();
@@ -3187,7 +3244,7 @@ export class Renderer {
   // a quarter-size copy stretched over the screen looks the same) and drawn in a single pass.
   drawGrade(ctx, game) {
     const v = this.view;
-    const grade = game.grade;
+    const grade = game.feat?.phases?.grade ?? game.grade;
     const key = `${grade.top}|${grade.bottom}|${Math.round(v.w)}x${Math.round(v.h)}`;
     if (this.gradeCache?.key !== key) {
       const w = Math.max(64, Math.round(v.w / 4));
@@ -3223,10 +3280,37 @@ export class Renderer {
     mctx.fillStyle = 'rgba(255,255,255,0.08)';
     mctx.fillRect(0, h * 0.62, w, h * 0.38);
     // Mud zones (Fihl / Skirmish Flooded Mud mutator).
-    if (game.feat?.mud?.active) {
+    if (game.feat?.mud?.on || game.feat?.mud?.active) {
       mctx.fillStyle = 'rgba(130,92,48,0.45)';
       for (const [z0, z1] of game.feat.mud.zones ?? []) {
-        mctx.fillRect(z0 * w, h * 0.6, (z1 - z0) * w, h * 0.4);
+        mctx.fillRect(z0 * sx, h * 0.6, (z1 - z0) * sx, h * 0.4);
+      }
+    }
+    // High-Ground Ridges.
+    if (game.feat?.ridges?.length) {
+      mctx.fillStyle = 'rgba(218,184,126,0.45)';
+      for (const r of game.feat.ridges) {
+        mctx.fillRect(r.a * sx, h * 0.56, (r.b - r.a) * sx, h * 0.14);
+      }
+    }
+    // Destructible Earthwork Trenches.
+    if (game.feat?.trenches?.length) {
+      for (const tr of game.feat.trenches) {
+        if (!tr.intact) continue;
+        mctx.fillStyle = '#d49a4e';
+        mctx.fillRect(tr.x * sx - 1.5, h * 0.25, 3, h * 0.55);
+      }
+    }
+    // Coastal Signal Towers & active Greek Fire warning band.
+    if (game.feat?.coast) {
+      const c = game.feat.coast;
+      for (const tw of c.towers) {
+        mctx.fillStyle = tw.owner === 'player' ? '#70e0b4' : '#ff8c42';
+        mctx.fillRect(tw.x * sx - 2, h * 0.14, 4, 5);
+      }
+      if (c.warning) {
+        mctx.fillStyle = 'rgba(255, 110, 42, 0.55)';
+        mctx.fillRect((c.warning.x - c.warning.r) * sx, h * 0.3, c.warning.r * 2 * sx, h * 0.48);
       }
     }
     for (const m of game.mines) {

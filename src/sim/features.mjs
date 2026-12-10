@@ -14,6 +14,14 @@
 //              camels and engines worst), no charges, and arrows find whoever is stuck.
 //   thirst     a water meter: { drain, per, refill, radius }. Wells you hold refill it.
 //   storms     sandstorms that sweep the desert: { first, every, last } (sight and sound only).
+//   ridge      high-ground terraces along the lane: +20% ranged reach, +15% damage, 0.85x
+//              incoming melee damage on the crest; 0.85x speed climbing uphill.
+//   trench     destructible timber palisades & earthen ditches that block cavalry charges and
+//              opposing infantry until breached (Sappers 2.5x, siege & fire bonus).
+//   phases     multi-day battle phases (Dawn -> High Sun -> Dusk/Sandstorm) with brief lulls,
+//              supply bursts, morale cleanse, and shifting atmosphere.
+//   coast      offshore fire-ships telegraphing Greek Fire volleys onto shoreline bands until
+//              coastal Signal Towers are captured.
 //
 // Positions are fractions of the field's width from your own side. Everything here is
 // deterministic (the game's own Rng), like the rest of the simulation.
@@ -40,6 +48,7 @@ export const CHAIN = {
 export const MUD = { foot: 0.7, horse: 0.4, engine: 0.5, arrows: 1.25 };
 export const THIRST = { slow: 0.85, weak: 0.85 };
 export const RALLY = { dmg: 1.1 };
+export const RIDGE = { range: 1.2, dmg: 1.15, meleeTaken: 0.85, uphill: 0.85 };
 
 export function setupFeatures(game) {
   const f = game.level?.features ?? game.skirmishFeatures;
@@ -58,6 +67,68 @@ export function setupFeatures(game) {
   if (f.mud) st.mud = { zones: f.mud.zones.map(([a, b]) => [at(a), at(b)]), on: f.mud.at == null, warned: false };
   if (f.thirst) st.water = { level: 100, dry: false, ever: false };
   if (f.storms) st.storm = { on: false, next: f.storms.first, until: 0, n: 0 };
+  if (f.ridge) {
+    const raw = Array.isArray(f.ridge) ? f.ridge : (f.ridge.zones ?? [[0.42, 0.56]]);
+    const h = typeof f.ridge === 'object' && !Array.isArray(f.ridge) ? (f.ridge.height ?? 22) : 22;
+    const ramp = typeof f.ridge === 'object' && !Array.isArray(f.ridge) ? (f.ridge.ramp ?? 48) : 48;
+    st.ridges = raw.map(([a, b]) => ({ a: at(a), b: at(b), h, ramp }));
+  }
+  if (f.trench) {
+    const raw = Array.isArray(f.trench) ? f.trench : [typeof f.trench === 'object' ? f.trench : { x: 0.58, hp: 700, team: 'enemy' }];
+    st.trenches = raw.map((t, i) => ({
+      id: `trench-${i}`,
+      idx: i,
+      isTrench: true,
+      x: at(t.x ?? 0.58),
+      hw: t.hw ?? 26,
+      hp: t.hp ?? 700,
+      maxHp: t.hp ?? 700,
+      team: t.team ?? 'enemy',
+      intact: true,
+      hitT: -9,
+      label: t.label ?? 'Earthworks',
+    }));
+  }
+  if (f.phases?.length) {
+    const first = f.phases[0];
+    st.phases = {
+      list: f.phases,
+      idx: 0,
+      name: first.name ?? 'Day I',
+      sub: first.sub ?? '',
+      grade: first.grade ?? null,
+      stormOn: !!first.storm,
+      lullT: 0,
+      transT: 0,
+    };
+    if (first.weather !== undefined) game.weather = first.weather;
+    if (first.dark != null && !f.night && !f.nightfall) {
+      st.dark = first.dark;
+      st.cosmetic = true;
+    }
+  }
+  if (f.coast) {
+    const c = typeof f.coast === 'object' ? f.coast : {};
+    const txs = c.towers ?? [0.44, 0.64];
+    st.coast = {
+      next: c.first ?? 26,
+      every: c.every ?? 30,
+      warn: c.warn ?? 5,
+      dmg: c.dmg ?? 40,
+      r: c.r ?? 82,
+      take: c.take ?? 4,
+      warning: null,
+      silenced: false,
+      ships: (c.ships ?? [0.38, 0.68]).map(at),
+      towers: txs.map((x, i) => ({
+        id: i,
+        x: at(x),
+        owner: 'enemy',
+        t: 0,
+        name: c.names?.[i] ?? `Signal Tower ${['I', 'II', 'III'][i] ?? (i + 1)}`,
+      })),
+    };
+  }
   return st;
 }
 
@@ -185,6 +256,8 @@ export function updateFeatures(game, dt, playing) {
   if (st.blocks) updateChains(game, dt);
   if (st.mud && playing) updateMud(game, st, f.mud, dt);
   if (st.water && playing) updateWater(game, st.water, f.thirst, dt);
+  if (st.phases && playing) updatePhases(game, st, dt);
+  if (st.coast && playing) updateCoast(game, st.coast, dt);
   if (st.storm && playing) {
     const s = st.storm;
     const d = f.storms;
@@ -259,12 +332,209 @@ export function inMud(game, x) {
   return false;
 }
 
+// ---------------------------------------------------------------- ridges, trenches, phases, coast
+
+const ZERO_RIDGE = { h: 0, slope: 0, on: false };
+
+export function ridgeAt(game, x) {
+  const ridges = game.feat?.ridges;
+  if (!ridges?.length) return ZERO_RIDGE;
+  let best = ZERO_RIDGE;
+  for (const r of ridges) {
+    if (x >= r.a && x <= r.b) {
+      if (r.h >= best.h) best = { h: r.h, slope: 0, on: true };
+    } else if (x >= r.a - r.ramp && x < r.a) {
+      const t = (x - (r.a - r.ramp)) / r.ramp;
+      const h = r.h * t * t * (3 - 2 * t);
+      if (h > best.h) best = { h, slope: 1, on: t >= 0.72 };
+    } else if (x > r.b && x <= r.b + r.ramp) {
+      const t = (r.b + r.ramp - x) / r.ramp;
+      const h = r.h * t * t * (3 - 2 * t);
+      if (h > best.h) best = { h, slope: -1, on: t >= 0.72 };
+    }
+  }
+  return best;
+}
+
+export function featureRange(game, u) {
+  if (game.feat?.ridges && u.def?.ranged && ridgeAt(game, u.x).on) return RIDGE.range;
+  return 1;
+}
+
+// First intact trench owned by a rival (or neutral) that stands between x0 and x1.
+export function trenchAhead(game, teamId, x0, x1) {
+  const trenches = game.feat?.trenches;
+  if (!trenches?.length) return null;
+  const lo = Math.min(x0, x1);
+  const hi = Math.max(x0, x1);
+  let best = null;
+  let bd = Infinity;
+  for (const t of trenches) {
+    if (!t.intact || t.team === teamId) continue;
+    if (t.x + t.hw < lo || t.x - t.hw > hi) continue;
+    const d = Math.abs(t.x - x0);
+    if (d < bd) {
+      bd = d;
+      best = t;
+    }
+  }
+  return best;
+}
+
+// Does an intact hostile trench physically stop unit u moving from prevX to nextX?
+export function blockingTrench(game, u, prevX, nextX) {
+  const trenches = game.feat?.trenches;
+  if (!trenches?.length || u.sheltered || u.withdrawing) return null;
+  const pad = (u.def?.hw ?? 10) * 0.45;
+  for (const t of trenches) {
+    if (!t.intact || t.team === u.team) continue;
+    const left = t.x - t.hw - pad;
+    const right = t.x + t.hw + pad;
+    if (prevX <= left + 4 && nextX > left) return { trench: t, stopX: left };
+    if (prevX >= right - 4 && nextX < right) return { trench: t, stopX: right };
+  }
+  return null;
+}
+
+export function damageTrench(game, trench, amount, dtype, src, opt = {}) {
+  if (!trench || !trench.intact || amount <= 0) return 0;
+  let mult = 1;
+  if (src?.type === 'sapper') mult = src.def?.siegeWall ?? 2.5;
+  else if (dtype === 'crush') mult = 1.7;
+  else if (dtype === 'fire' || dtype === 'magic') mult = 1.6;
+  else if (dtype === 'pierce') mult = opt.heavy ? 1.5 : 0.25;
+  const dmg = amount * mult;
+  trench.hp -= dmg;
+  trench.hitT = game.time;
+  if (src && game.teams[src.team]) {
+    game.teams[src.team].stats.damage += dmg;
+    if (src.type === 'catapult' || src.type === 'ballista' || src.type === 'sapper') game.teams[src.team].stats.siegeDmg += dmg;
+  }
+  game.emit({ type: 'trenchHit', id: trench.id, x: trench.x, dmg, dtype, by: src?.team ?? null });
+  if (trench.hp <= 0) {
+    trench.hp = 0;
+    trench.intact = false;
+    if (src?.team && game.teams[src.team]) game.addResolve(src.team, 8);
+    game.emit({ type: 'trenchBreached', id: trench.id, x: trench.x, team: trench.team, by: src?.team ?? null, label: trench.label });
+  }
+  return dmg;
+}
+
+function updatePhases(game, st, dt) {
+  const ph = st.phases;
+  if (ph.lullT > 0) ph.lullT = Math.max(0, ph.lullT - dt);
+  if (ph.transT > 0) ph.transT = Math.max(0, ph.transT - dt);
+  const next = ph.list[ph.idx + 1];
+  if (!next || game.time < next.at) return;
+  ph.idx++;
+  ph.name = next.name ?? `Day ${ph.idx + 1}`;
+  ph.sub = next.sub ?? '';
+  ph.grade = next.grade ?? null;
+  ph.stormOn = !!next.storm;
+  ph.lullT = next.lull ?? 5;
+  ph.transT = 3.5;
+  if (next.weather !== undefined) game.weather = next.weather;
+  if (next.dark != null && !st.def.night && !st.def.nightfall) {
+    st.dark = next.dark;
+    st.cosmetic = true;
+  }
+  const gold = next.gold ?? 110;
+  if (gold > 0) {
+    game.teams.player.gold += gold;
+    game.teams.enemy.gold += Math.round(gold * (game.mode === 'skirmish' ? 1 : 0.75));
+  }
+  game.addResolve('player', 12);
+  for (const u of game.units) {
+    if (u.dead || u.sheltered || !u.def.combat) continue;
+    u.shakenT = 0;
+    u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.1);
+  }
+  game.emit({
+    type: 'battlePhase',
+    idx: ph.idx,
+    total: ph.list.length,
+    name: ph.name,
+    sub: ph.sub,
+    gold,
+    weather: game.weather,
+    storm: ph.stormOn,
+  });
+}
+
+function updateCoast(game, c, dt) {
+  if (c.silenced) return;
+  let allPlayer = true;
+  for (const tw of c.towers) {
+    if (tw.owner === 'player') continue;
+    allPlayer = false;
+    let p = 0;
+    let e = 0;
+    for (const u of game.units) {
+      if (u.dead || u.sheltered || u.bound || !u.def.combat) continue;
+      const d = Math.abs(u.x - tw.x);
+      if (u.team === 'player' && d <= 95) p++;
+      else if (u.team === 'enemy' && d <= 110) e++;
+    }
+    if (p > 0 && e === 0) {
+      tw.t = Math.min(c.take, tw.t + dt);
+      if (tw.t >= c.take) {
+        tw.owner = 'player';
+        game.addResolve('player', 10);
+        game.emit({ type: 'coastTower', id: tw.id, x: tw.x, name: tw.name });
+      }
+    } else if (e > 0 && tw.t > 0) {
+      tw.t = Math.max(0, tw.t - dt * 0.6);
+    }
+  }
+  if (!allPlayer && c.towers.every((tw) => tw.owner === 'player')) {
+    c.silenced = true;
+    c.warning = null;
+    game.emit({ type: 'coastSilenced', x: c.towers[c.towers.length - 1]?.x ?? game.width * 0.5 });
+    return;
+  }
+  if (!c.warning && game.time >= c.next) {
+    const lo = game.width * 0.24;
+    const hi = game.width * 0.80;
+    const candidates = game.units.filter((u) => u.team === 'player' && !u.dead && !u.sheltered && u.def.combat && u.x >= lo && u.x <= hi);
+    let tx = clamp(game.frontlineX('player'), lo + 60, hi - 60);
+    if (candidates.length) {
+      let best = candidates[0];
+      let bestN = -1;
+      for (const u of candidates) {
+        let n = 0;
+        for (const o of candidates) if (Math.abs(o.x - u.x) <= c.r) n++;
+        if (n > bestN) { bestN = n; best = u; }
+      }
+      tx = clamp(best.x, lo, hi);
+    }
+    c.warning = { x: tx, at: game.time + c.warn, started: game.time, dur: c.warn, r: c.r };
+    game.emit({ type: 'coastWarn', x: tx, r: c.r, in: c.warn });
+  } else if (c.warning && game.time >= c.warning.at) {
+    const w = c.warning;
+    const spots = [w.x - 42, w.x, w.x + 42];
+    for (const sx of spots) {
+      game.addFirePatch(sx, 'enemy', 40, 4.4);
+    }
+    for (const u of game.units) {
+      if (u.dead || u.sheltered || u.bound) continue;
+      const d = Math.abs(u.x - w.x);
+      if (d > w.r + u.def.hw * 0.5) continue;
+      const fall = 1 - 0.35 * Math.min(1, d / w.r);
+      const mult = u.team === 'player' ? 1 : 0.35;
+      game.damage(u, c.dmg * fall * mult, 'fire', { x: w.x, team: 'enemy' }, { burn: 2.5, heavy: true, noFlank: true });
+    }
+    game.emit({ type: 'coastVolley', x: w.x, r: w.r });
+    c.warning = null;
+    c.next = game.time + c.every;
+  }
+}
+
 // ---------------------------------------------------------------- effects on soldiers
 
 const mounted = (u) => u.def.charge || u.def.mount || u.def.beast;
-const engine = (u) => u.type === 'catapult' || u.type === 'ram' || u.type === 'wagon';
+const engine = (u) => u.type === 'catapult' || u.type === 'ballista' || u.type === 'ram' || u.type === 'wagon';
 
-export function featureSpeed(game, u) {
+export function featureSpeed(game, u, moveDir = null) {
   const st = game.feat;
   if (!st) return 1;
   let s = 1;
@@ -274,6 +544,19 @@ export function featureSpeed(game, u) {
   }
   if (st.mud && inMud(game, u.x)) s *= mounted(u) ? MUD.horse : engine(u) ? MUD.engine : MUD.foot;
   if (st.water?.dry && u.team === 'player' && u.def.combat && !u.def.hero) s *= THIRST.slow;
+  if (st.ridges) {
+    const r = ridgeAt(game, u.x);
+    const dir = moveDir ?? u.facing ?? 0;
+    if (r.slope !== 0 && dir !== 0 && r.slope * dir > 0) s *= RIDGE.uphill;
+  }
+  if (st.trenches) {
+    for (const t of st.trenches) {
+      if (t.intact && t.team === u.team && Math.abs(u.x - t.x) < t.hw) {
+        s *= 0.88;
+        break;
+      }
+    }
+  }
   return s;
 }
 
@@ -284,10 +567,11 @@ export function featureDealt(game, u) {
   if (!st) return m;
   if (u.chain && blockOf(game, u)?.tired) m *= CHAIN.tiredDmg;
   if (st.water?.dry && u.team === 'player' && u.def.combat && !u.def.hero) m *= THIRST.weak;
+  if (st.ridges && u.def?.combat && ridgeAt(game, u.x).on) m *= RIDGE.dmg;
   return m;
 }
 
-export function featureTaken(game, target, dtype) {
+export function featureTaken(game, target, dtype, src = null) {
   const st = game.feat;
   let m = 1;
   if (target.chain) {
@@ -295,6 +579,9 @@ export function featureTaken(game, target, dtype) {
     if (blockOf(game, target)?.tired) m *= CHAIN.tiredTaken;
   }
   if (dtype === 'pierce' && st.mud && inMud(game, target.x)) m *= MUD.arrows;
+  if (st.ridges && !src?.def?.ranged && (dtype === 'slash' || dtype === 'spear' || dtype === 'crush') && ridgeAt(game, target.x).on) {
+    m *= RIDGE.meleeTaken;
+  }
   return m;
 }
 

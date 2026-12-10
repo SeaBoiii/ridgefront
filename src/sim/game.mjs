@@ -7,7 +7,7 @@ import {
 import { Rng } from './rng.mjs';
 import { AIController, PLANS } from './ai.mjs';
 import { setupObjective, updateObjective, stepObjectiveUnit } from './objectives.mjs';
-import { setupFeatures, updateFeatures, featureSpeed, featureDealt, featureTaken, canSee, isLit, struck, linkChain, noteDeath, inMud } from './features.mjs';
+import { setupFeatures, updateFeatures, featureSpeed, featureDealt, featureTaken, featureRange, blockingTrench, trenchAhead, damageTrench, canSee, isLit, struck, linkChain, noteDeath, inMud } from './features.mjs';
 import { applyPreset } from '../challenges.mjs';
 import { trialOf, trialLevel } from '../trials.mjs';
 import { CAMPAIGN_DIFFS, PLAYER_FACTIONS, GAMBITS, RESOLVE_ORDERS, pickRelics, veteranRank, traitForUnit } from '../council.mjs';
@@ -257,12 +257,32 @@ export class Game {
     }
     if (this.trial?.mods.noForge) this.teams.player.noForge = true;
     if (this.trial?.mods.popCap) this.teams.player.soldierCap = this.trial.mods.popCap;
-    // Optional Skirmish environmental mutator (clear / night / mud / storms).
+    // Optional Skirmish environmental mutator (clear / night / mud / storms / ridge / trench / phases / coast).
     this.featureMode = !this.level && opts.feature && opts.feature !== 'none' ? opts.feature : null;
     this.skirmishFeatures = null;
     if (this.featureMode === 'night') this.skirmishFeatures = { night: { dark: 0.82 } };
     else if (this.featureMode === 'mud') this.skirmishFeatures = { mud: { at: 40, warn: 10, zones: [[0.35, 0.65]], dryFrom: 210, dry: 1.5 } };
     else if (this.featureMode === 'storms') this.skirmishFeatures = { storms: { first: 35, every: 70, last: 22 } };
+    else if (this.featureMode === 'ridge') this.skirmishFeatures = { ridge: { zones: [[0.42, 0.58]], height: 22, ramp: 48 } };
+    else if (this.featureMode === 'trench') {
+      this.skirmishFeatures = {
+        trench: [
+          { x: 0.38, hp: 580, team: 'player', label: 'Your Earthworks' },
+          { x: 0.62, hp: 580, team: 'enemy', label: 'Enemy Earthworks' },
+        ],
+      };
+    }
+    else if (this.featureMode === 'phases') {
+      this.skirmishFeatures = {
+        phases: [
+          { at: 0, name: 'Day I · Dawn', sub: 'Both lines form under the first light', grade: { top: 'rgba(245, 175, 110, 0.14)', bottom: 'rgba(42, 22, 18, 0.2)' } },
+          { at: 105, name: 'Day II · High Sun', sub: 'Fresh supplies reach the lines', gold: 120, weather: 'dust', grade: { top: 'rgba(235, 195, 105, 0.14)', bottom: 'rgba(55, 36, 12, 0.24)' } },
+          { at: 210, name: 'Day III · Sandstorm', sub: 'Hot desert wind sweeps the plain', gold: 150, weather: 'sandstorm', storm: true, grade: { top: 'rgba(208, 124, 52, 0.24)', bottom: 'rgba(58, 22, 8, 0.42)' } },
+        ],
+      };
+    } else if (this.featureMode === 'coast') {
+      this.skirmishFeatures = { coast: { first: 24, every: 30, warn: 5, dmg: 38, r: 80, towers: [0.42, 0.64], take: 4 } };
+    }
     this.feat = setupFeatures(this);
     this.objective = setupObjective(this);
     // Strategic Contested Center Waystation in Skirmish & Attract: holding the center mine
@@ -395,12 +415,12 @@ export class Game {
   }
 
   windAt() {
-    const stormOn = !!this.feat?.storm?.on;
+    const stormOn = !!(this.feat?.storm?.on || this.feat?.phases?.stormOn);
     if (!stormOn && this.weather !== 'sandstorm') return 0;
     return Math.sin(this.time * 0.14 + 0.6) * (stormOn ? 95 : 42);
   }
 
-  speedOf(u) {
+  speedOf(u, moveDir = null) {
     let s = u.def.speed;
     if (u.buffT > 0) s *= 1.15;
     if ((u.hasteT ?? 0) > 0) s *= 1.15;
@@ -408,7 +428,7 @@ export class Game {
     if (u.gallopT > 0) s *= 1.55;
     if (this.teams[u.team].controlled === u.id) s *= 1.18;
     if (u.braced) s *= 0;
-    if (this.feat || u.rallyT > 0) s *= featureSpeed(this, u);
+    if (this.feat || u.rallyT > 0) s *= featureSpeed(this, u, moveDir);
     if (this.weather === 'blizzard' && u.def.combat && !u.def.hero && !u.def.beast) {
       if (Math.abs(u.x - this.door(u.team)) > 420) s *= 0.91;
     }
@@ -843,6 +863,17 @@ export class Game {
       mix(Math.round(u.x * 4));
       mix(Math.round(u.hp * 4));
     }
+    if (this.feat?.phases) mix(this.feat.phases.idx + 1);
+    if (this.feat?.trenches) {
+      for (const tr of this.feat.trenches) {
+        mix(Math.round(tr.hp * 4));
+        mix(tr.intact ? 1 : 0);
+      }
+    }
+    if (this.feat?.coast) {
+      mix(this.feat.coast.silenced ? 1 : 0);
+      for (const tw of this.feat.coast.towers) mix(tw.owner === 'player' ? 1 : 0);
+    }
     return h >>> 0;
   }
 
@@ -989,6 +1020,7 @@ export class Game {
       if (target.hp <= 0) this.destroyFortress(target);
       return dmg;
     }
+    if (target.isTrench) return damageTrench(this, target, amount, dtype, src, opt);
     if (target.dead || target.sheltered || target.bound) return 0;
     if ((target.dodgeT ?? 0) > 0 && !opt.silent) return 0;
     if ((target.parryT ?? 0) > 0 && !opt.silent && dtype !== 'fire' && dtype !== 'magic') {
@@ -1034,7 +1066,7 @@ export class Game {
     if (src?.type === 'dirar' && this.isChampion(target)) mult *= 1.45;
     if (target.panicT > 0) mult *= 1.6;
     if (this.feat) {
-      mult *= featureTaken(this, target, dtype);
+      mult *= featureTaken(this, target, dtype, src);
       struck(this, target, src);
     }
     const dmg = amount * mult;
@@ -1758,7 +1790,7 @@ export class Game {
     team.marchX = team.dir > 0 ? Math.min(team.marchX, limit) : Math.max(team.marchX, limit);
   }
 
-  clampX(u) {
+  clampX(u, prevX = u.px) {
     const team = this.teams[u.team];
     const foe = this.teams[team.foe].fortress;
     let lo = 15;
@@ -1770,6 +1802,18 @@ export class Game {
       else lo = Math.max(lo, front + 4);
     }
     u.x = clamp(u.x, lo, hi);
+    if (this.feat?.trenches) {
+      const hit = blockingTrench(this, u, prevX ?? u.x, u.x);
+      if (hit) {
+        u.x = hit.stopX;
+        if (u.def?.charge && u.chargeT >= this.chargeReadyOf(u) && !u.dead) {
+          u.chargeT = 0;
+          u.chargeGrace = 0;
+          this.damage(u, 28, 'spear', { x: hit.trench.x, team: hit.trench.team }, { knock: -u.facing * 95, stun: 0.45, noFlank: true });
+          this.emit({ type: 'impale', x: hit.trench.x, z: u.z, team: hit.trench.team, trench: true });
+        }
+      }
+    }
   }
 
   // Physical frontline: braced spearmen intercept charging cavalry before they phase past to
@@ -1877,17 +1921,19 @@ export class Game {
   // stopping and sprinting again every few ticks.
   moveToward(u, x, dt, mult = 1, arrive = 0) {
     const dx = x - u.x;
-    let sp = this.speedOf(u) * mult;
+    const dir = sign(dx);
+    let sp = this.speedOf(u, dir) * mult;
     if (arrive > 0) sp = Math.min(sp, Math.max(12, Math.abs(dx) * arrive));
     const stepLen = Math.min(Math.abs(dx), sp * dt);
     if (stepLen <= 0.01) {
       u.moving = 0;
       return true;
     }
-    u.x += sign(dx) * stepLen;
-    u.facing = sign(dx);
-    u.moving = stepLen / dt;
-    this.clampX(u);
+    const before = u.x;
+    u.x += dir * stepLen;
+    u.facing = dir;
+    this.clampX(u, before);
+    u.moving = Math.abs(u.x - before) / dt;
     return Math.abs(x - u.x) < 2;
   }
 
@@ -2095,7 +2141,8 @@ export class Game {
     const anchor = u.leash && team.stance !== 'attack' ? (team.stance === 'hold' && team.holdX != null ? team.holdX : this.door(u.team) + team.dir * 140) : null;
     let target = u.target != null ? this.lookup(u.target) : null;
     if (target && target.isFort && !target.alive) target = null;
-    if (target && anchor != null && (target.isFort || Math.abs(target.x - anchor) > 340)) target = null;
+    if (target && target.isTrench && !target.intact) target = null;
+    if (target && anchor != null && (target.isFort || target.isTrench || Math.abs(target.x - anchor) > 340)) target = null;
     if (!target || u.retarget <= 0) {
       u.retarget = 0.2 + this.rng.range(0, 0.1);
       let best = null;
@@ -2112,6 +2159,11 @@ export class Game {
       }
       const fort = this.teams[team.foe].fortress;
       if (anchor == null && fort?.alive && (!best || this.distTo(u, fort) < Math.abs(best.x - u.x) - 200)) best = fort;
+      if (best && this.feat?.trenches) {
+        const bx = best.isFort ? this.frontX(best) : best.x;
+        const block = trenchAhead(this, u.team, u.x, bx);
+        if (block) best = block;
+      }
       target = best;
       u.target = best ? best.id : null;
     }
@@ -2286,7 +2338,10 @@ export class Game {
   }
 
   startAttack(u, target, extra = {}) {
-    u.atk = { t: 0, target: target ? target.id : null, fort: target?.isFort ? target : null, variant: u.swingN++ % 2, fired: false, ...extra };
+    u.atk = {
+      t: 0, target: target ? target.id : null, fort: target?.isFort ? target : null,
+      trench: target?.isTrench ? target : null, variant: u.swingN++ % 2, fired: false, ...extra,
+    };
     u.cd = (extra.cd ?? u.def.atk.cd) * ((u.shakenT ?? 0) > 0 ? 1.15 : 1) * this.rng.range(0.96, 1.08);
     const tx = target ? (target.isFort ? this.frontX(target) : target.x) : extra.aimX;
     if (tx != null && Math.abs(tx - u.x) > 1) u.facing = sign(tx - u.x);
@@ -2296,6 +2351,7 @@ export class Game {
 
   resolveTarget(u, a) {
     if (a.fort) return a.fort.alive ? a.fort : null;
+    if (a.trench) return a.trench.intact ? a.trench : null;
     if (a.target == null) return null;
     const t = this.unitMap.get(a.target);
     return t && !t.dead && !t.sheltered ? t : null;
@@ -2303,6 +2359,7 @@ export class Game {
 
   distTo(u, t) {
     if (t.isFort) return Math.max(0, sign(u.x - t.x) * (u.x - t.x) - FORT.front);
+    if (t.isTrench) return Math.max(0, Math.abs(t.x - u.x) - t.hw);
     return Math.abs(t.x - u.x);
   }
 
@@ -2427,6 +2484,14 @@ export class Game {
         this.damage(fort, def.atk.dmg * mult, def.atk.type, u, { x: this.frontX(fort), y: 40 });
         hit++;
       }
+      if (this.feat?.trenches) {
+        for (const tr of this.feat.trenches) {
+          if (tr.intact && tr.team !== u.team && this.distTo(u, tr) <= def.atk.range + 14) {
+            this.damage(tr, def.atk.dmg * mult, def.atk.type, u, { heavy: true });
+            hit++;
+          }
+        }
+      }
       this.emit({ type: 'smash', team: u.team, x: u.x + u.facing * def.atk.range * 0.8, z: u.z, hit, utype: u.type });
       return;
     }
@@ -2434,6 +2499,9 @@ export class Game {
     if (!target || this.distTo(u, target) > reach) {
       // Controlled swings snap to anyone in front.
       target = this.enemiesNear(u, def.atk.range * 1.3, true)[0] ?? null;
+      if (!target && this.feat?.trenches) {
+        target = this.feat.trenches.find((tr) => tr.intact && tr.team !== u.team && this.distTo(u, tr) <= def.atk.range + 16) ?? null;
+      }
       if (!target) {
         const fort = this.teams[this.teams[u.team].foe].fortress;
         if (fort?.alive && this.distTo(u, fort) <= def.atk.range + 8) target = fort;
@@ -2445,7 +2513,7 @@ export class Game {
     }
 
     let dmg = def.atk.dmg * mult;
-    if (def.duel && !target.isFort && this.isChampion(target)) dmg *= def.duel;
+    if (def.duel && !target.isFort && !target.isTrench && this.isChampion(target)) dmg *= def.duel;
     const opt = { x: target.isFort ? this.frontX(target) : undefined };
     if (kind === 'heavyStrike') {
       dmg *= 1.55;
@@ -2453,13 +2521,13 @@ export class Game {
       opt.stun = 0.45;
       opt.heavy = true;
       opt.pierceBrace = true;
-      if (!target.isFort && target.braced) {
+      if (!target.isFort && !target.isTrench && target.braced) {
         target.braced = false;
         target.braceT = 0;
       }
       this.emit({ type: 'heavyStrike', id: u.id, x: target.isFort ? this.frontX(target) : target.x, z: u.z, team: u.team });
     }
-    if (def.charge && u.chargeT >= this.chargeReadyOf(u) && !target.isFort) {
+    if (def.charge && u.chargeT >= this.chargeReadyOf(u) && !target.isFort && !target.isTrench) {
       if (target.type === 'shield' && target.braced && sign(u.x - target.x) === target.facing) {
         // Impaled on the shield wall.
         u.chargeT = 0;
@@ -2520,6 +2588,9 @@ export class Game {
       if (target.isFort) {
         tx = this.frontX(target) - target.dir * this.rng.range(0, 60);
         ty = this.rng.range(60, 200);
+      } else if (target.isTrench) {
+        tx = target.x + this.rng.range(-10, 10);
+        ty = 26;
       } else {
         const flight = clamp(Math.abs(target.x - sx) / 560 + 0.32, 0.35, 1.25);
         const lead = target.moving ? target.facing * target.moving * flight * 0.85 : 0;
@@ -2527,7 +2598,7 @@ export class Game {
         ty = target.def.height * 0.55;
       }
     } else {
-      const maxR = u.def.atk.range * 1.3;
+      const maxR = u.def.atk.range * featureRange(this, u) * 1.3;
       tx = u.x + clamp(aimX - u.x, -maxR, maxR);
       ty = 0;
       u.facing = sign(tx - u.x) || u.facing;
@@ -2550,17 +2621,20 @@ export class Game {
     let tx;
     let ty = 0;
     if (aimX != null) {
-      const maxR = u.def.atk.range * 1.2;
+      const maxR = u.def.atk.range * featureRange(this, u) * 1.2;
       tx = u.x + clamp(aimX - u.x, -maxR, maxR);
     } else if (target.isFort) {
       tx = this.frontX(target) - target.dir * this.rng.range(10, 90);
       ty = this.rng.range(60, 160);
+    } else if (target.isTrench) {
+      tx = target.x + this.rng.range(-12, 12);
+      ty = 20;
     } else {
       const T0 = clamp(1.05 + Math.abs(target.x - sx) / 900, 1.1, 2.0);
       const lead = target.moving ? target.facing * target.moving * T0 * 0.55 : 0;
       const aim = target.x + lead + this.rng.range(-14, 14);
       const minR = u.def.atk.minRange ?? 0;
-      const maxR = u.def.atk.range * 1.15;
+      const maxR = u.def.atk.range * featureRange(this, u) * 1.15;
       const dAim = aim - u.x;
       const clamped = Math.abs(dAim) < minR ? u.x + sign(dAim || u.facing) * minR : u.x + clamp(dAim, -maxR, maxR);
       tx = clamp(clamped, 30, this.width - 30);
@@ -2585,6 +2659,9 @@ export class Game {
       if (target.isFort) {
         tx = this.frontX(target);
         ty = 65;
+      } else if (target.isTrench) {
+        tx = target.x;
+        ty = 32;
       } else {
         const flight = clamp(Math.abs(target.x - sx) / (skewer ? 1040 : 900), 0.12, 0.85);
         const lead = target.moving ? target.facing * target.moving * flight * 0.5 : 0;
@@ -2592,7 +2669,7 @@ export class Game {
         ty = Math.min(54, Math.max(16, target.def.height * 0.45));
       }
     } else {
-      const maxR = u.def.atk.range * 1.15;
+      const maxR = u.def.atk.range * featureRange(this, u) * 1.15;
       tx = u.x + clamp(aimX - u.x, -maxR, maxR);
       ty = 26;
       u.facing = sign(tx - u.x) || u.facing;
@@ -2632,6 +2709,13 @@ export class Game {
       pts.push([this.frontX(target) + target.dir * 20, this.rng.range(80, 180)]);
       this.damage(target, dmg, 'magic', u);
       if (fire) this.addFirePatch(this.frontX(target), u.team, 44, 4.5);
+      this.emit({ type: 'lightning', team: u.team, pts, fire });
+      return;
+    }
+    if (target.isTrench) {
+      pts.push([target.x, 34]);
+      this.damage(target, dmg, 'magic', u);
+      if (fire) this.addFirePatch(target.x, u.team, 44, 4.5);
       this.emit({ type: 'lightning', team: u.team, pts, fire });
       return;
     }
@@ -2802,6 +2886,7 @@ export class Game {
     u.retarget -= dt;
     let target = u.target != null ? this.lookup(u.target) : null;
     if (target && target.isFort && !target.alive) target = null;
+    if (target && target.isTrench && !target.intact) target = null;
     if (!target || u.retarget <= 0) {
       u.retarget = 0.22 + this.rng.range(0, 0.12);
       target = this.findTarget(u, team);
@@ -2819,9 +2904,10 @@ export class Game {
     if (target) {
       let dist = this.distTo(u, target);
       const perched = (u.type === 'archer' || u.type === 'horsearcher') && this.waystation?.owner === u.team && Math.abs(u.x - this.waystation.x) <= this.waystation.r;
-      const reach = def.atk.range * (def.ranged ? (perched ? 1.08 : 1) : u.engage);
+      const ridgeR = featureRange(this, u);
+      const reach = def.atk.range * (def.ranged ? (perched ? 1.08 : 1) * ridgeR : u.engage);
       // Horse Archers kite backward away from approaching melee threats while on bow cooldown.
-      if (def.kite && !target.isFort && u.cd > 0.12) {
+      if (def.kite && !target.isFort && !target.isTrench && u.cd > 0.12) {
         let threat = null;
         let bd = def.kite;
         for (const e of this.units) {
@@ -2908,6 +2994,10 @@ export class Game {
 
   lookup(id) {
     if (typeof id === 'string') {
+      if (id.startsWith('trench-')) {
+        const tr = this.feat?.trenches?.find((t) => t.id === id);
+        return tr?.intact ? tr : null;
+      }
       const f = id === 'fort-player' ? this.teams.player.fortress : this.teams.enemy.fortress;
       return f?.alive ? f : null;
     }
@@ -2919,7 +3009,8 @@ export class Game {
     const def = u.def;
     const stance = team.stance;
     const fort = team.fortress;
-    const aggro = def.ranged ? def.atk.range + 30 : def.charge ? 340 : 250;
+    const rRange = def.ranged ? def.atk.range * featureRange(this, u) : def.atk.range;
+    const aggro = def.ranged ? rRange + 30 : def.charge ? 340 : 250;
     let best = null;
     let bestScore = Infinity;
     for (const e of this.units) {
@@ -2928,7 +3019,7 @@ export class Game {
       if (d > aggro + (e.def.objective ? 120 : 0)) continue;
       if (this.feat && !canSee(this, u, e)) continue;
       if (stance === 'defend' && fort && team.dir * (e.x - fort.x) > 900) continue;
-      if (stance === 'hold' && team.holdX != null && team.dir * (e.x - team.holdX) > (def.ranged ? def.atk.range : 260)) continue;
+      if (stance === 'hold' && team.holdX != null && team.dir * (e.x - team.holdX) > (def.ranged ? rRange : 260)) continue;
       let score = d;
       if (def.charge && (e.def.ranged || e.type === 'miner' || e.type === 'banner')) score -= 160;
       if (u.type === 'catapult') score = -this.clusterAt(e.x, u.team);
@@ -2947,15 +3038,30 @@ export class Game {
         best = e;
       }
     }
+    if (this.feat?.trenches) {
+      // Melee units cannot walk through an intact opposing earthwork: breach it first!
+      if (best && !def.ranged) {
+        const block = trenchAhead(this, u.team, u.x, best.x);
+        if (block) return block;
+      }
+      // Sappers, siege engines and advancing forces actively clear opposing earthworks ahead of them.
+      if (!best || ((u.type === 'sapper' || u.type === 'catapult' || u.type === 'ballista') && Math.abs(best.x - u.x) > 220)) {
+        const reachScan = stance === 'attack' ? aggro + 220 : stance === 'hold' ? aggro + 80 : aggro;
+        const ahead = trenchAhead(this, u.team, u.x, u.x + team.dir * reachScan);
+        if (ahead && (!best || this.distTo(u, ahead) <= Math.abs(best.x - u.x) + (u.type === 'sapper' ? 180 : 60))) {
+          return ahead;
+        }
+      }
+    }
     if (u.type === 'catapult' && best && this.clusterAt(best.x, u.team) < 2) {
       const foeFort = this.teams[team.foe].fortress;
-      if (foeFort?.alive && this.distTo(u, foeFort) <= def.atk.range) return foeFort;
+      if (foeFort?.alive && this.distTo(u, foeFort) <= rRange) return foeFort;
     }
     if (best) return best;
     const foeFort = this.teams[team.foe].fortress;
     // Siege engines out-range the tower: with no field army to shoot at they roll up to
     // bombard the walls, unless pulled back to defend. That forces the defender to sortie.
-    if ((u.type === 'catapult' || u.type === 'ballista') && foeFort?.alive && stance !== 'defend' && this.distTo(u, foeFort) <= def.atk.range + 220) return foeFort;
+    if ((u.type === 'catapult' || u.type === 'ballista') && foeFort?.alive && stance !== 'defend' && this.distTo(u, foeFort) <= rRange + 220) return foeFort;
     if (foeFort?.alive && stance === 'attack') {
       const d = this.distTo(u, foeFort);
       if (d <= aggro + 40) return foeFort;
@@ -3119,8 +3225,8 @@ export class Game {
     }
     if (inp.move && !u.braced) {
       const before = u.x;
-      u.x += inp.move * this.speedOf(u) * ((u.drawT ?? 0) > 0 ? 0.45 : 1) * dt;
-      this.clampX(u);
+      u.x += inp.move * this.speedOf(u, inp.move) * ((u.drawT ?? 0) > 0 ? 0.45 : 1) * dt;
+      this.clampX(u, before);
       u.moving = Math.abs(u.x - before) / dt;
       u.facing = inp.move;
       if (def.charge) {
@@ -3409,6 +3515,15 @@ export class Game {
             break;
           }
         }
+        if (!done && this.feat?.trenches && p.y > 0 && p.y <= 42 && p.vy < 0) {
+          for (const tr of this.feat.trenches) {
+            if (tr.intact && tr.team !== p.team && Math.abs(p.x - tr.x) <= tr.hw) {
+              this.damage(tr, p.dmg, 'pierce', src, { x: p.x, y: p.y });
+              done = true;
+              break;
+            }
+          }
+        }
         if (!done && fort?.alive && Math.abs(p.x - fort.x) < FORT.back && p.y < FORT.height && p.y > 0 && sign(p.vx) === -fort.dir) {
           this.damage(fort, p.dmg, 'pierce', src, { x: p.x, y: p.y, ang: Math.atan2(p.vy, p.vx) });
           this.emit({ type: 'arrowStickFort', team: fort.team, x: p.x, y: p.y, ang: Math.atan2(p.vy, p.vx) });
@@ -3447,6 +3562,19 @@ export class Game {
             break;
           }
         }
+        if (!done && this.feat?.trenches && p.y > 0 && p.y <= 56) {
+          for (const tr of this.feat.trenches) {
+            if (tr.intact && tr.team !== p.team && !p.hitIds.has(tr.id) && tr.x + tr.hw >= lo && tr.x - tr.hw <= hi) {
+              p.hitIds.add(tr.id);
+              this.damage(tr, p.dmg, 'pierce', src, { heavy: true, x: tr.x, y: p.y });
+              p.pierceLeft--;
+              if (p.pierceLeft <= 0) {
+                done = true;
+                break;
+              }
+            }
+          }
+        }
         if (!done && fort?.alive && Math.abs(p.x - fort.x) < FORT.front && p.y < FORT.height && p.y > 0 && sign(p.vx) === -fort.dir) {
           this.damage(fort, p.dmg * 1.35, 'crush', src, { x: p.x, y: Math.max(20, p.y) });
           this.emit({ type: 'arrowStickFort', team: fort.team, x: p.x, y: Math.max(20, p.y), ang: Math.atan2(p.vy, p.vx) });
@@ -3482,6 +3610,13 @@ export class Game {
     if (fort?.alive && Math.abs(x - fort.x) < FORT.front + p.splash * 0.6) {
       this.damage(fort, p.dmg, 'crush', src, { x, y: Math.max(20, y) });
     }
+    if (this.feat?.trenches) {
+      for (const tr of this.feat.trenches) {
+        if (tr.intact && tr.team !== p.team && Math.abs(x - tr.x) < tr.hw + p.splash * 0.75) {
+          this.damage(tr, p.dmg, 'crush', src, { x, y: Math.max(15, y), heavy: true });
+        }
+      }
+    }
     if (p.fire) this.addFirePatch(x, p.team, 64, 5.5);
     this.emit({ type: 'boulderImpact', team: p.team, x, y, heavy: p.heavy, z: p.z });
   }
@@ -3498,6 +3633,13 @@ export class Game {
         }
         const fort = this.teams[s.team === 'player' ? 'enemy' : 'player'].fortress;
         if (fort?.alive && Math.abs(x - fort.x) < FORT.front + 40) this.damage(fort, s.dmg, 'magic', src, { x, y: 100 });
+        if (this.feat?.trenches) {
+          for (const tr of this.feat.trenches) {
+            if (tr.intact && tr.team !== s.team && Math.abs(x - tr.x) < tr.hw + 62) {
+              this.damage(tr, s.dmg, 'magic', src, { x, y: 30 });
+            }
+          }
+        }
         this.emit({ type: 'strike', team: s.team, x, fire: s.fire });
         s.idx++;
       }

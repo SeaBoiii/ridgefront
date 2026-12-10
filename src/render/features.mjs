@@ -2,7 +2,7 @@
 // the dark (sim/features.mjs and the newer objectives in sim/objectives.mjs).
 import { INK } from './rig.mjs';
 import { drawProp } from './props.mjs';
-import { inMud } from '../sim/features.mjs';
+import { inMud, ridgeAt } from '../sim/features.mjs';
 
 const TAU = Math.PI * 2;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -172,6 +172,7 @@ export function drawMissionField(ctx, game, now, laneY, teamColors, fx, dt = 1 /
   if (m && !m.on && m.warned) {
     for (const [a, b] of m.zones) label(ctx, 'The dikes are breaking!', (a + b) / 2, laneY(0) - 70 + Math.sin(now * 5) * 3, '#9fd0ff', 15);
   }
+  if (game.feat?.coast) drawCoastField(ctx, game, now, laneY, teamColors, fx, dt, x0, x1);
   const st = game.objective;
   if (!st) return;
   const top = laneY(0);
@@ -463,5 +464,455 @@ export function drawNightLights(ctx, game, now, laneY, depth, alpha, x0 = -Infin
     ctx.globalAlpha = 0.9 * f * k;
     ctx.drawImage(ls, x + u.facing * 4 - rad, y - rad, rad * 2, rad * 2);
   }
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- Phase 7: ridges, trenches, coast, phases
+
+function shiftHex(hex, delta) {
+  const s = (hex || '#9c7a4c').replace('#', '');
+  const n = parseInt(s.length === 3 ? s.split('').map((c) => c + c).join('') : s, 16);
+  const r = clamp(((n >> 16) & 255) + delta, 0, 255);
+  const g = clamp(((n >> 8) & 255) + delta, 0, 255);
+  const b = clamp((n & 255) + delta, 0, 255);
+  return `rgb(${r},${g},${b})`;
+}
+
+// High-Ground Ridges: organic layered sandstone/earth terraces matching each map's ground palette.
+export function drawRidges(ctx, game, now, laneY, x0 = -Infinity, x1 = Infinity) {
+  const ridges = game.feat?.ridges;
+  if (!ridges?.length) return;
+  const gm = game.map?.ground ?? {};
+  const topHex = gm.top ?? '#a86b42';
+  const midHex = gm.mid ?? '#7a482c';
+  const lowHex = gm.low ?? '#422516';
+  const fleckHex = gm.fleck ?? '#e6b892';
+  const yTop = laneY(0) - 8;
+  const yBot = laneY(1) + 18;
+  for (const r of ridges) {
+    if (r.b + r.ramp < x0 - 40 || r.a - r.ramp > x1 + 40) continue;
+    const lx0 = r.a - r.ramp;
+    const rx1 = r.b + r.ramp;
+    const h = r.h;
+    ctx.save();
+    // 1. Soft feathered drop shadow beneath the forward escarpment.
+    ctx.fillStyle = 'rgba(12, 8, 5, 0.34)';
+    ctx.beginPath();
+    ctx.moveTo(lx0 + 8, yBot + 2);
+    ctx.bezierCurveTo(lx0 + r.ramp * 0.55, yBot + 3, r.a - r.ramp * 0.25, yBot + 9, r.a, yBot + 9);
+    ctx.lineTo(r.b, yBot + 9);
+    ctx.bezierCurveTo(r.b + r.ramp * 0.25, yBot + 9, rx1 - r.ramp * 0.55, yBot + 3, rx1 - 8, yBot + 2);
+    ctx.lineTo(rx1 - 8, yBot - 6);
+    ctx.lineTo(lx0 + 8, yBot - 6);
+    ctx.closePath();
+    ctx.fill();
+
+    // 2. Elevated plateau surface blended seamlessly into the biome's soil tones.
+    const topGrad = ctx.createLinearGradient(0, yTop - h, 0, yBot);
+    topGrad.addColorStop(0, shiftHex(topHex, 16));
+    topGrad.addColorStop(0.55, topHex);
+    topGrad.addColorStop(1, midHex);
+    ctx.fillStyle = topGrad;
+    ctx.beginPath();
+    ctx.moveTo(lx0, yTop);
+    ctx.bezierCurveTo(lx0 + r.ramp * 0.45, yTop, r.a - r.ramp * 0.45, yTop - h, r.a, yTop - h);
+    ctx.lineTo(r.b, yTop - h);
+    ctx.bezierCurveTo(r.b + r.ramp * 0.45, yTop - h, rx1 - r.ramp * 0.45, yTop, rx1, yTop);
+    ctx.lineTo(rx1, yBot);
+    ctx.bezierCurveTo(rx1 - r.ramp * 0.45, yBot, r.b + r.ramp * 0.45, yBot - h, r.b, yBot - h);
+    ctx.lineTo(r.a, yBot - h);
+    ctx.bezierCurveTo(r.a - r.ramp * 0.45, yBot - h, lx0 + r.ramp * 0.45, yBot, lx0, yBot);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle organic surface dirt speckles & warm sun-wash across the plateau.
+    ctx.fillStyle = fleckHex;
+    ctx.globalAlpha = 0.14;
+    for (let sx = r.a - 10; sx <= r.b + 10; sx += 28) {
+      const oy = ((sx * 37) % 26) + 8;
+      ctx.beginPath();
+      ctx.ellipse(sx, yTop - h + oy, 9 + (sx % 7), 2.2, 0, 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 3. Forward rocky escarpment face (warm dark rock lip showing clear elevation).
+    const cliffGrad = ctx.createLinearGradient(0, yBot - h, 0, yBot + 4);
+    cliffGrad.addColorStop(0, shiftHex(midHex, -6));
+    cliffGrad.addColorStop(0.5, lowHex);
+    cliffGrad.addColorStop(1, shiftHex(lowHex, -18));
+    ctx.fillStyle = cliffGrad;
+    ctx.beginPath();
+    ctx.moveTo(lx0 + 2, yBot);
+    ctx.bezierCurveTo(lx0 + r.ramp * 0.45, yBot, r.a - r.ramp * 0.45, yBot - h, r.a, yBot - h);
+    ctx.lineTo(r.b, yBot - h);
+    ctx.bezierCurveTo(r.b + r.ramp * 0.45, yBot - h, rx1 - r.ramp * 0.45, yBot, rx1 - 2, yBot);
+    ctx.lineTo(rx1 - 2, yBot + 2);
+    ctx.lineTo(lx0 + 2, yBot + 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // 4. Sunlit crest edge highlight & hand-inked rock strata lines along cliff wall.
+    ctx.strokeStyle = fleckHex;
+    ctx.globalAlpha = 0.4;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(lx0 + 10, yTop - 1);
+    ctx.bezierCurveTo(lx0 + r.ramp * 0.45, yTop - 1, r.a - r.ramp * 0.45, yTop - h + 1, r.a, yTop - h + 1);
+    ctx.lineTo(r.b, yTop - h + 1);
+    ctx.bezierCurveTo(r.b + r.ramp * 0.45, yTop - h + 1, rx1 - r.ramp * 0.45, yTop - 1, rx1 - 10, yTop - 1);
+    ctx.stroke();
+
+    ctx.strokeStyle = INK;
+    ctx.globalAlpha = 0.56;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(lx0 + 6, yBot);
+    ctx.bezierCurveTo(lx0 + r.ramp * 0.45, yBot, r.a - r.ramp * 0.45, yBot - h, r.a, yBot - h);
+    ctx.lineTo(r.b, yBot - h);
+    ctx.bezierCurveTo(r.b + r.ramp * 0.45, yBot - h, rx1 - r.ramp * 0.45, yBot, rx1 - 6, yBot);
+    ctx.stroke();
+
+    // Horizontal + jagged sandstone strata cracks across cliff wall.
+    ctx.lineWidth = 1.15;
+    ctx.globalAlpha = 0.36;
+    for (let sx = r.a + 14; sx < r.b - 12; sx += 30) {
+      const sh = h * (0.42 + ((sx * 17) % 10) * 0.045);
+      ctx.beginPath();
+      ctx.moveTo(sx, yBot - h + 2);
+      ctx.lineTo(sx - 5, yBot - h + sh);
+      ctx.lineTo(sx + 3, yBot);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = fleckHex;
+    ctx.globalAlpha = 0.22;
+    ctx.beginPath();
+    ctx.moveTo(r.a + 10, yBot - h * 0.52);
+    ctx.lineTo(r.b - 10, yBot - h * 0.52);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // 5. Carved stone cairns marking the High Ground edges; label offset left so it clears center mines.
+    for (const cx of [r.a + 16, r.b - 16]) {
+      const cy = yTop - h + 3;
+      ctx.fillStyle = shiftHex(midHex, -10);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(cx - 9, cy);
+      ctx.lineTo(cx - 5, cy - 12);
+      ctx.lineTo(cx + 2, cy - 14);
+      ctx.lineTo(cx + 8, cy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    label(ctx, 'High Ground', r.a + 64, yTop - h - 10, 'rgba(246, 224, 174, 0.88)', 10);
+    ctx.restore();
+  }
+}
+
+// Destructible Earthworks & Timber Palisades.
+export function drawTrenches(ctx, game, now, laneY, teamColors, x0 = -Infinity, x1 = Infinity) {
+  const trenches = game.feat?.trenches;
+  if (!trenches?.length) return;
+  for (const tr of trenches) {
+    if (tr.x + tr.hw < x0 - 60 || tr.x - tr.hw > x1 + 60) continue;
+    const rh = ridgeAt(game, tr.x).h;
+    const y0 = laneY(0) - 8 - rh;
+    const y1 = laneY(1) + 12 - rh;
+    const frac = clamp(tr.hp / tr.maxHp, 0, 1);
+    const col = tr.team === 'enemy' ? teamColors(game, 'enemy').accent : tr.team === 'player' ? teamColors(game, 'player').accent : '#d8b46a';
+    const dir = tr.team === 'enemy' ? -1 : tr.team === 'player' ? 1 : 0;
+    const hitFlash = game.time - (tr.hitT ?? -9) < 0.14;
+    ctx.save();
+
+    // Excavated earth ditch running across the lane.
+    ctx.fillStyle = 'rgba(26, 18, 12, 0.65)';
+    ctx.beginPath();
+    ctx.ellipse(tr.x + dir * 10, (y0 + y1) / 2, tr.hw * 0.72, (y1 - y0) * 0.52, 0, 0, TAU);
+    ctx.fill();
+
+    // Earthen berm mound behind the ditch.
+    ctx.fillStyle = hitFlash ? '#9c7852' : '#5b452f';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(tr.x - tr.hw * 0.85, y1);
+    ctx.quadraticCurveTo(tr.x - tr.hw * 0.5, (y0 + y1) / 2, tr.x - tr.hw * 0.7, y0);
+    ctx.lineTo(tr.x + tr.hw * 0.7, y0);
+    ctx.quadraticCurveTo(tr.x + tr.hw * 0.5, (y0 + y1) / 2, tr.x + tr.hw * 0.85, y1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    if (tr.intact) {
+      // Rows of sharpened timber palisade stakes + iron cross-beam.
+      const rows = 9;
+      for (let i = 0; i < rows; i++) {
+        const t = i / (rows - 1);
+        const sy = y0 + 4 + t * (y1 - y0 - 8);
+        const broken = frac < 0.45 && (i === 3 || i === 5);
+        const lean = dir === 0 ? (i % 2 === 0 ? -1 : 1) : dir;
+        const h = broken ? 14 : (28 + (i % 3) * 4);
+        const sx = tr.x + (i % 2 ? 3 : -3);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 5.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + lean * 13, sy - h);
+        ctx.stroke();
+        ctx.strokeStyle = hitFlash ? '#c99b66' : '#7a5230';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + lean * 13, sy - h);
+        ctx.stroke();
+        // Pale sharpened wood point.
+        ctx.strokeStyle = '#d8be92';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(sx + lean * 10, sy - h + 5);
+        ctx.lineTo(sx + lean * 14, sy - h - 2);
+        ctx.stroke();
+      }
+      // Iron-bound cross-beam tying the palisade together.
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(tr.x + dir * 4, y0 - 10);
+      ctx.lineTo(tr.x + dir * 4, y1 - 12);
+      ctx.stroke();
+      ctx.strokeStyle = '#5a3c22';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      // Pennant banner on the earthwork.
+      pennant(ctx, tr.x - dir * 6, y0 - 2, col, now, 48);
+      // Fortification health bar.
+      const bw = 54;
+      const by = y0 - 62;
+      ctx.fillStyle = 'rgba(10,8,6,0.78)';
+      ctx.fillRect(tr.x - bw / 2 - 1, by - 1, bw + 2, 6);
+      ctx.fillStyle = frac > 0.5 ? '#d8a64c' : frac > 0.25 ? '#e67d38' : '#e04632';
+      ctx.fillRect(tr.x - bw / 2, by, bw * frac, 4);
+      label(ctx, tr.label ?? 'Earthworks', tr.x, by - 5, '#f0d8a8', 10);
+    } else {
+      // Breached earthwork: broken timber stubs on top & bottom edges, clear trampled lane in center.
+      ctx.strokeStyle = '#5c3c22';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      for (const sy of [y0 + 3, y0 + 11, y1 - 10, y1 - 2]) {
+        ctx.beginPath();
+        ctx.moveTo(tr.x - 5, sy);
+        ctx.lineTo(tr.x + 8, sy - 7);
+        ctx.stroke();
+      }
+      label(ctx, 'Breached', tr.x, y0 - 16, 'rgba(180, 224, 172, 0.72)', 10);
+    }
+    ctx.restore();
+  }
+}
+
+// Offshore Byzantine Dromon Fire-Ships on the distant horizon.
+export function drawCoastHorizon(ctx, game, now, horizonY, camX, vw) {
+  const c = game.feat?.coast;
+  if (!c) return;
+  ctx.save();
+  // Softly feathered specular water glints along the river/shore horizon.
+  const wy = horizonY - 22;
+  const wg = ctx.createLinearGradient(0, wy - 12, 0, wy + 18);
+  wg.addColorStop(0, 'rgba(32, 74, 108, 0)');
+  wg.addColorStop(0.45, 'rgba(32, 74, 108, 0.32)');
+  wg.addColorStop(1, 'rgba(26, 52, 74, 0)');
+  ctx.fillStyle = wg;
+  ctx.fillRect(camX - 40, wy - 12, vw + 80, 30);
+  ctx.strokeStyle = 'rgba(218, 236, 250, 0.25)';
+  ctx.lineWidth = 1.1;
+  for (let i = 0; i < 16; i++) {
+    const gx = camX + ((i * 137 + now * 16) % (vw + 120)) - 60;
+    const gy = wy + 1 + (i % 3) * 3.5;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(gx + 14 + (i % 2) * 9, gy);
+    ctx.stroke();
+  }
+  // Draw offshore fire-ships floating cleanly on the water line.
+  c.ships.forEach((sx0, i) => {
+    const drift = c.silenced ? (now * 14) : Math.sin(now * 0.45 + i * 2.1) * 32;
+    const sx = sx0 + drift;
+    if (sx < camX - 120 || sx > camX + vw + 120) return;
+    const bob = Math.sin(now * 2.2 + i * 1.7) * 1.5;
+    const sy = wy + 2 + bob;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(0.86, 0.86);
+    if (c.silenced) ctx.globalAlpha = 0.55;
+    // Hull.
+    ctx.fillStyle = '#33221a';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-42, -2);
+    ctx.quadraticCurveTo(-24, 9, 26, 8);
+    ctx.lineTo(44, -4);
+    ctx.lineTo(36, -6);
+    ctx.lineTo(-34, -5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Animated oar bank.
+    ctx.strokeStyle = '#5a402c';
+    ctx.lineWidth = 1.3;
+    const oar = Math.sin(now * 3.5 + i) * 3;
+    for (let o = -22; o <= 20; o += 7) {
+      ctx.beginPath();
+      ctx.moveTo(o, 2);
+      ctx.lineTo(o - 3 + oar, 11);
+      ctx.stroke();
+    }
+    // Mast & billowing triangular lateen sail.
+    ctx.strokeStyle = '#241812';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -4);
+    ctx.lineTo(0, -44);
+    ctx.stroke();
+    ctx.fillStyle = '#e8dcc0';
+    ctx.beginPath();
+    ctx.moveTo(-2, -41);
+    ctx.quadraticCurveTo(22, -32, 30, -11);
+    ctx.quadraticCurveTo(6, -15, -24, -14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Imperial crimson stripe on sail.
+    ctx.strokeStyle = '#b42b2b';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-11, -24);
+    ctx.quadraticCurveTo(8, -23, 21, -18);
+    ctx.stroke();
+    // Bronze Greek-Fire siphon glow when preparing volley!
+    if (c.warning && !c.silenced) {
+      const pulse = 0.65 + 0.35 * Math.sin(now * 14);
+      ctx.fillStyle = `rgba(255, 160, 48, ${pulse})`;
+      ctx.beginPath();
+      ctx.arc(-40, -6, 6 + pulse * 3, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  });
+  ctx.restore();
+}
+
+// Coastal Signal Towers & Telegraphed Greek Fire impact zone.
+export function drawCoastField(ctx, game, now, laneY, teamColors, fx, dt, x0 = -Infinity, x1 = Infinity) {
+  const c = game.feat?.coast;
+  if (!c) return;
+  const top = laneY(0) - 2;
+  const mine = teamColors(game, 'player').accent;
+  const theirs = teamColors(game, 'enemy').accent;
+  for (const tw of c.towers) {
+    if (tw.x < x0 - 120 || tw.x > x1 + 120) continue;
+    const rh = ridgeAt(game, tw.x).h;
+    const y = top - rh;
+    const owned = tw.owner === 'player';
+    ctx.save();
+    // Stone signal watch-tower silhouette.
+    ctx.fillStyle = '#5e554a';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(tw.x - 16, y + 2);
+    ctx.lineTo(tw.x - 11, y - 54);
+    ctx.lineTo(tw.x + 11, y - 54);
+    ctx.lineTo(tw.x + 16, y + 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Battlement crown.
+    ctx.fillStyle = '#474038';
+    ctx.fillRect(tw.x - 14, y - 61, 28, 7);
+    ctx.strokeRect(tw.x - 14, y - 61, 28, 7);
+    // Signal brazier flame on top (amber-red when enemy guides ships, cool azure/extinguished when captured).
+    if (!owned) {
+      flame(ctx, tw.x, y - 61, 14, now, tw.id * 4.3);
+      if (prob(0.25, dt)) fx.emit('flame', tw.x + (Math.random() - 0.5) * 8, y - 70, 1, { additive: true, color: 'rgba(255,150,45,0.8)', speed: [6, 22], vy: -50, life: [0.3, 0.7], size: [1.3, 2.4] });
+    } else {
+      pennant(ctx, tw.x, y - 61, mine, now, 32);
+    }
+    // Capture ring.
+    if (!owned && tw.t > 0.02) {
+      progressRing(ctx, tw.x, y - 82, 11, tw.t / c.take, GOLD);
+    }
+    label(ctx, owned ? `${tw.name} · Silenced` : tw.name, tw.x, y - (owned ? 98 : 86), owned ? '#b8f0d8' : '#ffb88c', 11);
+    ctx.restore();
+  }
+  // Telegraphed Greek Fire barrage zone!
+  const w = c.warning;
+  if (w && w.x + w.r >= x0 - 40 && w.x - w.r <= x1 + 40) {
+    const left = Math.max(0, w.at - game.time);
+    const prog = clamp(1 - left / (w.dur || 5), 0, 1);
+    const pulse = 0.55 + 0.45 * Math.sin(now * 12);
+    const rh = ridgeAt(game, w.x).h;
+    const cy = laneY(0.5) - rh;
+    ctx.save();
+    ctx.fillStyle = `rgba(230, 74, 24, ${0.14 + 0.16 * prog * pulse})`;
+    ctx.beginPath();
+    ctx.ellipse(w.x, cy, w.r, 22, 0, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = `rgba(255, 146, 52, ${0.55 + 0.4 * pulse})`;
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([8, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // Expanding inner impact timing ring.
+    ctx.strokeStyle = 'rgba(255, 220, 110, 0.85)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(w.x, cy, w.r * prog, 22 * prog, 0, 0, TAU);
+    ctx.stroke();
+    // Incoming burning fire-pot arc in the final 1.2s!
+    if (left < 1.25) {
+      const f = clamp(1 - left / 1.25, 0, 1);
+      for (const off of [-36, 0, 36]) {
+        const px = w.x + off - (1 - f) * 90;
+        const py = cy - Math.sin((1 - f) * Math.PI * 0.5) * 260 - (1 - f) * 80;
+        ctx.fillStyle = '#ff9830';
+        ctx.beginPath();
+        ctx.arc(px, py, 5, 0, TAU);
+        ctx.fill();
+        if (prob(0.45, dt)) fx.emit('flame', px, py, 1, { additive: true, color: 'rgba(255,170,60,0.85)', speed: [8, 30], vy: -20, life: [0.2, 0.4], size: [1.5, 3] });
+      }
+    }
+    label(ctx, `Greek Fire! ${Math.ceil(left)}s`, w.x, laneY(0) - rh - 34, '#ffca7a', 13);
+    ctx.restore();
+  }
+}
+
+// Multi-Day Battle Phase screen-space indicator ribbon (clean parchment pill beneath the citadel bar).
+export function drawPhaseRibbon(ctx, game, v, now) {
+  const ph = game.feat?.phases;
+  if (!ph) return;
+  const text = `${ph.name}  ·  ${ph.idx + 1}/${ph.list.length}`;
+  ctx.save();
+  ctx.font = '700 11px Cinzel, serif';
+  const tw = ctx.measureText(text).width + 24;
+  const bx = 18;
+  const by = 48;
+  const glow = ph.transT > 0 ? clamp(ph.transT / 3.5, 0, 1) : 0;
+  ctx.fillStyle = 'rgba(18, 14, 12, 0.84)';
+  ctx.strokeStyle = glow > 0 ? `rgba(255, 220, 125, ${0.7 + 0.3 * glow})` : 'rgba(240, 193, 75, 0.6)';
+  ctx.lineWidth = glow > 0 ? 1.8 : 1.2;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(bx, by, tw, 24, 12);
+  else ctx.rect(bx, by, tw, 24);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#f6df9e';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, bx + tw / 2, by + 12.5);
   ctx.restore();
 }

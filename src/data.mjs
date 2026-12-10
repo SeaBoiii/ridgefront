@@ -573,8 +573,12 @@ export const CAMPAIGN = [
   {
     id: 3, act: 'The Persian Front', name: 'Among the Reeds', map: 'fogfen', width: 2800, par: 540,
     honours: [{ kind: 'braced', n: 30, text: 'Block 30 arrows with braced Spearmen' }, { kind: 'elephants', n: 1, text: 'Bring down the war elephant' }],
+    features: {
+      mud: { zones: [[0.30, 0.41], [0.58, 0.69]] },
+      ridge: { zones: [[0.43, 0.56]], height: 18, ramp: 40 },
+    },
     units: ['miner', 'blade', 'archer', 'shield'], unlock: 'shield',
-    brief: 'North to Iraq, where the tribes raid the frontier of the Persian empire. Persian spearmen and archers hold the reed beds. Spearmen brace against arrows: hold near your walls, then push.',
+    brief: 'North to Iraq, where flooded reed channels split the frontier around a single firm-ground rise. Seize the dry island in the centre — your archers shoot further from the ridge while Persian horsemen bog down in the reeds. Brace Spearmen against volleys, then push.',
     player: { gold: 550, miners: 3 },
     enemy: {
       faction: 'persian', difficulty: 'recruit', units: ['miner', 'blade', 'archer', 'shield'], fortressHp: 1800, gold: 200, miners: 3, incomeMult: 0.8, attackRatio: 1.45,
@@ -677,8 +681,15 @@ export const CAMPAIGN = [
   {
     id: 6, act: 'The Persian Front', name: 'Day of the Elephants', map: 'fogfen', width: 3200, par: 720,
     honours: [{ kind: 'elephants', n: 4, text: 'Bring down 4 war elephants' }, { kind: 'fort', n: 0.5, text: 'Keep your citadel above half health' }],
+    features: {
+      phases: [
+        { at: 0, name: 'Day I · Armagh', sub: 'Persian elephants test the line at dawn', grade: { top: 'rgba(235, 195, 125, 0.14)', bottom: 'rgba(38, 30, 18, 0.24)' } },
+        { at: 120, name: 'Day II · Aghwath', sub: 'Fresh supplies reach camp as the clash intensifies', gold: 130, weather: 'dust', grade: { top: 'rgba(220, 165, 90, 0.18)', bottom: 'rgba(48, 28, 12, 0.30)' } },
+        { at: 240, name: 'Day III · Laylat al-Harir', sub: 'Night of Clamour — endure until al-Qa\'qa\' breaks the herd', gold: 160, dark: 0.36, grade: { top: 'rgba(46, 36, 62, 0.28)', bottom: 'rgba(22, 14, 16, 0.42)' } },
+      ],
+    },
     units: ['miner', 'blade', 'archer', 'shield', 'lancer'],
-    brief: 'Rostam Farrokhzad, the great general of Persia, has brought the whole army and its elephants. Brace your Spearmen, shoot the beasts and hold: al-Qa\'qa\' ibn Amr is on the road from Syria with reinforcements.',
+    brief: 'Rostam Farrokhzad, the great general of Persia, has brought the whole army and its elephants to al-Qadisiyyah for a three-day struggle. Endure each day\'s assault — fresh supplies arrive at each turning — and hold until al-Qa\'qa\' ibn Amr rides in from Syria.',
     player: { gold: 700, miners: 4 },
     enemy: {
       faction: 'persian', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'elephant'], fortressHp: 4200, gold: 350, miners: 4, incomeMult: 1.05,
@@ -696,8 +707,11 @@ export const CAMPAIGN = [
   {
     id: 7, act: 'The Persian Front', name: 'The White Palace', map: 'ctesiphon', width: 3400, par: 780,
     honours: [{ kind: 'siege', n: 0.4, text: 'Let your Mangonels do 40% of the damage to the palace walls' }, { kind: 'time', n: 780, text: 'Win within 13:00' }],
+    features: {
+      trench: [{ x: 0.62, hp: 640, team: 'enemy', label: 'Tigris Earthworks' }],
+    },
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'catapult'], unlock: 'catapult',
-    brief: 'The road ends at the Persian capital on the Tigris. Its walls are thick and its tower never sleeps. Mangonels out-range the tower and crack brick: bring them up behind your Spearmen.',
+    brief: 'The road ends at the Persian capital on the Tigris. Before its thick walls stands a spiked river earthwork blocking cavalry charges. Roll Mangonels up behind your Spearmen to smash the earthwork and crack the palace brick beyond.',
     player: { gold: 700, miners: 4 },
     enemy: {
       faction: 'persian', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'elephant'], fortressHp: 4800, turret: 1.6, gold: 300, miners: 4, incomeMult: 1.0,
@@ -784,10 +798,18 @@ export const CAMPAIGN = [
     },
   },
   {
-    id: 12, act: 'The Byzantine Front', name: 'The Yarmouk', map: 'sunscar', width: 3400, par: 840, weather: 'sandstorm', grade: { top: 'rgba(200, 120, 50, 0.2)', bottom: 'rgba(60, 24, 8, 0.4)' },
+    id: 12, act: 'The Byzantine Front', name: 'The Yarmouk', map: 'sunscar', width: 3400, par: 840, weather: 'dust', grade: { top: 'rgba(200, 120, 50, 0.2)', bottom: 'rgba(60, 24, 8, 0.4)' },
     honours: [{ kind: 'relief', by: 'assault', text: 'Bring Khalid in early by breaking their walls to 60%' }, { kind: 'commanders', n: 2, text: 'Drive both Vahan and Jabalah from the field' }],
+    features: {
+      ridge: { zones: [[0.42, 0.56]], height: 20, ramp: 46 },
+      phases: [
+        { at: 0, name: 'Day I · The Phalanx', sub: 'Hold the ridge above the Yarmouk ravine', weather: 'dust', grade: { top: 'rgba(224, 165, 92, 0.16)', bottom: 'rgba(54, 28, 12, 0.28)' } },
+        { at: 140, name: 'Day IV · Day of Lost Eyes', sub: 'Volleys sweep the heights under fierce sun', gold: 140, weather: 'dust', grade: { top: 'rgba(218, 145, 68, 0.20)', bottom: 'rgba(58, 26, 10, 0.34)' } },
+        { at: 280, name: 'Day VI · The Sandstorm', sub: 'Hot wind blinds the Roman ranks — break their walls!', gold: 170, weather: 'sandstorm', storm: true, grade: { top: 'rgba(200, 120, 50, 0.24)', bottom: 'rgba(60, 24, 8, 0.44)' } },
+      ],
+    },
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'],
-    brief: 'Vahan has brought the great Roman army south, with Jabalah\'s Ghassanid riders on its flank. A hot wind blows dust into their faces. Grind down their spearmen and break the fortress; when the walls weaken, Khalid will lead the Mobile Guard into the gap.',
+    brief: 'Vahan has brought the great Roman army south to the Yarmouk ravine, with Jabalah\'s Ghassanid riders on its flank. Seize the central ridge across six brutal days of battle until the sandstorm turns in your favour; when their walls weaken, Khalid will lead the Mobile Guard into the gap.',
     player: { gold: 800, miners: 5 },
     enemy: {
       faction: 'byzantine', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'catapult'], fortressHp: 5200, turret: 1.2, gold: 350, miners: 5, incomeMult: 1.05, research: 0.8,
@@ -855,8 +877,12 @@ export const CAMPAIGN = [
   {
     id: 13, act: 'The Ifrit', name: 'Out of the Ash', map: 'cinder', width: 3200, par: 720, weather: 'embers', grade: { top: 'rgba(90, 30, 20, 0.2)', bottom: 'rgba(30, 8, 6, 0.42)' },
     honours: [{ kind: 'ghuls', n: 2, text: 'Bring down two Ghuls' }, { kind: 'fort', n: 0.5, text: 'Keep your citadel above half health' }],
+    features: {
+      ridge: { zones: [[0.34, 0.46]], height: 20, ramp: 44 },
+      trench: [{ x: 0.64, hp: 620, team: 'enemy', label: 'Ash-Wood Barricade' }],
+    },
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'],
-    brief: 'Back home, the wells are burning. The Sa\'alik have returned from the black lava fields, and their kahins have called up Ghuls out of the old tales. Ghuls shrug off swords: cut them down with arrows, fire and your Mubarizun.',
+    brief: 'Back home, the wells are burning. The Sa\'alik have fortified the black lava fields behind an ash-wood barricade while their kahins call up Ghuls out of the old tales. Hold the basalt ridge to cut down the Ghuls with arrows and fire, then smash through their barricade.',
     player: { gold: 700, miners: 4 },
     enemy: {
       faction: 'ember', difficulty: 'veteran', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm'], fortressHp: 3600, gold: 300, miners: 4, incomeMult: 1.0,
