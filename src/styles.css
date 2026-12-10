@@ -1961,11 +1961,11 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
   .horn-btn span, .horn-btn kbd { display: none; }
   .horn-btn small { font-size: 0.58rem; }
   /* Orders: Defend, Hold and Attack over one row of five tools. */
-  .orders { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: 34px 34px; gap: 4px; width: 262px; padding-left: 6px; }
+  .orders { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: 34px 34px; gap: 4px; width: 276px; padding-left: 6px; }
   .stance { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
   .order-row { display: contents; }
   .order { height: 34px; }
-  .tool, .tool.compact { height: 34px; padding: 0 2px; font-size: 0.6rem; gap: 2px; }
+  .orders .tool, .orders .tool.compact, .order-row .tool { height: 34px; padding: 0 2px; font-size: 0.6rem; letter-spacing: 0; gap: 2px; }
   .tool kbd, .order kbd, .fl-pre { display: none; }
   .tool .anvil { width: 12px; height: 12px; }
 }
