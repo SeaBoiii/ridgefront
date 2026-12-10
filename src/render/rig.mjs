@@ -494,7 +494,7 @@ function roundShield(ctx, c, r, col, tilt = 0, squash = 0.86) {
 // ---------------------------------------------------------------- faction gear and upgrades
 
 const has = (col, id) => !!col.up?.has(id);
-const empire = (col) => col.faction === 'persian' || col.faction === 'byzantine';
+const empire = (col) => col.faction === 'persian' || col.faction === 'byzantine' || col.faction === 'carthage' || col.faction === 'khorasan';
 
 // Mail shirt over the torso with a short skirt; the Mail Coats upgrade.
 function mailShirt(ctx, J, w, tint = MAIL, belt = LEATHER) {
@@ -844,11 +844,11 @@ function footHelm(ctx, J, col, kind) {
   const armour = has(col, 'armor');
   if (col.faction === 'nubian') {
     linenCap(ctx, J, kind === 'archer' ? col.light : col.accent);
-  } else if (col.faction === 'byzantine') {
+  } else if (col.faction === 'byzantine' || col.faction === 'carthage') {
     // Only the spearmen wear the classic crested bronze helmet.
     if (kind === 'shield') crestedHelmet(ctx, J, col.accent);
     else byzantineHelmet(ctx, J, col.accent);
-  } else if (col.faction === 'persian') {
+  } else if (col.faction === 'persian' || col.faction === 'khorasan') {
     if (kind === 'archer' && !armour) feltCap(ctx, J, col.accent, true);
     else mailVeilHelmet(ctx, J, kind === 'shield' ? col.accent : null);
   } else if (kind === 'shield') {
@@ -1119,8 +1119,8 @@ function drawBlade(ctx, J, p, u, col, w, vis) {
   if (has(col, 'armor')) mailShirt(ctx, J, w);
   sash(ctx, J, col.accent);
   // Shield on the far hand: a buckler for the tribes, oval for Romans, round for Persians.
-  if (col.faction === 'byzantine') ovalShield(ctx, { x: J.hF.x + 2, y: J.hF.y - 1 }, 6, 10, col, J.lean * 0.5);
-  else if (col.faction === 'persian') roundShield(ctx, { x: J.hF.x + 1.5, y: J.hF.y }, 7.5, col, J.lean, 0.7);
+  if (col.faction === 'byzantine' || col.faction === 'carthage') ovalShield(ctx, { x: J.hF.x + 2, y: J.hF.y - 1 }, 6, 10, col, J.lean * 0.5);
+  else if (col.faction === 'persian' || col.faction === 'khorasan') roundShield(ctx, { x: J.hF.x + 1.5, y: J.hF.y }, 7.5, col, J.lean, 0.7);
   else if (col.faction === 'nubian') hideShield(ctx, { x: J.hF.x + 2, y: J.hF.y - 1 }, 5.5, 10, J.lean * 0.5);
   else roundShield(ctx, { x: J.hF.x + 1.5, y: J.hF.y }, 6.4, { dark: LEATHER, accent: col.dark }, J.lean, 0.8);
   footHelm(ctx, J, col, 'blade');
@@ -1154,6 +1154,241 @@ function drawMubariz(ctx, J, p, u, col, w, vis) {
   }
   const steel = has(col, 'steel');
   vis.tip = sword(ctx, J.hN, p.w ?? 0.4, 27, steel, GOLD);
+  nearArm(ctx, J, w);
+}
+
+// The Sapper (Naqqab): desert field engineer behind a curved woven mantlet shield,
+// carrying sharpened wooden stakes on his back and a heavy iron mattock.
+function sapperRig(u, vis, now) {
+  if (u.state === 'cheer') return { ...cheer(vis, now), w: -0.2, sx: 8, sy: -4 };
+  if (u.atk) {
+    const a = u.atk;
+    const dur = a.dur ?? u.def.atk.dur;
+    const hit = (a.windup ?? u.def.atk.windup) / dur;
+    const f = a.t / dur;
+    if (a.kind === 'stakes') {
+      return keys([
+        [0, { lean: 0.25, head: 0.2, lN: [0.55, -0.8], lF: [-0.45, -0.35], aN: [1.1, 0.5], aF: { x: 10, y: 8, bend: 1 }, w: 1.8, sx: 9, sy: 2 }],
+        [hit, { lean: 0.55, head: 0.35, lN: [0.75, -1.15], lF: [-0.55, -0.6], aN: [1.55, 0.25], aF: { x: 12, y: 12, bend: 1 }, w: 2.35, sx: 8, sy: 4 }, 'snap'],
+        [1, { lean: 0.2, head: 0.1, lN: [0.35, -0.3], lF: [-0.3, -0.1], aN: [0.7, 0.8], aF: { x: 10, y: 2, bend: 1 }, w: 0.8, sx: 10, sy: 0 }, 'inOut'],
+      ], f);
+    }
+    return keys([
+      [0, { lean: 0.16, lN: [0.3, -0.2], lF: [-0.25, -0.1], aN: [0.7, 0.8], aF: { x: 10, y: 1, bend: -1 }, w: 0.7, sx: 10, sy: 0 }],
+      [hit * 0.85, { lean: -0.1, head: -0.1, lN: [0.25, -0.2], lF: [-0.35, -0.1], aN: [PI - 0.3, 0.3], aF: { x: 11, y: 2, bend: -1 }, w: -2.3, sx: 11, sy: 1 }, 'out'],
+      [hit * 1.15, { lean: 0.36, head: 0.2, hipX: 3, lN: [0.65, -0.65], lF: [-0.45, -0.2], aN: [1.5, 0.15], aF: { x: 11, y: 3, bend: -1 }, w: 2.25, sx: 11, sy: 2 }, 'in'],
+      [1, { lean: 0.16, lN: [0.3, -0.2], lF: [-0.25, -0.1], aN: [0.7, 0.8], aF: { x: 10, y: 1, bend: -1 }, w: 0.7, sx: 10, sy: 0 }, 'inOut'],
+    ], f);
+  }
+  const p = locomotion(vis, speedOf(u, vis), 75, now);
+  p.lean += 0.12;
+  p.aN = [lerp(0.65, 0.75 + Math.sin(vis.walk) * 0.2, p.m), 0.75];
+  p.sx = 10.5;
+  p.sy = 1;
+  p.aF = { x: p.sx - 2, y: p.sy + 2, bend: -1 };
+  p.w = lerp(0.55, 0.95, p.m);
+  return hitRecoil(p, vis, now);
+}
+
+function drawSapper(ctx, J, p, u, col, w) {
+  // Bundle of sharpened wooden stakes strapped across the back.
+  ctx.save();
+  ctx.translate(J.sh.x - 5.5, J.sh.y + 3);
+  ctx.rotate(-0.42 + J.lean);
+  for (let i = -1; i <= 1; i++) {
+    const ox = i * 2.5;
+    line(ctx, [{ x: ox, y: 7 }, { x: ox, y: -11 }], 2.4, INK);
+    line(ctx, [{ x: ox, y: 6.5 }, { x: ox, y: -10 }], 1.3, '#8b6236');
+    ctx.beginPath();
+    ctx.moveTo(ox - 1.2, -10);
+    ctx.lineTo(ox, -14);
+    ctx.lineTo(ox + 1.2, -10);
+    ctx.closePath();
+    ctx.fillStyle = '#c8aa7a';
+    ctx.fill();
+  }
+  line(ctx, [{ x: -4.2, y: 0 }, { x: 4.2, y: 0 }], 1.6, LEATHER);
+  ctx.restore();
+  body(ctx, J, w);
+  if (has(col, 'armor')) mailShirt(ctx, J, w);
+  // Leather engineer's apron over the sash.
+  ctx.save();
+  ctx.translate(J.hip.x, J.hip.y);
+  ctx.rotate(J.lean);
+  ctx.fillStyle = '#6c492b';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-2, -8);
+  ctx.lineTo(4.8, -8);
+  ctx.lineTo(6.2, 8.5);
+  ctx.lineTo(-0.5, 9);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  sash(ctx, J, col.accent);
+  // Desert engineer headwear.
+  if (col.faction === 'nubian') linenCap(ctx, J, col.accent);
+  else if (empire(col)) feltCap(ctx, J, col.accent, col.faction === 'persian');
+  else {
+    turban(ctx, J, '#dfd1b0', col.accent);
+    if (col.veil) veil(ctx, J, col.veil);
+  }
+  // Curved reed-and-leather siege mantlet shield on far arm.
+  const mx = J.sh.x + (p.sx ?? 10.5);
+  const my = J.sh.y + (p.sy ?? 1) + 4;
+  ctx.save();
+  ctx.translate(mx, my);
+  ctx.rotate(J.lean * 0.35 + 0.08);
+  ctx.beginPath();
+  ctx.moveTo(-3.5, -16);
+  ctx.quadraticCurveTo(6.5, -14, 7.5, 0);
+  ctx.quadraticCurveTo(6.5, 14, -3.5, 16);
+  ctx.lineTo(-5.5, 15);
+  ctx.quadraticCurveTo(2.8, 12, 3.6, 0);
+  ctx.quadraticCurveTo(2.8, -12, -5.5, -15);
+  ctx.closePath();
+  ctx.fillStyle = '#ad874e';
+  ctx.fill();
+  ctx.lineWidth = 1.9;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  // Woven slats + brass iron-banded rim.
+  ctx.strokeStyle = '#5c3c1e';
+  ctx.lineWidth = 1;
+  for (let y = -11; y <= 11; y += 5.5) {
+    line(ctx, [{ x: -2.2, y }, { x: 5.5, y }], 1.1, '#5c3c1e');
+  }
+  ctx.fillStyle = BRASS;
+  for (const ry of [-10, 0, 10]) {
+    ctx.beginPath();
+    ctx.arc(4.2, ry, 1.2, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+  // Heavy iron siege mattock / pick-axe.
+  const a = p.w ?? 0.6;
+  const end = weapon(ctx, J.hN, a, 21, 2.2, WOOD);
+  const nx = Math.cos(a);
+  const ny = Math.sin(a);
+  // Broad chisel blade forward + sharp spike aft.
+  ctx.beginPath();
+  ctx.moveTo(end.x - nx * 7.5, end.y - ny * 7.5);
+  ctx.lineTo(end.x + nx * 8.5, end.y + ny * 8.5);
+  ctx.lineTo(end.x + nx * 7.5 - Math.sin(a) * 3.2, end.y + ny * 7.5 + Math.cos(a) * 3.2);
+  ctx.lineTo(end.x - nx * 1, end.y - ny * 1);
+  ctx.closePath();
+  ctx.fillStyle = '#aeb6bf';
+  ctx.fill();
+  ctx.lineWidth = 1.3;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  ctx.fillStyle = BRASS;
+  ctx.fillRect(end.x - 1.5, end.y - 1.5, 3, 3);
+  nearArm(ctx, J, w);
+}
+
+// The Standard-Bearer (Alamdar): carries a tall fluttering army standard with brass finial
+// and defends himself with a side shamshir.
+function bannerRig(u, vis, now) {
+  if (u.state === 'cheer') return { ...cheer(vis, now), w: -0.25, poleLift: 7 };
+  if (u.atk) {
+    const a = u.atk;
+    const dur = a.dur ?? u.def.atk.dur;
+    const hit = (a.windup ?? u.def.atk.windup) / dur;
+    const f = a.t / dur;
+    if (a.kind === 'bannerRally') {
+      const k = Math.sin(clamp(f, 0, 1) * PI);
+      return {
+        lean: -0.1 * k, head: -0.22 * k, lift: k * 2,
+        lN: [0.32, -0.14], lF: [-0.28, -0.06],
+        aF: { x: 4, y: -14 - k * 5, bend: -1 },
+        aN: [lerp(0.6, PI - 0.5, k), 0.35],
+        w: lerp(0.45, -0.35, k), poleLift: k * 10,
+      };
+    }
+    return keys([
+      [0, { lean: 0.04, lN: [0.22, -0.1], lF: [-0.22, -0.05], aF: { x: 5, y: -4, bend: -1 }, aN: [0.6, 1.0], w: 0.45, poleLift: 0 }],
+      [hit * 0.85, { lean: -0.1, lN: [0.25, -0.12], lF: [-0.3, -0.06], aF: { x: 4, y: -6, bend: -1 }, aN: [PI - 0.35, 0.3], w: -2.2, poleLift: 2 }, 'out'],
+      [hit * 1.15, { lean: 0.25, hipX: 2.5, lN: [0.65, -0.55], lF: [-0.45, -0.18], aF: { x: 5, y: -3, bend: -1 }, aN: [1.55, 0.1], w: 2.0, poleLift: 1 }, 'in'],
+      [1, { lean: 0.04, lN: [0.22, -0.1], lF: [-0.22, -0.05], aF: { x: 5, y: -4, bend: -1 }, aN: [0.6, 1.0], w: 0.45, poleLift: 0 }, 'inOut'],
+    ], f);
+  }
+  const p = locomotion(vis, speedOf(u, vis), 75, now);
+  p.lean = lerp(-0.02, 0.08, p.m);
+  p.aF = { x: 5.5, y: -4 + Math.sin(vis.walk) * 1.2 * p.m, bend: -1 };
+  p.aN = [lerp(0.5, 0.65 + Math.sin(vis.walk) * 0.16, p.m), 1.05];
+  p.w = lerp(0.4, 0.85, p.m);
+  p.poleLift = Math.sin(now * 2.2 + vis.seed * 4) * 0.8;
+  return hitRecoil(p, vis, now);
+}
+
+function drawBanner(ctx, J, p, u, col, w, vis, now = 0) {
+  // Tall battle standard pole held upright in the far hand.
+  const lift = p.poleLift ?? 0;
+  const px = J.hF.x + 1.5;
+  const bot = { x: px - 1, y: Math.min(-1, J.hF.y + 22 - lift * 0.3) };
+  const top = { x: px + 2, y: J.hF.y - 48 - lift };
+  line(ctx, [bot, top], 3.4, INK);
+  line(ctx, [bot, top], 1.8, '#5a3a1e');
+  // Crossbar + waving swallowtail army standard.
+  const wv1 = Math.sin(now * 5.2 + vis.seed * 6) * 2.8;
+  const wv2 = Math.sin(now * 5.2 + vis.seed * 6 - 1.4) * 3.8;
+  ctx.beginPath();
+  ctx.moveTo(top.x - 0.5, top.y + 4);
+  ctx.quadraticCurveTo(top.x - 14, top.y + 3 + wv1, top.x - 28, top.y + 6 + wv2);
+  ctx.lineTo(top.x - 21, top.y + 14.5 + wv2 * 0.75);
+  ctx.lineTo(top.x - 28, top.y + 23 + wv2);
+  ctx.quadraticCurveTo(top.x - 14, top.y + 22 + wv1 * 0.6, top.x - 0.5, top.y + 21);
+  ctx.closePath();
+  ctx.fillStyle = col.accent;
+  ctx.fill();
+  ctx.lineWidth = 1.3;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  // Inner stripe & gold emblem diamond + trim.
+  ctx.strokeStyle = GOLD;
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(top.x - 2, top.y + 6.2);
+  ctx.quadraticCurveTo(top.x - 13, top.y + 5.5 + wv1 * 0.8, top.x - 22, top.y + 8 + wv2 * 0.7);
+  ctx.moveTo(top.x - 2, top.y + 18.8);
+  ctx.quadraticCurveTo(top.x - 13, top.y + 19.5 + wv1 * 0.5, top.x - 22, top.y + 20.5 + wv2 * 0.7);
+  ctx.stroke();
+  const cx = top.x - 11;
+  const cy = top.y + 13.5 + wv1 * 0.45;
+  ctx.fillStyle = GOLD;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - 3.6);
+  ctx.lineTo(cx + 3.6, cy);
+  ctx.lineTo(cx, cy + 3.6);
+  ctx.lineTo(cx - 3.6, cy);
+  ctx.closePath();
+  ctx.fill();
+  // Brass finial spear-point & crescent at top of standard.
+  ctx.fillStyle = GOLD;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(top.x, top.y - 7);
+  ctx.lineTo(top.x + 2.8, top.y - 1);
+  ctx.lineTo(top.x, top.y + 3);
+  ctx.lineTo(top.x - 2.8, top.y - 1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Flowing tassel beneath finial.
+  line(ctx, [{ x: top.x, y: top.y + 2 }, { x: top.x + 4 + wv1 * 0.4, y: top.y + 10 }], 1.4, GOLD);
+
+  body(ctx, J, w);
+  if (has(col, 'armor')) mailShirt(ctx, J, w);
+  sash(ctx, J, GOLD);
+  if (col.faction === 'byzantine' || col.faction === 'carthage') byzantineHelmet(ctx, J, col.accent, true);
+  else if (col.faction === 'persian' || col.faction === 'khorasan') mailVeilHelmet(ctx, J, GOLD);
+  else if (col.faction === 'nubian') linenCap(ctx, J, GOLD);
+  else turbanHelmet(ctx, J, col.cloth ?? col.accent, GOLD);
+  vis.tip = sword(ctx, J.hN, p.w ?? 0.45, 22, !empire(col), GOLD);
   nearArm(ctx, J, w);
 }
 
@@ -1309,8 +1544,9 @@ function drawShield(ctx, J, p, u, col, w) {
   // Shield on the far arm: round and brass-rimmed, a great Roman oval, or Persian wicker.
   const sx = J.sh.x + (p.sx ?? 9);
   const sy = J.sh.y + (p.sy ?? -2) + 8;
-  if (col.faction === 'byzantine') ovalShield(ctx, { x: sx + 1, y: sy - 2 }, 9, 17, col, J.lean * 0.4);
+  if (col.faction === 'byzantine' || col.faction === 'carthage') ovalShield(ctx, { x: sx + 1, y: sy - 2 }, 9, 17, col, J.lean * 0.4);
   else if (col.faction === 'persian') wickerShield(ctx, { x: sx + 1, y: sy - 3 }, 11, 34, J.lean * 0.4);
+  else if (col.faction === 'khorasan') roundShield(ctx, { x: sx + 1, y: sy - 2 }, 15, col, J.lean * 0.4, 0.65);
   else if (col.faction === 'nubian') hideShield(ctx, { x: sx + 1, y: sy - 3 }, 10, 22, J.lean * 0.4);
   else roundShield(ctx, { x: sx + 1, y: sy - 2 }, 14, col, J.lean * 0.4, 0.62);
   // Spear; steel upgrade gives a broad leaf blade.
@@ -2022,6 +2258,7 @@ const HERO_LOOK = {
   hashim: { coat: INK, mane: '#2a2420', cloth: '#5a2a14', trim: GOLD, tassels: true, head: 'turbanHelmet', cloth2: '#2b2420', band: GOLD, armour: true, cloak: '#7a3a14', lining: '#2a1208', weapon: 'sword', majestic: true },
   numan: { coat: '#6b4a2c', coatFar: '#4e3520', mane: INK, cloth: '#1d3f7c', trim: GOLD, tassels: true, head: 'turbanHelmet', cloth2: '#efe7d6', band: '#9e2a2a', armour: true, cloak: '#7a2a24', lining: '#3e1210', weapon: 'sword', majestic: true },
   hudhayfa: { coat: '#5b3a22', coatFar: '#43291a', mane: INK, cloth: '#1d3f7c', trim: GOLD, tassels: true, head: 'turbanHelmet', cloth2: '#e9e1cf', band: '#1d3f7c', armour: true, cloak: '#245a8a', lining: '#0f2a44', weapon: 'sword', majestic: true },
+  ahnaf: { coat: '#6e4526', coatFar: '#4d2f1a', mane: INK, cloth: '#1d3f7c', trim: GOLD, tassels: true, head: 'turbanHelmet', cloth2: '#233554', band: '#f0e6d2', armour: true, cloak: '#dfd3bc', lining: '#8c6b3b', weapon: 'sword', majestic: true },
 };
 
 // Enemy commanders: distinct mounts, cloaks and helmets.
@@ -2035,16 +2272,19 @@ const COMMANDER_LOOK = {
   qalidurut: { coat: '#f0ebe0', coatFar: '#c9c2b2', mane: '#8a7f6c', cloth: '#2fb36b', trim: GOLD, tassels: true, head: 'turban', cloth2: '#f1ece0', band: GOLD, armour: false, cloak: '#0f5a33', lining: '#c9a14a', weapon: 'sword' },
   khurrazad: { coat: '#3b2a20', coatFar: '#2b1f18', mane: INK, barding: '#46195e', cloth: '#b552e6', trim: GOLD, tassels: true, head: 'mailveil', armour: true, cloak: '#46195e', weapon: 'sword' },
   mardanshah: { coat: '#2b1f18', coatFar: '#1d1512', mane: INK, barding: '#6a2a7a', cloth: '#d07ae8', trim: GOLD, tassels: true, head: 'mailveil', armour: true, cloak: '#2a0f3a', lining: '#c9973f', weapon: 'sword' },
+  gregory: { coat: '#5b3a22', coatFar: '#422818', mane: INK, barding: '#b89448', cloth: '#b8326a', trim: GOLD, tassels: true, head: 'byzGilded', armour: true, cloak: '#6b1840', lining: '#e2b858', weapon: 'sword' },
+  mahoe: { coat: '#3d281c', coatFar: '#2a1a12', mane: INK, barding: '#1b6d64', cloth: '#1fb5a3', trim: GOLD, tassels: true, head: 'mailveil', armour: true, cloak: '#d8a23e', lining: '#0e5850', weapon: 'sword' },
 };
 
 function riderLook(u, col) {
   if (HERO_LOOK[u.type]) return HERO_LOOK[u.type];
   if (COMMANDER_LOOK[u.type]) return COMMANDER_LOOK[u.type];
   if (u.type === 'guard') return { coat: '#5b3a22', coatFar: '#43291a', mane: INK, cloth: col.accent, trim: GOLD, tassels: true, head: 'turbanHelmet', cloth2: col.cloth ?? col.accent, band: GOLD, armour: true, weapon: 'lance', pennant: GOLD };
-  if (u.type === 'cataphract') return { coat: col.coat ?? '#4a3020', coatFar: '#36231a', mane: INK, barding: col.dark, cloth: col.accent, trim: GOLD, tassels: true, head: empire(col) ? (col.faction === 'persian' ? 'mailveil' : 'byz') : 'turbanHelmet', cloth2: col.accent, band: GOLD, armour: true, weapon: 'lance', pennant: col.accent };
+  if (u.type === 'cataphract') return { coat: col.coat ?? '#4a3020', coatFar: '#36231a', mane: INK, barding: col.dark, cloth: col.accent, trim: GOLD, tassels: true, head: empire(col) ? (col.faction === 'persian' || col.faction === 'khorasan' ? 'mailveil' : 'byz') : 'turbanHelmet', cloth2: col.accent, band: GOLD, armour: true, weapon: 'lance', pennant: col.accent };
   if (u.type === 'rider') return { cloth: col.accent, trim: GOLD, head: 'turban', cloth2: col.accent, band: GOLD, armour: false, weapon: 'lance', pennant: col.accent };
   if (col.faction === 'byzantine') return { coat: '#5b3a22', coatFar: '#43291a', mane: INK, barding: '#8a9099', cloth: col.accent, trim: GOLD, head: 'byz', armour: true, weapon: 'lance', pennant: col.accent };
-  if (col.faction === 'persian') return { coat: '#3b2a20', coatFar: '#2b1f18', mane: INK, barding: col.dark, cloth: col.accent, trim: GOLD, tassels: true, head: 'mailveil', armour: true, weapon: 'lance', pennant: col.accent };
+  if (col.faction === 'carthage') return { coat: '#6b4428', coatFar: '#4d301c', mane: INK, barding: '#b89448', cloth: col.accent, trim: GOLD, head: 'byz', armour: true, weapon: 'lance', pennant: col.accent };
+  if (col.faction === 'persian' || col.faction === 'khorasan') return { coat: '#3b2a20', coatFar: '#2b1f18', mane: INK, barding: col.dark, cloth: col.accent, trim: GOLD, tassels: true, head: 'mailveil', armour: true, weapon: 'lance', pennant: col.accent };
   if (col.faction === 'nubian') return { coat: '#7a5232', coatFar: '#5c3c24', mane: INK, cloth: col.accent, trim: BRASS, head: 'turban', cloth2: '#efe8d8', band: col.accent, armour: false, weapon: 'lance', pennant: col.accent };
   return { cloth: col.accent, trim: GOLD, head: has(col, 'armor') ? 'turbanHelmet' : 'turban', cloth2: col.cloth ?? col.accent, band: GOLD, armour: has(col, 'armor'), weapon: 'lance', pennant: col.accent, veil: col.veil, coat: col.coat };
 }
@@ -2233,6 +2473,139 @@ function drawLancer(ctx, p, u, col, w, vis, now) {
   }
   nearArm(ctx, J, w);
   if (H.rear) ctx.restore();
+  return J;
+}
+
+// ---------------------------------------------------------------- horse archer
+
+function horseArcherRig(u, vis, now, game) {
+  const H = horseRig(u, vis, now);
+  let bow = PI / 2 - 0.35;
+  let draw = 0;
+  let nock = 0;
+  let raised = 0;
+  let lowered = true;
+  if (u.atk) {
+    const a = u.atk;
+    const dur = a.dur ?? u.def.atk.dur;
+    const rel = (a.windup ?? u.def.atk.windup) / dur;
+    const f = a.t / dur;
+    bow = archerAim(u, game) * 0.85;
+    draw = f < 0.12 ? 0 : f < rel ? EASE.out((f - 0.12) / (rel - 0.12)) : Math.max(0, 1 - (f - rel) * 12);
+    raised = clamp(f / 0.14, 0, 1) * (f > 0.85 ? (1 - f) / 0.15 : 1);
+    nock = f < rel + 0.02 ? 1 : 0;
+    lowered = false;
+  }
+  const parthian = !!(u.kiting || (u.parthianT ?? 0) > 0);
+  return hitRecoil({
+    lean: parthian ? -0.14 : (lowered ? 0.14 : -0.04),
+    head: parthian ? -0.12 : 0,
+    lN: [0.92, -1.32],
+    lF: [0.82, -1.22],
+    horse: H, bow, draw, nock, raised, lowered, parthian,
+  }, vis, now);
+}
+
+function drawHorseArcher(ctx, p, u, col, w, vis, now) {
+  const H = p.horse;
+  const look = (col.faction === 'persian' || col.faction === 'khorasan')
+    ? { coat: '#6b4a2c', coatFar: '#4e3520', mane: INK, cloth: col.accent, trim: GOLD, head: 'felt', cloth2: col.accent, band: GOLD }
+    : (col.faction === 'byzantine' || col.faction === 'carthage')
+      ? { coat: '#7a5232', coatFar: '#5c3c24', mane: INK, cloth: col.accent, trim: BRASS, head: 'byz', cloth2: col.accent, band: BRASS }
+      : { coat: col.coat ?? '#8a603a', coatFar: '#644428', mane: INK, cloth: col.accent, trim: GOLD, head: 'turban', cloth2: col.cloth ?? col.accent, band: BRASS, veil: col.veil ?? col.dark };
+  // When kiting (Parthian shot), the mount runs backward while the rider shoots forward at the threat!
+  let ret;
+  if (p.parthian) {
+    ctx.save();
+    ctx.scale(-1, 1);
+    ret = drawHorse(ctx, H, look);
+    ctx.restore();
+    ret = { seat: { x: -ret.seat.x, y: ret.seat.y }, rein: { x: -ret.rein.x, y: ret.rein.y } };
+  } else {
+    ret = drawHorse(ctx, H, look);
+  }
+  // Leather bow-case / quiver strapped to the saddle flank.
+  ctx.save();
+  ctx.translate(ret.seat.x - (p.parthian ? -7 : 7), ret.seat.y + 3);
+  ctx.rotate(p.parthian ? 0.35 : -0.35);
+  ctx.fillStyle = LEATHER;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.2;
+  ctx.fillRect(-2.4, -7, 4.8, 13);
+  ctx.strokeRect(-2.4, -7, 4.8, 13);
+  ctx.fillStyle = col.light;
+  ctx.fillRect(-2, -10.5, 1.5, 3.5);
+  ctx.fillRect(0.4, -9.8, 1.5, 3);
+  ctx.restore();
+
+  const e = p.bow;
+  const dir = p.lowered ? { x: Math.cos(e), y: Math.sin(e) } : { x: Math.cos(-e), y: Math.sin(-e) };
+  const reach = 16;
+  const fHand = p.lowered
+    ? { x: 8, y: 8, bend: -1 }
+    : { x: dir.x * reach * (0.55 + p.raised * 0.45) + 1, y: dir.y * reach * p.raised + (1 - p.raised) * 10, bend: -1 };
+  const pull = 4 + (p.draw ?? 0) * 14;
+  const nHand = p.lowered
+    ? { x: 2, y: 9, bend: 1 }
+    : { x: fHand.x - dir.x * pull, y: fHand.y - dir.y * pull, bend: 1 };
+  const J = solve({ ...p, seat: ret.seat, aF: fHand, aN: nHand });
+
+  line(ctx, [J.sh, J.eF, J.hF], w * 0.9, _far);
+  line(ctx, [J.hip, J.neck], w * 1.08, _ink);
+  ctx.beginPath();
+  ctx.arc(J.head.x, J.head.y, BODY.head, 0, TAU);
+  ctx.fillStyle = _ink;
+  ctx.fill();
+  if (has(col, 'armor')) lamellar(ctx, J, w);
+  sash(ctx, J, col.accent);
+  if (look.head === 'felt') feltCap(ctx, J, look.cloth2, true);
+  else if (look.head === 'byz') byzantineHelmet(ctx, J, col.accent);
+  else {
+    turban(ctx, J, look.cloth2, look.band);
+    if (look.veil) veil(ctx, J, look.veil);
+  }
+  line(ctx, [J.hip, J.kN, J.fN], w, _ink);
+
+  // Compact steppe/desert composite recurve bow.
+  const perp = { x: -dir.y, y: dir.x };
+  const h = J.hF;
+  const at = (s0, f0) => ({ x: h.x + perp.x * s0 + dir.x * f0, y: h.y + perp.y * s0 + dir.y * f0 });
+  const bend = (p.draw ?? 0) * 2.8;
+  const tipT = at(-13.5, 1.5 - bend * 0.5);
+  const tipB = at(13.5, 1.5 - bend * 0.5);
+  const nockT = at(-12, -3 - bend);
+  const nockB = at(12, -3 - bend);
+  ctx.beginPath();
+  ctx.moveTo(tipT.x, tipT.y);
+  const c1 = at(-11, -5.5 - bend);
+  const c2 = at(-4, 4.5);
+  const grip = at(0, 2);
+  const c3 = at(4, 4.5);
+  const c4 = at(11, -5.5 - bend);
+  ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, grip.x, grip.y);
+  ctx.bezierCurveTo(c3.x, c3.y, c4.x, c4.y, tipB.x, tipB.y);
+  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = '#a8743c';
+  ctx.stroke();
+  const pullPt = p.draw > 0 ? J.hN : { x: (nockT.x + nockB.x) / 2 - dir.x, y: (nockT.y + nockB.y) / 2 - dir.y };
+  line(ctx, [nockT, pullPt, nockB], 0.8, 'rgba(240,236,222,0.9)');
+  if (p.nock && !p.lowered && p.raised > 0.45) {
+    const tip = { x: pullPt.x + dir.x * 23, y: pullPt.y + dir.y * 23 };
+    line(ctx, [pullPt, tip], 1.4, INK);
+    ctx.fillStyle = col.light;
+    ctx.fillRect(pullPt.x - 1.4, pullPt.y - 1.4, 2.8, 2.8);
+    if (has(col, 'fire')) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.75;
+      ctx.drawImage(tipGlowSprite(), tip.x - 6, tip.y - 6, 12, 12);
+      ctx.restore();
+    }
+  }
+  nearArm(ctx, J, w);
   return J;
 }
 
@@ -2673,6 +3046,163 @@ function drawCatapult(ctx, p, u, col, w, vis, now) {
   ctx.restore();
 }
 
+// ---------------------------------------------------------------- heavy ballista
+
+function ballistaRig(u, vis, now) {
+  const def = u.def.atk;
+  let draw = 0.78;
+  let loaded = true;
+  if (u.atk) {
+    const rel = u.atk.windup ?? def.windup;
+    const f = u.atk.t / rel;
+    if (f < 1) {
+      draw = lerp(0.78, 1.0, EASE.out(clamp(f, 0, 1)));
+      loaded = true;
+    } else {
+      draw = Math.max(0, 1 - (u.atk.t - rel) * 7);
+      loaded = false;
+    }
+  } else {
+    const reload = Math.max(0, u.cd ?? 0);
+    const span = Math.max(0.5, def.cd - def.dur);
+    const k = clamp(1 - reload / span, 0, 1);
+    draw = EASE.inOut(k) * 0.78;
+    loaded = k > 0.55;
+  }
+  return { draw, loaded, skewer: !!u.atk?.skewer, wheel: vis.walk * 0.9, crank: now * (draw < 0.78 ? 5 : 0.6) };
+}
+
+function drawBallista(ctx, p, u, col, w, vis, now) {
+  const wheelR = 9;
+  const by = -wheelR - 4;
+  const beam = (x1, y1, x2, y2, wd = 4.6, color = WOOD) => {
+    line(ctx, [{ x: x1, y: y1 }, { x: x2, y: y2 }], wd + 2, INK);
+    line(ctx, [{ x: x1, y: y1 }, { x: x2, y: y2 }], wd, color);
+  };
+  // Engineer crewman kneeling/working the winch behind the stock.
+  const S = speedOf(u, vis);
+  let crewPose;
+  if (S > 4) {
+    const ph = vis.walk;
+    crewPose = { lean: 0.18, lN: [0.42 * Math.sin(ph), -0.1 - 0.75 * Math.max(0, Math.cos(ph))], lF: [0.42 * Math.sin(ph + PI), -0.1 - 0.75 * Math.max(0, Math.cos(ph + PI))], aN: { x: 10, y: 1, bend: 1 }, aF: { x: 11, y: 4, bend: 1 } };
+  } else {
+    const k = p.draw;
+    crewPose = { lean: lerp(0.28, 0.08, k), head: 0.08, lN: [0.55, -0.75], lF: [-0.4, -0.25], aN: { x: 11 + Math.cos(p.crank) * 2.5, y: 2 + Math.sin(p.crank) * 2.5, bend: 1 }, aF: { x: 9, y: 5, bend: -1 } };
+  }
+  const crewJ = solve(crewPose);
+  ctx.save();
+  ctx.translate(-26, 0);
+  body(ctx, crewJ, w);
+  if (has(col, 'armor')) mailShirt(ctx, crewJ, w);
+  if (col.faction === 'byzantine' || col.faction === 'carthage') byzantineHelmet(ctx, crewJ, col.accent);
+  else if (col.faction === 'persian' || col.faction === 'khorasan') feltCap(ctx, crewJ, col.accent, true);
+  else turban(ctx, crewJ, col.cloth ?? col.accent, BRASS);
+  nearArm(ctx, crewJ, w);
+  ctx.restore();
+
+  // Heavy wheeled chassis & angled trestle support.
+  beam(-24, by, 26, by, 5.5);
+  beam(-14, by, -2, by - 22, 4.2);
+  beam(14, by, 14, by - 27, 4.8);
+  beam(-2, by - 22, 14, by - 25, 3.6);
+  // Sloped grooved timber stock (shooting rail).
+  const railA = { x: -18, y: by - 19 };
+  const railB = { x: 30, y: by - 27 };
+  beam(railA.x, railA.y, railB.x, railB.y, 5.2, '#875c34');
+  // Twin upright torsion skein boxes at front of frame.
+  const skeinX = 16;
+  const skeinY = by - 25;
+  ctx.fillStyle = '#5a3d22';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.6;
+  ctx.fillRect(skeinX - 5, skeinY - 14, 10, 22);
+  ctx.strokeRect(skeinX - 5, skeinY - 14, 10, 22);
+  // Twisted hemp cord wraps & brass torsion caps.
+  ctx.strokeStyle = '#3a2a18';
+  ctx.lineWidth = 1.1;
+  for (let ry = -10; ry <= 4; ry += 3.5) line(ctx, [{ x: skeinX - 4.5, y: skeinY + ry }, { x: skeinX + 4.5, y: skeinY + ry + 1.5 }], 1.1, '#3a2a18');
+  ctx.fillStyle = BRASS;
+  ctx.fillRect(skeinX - 6, skeinY - 15.5, 12, 3);
+  ctx.fillRect(skeinX - 6, skeinY + 6.5, 12, 3);
+
+  // Twin flexing torsion bow arms (far arm slightly upper/aft, near arm lower/fore).
+  const flex = p.draw * 10;
+  const armTop = { x: skeinX - 4 - flex * 0.9, y: skeinY - 22 + flex * 0.15 };
+  const armBot = { x: skeinX - 1 - flex * 0.9, y: skeinY + 12 - flex * 0.1 };
+  line(ctx, [{ x: skeinX, y: skeinY - 11 }, armTop], 4.2, INK);
+  line(ctx, [{ x: skeinX, y: skeinY - 11 }, armTop], 2.4, '#a67642');
+  line(ctx, [{ x: skeinX, y: skeinY + 5 }, armBot], 4.2, INK);
+  line(ctx, [{ x: skeinX, y: skeinY + 5 }, armBot], 2.4, '#a67642');
+
+  // Bowstring pulled back to the sliding trigger block along the rail.
+  const pullK = lerp(0.86, 0.14, p.draw);
+  const nock = { x: lerp(railA.x, railB.x, pullK), y: lerp(railA.y, railB.y, pullK) - 1.5 };
+  line(ctx, [armTop, nock, armBot], 1.2, '#e6ddc4');
+
+  // Heavy iron siege bolt resting in the grooved rail.
+  if (p.loaded) {
+    const tip = { x: nock.x + 34, y: nock.y - 5.6 };
+    line(ctx, [nock, tip], 3.4, INK);
+    line(ctx, [nock, tip], 1.8, '#8d969f');
+    // Broad barbed iron bolt head.
+    ctx.fillStyle = p.skewer ? '#ffe394' : '#e6eef5';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(tip.x + 7, tip.y - 1.2);
+    ctx.lineTo(tip.x - 1, tip.y - 3.6);
+    ctx.lineTo(tip.x - 0.5, tip.y + 2.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Team-colored vanes.
+    line(ctx, [{ x: nock.x + 2, y: nock.y - 0.4 }, { x: nock.x + 7, y: nock.y - 3.5 }], 1.5, col.accent);
+    if (p.skewer || has(col, 'fire')) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.75;
+      ctx.drawImage(tipGlowSprite(), tip.x - 6, tip.y - 8, 14, 14);
+      ctx.restore();
+    }
+  }
+  // Winch drum at back of rail + small team pennant.
+  ctx.beginPath();
+  ctx.arc(railA.x, railA.y + 1, 3.8, 0, TAU);
+  ctx.fillStyle = WOOD_DARK;
+  ctx.fill();
+  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  line(ctx, [{ x: -20, y: by }, { x: -20, y: by - 32 }], 1.8, INK);
+  const wv = Math.sin(now * 5 + vis.seed * 4) * 2;
+  ctx.beginPath();
+  ctx.moveTo(-20, by - 32);
+  ctx.lineTo(-33, by - 29 + wv);
+  ctx.lineTo(-20, by - 24);
+  ctx.closePath();
+  ctx.fillStyle = col.accent;
+  ctx.fill();
+
+  // Iron-rimmed spoked wheels.
+  for (const wx of [-16, 16]) {
+    ctx.beginPath();
+    ctx.arc(wx, -wheelR, wheelR, 0, TAU);
+    ctx.fillStyle = WOOD_DARK;
+    ctx.fill();
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    for (let s = 0; s < 4; s++) {
+      const sa = p.wheel + (s * PI) / 4;
+      line(ctx, [{ x: wx + Math.cos(sa) * wheelR, y: -wheelR + Math.sin(sa) * wheelR }, { x: wx - Math.cos(sa) * wheelR, y: -wheelR - Math.sin(sa) * wheelR }], 1.3, INK);
+    }
+    ctx.beginPath();
+    ctx.arc(wx, -wheelR, 2.2, 0, TAU);
+    ctx.fillStyle = BRASS;
+    ctx.fill();
+  }
+}
+
 // ---------------------------------------------------------------- the ghul (champion)
 
 function bruteRig(u, vis, now) {
@@ -2942,6 +3472,8 @@ const RIGS = {
   miner: { rig: minerRig, draw: drawMiner },
   blade: { rig: bladeRig, draw: drawBlade },
   mubariz: { rig: bladeRig, draw: drawMubariz },
+  sapper: { rig: sapperRig, draw: drawSapper },
+  banner: { rig: bannerRig, draw: drawBanner },
   archer: { rig: archerRig, draw: drawArcher },
   shield: { rig: shieldRig, draw: drawShield },
   storm: { rig: stormRig, draw: drawStorm },
@@ -2953,7 +3485,7 @@ export function newVis(u) {
   return { walk: Math.random() * TAU, spd: u.moving ?? 0, seed: Math.random(), hitT: -9, scarf: null, scarfAcc: 0, couch: 0, tip: null, trail: [], born: performance.now() / 1000 };
 }
 
-const STRIDE = { lancer: 34, catapult: 12, brute: 34, warlord: 38 };
+const STRIDE = { lancer: 34, horsearcher: 32, catapult: 12, ballista: 12, brute: 34, warlord: 38 };
 
 // Advance the walk cycle from a smoothed speed rather than the raw position change, so the
 // legs keep a steady rhythm whatever the display refresh rate and however the fixed-step
@@ -3003,7 +3535,10 @@ export function drawUnit(ctx, u, vis, x, y, scale, now, game, opts = {}) {
     _rimDir = 1;
   }
 
-  if (u.def.charge || u.def.mount || u.type === 'lancer') {
+  if (u.type === 'horsearcher') {
+    const p = horseArcherRig(u, vis, now, game);
+    J = drawHorseArcher(ctx, p, u, col, w, vis, now);
+  } else if (u.def.charge || u.def.mount || u.type === 'lancer') {
     const mount = mountOf(u, col);
     const look = riderLook(u, col);
     const p = riderRig(u, vis, now, mount, look);
@@ -3015,6 +3550,9 @@ export function drawUnit(ctx, u, vis, x, y, scale, now, game, opts = {}) {
   } else if (u.type === 'catapult') {
     const p = catapultRig(u, vis, now);
     drawCatapult(ctx, p, u, col, w, vis, now);
+  } else if (u.type === 'ballista') {
+    const p = ballistaRig(u, vis, now);
+    drawBallista(ctx, p, u, col, w, vis, now);
   } else {
     const R = RIGS[u.type];
     const p = R.rig(u, vis, now, game);
@@ -3044,10 +3582,11 @@ export function drawPortrait(ctx, type, team, w, h, def, game = null) {
   };
   const vis = { walk: 0.8, spd: 0, seed: 0.3, hitT: -9 };
   const mounted = type === 'lancer' || def.mount;
-  const tall = def.height * (def.scale ?? 1) + (mounted ? 6 : type === 'catapult' || type === 'elephant' ? 0 : 12);
-  const wide = type === 'catapult' ? 100 : type === 'elephant' ? 100 : mounted ? 84 : 40;
+  const siege = type === 'catapult' || type === 'ballista';
+  const tall = def.height * (def.scale ?? 1) + (mounted ? 6 : siege || type === 'elephant' ? 0 : type === 'banner' ? 32 : 12);
+  const wide = siege ? 98 : type === 'elephant' ? 100 : mounted ? 84 : type === 'banner' ? 54 : 40;
   const scale = Math.min((h * 0.86) / tall, (w * 0.9) / wide);
   ctx.clearRect(0, 0, w, h);
-  const ox = type === 'catapult' ? w * 0.48 : type === 'elephant' ? w * 0.5 : mounted ? w * 0.45 : w * 0.46;
+  const ox = siege ? w * 0.48 : type === 'elephant' ? w * 0.5 : mounted ? w * 0.45 : type === 'banner' ? w * 0.54 : w * 0.46;
   drawUnit(ctx, fake, vis, ox, h * 0.95, scale, 0.4, game);
 }

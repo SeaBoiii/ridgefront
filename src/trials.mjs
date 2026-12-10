@@ -21,6 +21,10 @@ export const TRIALS = [
   { id: 'challenge-5', act: 4, kind: 'challenge', level: 15, name: 'No Engines', rule: 'Break the trenches of Jalula without Mangonels or Naffat.', mods: { without: ['catapult', 'storm'] } },
   { id: 'heroic-6', act: 5, kind: 'heroic', level: 18, name: 'The Walls of Babylon', rule: 'The garrison sallies with half as many men again.', mods: { waves: 1.5 } },
   { id: 'challenge-6', act: 5, kind: 'challenge', level: 19, name: 'Shields Up', rule: 'Hold at Dongola with only Spearmen and Archers.', mods: { units: ['miner', 'shield', 'archer'] } },
+  { id: 'heroic-7', act: 6, kind: 'heroic', level: 35, name: 'Sufetula', rule: 'Exarch Gregory fields half as many troops again with richer coffers.', mods: { waves: 1.5, enemyIncome: 1.25 } },
+  { id: 'challenge-7', act: 6, kind: 'challenge', level: 34, name: 'Iron Tide', rule: 'Break Tripoli and silence its fleet without Mangonels or Naffat.', mods: { without: ['catapult', 'storm'] } },
+  { id: 'heroic-8', act: 7, kind: 'heroic', level: 40, name: 'Balkh', rule: 'The final citadel stands a third stronger and its waves surge 40% larger.', mods: { waves: 1.4, enemyFort: 1.33 } },
+  { id: 'challenge-8', act: 7, kind: 'challenge', level: 37, name: "Sapper's Breach", rule: 'Crack both trenches and take Nishapur with no Forge upgrades.', mods: { noForge: true } },
 ];
 
 export const trialOf = (id) => TRIALS.find((t) => t.id === id) ?? null;

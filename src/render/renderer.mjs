@@ -1,6 +1,6 @@
 // Battlefield renderer: parallax painting, textured ground, fortresses, mines,
 // inked soldiers, projectiles, effects, weather and colour grading.
-import { VIEW_H, GROUND_Y, LANE_DEPTH, TEAM_COLORS, MAPS, FACTIONS, HERO_TYPES, RESEARCH, teamColors } from '../data.mjs';
+import { VIEW_H, GROUND_Y, LANE_DEPTH, TEAM_COLORS, MAPS, FACTIONS, HERO_TYPES, RESEARCH, ALL_RESEARCH, teamColors } from '../data.mjs';
 import { FORT, STEP, GRAVITY } from '../sim/game.mjs';
 import { drawUnit, newVis, stepVis, INK, biomeLight } from './rig.mjs';
 import { buildBackProps, drawBackProps, drawProp, loadSprites, propKindsFor } from './props.mjs';
@@ -8,10 +8,11 @@ import { Effects, Ragdoll, Corpse } from './effects.mjs';
 import { FortDamage, drawFire, stageOf } from './fortdamage.mjs';
 import { drawObjectiveUnit, drawObjectiveField } from './objectives.mjs';
 import { drawStandard, citadelBannerPath } from './banner.mjs';
-import { drawMissionField, drawMud, drawChains, drawDarkness, drawNightLights, hiddenInDark, mudSplash, drawSurrender } from './features.mjs';
+import { drawMissionField, drawMud, drawChains, drawDarkness, drawNightLights, hiddenInDark, mudSplash, drawSurrender, drawRidges, drawTrenches, drawCoastHorizon, drawPhaseRibbon } from './features.mjs';
+import { ridgeAt } from '../sim/features.mjs';
 import { art, preloadArt, DEPOSIT_STAGES, depositPath, FOREGROUND, foregroundPath } from './art.mjs';
 import { PostFX } from './postfx.mjs';
-import { PLAYER_FACTIONS } from '../council.mjs';
+import { PLAYER_FACTIONS, VETERAN_TRAITS } from '../council.mjs';
 
 const TAU = Math.PI * 2;
 const HORIZON_Y = 452;
@@ -78,6 +79,9 @@ const WEAPON_DROP = {
   shield: { len: 40, color: '#6e4b2c' },
   miner: { len: 17, color: '#6e4b2c' },
   archer: { len: 22, color: '#8a5a2e' },
+  horsearcher: { len: 20, color: '#9a6634' },
+  sapper: { len: 20, color: '#7a522c' },
+  banner: { len: 48, color: '#5a3a1e' },
   storm: { len: 40, color: '#3d2817' },
   brute: { len: 26, color: '#5e3f24' },
   warlord: { len: 40, color: '#d9e1ea' },
@@ -107,6 +111,7 @@ export class Renderer {
     this.effTop = 100;
     this._glows = {};
     this._tagW = new Map();
+    this._tagsPlaced = [];
     this.casualties = 0;
     this.alerts = [];
     this.alertBoxes = [];
@@ -497,7 +502,7 @@ export class Renderer {
     for (const u of game.units) {
       if (u.team !== team || u.dead || u.sheltered || u.def.hero || u.withdrawing) continue;
       const s = depth(u.z);
-      const fy = laneY(u.z);
+      const fy = laneY(u.z) - ridgeAt(game, u.x).h;
       const top = fy - u.def.height * s - 6;
       const hw = Math.max(u.def.hw, 11) * s;
       if (p.y < top || p.y > fy + 8) continue;
@@ -824,7 +829,7 @@ export class Renderer {
           break;
         case 'researchDone': {
           // A glint runs over every soldier the upgrade touches.
-          const kinds = RESEARCH.find((r) => r.id === e.id)?.for ?? [];
+          const kinds = ALL_RESEARCH.find((r) => r.id === e.id)?.for ?? [];
           const touches = kinds.length ? (u) => kinds.includes(u.type) : null;
           if (touches) {
             for (const u of game.units) {
@@ -924,6 +929,51 @@ export class Renderer {
           fx.emit('dust', e.x, fy - 30, 6, { color: 'rgba(210,190,150,0.55)', speed: [15, 65], vy: -35, life: [0.5, 1], size: [5, 10], grow: 10 });
           break;
         }
+        case 'resolveOrder': {
+          const fy = laneY(0.5) - 30;
+          const col = e.id === 'rally' ? '#ffe082' : e.id === 'barrage' ? '#ffae66' : '#a8e4ff';
+          const label = e.id === 'rally' ? 'Sound the Rally!' : e.id === 'barrage' ? 'Arrow Storm!' : 'Vanguard Arrives!';
+          fx.ring(e.x, fy, e.id === 'rally' ? 140 : 100, col, 0.7, 4);
+          fx.emit('glow', e.x, fy - 12, 24, { additive: true, color: col, speed: [40, 180], vy: -70, life: [0.45, 1.0], size: [2, 5] });
+          fx.text(e.x, fy - 58, label, col, 17);
+          fx.shake(0.24 * near(e.x));
+          break;
+        }
+        case 'bannerWave': {
+          const fy = laneY(e.z ?? 0.5) - 34;
+          const col = teamColors(game, e.team).light;
+          fx.ring(e.x, fy, 115, col, 0.55, 3.2);
+          fx.emit('glow', e.x, fy, 14, { additive: true, color: '#ffe69c', speed: [30, 130], vy: -45, life: [0.4, 0.85], size: [2, 4] });
+          if (e.team === 'player') fx.text(e.x, fy - 42, 'Raise the Standard!', '#ffe89c', 13);
+          break;
+        }
+        case 'stakes': {
+          const fy = laneY(0.5);
+          fx.emit('dust', e.x, fy, 9, { color: game.map.haze, speed: [25, 95], vy: -30, life: [0.4, 0.8], size: [4, 8], grow: 10 });
+          if (e.team === 'player') fx.text(e.x, fy - 38, 'Spiked Stakes', '#e6c88a', 12);
+          break;
+        }
+        case 'repair': {
+          const fy = laneY(0.45) - 24;
+          fx.emit('spark', e.x, fy, 5, { additive: true, color: '#a8f0c6', speed: [25, 90], vy: -45, life: [0.25, 0.55], size: [1.3, 2.5] });
+          break;
+        }
+        case 'parthian': {
+          const fy = laneY(e.z ?? 0.5);
+          if (e.from != null) {
+            for (let k = 0; k <= 5; k++) fx.emit('dust', e.from + (e.x - e.from) * (k / 5), fy, 2, { color: game.map.haze, speed: [20, 75], vy: -18, life: [0.3, 0.6], size: [4, 8], grow: 9 });
+          }
+          fx.emit('spark', e.x, fy - 36, 7, { additive: true, color: '#ffe5a0', speed: [60, 180], life: [0.15, 0.3], size: [1.2, 2.2] });
+          break;
+        }
+        case 'boltHit': {
+          const u = game.unitMap.get(e.id);
+          const y = laneY(u?.z ?? 0.5) - (e.y ?? 28) * depth(u?.z ?? 0.5);
+          fx.emit('spark', e.x, y, e.skewer ? 14 : 9, { additive: true, color: '#ffe8a8', speed: [100, 320], life: [0.12, 0.3], size: [1.3, 2.6] });
+          fx.ring(e.x, y, e.skewer ? 22 : 14, 'rgba(255,235,175,0.85)', 0.18, 2);
+          if (e.skewer) fx.shake(0.16 * near(e.x));
+          break;
+        }
         case 'underAttack': {
           if (e.team === 'player') {
             const x = e.miners ? (game.mines[0]?.x ?? 420) : (game.teams.player.fortress?.x ?? 200);
@@ -943,6 +993,56 @@ export class Renderer {
         }
         case 'reliefArrives': {
           this.pushAlert(game.width * 0.25, 'Enemy relief arriving!', 'danger');
+          break;
+        }
+        case 'trenchHit': {
+          const ty = laneY(0.5) - ridgeAt(game, e.x).h - 14;
+          fx.emit('debris', e.x, ty, e.dtype === 'crush' || e.dtype === 'fire' ? 8 : 4, { color: '#7a5230', speed: [55, 190], life: [0.45, 0.9], size: [1.5, 3.6], g: 680, ground: laneY(0.6) - ridgeAt(game, e.x).h, angle: -Math.PI / 2, spread: 1.4 });
+          if (e.dtype === 'crush' || e.dtype === 'fire') fx.emit('dust', e.x, ty + 8, 5, { color: game.map.haze, speed: [20, 80], life: [0.5, 0.9], size: [5, 10], grow: 12 });
+          break;
+        }
+        case 'trenchBreached': {
+          const ty = laneY(0.5) - ridgeAt(game, e.x).h - 10;
+          fx.emit('debris', e.x, ty, 26, { color: '#7a5230', speed: [90, 290], life: [0.65, 1.3], size: [2, 5], g: 720, ground: laneY(0.7) - ridgeAt(game, e.x).h, angle: -Math.PI / 2, spread: 1.6 });
+          fx.emit('dust', e.x, ty, 14, { color: game.map.haze, speed: [40, 150], life: [0.8, 1.5], size: [8, 16], grow: 20 });
+          fx.ring(e.x, ty, 95, 'rgba(246, 214, 140, 0.85)', 0.55, 3.5);
+          fx.text(e.x, ty - 56, 'Earthworks breached!', '#ffe29c', 17);
+          fx.shake(0.36 * near(e.x));
+          break;
+        }
+        case 'battlePhase': {
+          fx.flash = Math.max(fx.flash, 0.16);
+          fx.flashColor = e.storm ? '235,175,95' : '255,226,162';
+          fx.shake(0.14);
+          break;
+        }
+        case 'coastWarn': {
+          this.pushAlert(e.x, 'Greek Fire incoming!', 'danger');
+          break;
+        }
+        case 'coastVolley': {
+          const rh = ridgeAt(game, e.x).h;
+          const cy = laneY(0.5) - rh;
+          for (const ox of [-42, 0, 42]) {
+            fx.emit('flame', e.x + ox, cy - 6, 16, { additive: true, color: 'rgba(255,140,38,0.88)', speed: [40, 180], vy: -95, life: [0.35, 0.85], size: [2.5, 6.5] });
+            fx.emit('smoke', e.x + ox, cy - 12, 6, { color: '#241e1a', speed: [12, 48], vy: -45, life: [1.0, 1.8], size: [8, 16], grow: 14 });
+            fx.decal({ kind: 'scorch', x: e.x + ox, y: cy + 4, r: 34, life: 22 });
+          }
+          fx.ring(e.x, cy, e.r ?? 82, 'rgba(255, 130, 44, 0.9)', 0.5, 4);
+          fx.shake(0.38 * near(e.x));
+          break;
+        }
+        case 'coastTower': {
+          const ty = laneY(0) - ridgeAt(game, e.x).h - 60;
+          fx.ring(e.x, ty, 58, 'rgba(130, 232, 195, 0.85)', 0.55, 3);
+          fx.text(e.x, ty - 28, `${e.name} seized!`, '#bdf4da', 15);
+          break;
+        }
+        case 'coastSilenced': {
+          const ty = laneY(0) - ridgeAt(game, e.x).h - 80;
+          fx.ring(e.x, ty, 95, 'rgba(246, 214, 120, 0.9)', 0.65, 3.5);
+          fx.text(e.x, ty - 26, 'Fire-ships driven off!', '#ffe49e', 17);
+          fx.shake(0.2);
           break;
         }
         default:
@@ -1054,12 +1154,12 @@ export class Renderer {
     const col = teamColors(this.game, e.team);
     const ground = laneY(e.z ?? 0.5);
     this.casualties = (this.casualties ?? 0) + 1;
-    if (this.settings.gore && e.utype !== 'catapult') {
+    if (this.settings.gore && e.utype !== 'catapult' && e.utype !== 'ballista') {
       fx.emit('ink', e.x, ground - 26, 10, { color: '#5c0b12', speed: [60, 200], life: [0.5, 0.9], size: [1.4, 3], g: 600, drag: 0.6, ground: ground + rand(-2, 3), stain: true });
     }
     // Tumbling detached helmet, shield or blade on soldier death.
-    if (e.utype !== 'catapult' && e.utype !== 'elephant' && e.utype !== 'wagon' && e.utype !== 'ram') {
-      const gear = e.utype === 'shield' ? 'shield' : (e.utype === 'lancer' || e.utype === 'cataphract' || e.utype === 'guard') ? 'helm' : e.utype === 'blade' || e.utype === 'mubariz' ? (Math.random() < 0.5 ? 'shield' : 'blade') : null;
+    if (e.utype !== 'catapult' && e.utype !== 'ballista' && e.utype !== 'elephant' && e.utype !== 'wagon' && e.utype !== 'ram') {
+      const gear = e.utype === 'shield' || e.utype === 'sapper' ? 'shield' : (e.utype === 'lancer' || e.utype === 'cataphract' || e.utype === 'guard' || e.utype === 'horsearcher') ? 'helm' : e.utype === 'blade' || e.utype === 'mubariz' || e.utype === 'banner' ? (Math.random() < 0.5 ? 'shield' : 'blade') : null;
       if (gear) {
         fx.emit('gear', e.x, ground - 34, 1, {
           gear, accent: col.accent, speed: [85, 190], vy: -140, life: [1.2, 2.0], size: [5, 7], g: 760, drag: 0.5, ground: ground + 1,
@@ -1067,12 +1167,12 @@ export class Renderer {
         });
       }
     }
-    if (e.utype === 'catapult' || e.utype === 'wagon' || e.utype === 'ram') {
+    if (e.utype === 'catapult' || e.utype === 'ballista' || e.utype === 'wagon' || e.utype === 'ram') {
       fx.body(new Corpse(e.x, ground, e.facing, 'catapult', col.accent, e.z));
       fx.emit('debris', e.x, ground - 20, 18, { color: '#6e4b2c', speed: [80, 260], life: [0.8, 1.5], size: [2, 5], g: 700, ground, angle: -Math.PI / 2, spread: 1.4 });
       fx.emit('dust', e.x, ground, 8, { color: this.game.map.haze, speed: [20, 90], life: [0.7, 1.2], size: [6, 12], grow: 16 });
     }
-    const mountKind = e.utype === 'lancer' ? (col.faction === 'persian' || col.faction === 'byzantine' || col.faction === 'nubian' ? 'horse' : 'camel') : e.utype === 'guard' ? 'horse' : e.utype === 'rider' ? 'camel' : null;
+    const mountKind = e.utype === 'lancer' ? (col.faction === 'persian' || col.faction === 'byzantine' || col.faction === 'nubian' || col.faction === 'carthage' || col.faction === 'khorasan' ? 'horse' : 'camel') : (e.utype === 'guard' || e.utype === 'horsearcher' || e.utype === 'cataphract') ? 'horse' : e.utype === 'rider' ? 'camel' : null;
     if (mountKind) fx.body(new Corpse(e.x, ground, e.facing, mountKind, col.accent, e.z));
     if (e.utype === 'elephant') {
       fx.body(new Corpse(e.x, ground, e.facing, 'elephant', col.accent, e.z));
@@ -1080,7 +1180,7 @@ export class Renderer {
       fx.shake(0.4);
     }
     const J = vis?.joints;
-    if (J && e.utype !== 'catapult') {
+    if (J && e.utype !== 'catapult' && e.utype !== 'ballista') {
       const big = e.utype === 'brute' || e.utype === 'warlord';
       fx.body(new Ragdoll(J, {
         vx: e.kx * (big ? 0.4 : 1), vy: e.ky * (big ? 0.4 : 1), ground: ground + rand(-1, 2), z: e.z,
@@ -1239,6 +1339,8 @@ export class Renderer {
 
     setWorldTransform(-camX + sx, sy - top);
     this.drawGround(ctx, camX);
+    drawCoastHorizon(ctx, game, this.now, HORIZON_Y, camX, v.w);
+    drawRidges(ctx, game, this.now, laneY, camX, camX + v.w);
     drawBackProps(ctx, this.props.back, camX, v.w, this.now, game.map);
     this.drawWarCamps(ctx, game);
     this.fx.wear.draw(ctx, camX, camX + v.w);
@@ -1251,6 +1353,7 @@ export class Renderer {
     this.drawBanners(ctx, game);
     drawObjectiveField(ctx, game, this.now, laneY, teamColors);
     drawMissionField(ctx, game, this.now, laneY, teamColors, this.fx, dt, camX, camX + v.w);
+    drawTrenches(ctx, game, this.now, laneY, teamColors, camX, camX + v.w);
 
     // Gather depth-sorted drawables.
     const items = [];
@@ -1278,7 +1381,7 @@ export class Renderer {
       if (!it.u) continue;
       const s = depth(it.u.z);
       const rx = Math.max(9, it.u.def.hw) * s * 1.2;
-      const sy0 = laneY(it.u.z) + 1;
+      const sy0 = laneY(it.u.z) - ridgeAt(game, it.x).h + 1;
       ctx.moveTo(it.x + rx, sy0);
       ctx.ellipse(it.x, sy0, rx, 3 * s, 0, 0, TAU);
     }
@@ -1297,7 +1400,7 @@ export class Renderer {
         const s = depth(u.z);
         const rx = Math.max(9, u.def.hw) * s * 1.15;
         const ry = 3.2 * s;
-        const sy0 = laneY(u.z) + 1;
+        const sy0 = laneY(u.z) - ridgeAt(game, it.x).h + 1;
         ctx.moveTo(it.x + rx * Math.cos(0.15 * Math.PI), sy0 + ry * Math.sin(0.15 * Math.PI));
         ctx.ellipse(it.x, sy0, rx, ry, 0, 0.15 * Math.PI, 0.85 * Math.PI);
       }
@@ -1312,7 +1415,7 @@ export class Renderer {
         const s = depth(u.z);
         const rx = Math.max(9, u.def.hw) * s * 1.15;
         const ry = 3.2 * s;
-        const sy0 = laneY(u.z) + 1;
+        const sy0 = laneY(u.z) - ridgeAt(game, it.x).h + 1;
         ctx.moveTo(it.x + rx * Math.cos(0.15 * Math.PI), sy0 + ry * Math.sin(0.15 * Math.PI));
         ctx.ellipse(it.x, sy0, rx, ry, 0, 0.15 * Math.PI, 0.85 * Math.PI);
       }
@@ -1331,10 +1434,25 @@ export class Renderer {
       const frozen = (vis.hitstop ?? 0) > 0;
       if (frozen) vis.hitstop = Math.max(0, vis.hitstop - dt);
       stepVis(vis, u, frozen ? 0 : dt);
-      const fy = laneY(u.z);
+      const rh = ridgeAt(game, it.x).h;
+      const fy = laneY(u.z) - rh;
       const s = depth(u.z);
       if (u.id === ctrlId || (this.hover && this.hover.id === u.id)) this.drawRing(ctx, u, it.x, fy, s, u.id === ctrlId);
       else if (HERO_TYPES.includes(u.type)) this.drawHeroRing(ctx, u, it.x, fy, s);
+      if ((u.def.bannerAura || u.veteran?.trait === 'guard') && !hiddenInDark(game, u)) {
+        const r = u.def.bannerAura ?? 130;
+        const bCol = teamColors(game, u.team);
+        ctx.save();
+        ctx.strokeStyle = u.team === 'player' ? 'rgba(242,193,78,0.42)' : bCol.accent;
+        ctx.globalAlpha = (u.team === 'player' ? 0.52 : 0.28) + Math.sin(this.now * 3.5 + u.id) * 0.1;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([7, 6]);
+        ctx.beginPath();
+        ctx.ellipse(it.x, laneY(0.5), r, 15, 0, 0, TAU);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
       if (u.def.objective) {
         // Mission units: wagons, columns, captives and rams have drawings of their own.
         drawObjectiveUnit(ctx, u, it.x, fy, s, this.now, vis, teamColors(game, u.team));
@@ -1355,7 +1473,7 @@ export class Renderer {
         continue;
       }
       const fac = teamColors(game, u.team).faction;
-      const cloth = fac !== 'persian' && fac !== 'byzantine';
+      const cloth = fac !== 'persian' && fac !== 'byzantine' && fac !== 'carthage' && fac !== 'khorasan';
       if (vis.joints && ((cloth && (u.type === 'blade' || u.type === 'lancer')) || u.type === 'rider' || u.type === 'guard' || u.def.hero || u.def.commander)) {
         this.drawScarf(ctx, u, vis, frozen ? 0 : dt, it.x, !!(u.def.hero || u.def.commander));
       }
@@ -1447,6 +1565,7 @@ export class Renderer {
     this.drawAtmosphere(ctx, game, camX);
     this.drawWeather(ctx, game, dt);
     this.drawGrade(ctx, game);
+    if (!this.attract) drawPhaseRibbon(ctx, game, v, this.now);
 
     // Overlays in world space, above the grade.
     setWorldTransform(-camX + sx, sy - top);
@@ -1642,7 +1761,7 @@ export class Renderer {
     game.mines.forEach((m, i) => {
       if (m.x < x0 - 140 || m.x > x1 + 140) return;
       const shape = this.mineShapes[i];
-      const y = laneY(0.02) + 4;
+      const y = laneY(0.02) + 4 - ridgeAt(game, m.x).h;
       const frac = clamp(m.gold / m.max, 0, 1);
       if (this.drawMineSprite(ctx, m, i, shape, frac, y, dt)) return;
       ctx.save();
@@ -1900,8 +2019,8 @@ export class Renderer {
 
   // Mud-brick ramparts: a sloped stone apron and a studded beam at the foot of the walls.
   drawRamparts(ctx, x, w, teamId, game) {
-    const persian = teamId === 'player' || game.faction === 'persian';
-    const stone = persian ? ['#c9a46a', '#9c784a'] : game.faction === 'byzantine' ? ['#90959b', '#6b7076'] : ['#3d3636', '#2a2525'];
+    const persian = teamId === 'player' || game.faction === 'persian' || game.faction === 'khorasan' || game.faction === 'carthage';
+    const stone = game.faction === 'carthage' && teamId !== 'player' ? ['#d2ba88', '#a68b5a'] : persian ? ['#c9a46a', '#9c784a'] : game.faction === 'byzantine' ? ['#90959b', '#6b7076'] : ['#3d3636', '#2a2525'];
     const bx = x + w * 0.05;
     const bw = w * 0.9;
     const top = FORT_BASE - 32;
@@ -1958,7 +2077,7 @@ export class Renderer {
   drawRubble(ctx, fx, w, teamId, grow = 1, stone = null) {
     const r = seeded(teamId === 'player' ? 5 : 9);
     const base = stone ? `rgb(${stone.map((c) => Math.round(c * 0.72)).join(',')})` : null;
-    ctx.fillStyle = base ?? (teamId === 'player' ? '#b38a58' : { persian: '#b08656', byzantine: '#77797c' }[this.game?.faction] ?? '#2f2a2a');
+    ctx.fillStyle = base ?? (teamId === 'player' ? '#b38a58' : { persian: '#b08656', khorasan: '#b8925a', carthage: '#c4aa78', byzantine: '#77797c' }[this.game?.faction] ?? '#2f2a2a');
     ctx.strokeStyle = INK;
     ctx.lineWidth = 1.5;
     const count = Math.round(34 * grow);
@@ -2274,6 +2393,51 @@ export class Renderer {
           ctx.restore();
           if (rate(0.5, dt)) this.fx.emit('flame', x, y, 1, { additive: true, color: 'rgba(255,120,30,0.5)', speed: [2, 10], life: [0.15, 0.3], size: [1.5, 2.5] });
         }
+      } else if (p.kind === 'bolt') {
+        const ang = Math.atan2(-p.vy, p.vx);
+        const len = p.skewer ? 30 : 24;
+        const ex = x - Math.cos(ang) * len;
+        const ey = y - Math.sin(ang) * len;
+        const col = teamColors(this.game, p.team);
+        // High-velocity wind streak behind the siege bolt.
+        ctx.save();
+        ctx.strokeStyle = p.skewer ? 'rgba(255,226,130,0.55)' : 'rgba(225,235,245,0.32)';
+        ctx.lineWidth = p.skewer ? 3.2 : 2;
+        ctx.beginPath();
+        ctx.moveTo(ex, ey);
+        ctx.lineTo(ex - Math.cos(ang) * 26, ey - Math.sin(ang) * 26);
+        ctx.stroke();
+        // Heavy timber & iron bolt shaft.
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 3.6;
+        ctx.strokeStyle = INK;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#9aa4ae';
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+        // Broad gleaming steel head & team vanes.
+        ctx.lineWidth = 2.8;
+        ctx.strokeStyle = p.skewer ? '#ffe48c' : '#eef4fa';
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(ang) * 4, y + Math.sin(ang) * 4);
+        ctx.lineTo(x - Math.cos(ang) * 4, y - Math.sin(ang) * 4);
+        ctx.stroke();
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = col.accent;
+        ctx.beginPath();
+        ctx.moveTo(ex, ey);
+        ctx.lineTo(ex + Math.cos(ang) * 5, ey + Math.sin(ang) * 5);
+        ctx.stroke();
+        ctx.restore();
+        if (p.skewer && rate(0.6, dt)) {
+          this.fx.emit('spark', x, y, 1, { additive: true, color: '#ffe596', speed: [10, 40], life: [0.12, 0.24], size: [1.2, 2.4] });
+        }
       } else if (p.kind === 'boulder') {
         const r = p.heavy ? 10 : 7;
         ctx.save();
@@ -2396,7 +2560,62 @@ export class Renderer {
     for (const h of game.hazards) {
       if (h.x + h.r < x0 - 40 || h.x - h.r > x1 + 40) continue;
       const a = clamp(h.t / Math.min(1.2, h.maxT), 0, 1);
-      const y = laneY(0.5);
+      const y = laneY(0.5) - ridgeAt(game, h.x).h;
+      if (h.kind === 'stakes') {
+        const dir = h.facing || (h.team === 'player' ? 1 : -1);
+        const count = Math.max(2, Math.ceil((h.uses ?? 3) * 2));
+        ctx.save();
+        ctx.globalAlpha = a;
+        // Freshly dug dirt berm along the stakes.
+        ctx.fillStyle = 'rgba(38,24,14,0.65)';
+        ctx.beginPath();
+        ctx.ellipse(h.x, y + 3, h.r * 0.95, 6.5, 0, 0, TAU);
+        ctx.fill();
+        // Sharpened wooden anti-cavalry stakes leaning toward the enemy.
+        const col = teamColors(game, h.team);
+        for (let i = 0; i < count; i++) {
+          const frac = count > 1 ? (i / (count - 1)) * 2 - 1 : 0;
+          const sx = h.x + frac * (h.r * 0.72);
+          const sy = y + (i % 2 ? 4 : -2);
+          const tipX = sx + dir * (13 + (i % 2) * 3);
+          const tipY = sy - (21 + (i % 3) * 3);
+          ctx.lineCap = 'round';
+          ctx.lineWidth = 4.6;
+          ctx.strokeStyle = INK;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(tipX, tipY);
+          ctx.stroke();
+          ctx.lineWidth = 2.6;
+          ctx.strokeStyle = '#7e552c';
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(tipX - dir * 3, tipY + 4);
+          ctx.stroke();
+          // Pale shaved wooden point.
+          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = '#dfd0b0';
+          ctx.beginPath();
+          ctx.moveTo(tipX - dir * 4, tipY + 5);
+          ctx.lineTo(tipX, tipY);
+          ctx.stroke();
+        }
+        // Lashed cross-beam with team pennant tie.
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = INK;
+        ctx.beginPath();
+        ctx.moveTo(h.x - h.r * 0.75, y - 5);
+        ctx.lineTo(h.x + h.r * 0.75, y - 5);
+        ctx.stroke();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = col.accent;
+        ctx.beginPath();
+        ctx.moveTo(h.x - 6, y - 5);
+        ctx.lineTo(h.x + 6, y - 5);
+        ctx.stroke();
+        ctx.restore();
+        continue;
+      }
       ctx.save();
       ctx.globalAlpha = 0.55 * a;
       ctx.fillStyle = '#1b110d';
@@ -2429,7 +2648,8 @@ export class Renderer {
   drawWaystation(ctx, game, x0, x1) {
     const w = game.waystation;
     if (!w || w.x < x0 - 180 || w.x > x1 + 180) return;
-    const y = laneY(0.06);
+    const rh = ridgeAt(game, w.x).h;
+    const y = laneY(0.06) - rh;
     const pCol = teamColors(game, 'player');
     const eCol = teamColors(game, 'enemy');
     const col = w.owner === 'player' ? pCol.accent : w.owner === 'enemy' ? eCol.accent : '#c9b38c';
@@ -2440,7 +2660,7 @@ export class Renderer {
     ctx.lineWidth = 1.6;
     ctx.setLineDash([7, 6]);
     ctx.beginPath();
-    ctx.ellipse(w.x, laneY(0.5), w.r, 14, 0, 0, TAU);
+    ctx.ellipse(w.x, laneY(0.5) - rh, w.r, 14, 0, 0, TAU);
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
@@ -2503,7 +2723,7 @@ export class Renderer {
     const u = ctrlId != null ? game.unitMap.get(ctrlId) : null;
     const foeFort = game.teams.enemy.fortress;
     // Show enemy fortress tower range line when commanding ranged/siege or placing Hold.
-    if (foeFort?.alive && (input?.placing === 'hold' || (u && (u.def.ranged || u.type === 'catapult')))) {
+    if (foeFort?.alive && (input?.placing === 'hold' || (u && (u.def.ranged || u.type === 'catapult' || u.type === 'ballista')))) {
       const reach = 600 * game.teams.enemy.mods.turretRange;
       const tx = game.frontX(foeFort) - reach;
       ctx.save();
@@ -2562,7 +2782,7 @@ export class Renderer {
         ctx.ellipse(tx, fy, u.def.atk.splash, 11, 0, 0, TAU);
         ctx.stroke();
       }
-    } else if (u.type === 'archer') {
+    } else if (u.type === 'archer' || u.type === 'horsearcher') {
       const maxR = u.def.atk.range * 1.3;
       const sx = u.x + u.facing * 12;
       const sy = 42;
@@ -2584,6 +2804,22 @@ export class Renderer {
       }
       ctx.stroke();
       ctx.setLineDash([]);
+    } else if (u.type === 'ballista') {
+      const minR = u.def.atk.minRange ?? 110;
+      const maxR = u.def.atk.range * 1.15;
+      const dx = clamp(aimX - u.x, -maxR, maxR);
+      if (Math.abs(dx) >= minR) {
+        const sx = u.x + Math.sign(dx || u.facing) * 26;
+        const tx = u.x + dx;
+        ctx.strokeStyle = 'rgba(255,226,140,0.68)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([9, 5]);
+        ctx.beginPath();
+        ctx.moveTo(sx, fy - 34);
+        ctx.lineTo(tx, fy - 28);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
     } else if (u.type === 'storm') {
       const maxR = u.def.atk.range * 1.4;
       const tx = u.x + clamp(aimX - u.x, -maxR, maxR);
@@ -2598,7 +2834,21 @@ export class Renderer {
     ctx.restore();
   }
 
+  // Name tags claim their space as they are drawn; a tag that would cover one already drawn
+  // steps up above it, so a crowd of named soldiers reads as a short stack.
+  placeTag(x, y, w, h = 15) {
+    const placed = this._tagsPlaced;
+    for (let tries = 0; tries < 4; tries++) {
+      const hit = placed.some((r) => Math.abs(r.x - x) < (r.w + w) / 2 && Math.abs(r.y - y) < (r.h + h) / 2);
+      if (!hit) break;
+      y -= h + 2;
+    }
+    placed.push({ x, y, w, h });
+    return y;
+  }
+
   drawBars(ctx, game, items, ctrlId) {
+    this._tagsPlaced = [];
     for (const it of items) {
       const u = it.u;
       if (!u) continue;
@@ -2609,12 +2859,25 @@ export class Renderer {
         if (u.def.hero) continue;
       } else if (u.veteran && this.settings.tags !== false) {
         const s = depth(u.z);
-        const y = laneY(u.z) - (u.def.height + 22) * s;
+        const y = laneY(u.z) - ridgeAt(game, it.x).h - (u.def.height + 22) * s;
+        const stars = u.veteran.stars ?? '★';
+        const tr = u.veteran.trait ? VETERAN_TRAITS[u.veteran.trait]?.name : null;
+        const label = tr ? `${stars} ${u.veteran.name} · ${tr}` : `${stars} ${u.veteran.name}`;
         ctx.save();
-        ctx.font = '700 10px Cinzel, serif';
+        ctx.font = '700 10px "Reem Kufi", "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        let tw = this._tagW.get(label);
+        if (tw == null) {
+          tw = ctx.measureText(label).width;
+          this._tagW.set(label, tw);
+        }
+        const ty = this.placeTag(it.x, y, tw + 8, 13);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(14,10,18,0.75)';
+        ctx.strokeText(label, it.x, ty);
         ctx.fillStyle = '#f4cf6a';
-        ctx.fillText(`★ ${u.veteran.name}`, it.x, y);
+        ctx.fillText(label, it.x, ty);
         ctx.restore();
       }
       // What you must protect (wagons, rams, columns, captives) always shows its health, larger and
@@ -2625,7 +2888,7 @@ export class Renderer {
       if (!(ward || recent || u.id === ctrlId || this.settings.bars || (this.hover && this.hover.id === u.id))) continue;
       if (!ward && !beastPanic && u.hp >= u.maxHp && u.id !== ctrlId && !this.settings.bars) continue;
       const s = depth(u.z);
-      const top = laneY(u.z) - (u.def.height + 12) * s;
+      const top = laneY(u.z) - ridgeAt(game, it.x).h - (u.def.height + 12) * s;
       const w = Math.max(ward ? 38 : 22, u.def.hw * 2) * Math.min(1.6, s);
       const frac = clamp(u.hp / u.maxHp, 0, 1);
       const bh = ward ? 5 : 3;
@@ -2674,7 +2937,7 @@ export class Renderer {
     if (mine && u.def.charge && u.chargeT >= u.def.charge.ready && (u.moving > 0 || (u.chargeGrace ?? 0) > 0)) icons.push('charge');
     if (!icons.length) return;
     const s = depth(u.z);
-    const y = laneY(u.z) - (u.def.height + (HERO_TYPES.includes(u.type) || u.def.commander ? 36 : 22)) * s;
+    const y = laneY(u.z) - ridgeAt(this.game, x).h - (u.def.height + (HERO_TYPES.includes(u.type) || u.def.commander ? 36 : 22)) * s;
     let ix = x - ((icons.length - 1) * 15) / 2;
     ctx.save();
     ctx.lineWidth = 1.4;
@@ -2735,7 +2998,7 @@ export class Renderer {
   // Heroes and enemy commanders carry their names over their heads.
   drawNameTag(ctx, u, x) {
     const s = depth(u.z);
-    const top = laneY(u.z) - (u.def.height + 22) * s;
+    let top = laneY(u.z) - ridgeAt(this.game, x).h - (u.def.height + 22) * s;
     const ally = u.team === 'player';
     const label = u.withdrawing ? `${u.def.name} (withdrawing)` : u.def.name;
     ctx.save();
@@ -2748,6 +3011,7 @@ export class Renderer {
       this._tagW.set(label, tw);
     }
     const w = tw + 16;
+    top = this.placeTag(x, top, w, 16);
     ctx.fillStyle = 'rgba(14,10,18,0.78)';
     ctx.beginPath();
     rrect(ctx, x - w / 2, top - 8, w, 16, 8);
@@ -3006,7 +3270,7 @@ export class Renderer {
   // a quarter-size copy stretched over the screen looks the same) and drawn in a single pass.
   drawGrade(ctx, game) {
     const v = this.view;
-    const grade = game.grade;
+    const grade = game.feat?.phases?.grade ?? game.grade;
     const key = `${grade.top}|${grade.bottom}|${Math.round(v.w)}x${Math.round(v.h)}`;
     if (this.gradeCache?.key !== key) {
       const w = Math.max(64, Math.round(v.w / 4));
@@ -3042,10 +3306,37 @@ export class Renderer {
     mctx.fillStyle = 'rgba(255,255,255,0.08)';
     mctx.fillRect(0, h * 0.62, w, h * 0.38);
     // Mud zones (Fihl / Skirmish Flooded Mud mutator).
-    if (game.feat?.mud?.active) {
+    if (game.feat?.mud?.on || game.feat?.mud?.active) {
       mctx.fillStyle = 'rgba(130,92,48,0.45)';
       for (const [z0, z1] of game.feat.mud.zones ?? []) {
-        mctx.fillRect(z0 * w, h * 0.6, (z1 - z0) * w, h * 0.4);
+        mctx.fillRect(z0 * sx, h * 0.6, (z1 - z0) * sx, h * 0.4);
+      }
+    }
+    // High-Ground Ridges.
+    if (game.feat?.ridges?.length) {
+      mctx.fillStyle = 'rgba(218,184,126,0.45)';
+      for (const r of game.feat.ridges) {
+        mctx.fillRect(r.a * sx, h * 0.56, (r.b - r.a) * sx, h * 0.14);
+      }
+    }
+    // Destructible Earthwork Trenches.
+    if (game.feat?.trenches?.length) {
+      for (const tr of game.feat.trenches) {
+        if (!tr.intact) continue;
+        mctx.fillStyle = '#d49a4e';
+        mctx.fillRect(tr.x * sx - 1.5, h * 0.25, 3, h * 0.55);
+      }
+    }
+    // Coastal Signal Towers & active Greek Fire warning band.
+    if (game.feat?.coast) {
+      const c = game.feat.coast;
+      for (const tw of c.towers) {
+        mctx.fillStyle = tw.owner === 'player' ? '#70e0b4' : '#ff8c42';
+        mctx.fillRect(tw.x * sx - 2, h * 0.14, 4, 5);
+      }
+      if (c.warning) {
+        mctx.fillStyle = 'rgba(255, 110, 42, 0.55)';
+        mctx.fillRect((c.warning.x - c.warning.r) * sx, h * 0.3, c.warning.r * 2 * sx, h * 0.48);
       }
     }
     for (const m of game.mines) {

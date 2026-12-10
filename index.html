@@ -122,6 +122,12 @@
         <div class="purse-row miners-row"><span title="Miners at work">⛏ <b id="miner-count">0</b></span><span class="src vein" id="vein-rate" hidden title="Gold a minute from the inner vein: sheltered miners earn 0.8 a second each, safe inside the walls">vein +0</span><span class="src spoils" id="spoils-rate" hidden title="Gold a minute in spoils: enemies who fall in your own third of the field leave a fifth of their cost">spoils +0</span></div>
       </div>
       <div class="cards" id="cards" role="toolbar" aria-label="Train units"></div>
+      <div class="horn" id="resolve-strip" role="group" aria-label="Resolve orders" hidden>
+        <div class="horn-head" data-title="Resolve: your army's fighting spirit. It grows as your soldiers kill, parry and hold their ground, and pays for the three war-horn orders below."><span>Resolve</span><span class="horn-bar"><i id="resolve-bar"></i></span><b id="resolve-val">0</b></div>
+        <button type="button" class="horn-btn" data-order="rally" data-title="Sound the Rally ([horn]) · 50 Resolve: clears fear from your army; for 6 seconds it moves and strikes 15% faster"><img src="./assets/art/ui/order-rally.webp" alt=""><span>Rally</span><small>50</small><kbd data-key="horn">H</kbd></button>
+        <button type="button" class="horn-btn" data-order="barrage" data-title="Arrow Storm ([barrage]) · 75 Resolve: your tower and every archer loose one volley together. The button aims at the enemy front; the key aims where you point"><img src="./assets/art/ui/order-barrage.webp" alt=""><span>Barrage</span><small>75</small><kbd data-key="barrage">J</kbd></button>
+        <button type="button" class="horn-btn" data-order="vanguard" data-title="Doctrine Vanguard ([vanguard]) · 100 Resolve: a fresh band suited to your Doctrine marches out of your gate"><img src="./assets/art/ui/order-vanguard.webp" alt=""><span>Vanguard</span><small>100</small><kbd data-key="vanguard">K</kbd></button>
+      </div>
       <div class="orders">
         <div class="stance" role="radiogroup" aria-label="Army orders">
           <button type="button" class="order" data-stance="defend" role="radio" data-title="Defend ([defend]): gather in front of the citadel" title="Defend (Q): gather in front of the citadel"><svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/></svg><span>Defend</span><kbd data-key="defend">Q</kbd></button>
@@ -198,33 +204,79 @@
       </div>
     </section>
 
+    <section class="screen panel-screen" id="screen-council" aria-label="War Council">
+      <div class="panel wide tabbed">
+        <header class="panel-head"><button type="button" class="back" data-go="campaign">‹ Back</button><h2>War Council</h2><span class="head-note">Your choices for every campaign battle</span></header>
+        <div class="tabbar" role="tablist" aria-label="War Council">
+          <button type="button" class="tab-btn" role="tab" data-wc="difficulty">Difficulty</button>
+          <button type="button" class="tab-btn" role="tab" data-wc="doctrine">Doctrine</button>
+          <button type="button" class="tab-btn" role="tab" data-wc="gambit">Gambit</button>
+          <button type="button" class="tab-btn" role="tab" data-wc="lineup">Lineup</button>
+          <button type="button" class="tab-btn" role="tab" data-wc="retinue">Retinue</button>
+        </div>
+        <div class="tab-body">
+          <div class="tab-pane" data-wcpane="difficulty">
+            <p class="lead">How hard the campaign fights back. Iron Medals are won only on Hard.</p>
+            <div class="diffs three" id="wc-diffs" role="radiogroup" aria-label="Campaign difficulty"></div>
+          </div>
+          <div class="tab-pane" data-wcpane="doctrine" hidden>
+            <p class="lead">How your army is drilled. A doctrine shapes every battle, and the band the Vanguard order calls.</p>
+            <div class="diffs doctrines" id="wc-doctrines" role="radiogroup" aria-label="Doctrine"></div>
+          </div>
+          <div class="tab-pane" data-wcpane="gambit" hidden>
+            <p class="lead">A risk taken before the battle: something gained at the start, something given up.</p>
+            <div class="diffs rules" id="wc-gambits" role="radiogroup" aria-label="Gambit"></div>
+          </div>
+          <div class="tab-pane" data-wcpane="lineup" hidden>
+            <div class="diffs two" id="wc-lineup-mode" role="radiogroup" aria-label="Campaign lineup"></div>
+            <div class="lineup" id="wc-lineup"></div>
+          </div>
+          <div class="tab-pane" data-wcpane="retinue" hidden>
+            <p class="lead">Soldiers who survive a campaign victory with three or more kills join your retinue, march beside your gate, and grow stronger with every battle.</p>
+            <div class="retinue" id="wc-retinue"></div>
+          </div>
+        </div>
+        <footer class="panel-foot"><span class="record" id="wc-summary"></span><button type="button" class="cta" data-go="campaign">Done</button></footer>
+      </div>
+    </section>
+
     <section class="screen panel-screen" id="screen-skirmish" aria-label="Skirmish setup">
       <div class="panel wide tabbed">
         <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Skirmish</h2><span class="head-note">Your field, your rules</span></header>
         <div class="tabbar" role="tablist" aria-label="Skirmish setup">
           <button type="button" class="tab-btn" role="tab" data-sk="field">Battlefield</button>
           <button type="button" class="tab-btn" role="tab" data-sk="armies">Armies</button>
+          <button type="button" class="tab-btn" role="tab" data-sk="lineup">Lineup</button>
           <button type="button" class="tab-btn" role="tab" data-sk="commander">Commander</button>
           <button type="button" class="tab-btn" role="tab" data-sk="rules">Rules</button>
         </div>
         <div class="tab-body">
           <div class="tab-pane" data-skpane="field">
+            <h4 class="label">Battlefield</h4>
             <div class="maps" id="maps" role="radiogroup" aria-label="Battlefield"></div>
+            <h4 class="label">Condition</h4>
+            <div class="diffs rules" id="sk-features" role="radiogroup" aria-label="Battlefield condition"></div>
           </div>
           <div class="tab-pane" data-skpane="armies" hidden>
             <h4 class="label">Your army</h4>
             <div class="diffs factions" id="sk-player-factions" role="radiogroup" aria-label="Your army"></div>
-            <h4 class="label">Enemy</h4>
+            <h4 class="label">The enemy</h4>
             <div class="diffs factions" id="factions" role="radiogroup" aria-label="Enemy army"></div>
           </div>
+          <div class="tab-pane" data-skpane="lineup" hidden>
+            <div class="lineup" id="sk-lineup"></div>
+          </div>
           <div class="tab-pane" data-skpane="commander" hidden>
+            <h4 class="label">Enemy commander</h4>
             <div class="diffs" id="diffs" role="radiogroup" aria-label="Enemy commander"></div>
+            <h4 class="label">Your doctrine</h4>
+            <div class="diffs doctrines" id="sk-doctrines" role="radiogroup" aria-label="Your doctrine"></div>
           </div>
           <div class="tab-pane" data-skpane="rules" hidden>
             <h4 class="label">Rules</h4>
             <div class="diffs rules" id="rules" role="radiogroup" aria-label="Rules"></div>
-            <h4 class="label">Battlefield condition</h4>
-            <div class="diffs rules" id="sk-features" role="radiogroup" aria-label="Battlefield condition"></div>
+            <h4 class="label">Gambit</h4>
+            <div class="diffs rules" id="sk-gambits" role="radiogroup" aria-label="Gambit"></div>
           </div>
         </div>
         <footer class="panel-foot"><span class="record" id="skirmish-record"></span><button type="button" class="cta" id="skirmish-start">To battle</button></footer>
@@ -240,22 +292,39 @@
     </section>
 
     <section class="screen panel-screen" id="screen-survival" aria-label="Last Stand">
-      <div class="panel wide">
+      <div class="panel wide tabbed">
         <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Last Stand</h2><span class="head-note">Endless waves, rising odds</span></header>
-        <div class="stand">
-          <div class="stand-main">
-            <p class="lead">No enemy stronghold, no retreat. The Sa'alik outlaws come in waves out of the lava fields, each larger than the last. The mines never run dry. How long can you hold the wells?</p>
-            <h4 class="label">Battlefield</h4>
-            <div class="maps compact" id="survival-maps" role="radiogroup" aria-label="Battlefield"></div>
-            <h4 class="label">Besieging force</h4>
-            <div class="diffs factions compact" id="survival-foes" role="radiogroup" aria-label="Besieging force"></div>
+        <div class="tabbar" role="tablist" aria-label="Last Stand setup">
+          <button type="button" class="tab-btn" role="tab" data-ls="field">Battlefield</button>
+          <button type="button" class="tab-btn" role="tab" data-ls="foe">Besiegers</button>
+          <button type="button" class="tab-btn" role="tab" data-ls="army">Your army</button>
+        </div>
+        <div class="tab-body">
+          <div class="tab-pane stand" data-lspane="field">
+            <div class="stand-main">
+              <p class="lead">No enemy stronghold, no retreat. They come in waves, each larger than the last, and the mines never run dry. How long can you hold the wells?</p>
+              <div class="maps compact" id="survival-maps" role="radiogroup" aria-label="Battlefield"></div>
+            </div>
+            <aside class="stand-side">
+              <div class="stand-map" id="stand-map"><strong></strong><span></span><em></em></div>
+              <p class="stand-stars" id="stand-stars"></p>
+            </aside>
           </div>
-          <aside class="stand-side">
-            <div class="stand-map" id="stand-map"><strong></strong><span></span><em></em></div>
-            <h4 class="label">What comes out of the lava fields</h4>
-            <ol class="stand-waves" id="stand-waves"></ol>
-            <p class="stand-stars" id="stand-stars"></p>
-          </aside>
+          <div class="tab-pane stand" data-lspane="foe" hidden>
+            <div class="stand-main">
+              <h4 class="label">Who besieges you</h4>
+              <div class="diffs factions" id="survival-foes" role="radiogroup" aria-label="Besieging army"></div>
+            </div>
+            <aside class="stand-side">
+              <h4 class="label">What comes, wave by wave</h4>
+              <ol class="stand-waves" id="stand-waves"></ol>
+            </aside>
+          </div>
+          <div class="tab-pane" data-lspane="army" hidden>
+            <div class="lineup" id="survival-lineup"></div>
+            <h4 class="label">Your doctrine</h4>
+            <div class="diffs doctrines" id="survival-doctrines" role="radiogroup" aria-label="Your doctrine"></div>
+          </div>
         </div>
         <footer class="panel-foot"><span class="record" id="survival-record"></span><button type="button" class="cta" id="survival-start">Hold the line</button></footer>
       </div>
@@ -277,9 +346,23 @@
             <h4 class="label">More controls</h4>
             <ul class="keys">
               <li><kbd data-key="miners">R</kbd> Shelter miners in the citadel. Each three sheltered miners add an arrow to the tower, and all of them work the inner vein.</li>
-              <li><kbd data-key="forge">G</kbd> Forge: upgrades that last the whole battle. One is forged at a time and one more can wait; × calls a project off for every coin back. A badge on a unit card shows what that soldier has.</li>
+              <li><kbd data-key="forge">G</kbd> Forge: upgrades that last the whole battle. One is forged at a time and one more can wait; × calls a project off for every coin back. A badge on a unit card shows what that soldier has. The last row, the mastery capstones, comes in pairs: you may forge one of each pair.</li>
               <li>Scroll, drag, <kbd>←</kbd><kbd>→</kbd> or the minimap to look around. <kbd data-key="strike">Space</kbd> jumps to the front.</li>
               <li><kbd data-key="pause">P</kbd> pause · <kbd data-key="mute">M</kbd> mute · <kbd>Esc</kbd> release / pause</li>
+            </ul>
+            <h4 class="label">The war horn</h4>
+            <ul class="keys">
+              <li>Your army's <b>Resolve</b> grows as it kills, parries and holds its ground. Spend it in the dock, beside your orders.</li>
+              <li><kbd data-key="horn">H</kbd> <b>Rally</b> (50): clears fear; for 6 seconds your army moves and strikes 15% faster.</li>
+              <li><kbd data-key="barrage">J</kbd> <b>Arrow Storm</b> (75): your tower and every archer loose one volley together, where you point.</li>
+              <li><kbd data-key="vanguard">K</kbd> <b>Vanguard</b> (100): a fresh band suited to your Doctrine marches out of your gate.</li>
+            </ul>
+            <h4 class="label">Before the battle</h4>
+            <ul class="keys">
+              <li><b>Doctrine:</b> how your army is drilled, from cheaper cavalry to stronger walls. Each mode keeps its own; the campaign's is set in the War Council.</li>
+              <li><b>Gambit:</b> a risk taken before the battle, such as two riders at your gate for less gold.</li>
+              <li><b>Lineup:</b> the seven units beside your Miners, in the order of their keys.</li>
+              <li><b>Retinue:</b> soldiers who survive a campaign victory with three or more kills march with you, and grow stronger with every battle.</li>
             </ul>
           </div>
           <div class="howto-col">
@@ -288,6 +371,13 @@
               <li><b>Shelter your miners</b> (<kbd data-key="miners">R</kbd>) when the enemy reaches your walls. Inside, they man the tower and work the citadel's <b>inner vein</b>: slower than the open deposits, but safe.</li>
               <li><b>Spoils (ghanima):</b> enemies who fall in your own third of the field leave a fifth of their cost behind. Holding the gate pays for the counter-attack.</li>
               <li><b>Walls tell their health.</b> At 80, 60, 40 and 20% a fortress cracks, burns, is breached and starts to give way.</li>
+            </ul>
+            <h4 class="label">The ground you fight on</h4>
+            <ul class="keys">
+              <li><b>High ground:</b> whoever holds the ridge shoots farther, hits harder and takes less in melee.</li>
+              <li><b>Earthworks:</b> a palisade stops horsemen until Sappers or siege engines break it.</li>
+              <li><b>Days of battle:</b> each new day brings gold and steadies your soldiers.</li>
+              <li><b>Fire-ships:</b> galleys rain Greek fire until you take both signal towers on the shore.</li>
             </ul>
             <h4 class="label">Practice drills</h4>
             <p class="howto-note">Short battles built around one decision. They record nothing, so try things out.</p>
@@ -375,10 +465,7 @@
         <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Grand Muster</h2><span class="head-note">Any unit from any side, in the lineup you choose</span></header>
         <div class="muster-grid">
           <div class="muster-army">
-            <h4 class="label">Your lineup <span id="muster-count"></span></h4>
-            <div class="muster-slots" id="muster-slots"></div>
-            <h4 class="label">Muster from</h4>
-            <div class="muster-pool" id="muster-pool"></div>
+            <div class="lineup" id="muster-lineup"></div>
           </div>
           <div class="muster-field">
             <h4 class="label">Battlefield</h4>
@@ -387,7 +474,9 @@
             <div class="diffs factions" id="muster-factions" role="radiogroup" aria-label="Enemy army"></div>
             <h4 class="label">Enemy commander</h4>
             <div class="diffs" id="muster-diffs" role="radiogroup" aria-label="Difficulty"></div>
-            <h4 class="label">Campaign mode</h4>
+            <h4 class="label">Your doctrine</h4>
+            <div class="diffs doctrines" id="muster-doctrines" role="radiogroup" aria-label="Your doctrine"></div>
+            <h4 class="label">How many battles</h4>
             <div class="diffs two" id="muster-mode" role="radiogroup" aria-label="Muster mode"></div>
           </div>
         </div>
@@ -401,11 +490,14 @@
         <div class="history-tabs" id="history-tabs" role="tablist"></div>
         <div class="war" id="war" hidden>
           <div class="war-left">
+          <div class="war-regions" id="war-regions" role="group" aria-label="Regions of the war"></div>
           <div class="war-map" id="war-map">
-            <img src="assets/art/ui/warmap.webp" alt="A painted map of Arabia, Iraq, Syria and Egypt" width="2000" height="1250" loading="lazy">
-            <svg class="war-route" id="war-route" viewBox="0 0 1000 625" preserveAspectRatio="none" aria-hidden="true"></svg>
-            <div class="war-pins" id="war-pins"></div>
-            <div class="war-tag" id="war-tag" hidden></div>
+            <div class="war-zoom" id="war-zoom">
+              <img src="assets/art/ui/warmap.webp" alt="A painted map of Arabia, Iraq, Syria and Egypt" width="2000" height="1250" loading="lazy">
+              <svg class="war-route" id="war-route" viewBox="0 0 1000 625" preserveAspectRatio="none" aria-hidden="true"></svg>
+              <div class="war-pins" id="war-pins"></div>
+              <div class="war-tag" id="war-tag" hidden></div>
+            </div>
           </div>
           <div class="war-detail" id="war-detail"></div>
           </div>

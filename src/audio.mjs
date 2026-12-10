@@ -18,12 +18,16 @@ const AMBIENCE = {
   euphrates: 'river', ctesiphon: 'desert_wind', damascus: 'orchard',
   nile: 'river', dongola: 'river', nahavand: 'mountain_wind', nightwadi: 'desert_wind',
   walaja: 'desert_wind', samawa: 'desert_wind', jerusalem: 'orchard',
+  isfahan: 'mountain_wind', alexandria: 'river',
+  carthage: 'orchard', khorasan: 'desert_wind',
 };
 export const BIOME_REVERB = {
   sunscar: 0.85, walaja: 0.9, samawa: 0.8, nightwadi: 1.05,
   fogfen: 1.05, euphrates: 1.05, nile: 1.1, dongola: 1.05,
   damascus: 1.0, jerusalem: 1.25, 'iron-ridge': 1.2, nahavand: 1.4,
   cinder: 1.45, ctesiphon: 1.35, frostmere: 1.18,
+  isfahan: 1.28, alexandria: 1.15,
+  carthage: 1.12, khorasan: 1.32,
 };
 const AUDIO_BASE = new URL('../assets/audio/', import.meta.url);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -47,6 +51,8 @@ export const VOICES = {
   persian: { id: 'persian', tr: -2, tempo: 104, scale: HIJAZ },
   byzantine: { id: 'byzantine', tr: 3, tempo: 118, scale: HIJAZ },
   nubian: { id: 'nubian', tr: 5, tempo: 110, scale: PENTA },
+  carthage: { id: 'carthage', tr: 2, tempo: 116, scale: HIJAZ },
+  khorasan: { id: 'khorasan', tr: -1, tempo: 114, scale: PENTA },
 };
 
 const MELODY_A = [
@@ -839,23 +845,34 @@ export class AudioEngine {
           }
           break;
         case 'death':
-          if (e.utype === 'catapult') this.gate('wood', 0.1) && this.stone(pan, vol, true);
+          if (e.utype === 'catapult' || e.utype === 'ballista') this.gate('wood', 0.1) && this.stone(pan, vol, true);
           else if (e.utype === 'brute' || e.utype === 'warlord') {
             this.thud(pan, vol, 1.8);
             this.sample('body_fall', pan, vol * 0.8, { rate: 0.75 });
           } else if (this.gate('death', 0.07)) {
-            const rider = e.utype === 'lancer' || e.utype === 'cataphract' || e.utype === 'guard' || e.utype === 'rider';
+            const rider = e.utype === 'lancer' || e.utype === 'cataphract' || e.utype === 'horsearcher' || e.utype === 'guard' || e.utype === 'rider';
             this.sample('body_fall', pan, vol * (rider ? 0.7 : 0.45), { rate: rider ? 0.85 : 1 }) || this.thud(pan, vol * (rider ? 0.8 : 0.45), rider ? 1.4 : 1);
             if (Math.random() < 0.4 && this.gate('grunt', 0.35)) this.sample('death_grunt', pan, vol * 0.32, { rate: 0.95 });
             if (rider && Math.random() < 0.5) this.mountVoice(e.team, pan, vol, e.utype);
           }
           break;
         case 'shoot':
-          if (this.gate(`bow${e.kind}`, e.kind === 'turret' ? 0.08 : 0.05)) {
+          if (e.kind === 'bolt' || e.kind === 'skewerBolt') {
+            if (this.gate('boltShot', 0.08)) {
+              this.sample('catapult_launch', pan, vol * 0.6, { rate: e.kind === 'skewerBolt' ? 1.25 : 1.45 }) || this.bow(pan, vol * 0.9, true);
+              this.osc({ type: 'triangle', f: 210, f2: 88, t: this.now, dur: 0.16, gain: 0.24, dest: this.out(pan, vol * 0.85) });
+            }
+          } else if (this.gate(`bow${e.kind}`, e.kind === 'turret' ? 0.08 : 0.05)) {
             const rate = e.kind === 'turret' ? 0.85 : e.kind === 'apArrow' ? 1.22 : 1;
             this.sample('bow_release', pan, vol * (e.kind === 'apArrow' ? 0.72 : 0.5), { rate }) || this.bow(pan, vol * 0.65, e.kind === 'turret');
             if (e.kind === 'apArrow') this.sample('arrow_flyby', pan * 0.5, vol * 0.45, { rate: 1.15 });
             else if (Math.random() < 0.18 && this.gate('flyby', 0.5)) this.sample('arrow_flyby', pan * 0.5, vol * 0.22, { delay: 0.15 });
+          }
+          break;
+        case 'boltHit':
+          if (this.gate('boltHit', 0.05)) {
+            this.sample('arrow_impact_wood', pan, vol * 0.65, { rate: 0.75 }) || this.thunk(pan, vol * 0.85);
+            this.clang(pan, vol * 0.4, 1.35);
           }
           break;
         case 'arrowHit':
@@ -1067,6 +1084,58 @@ export class AudioEngine {
           break;
         case 'moraleBreak':
           if (this.gate('morale', 2.5)) this.horn([[52, 0.3], [48, 0.5]], 0.25, pan, 0.45);
+          break;
+        case 'resolveOrder':
+          if (e.id === 'rally') {
+            this.sample('war_horn', pan, 0.68, { jitter: 0, wet: 0.45 }) || this.horn([[62, 0.18], [66, 0.18], [69, 0.65]], 0.45, pan, 0.55);
+            for (let i = 0; i < 3; i++) this.sample('war_drum', pan, 0.6, { delay: i * 0.16, wet: 0.2 });
+          } else if (e.id === 'barrage') {
+            this.horn([[69, 0.16], [74, 0.45]], 0.4, pan, 0.5);
+            this.sample('bow_release', pan, 0.7, { rate: 0.95 });
+            this.sample('arrow_flyby', pan, 0.55, { delay: 0.12 });
+          } else {
+            this.armyRoar(true);
+          }
+          break;
+        case 'bannerWave':
+          this.horn([[62, 0.16], [69, 0.45]], 0.32, pan, 0.45);
+          this.sample('war_drum', pan, vol * 0.55, { wet: 0.2 });
+          break;
+        case 'stakes':
+          this.sample('arrow_impact_wood', pan, vol * 0.65, { rate: 0.72 }) || this.thud(pan, vol * 0.7, 0.9);
+          break;
+        case 'repair':
+          if (this.gate('repair', 0.35)) this.sample('pickaxe_rock', pan, vol * 0.25, { rate: 1.3 }) || this.clink(pan, vol * 0.3, false);
+          break;
+        case 'parthian':
+          this.hooves(pan, vol * 0.65, 3);
+          this.sample('bow_release', pan, vol * 0.55, { rate: 1.15 });
+          break;
+        case 'trenchHit':
+          if (this.gate('trenchHit', 0.12)) this.sample('gate_impact', pan, vol * 0.45, { rate: 1.05 }) || this.stone(pan, vol * 0.5, false);
+          break;
+        case 'trenchBreached':
+          this.sample('wall_collapse', pan, vol * 0.7, { rate: 1.25, dur: 1.2 }) || this.boom(pan, vol * 0.75, true);
+          this.horn([[62, 0.16], [69, 0.45]], 0.34, pan, 0.45);
+          break;
+        case 'battlePhase':
+          this.sample('war_horn', 0, 0.62, { jitter: 0, wet: 0.45 }) || this.horn([[57, 0.25], [62, 0.25], [69, 0.85]], 0.42, 0, 0.55);
+          for (let i = 0; i < 3; i++) this.sample('war_drum', 0, 0.55, { delay: 0.15 + i * 0.24, wet: 0.22 });
+          break;
+        case 'coastWarn':
+          this.horn([[50, 0.35], [48, 0.85]], 0.34, pan, 0.6);
+          break;
+        case 'coastVolley':
+          this.boom(pan, vol * 0.7, true);
+          this.firePot(pan, vol * 0.8, true);
+          this.sample('fire_whoosh', pan, vol * 0.75, { rate: 0.9 });
+          break;
+        case 'coastTower':
+          this.ui('ready');
+          this.horn([[62, 0.16], [69, 0.45]], 0.28, pan, 0.45);
+          break;
+        case 'coastSilenced':
+          this.horn([[62, 0.2], [66, 0.2], [74, 0.75]], 0.4, pan, 0.55);
           break;
         case 'sandstorm':
           if (e.on) this.noise({ t: this.now, dur: 4, gain: 0.25, attack: 1.2, dest: this.out(0, 1, this.sfxBus, 0.2), filter: { type: 'bandpass', f: 900, q: 0.5 } });
@@ -1770,14 +1839,14 @@ export class AudioEngine {
       return;
     }
     if (step === 0) {
-      const droneNotes = fac === 'byzantine' ? [root[0], root[0] + 7, root[0] + 12] : root;
+      const droneNotes = (fac === 'byzantine' || fac === 'carthage') ? [root[0], root[0] + 7, root[0] + 12] : root;
       this.drone(droneNotes, t, stepDur * 16, L.pad, 900 + m.intensity * 700);
       if (phraseEnd) this.cymbal(t + stepDur * 8, stepDur * 8, L.perc);
     }
     if (on('harp') && step % 2 === 0) {
-      const k = (step / 2 + bar * (fac === 'nubian' ? 3 : 2)) % 12;
+      const k = (step / 2 + bar * (fac === 'nubian' || fac === 'khorasan' ? 3 : 2)) % 12;
       const idx = k < 6 ? k : 12 - k;
-      this.qanun(midi(scale[idx] + 12 + tr), t, L.harp, fac === 'nubian' ? 0.36 : 0.3, 0.7);
+      this.qanun(midi(scale[idx] + 12 + tr), t, L.harp, (fac === 'nubian' || fac === 'khorasan') ? 0.36 : 0.3, 0.7);
     }
     const penta = scale === PENTA;
     if (on('pulse')) {
@@ -1785,24 +1854,24 @@ export class AudioEngine {
       for (const [s, off] of oudPat) if (s === step) this.oud(midi(root[0] + 12 + off), t, L.pulse, s % 4 === 0 ? 0.24 : 0.16, 0.32);
     }
     if (on('taiko')) {
-      const rhythm = fac === 'byzantine' ? ROMAN_MARCH : fac === 'persian' ? PERSIAN_MARCH : fac === 'nubian' ? NUBIAN_PERC : (m.intensity > 0.55 ? SAIDI : MAQSUM);
+      const rhythm = (fac === 'byzantine' || fac === 'carthage') ? ROMAN_MARCH : (fac === 'persian' || fac === 'khorasan') ? PERSIAN_MARCH : fac === 'nubian' ? NUBIAN_PERC : (m.intensity > 0.55 ? SAIDI : MAQSUM);
       if (rhythm[step]) this.darbuka(rhythm[step], t, step === 0 ? 1 : 0.8, L.taiko);
       if (step === 0 && (bar % 2 === 0 || m.siegeStage > 0)) this.daf(t, 0.82, L.taiko);
       if (m.siegeStage >= 1 && (step === 8 || (m.siegeStage >= 2 && step % 4 === 0))) this.naqqara(t, 0.65, L.taiko, step % 8 === 4);
     }
     if (on('perc')) {
-      if (AYOUB[step] === 'D' || (fac === 'persian' && step === 10)) this.naqqara(t, step === 0 ? 1 : 0.7, L.perc, step % 8 === 4);
+      if (AYOUB[step] === 'D' || ((fac === 'persian' || fac === 'khorasan') && step === 10)) this.naqqara(t, step === 0 ? 1 : 0.7, L.perc, step % 8 === 4);
       if (step % 2 === 1) this.riq(t, step % 4 === 3 ? 1 : 0.6, L.perc);
       if (phraseEnd && step >= 8) this.darbuka(step % 2 ? 'k' : 'T', t, 0.5 + (step - 8) * 0.07, L.perc);
     }
     if (on('lead')) {
       const mel = penta ? (sectionB ? MELODY_PENTA_B : MELODY_PENTA_A)
         : fac === 'persian' ? (sectionB ? MELODY_PERSIAN_B : MELODY_PERSIAN_A)
-        : fac === 'byzantine' ? (sectionB ? MELODY_BYZ_B : MELODY_BYZ_A)
+        : (fac === 'byzantine' || fac === 'carthage') ? (sectionB ? MELODY_BYZ_B : MELODY_BYZ_A)
         : (sectionB ? MELODY_B : MELODY_A);
       for (const [s, n, len] of mel[bar % 8]) {
         if (s !== step) continue;
-        if (fac === 'byzantine' || (fac === 'persian' && bar % 2 === 0)) this.cornu(midi(n + tr - 12), t, len * stepDur, L.lead, 0.58);
+        if (fac === 'byzantine' || (fac === 'carthage' && bar % 2 === 0) || (fac === 'persian' && bar % 2 === 0)) this.cornu(midi(n + tr - 12), t, len * stepDur, L.lead, 0.58);
         else this.zurna(midi(n + tr), t, len * stepDur, L.lead, 0.55);
       }
     }

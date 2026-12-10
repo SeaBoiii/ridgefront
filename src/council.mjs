@@ -3,53 +3,98 @@
 
 export const DOCTRINES = [
   {
-    id: 'none', name: 'Balanced Banner', tag: 'Default',
-    desc: 'No special emphasis — fight by the standard order of battle.',
+    id: 'none', name: 'Balanced Banner', tag: 'No emphasis',
+    desc: 'Fight by the standard order of battle.',
   },
   {
-    id: 'mobile', name: 'Mobile Guard', tag: 'Cavalry & Spoils',
-    desc: 'Cavalry cost 15% less and ride 12% faster; spoils (ghanima) pay +30%.',
+    id: 'mobile', name: 'Mobile Guard', tag: 'Cavalry and spoils',
+    desc: 'Cavalry cost 15% less and ride 12% faster, and spoils pay 30% more.',
   },
   {
-    id: 'oasis', name: 'Shield of the Oasis', tag: 'Defence & Economy',
-    desc: 'Spearmen gain +15% health, citadel tower fires 15% faster, inner vein pays +25%.',
+    id: 'oasis', name: 'Shield of the Oasis', tag: 'Defence and gold',
+    desc: 'Spearmen have 15% more health, your tower shoots 15% faster, and the inner vein pays 25% more.',
   },
   {
-    id: 'siege', name: 'Greek Fire & Siege', tag: 'Fire & Engines',
-    desc: 'Naffatun and Mangonels deal +15% damage with +20% blast splash.',
+    id: 'siege', name: 'Greek Fire & Siege', tag: 'Fire and engines',
+    desc: 'Naffatun and Mangonels hit 15% harder, and their blasts spread 20% wider.',
   },
   {
-    id: 'ridge', name: 'Skirmishers of the Ridge', tag: 'Range & Veins',
-    desc: 'Archers gain +10% range and +12% speed; miners haul +15% more gold.',
+    id: 'ridge', name: 'Skirmishers of the Ridge', tag: 'Archers and miners',
+    desc: 'Archers shoot 10% farther and move 12% faster, and miners carry 15% more gold.',
   },
 ];
 
+export const GAMBITS = [
+  { id: 'none', name: 'No gambit', tag: 'No risk', desc: 'Start with the usual gold and camp.' },
+  { id: 'forcedMarch', name: 'Forced March', tag: '2 riders, 140 less gold', desc: 'Two Camel Riders wait at your gate, but you start with 140 less gold.' },
+  { id: 'nightSabotage', name: 'Night Sabotage', tag: 'Weaker walls, richer enemy', desc: 'Sappers weaken the enemy\'s walls to 82% of their strength, but the enemy\'s mines pay 12% more.' },
+  { id: 'fullCoffers', name: 'War Chest', tag: '250 more gold, smaller camp', desc: 'Start with 250 more gold, but your army can be 4 smaller.' },
+  { id: 'ironDiscipline', name: 'Iron Discipline', tag: 'Harder blows, dearer troops', desc: 'Every soldier strikes 12% harder, but costs 10% more to train.' },
+];
+
+export const RESOLVE_ORDERS = [
+  { id: 'rally', cost: 50, name: 'Sound the Rally', short: 'Rally', key: 'horn', desc: 'Clears fear from your army; for 6 seconds it moves and strikes 15% faster.' },
+  { id: 'barrage', cost: 75, name: 'Arrow Storm', short: 'Barrage', key: 'barrage', desc: 'Your tower and every archer loose one volley together: at the enemy front, or where you point when you use the key.' },
+  { id: 'vanguard', cost: 100, name: 'Doctrine Vanguard', short: 'Vanguard', key: 'vanguard', desc: 'A fresh band suited to your Doctrine marches out of your gate.' },
+];
+
+export const VETERAN_TRAITS = {
+  ironclad: { id: 'ironclad', name: 'Ironclad', desc: '15% more health, and takes 15% less damage.' },
+  slayer: { id: 'slayer', name: 'Giant-Slayer', desc: '30% more damage against elephants, Ghuls and commanders.' },
+  marksman: { id: 'marksman', name: 'Marksman', desc: 'Shoots 14% farther and 10% faster.' },
+  guard: { id: 'guard', name: 'Banner-Guard', desc: 'Steadies the soldiers around him.' },
+};
+
+export function veteranRank(v) {
+  const b = v?.battles ?? 1;
+  if (b >= 4) return { rank: 3, stars: '★★★', hpMult: 1.34, dmgMult: 1.26 };
+  if (b >= 2) return { rank: 2, stars: '★★', hpMult: 1.22, dmgMult: 1.18 };
+  return { rank: 1, stars: '★', hpMult: 1.12, dmgMult: 1.10 };
+}
+
+export function traitForUnit(type) {
+  if (type === 'banner') return 'guard';
+  if (type === 'archer' || type === 'horsearcher' || type === 'storm' || type === 'catapult') return 'marksman';
+  if (type === 'mubariz' || type === 'ballista' || type === 'lancer' || type === 'cataphract') return 'slayer';
+  return 'ironclad';
+}
+
 export const CAMPAIGN_DIFFS = [
-  { id: 'story', name: 'Story', enemyIncome: 0.78, enemyFort: 0.85, playerGold: 120, desc: 'Gentler enemy economy and +120 starting gold.' },
-  { id: 'normal', name: 'Normal', enemyIncome: 1.0, enemyFort: 1.0, playerGold: 0, desc: 'The canonical balance of the conquests.' },
-  { id: 'hard', name: 'Hard', enemyIncome: 1.22, enemyFort: 1.2, playerGold: 0, medal: true, desc: 'Richer enemy economy & stronger walls. Earns an Iron Medal.' },
+  { id: 'story', name: 'Story', enemyIncome: 0.78, enemyFort: 0.85, playerGold: 120, desc: 'The enemy earns less gold, and you start with 120 more.' },
+  { id: 'normal', name: 'Normal', enemyIncome: 1.0, enemyFort: 1.0, playerGold: 0, desc: 'The conquests as they were balanced.' },
+  { id: 'hard', name: 'Hard', enemyIncome: 1.22, enemyFort: 1.2, playerGold: 0, medal: true, desc: 'The enemy earns more gold and builds stronger walls. Winning earns an Iron Medal.' },
 ];
 
 export const PLAYER_FACTIONS = [
   {
     id: 'arab', name: 'Free Tribes', fort: 'fort-player.webp',
-    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'mubariz', 'storm', 'catapult'],
-    blurb: 'Camel riders, champions (Mubarizun), Naffatun fire throwers and mangonels.',
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'mubariz', 'storm', 'catapult', 'sapper', 'banner', 'horsearcher', 'ballista'],
+    blurb: 'Camel riders, champions (Mubarizun), Naffatun, Sappers, Standard-Bearers, Horse Archers & Ballistae.',
   },
   {
     id: 'persian', name: 'Sasanian Persia', fort: 'fort-persian.webp',
-    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'catapult', 'elephant'],
-    blurb: 'War Elephants, wicker-shield spearmen, Savaran horsemen and siege engines.',
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'horsearcher', 'catapult', 'elephant'],
+    blurb: 'War Elephants, wicker-shield spearmen, Savaran horsemen, horse archers and siege engines.',
   },
   {
     id: 'byzantine', name: 'Byzantine Rome', fort: 'fort-roman.webp',
-    units: ['miner', 'blade', 'archer', 'shield', 'cataphract', 'catapult'],
-    blurb: 'Heavy Cataphracts, Skoutatoi shield walls, Toxotes archers and mangonels.',
+    units: ['miner', 'blade', 'archer', 'shield', 'cataphract', 'banner', 'catapult', 'ballista'],
+    blurb: 'Heavy Cataphracts, Skoutatoi shield walls, Standard-Bearers, Ballistae and mangonels.',
   },
   {
     id: 'nubian', name: 'Makurian Nubia', fort: 'fort-nubian.webp',
-    units: ['miner', 'blade', 'archer', 'shield', 'lancer'],
-    blurb: 'Pupil-smiter long-range archers (+25% dmg, +15% range, cheaper) & sturdy spearmen.',
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'sapper', 'banner'],
+    blurb: 'Pupil-smiter long-range archers (+25% dmg, +15% range, cheaper), Sappers & sturdy spearmen.',
+  },
+  {
+    id: 'carthage', name: 'Exarchate of Carthage', fort: 'fort-carthage.webp',
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'sapper', 'banner', 'catapult'],
+    blurb: 'Swift Numidian horse (+12% speed, cheaper), rapid Amazigh skirmishers, Africana shields & onagers.',
+  },
+  {
+    id: 'khorasan', name: 'Sogdian Coalition', fort: 'fort-khorasan.webp',
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'horsearcher', 'banner', 'ballista'],
+    blurb: 'Deadly Steppe Horse Archers (+15% dmg, cheaper), armoured Sogdian lancers & fast Heavy Ballistae.',
   },
 ];
 
@@ -58,7 +103,9 @@ export const LAST_STAND_FOES = [
   { id: 'persian', name: 'Sasanian Persia', desc: 'Savaran riders, spearmen and war elephants.' },
   { id: 'byzantine', name: 'Byzantine Rome', desc: 'Skoutatoi walls, cataphracts and mangonels.' },
   { id: 'nubian', name: 'Makurian Nubia', desc: 'Massed pupil-smiter archers and shield lines.' },
-  { id: 'coalition', name: 'Imperial Coalition', desc: 'Rotating waves drawn from every empire.' },
+  { id: 'carthage', name: 'Exarchate of Carthage', desc: 'Numidian riders, Amazigh skirmishers and Africana shields.' },
+  { id: 'khorasan', name: 'Sogdian Coalition', desc: 'Steppe horse archers, armoured lancers and heavy ballistae.' },
+  { id: 'coalition', name: 'Imperial Coalition', desc: 'Rotating waves drawn from all six empires.' },
 ];
 
 export const RELICS = [
@@ -121,17 +168,19 @@ export function updateVeteransAfterBattle(game, progress, victory) {
   for (const u of survivors) {
     if (updated.length >= 3) break;
     if (u.veteran) {
+      const battles = (u.veteran.battles ?? 1) + 1;
       const entry = {
         name: u.veteran.name,
         type: u.type,
         kills: (u.veteran.kills ?? 0) + (u.kills ?? 0),
-        battles: (u.veteran.battles ?? 1) + 1,
+        battles,
+        trait: u.veteran.trait ?? (battles >= 2 ? traitForUnit(u.type) : null),
       };
       updated.push(entry);
     } else {
       const name = nextVeteranName(usedNames, u.id + (game.level?.id ?? 0));
       usedNames.add(name);
-      const entry = { name, type: u.type, kills: u.kills ?? 0, battles: 1 };
+      const entry = { name, type: u.type, kills: u.kills ?? 0, battles: 1, trait: traitForUnit(u.type) };
       updated.push(entry);
       promoted.push(entry);
     }

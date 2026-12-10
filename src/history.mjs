@@ -48,6 +48,7 @@ export const HISTORY = [
     "battles": [
       "yarmouk",
       "qadisiyyah",
+      "hulwan",
       "nahavand"
     ],
     "sources": [
@@ -219,7 +220,9 @@ export const HISTORY = [
       "ajnadayn",
       "yarmouk",
       "pelusium",
-      "babylon"
+      "heliopolis",
+      "babylon",
+      "alexandria"
     ],
     "sources": [
       {
@@ -588,7 +591,9 @@ export const HISTORY = [
     ],
     "anecdote": "Butler places him at Babylon before Heliopolis, then probably at Alexandria. A battle link here means involvement in the wider campaign, not proven presence throughout Babylon's siege.",
     "battles": [
-      "babylon"
+      "heliopolis",
+      "babylon",
+      "alexandria"
     ],
     "sources": [
       {
@@ -696,6 +701,89 @@ export const HISTORY = [
         "url": "https://en.wikisource.org/wiki/Page:Baladhuri-Hitti1916.djvu/490"
       }
     ]
+  },
+  {
+    "id": "ahnaf",
+    "name": "al-Ahnaf ibn Qays",
+    "side": "muslim",
+    "title": "Commander of Khorasan",
+    "years": "d. c. 687",
+    "summary": "A chief of Banu Tamim celebrated in conquest tradition for patience and calm judgment (hilm). He led campaigns across Khuzestan and Khorasan during the 640s and 650s, reaching Merv, the Oxus frontier, and Balkh.",
+    "deeds": [
+      "Commanded eastern frontier forces in Khorasan",
+      "Secured Merv and Balkh on negotiated terms",
+      "Checked steppe counter-offensives near the Oxus"
+    ],
+    "anecdote": "Chronicles remember him as a commander who preferred negotiation and disciplined defense over reckless pursuit, turning back rivals along the Oxus without risking his army.",
+    "battles": [
+      "merv",
+      "oxus",
+      "balkh"
+    ],
+    "sources": [
+      {
+        "title": "Al-Tabari, History, vol. XIV: The Conquest of Iran, trans. G. Rex Smith (SUNY, 1994)",
+        "url": "https://adviceforparadise.com/media/books/Tabari_Volume_14.pdf"
+      },
+      {
+        "title": "Hugh Kennedy, The Great Arab Conquests (2007; preview)",
+        "url": "https://books.google.com/books?hl=en&id=nV28i9Ticz0C"
+      }
+    ]
+  },
+  {
+    "id": "gregory",
+    "name": "Exarch Gregory",
+    "side": "byzantine",
+    "title": "Patrician of Carthage",
+    "years": "d. 647",
+    "summary": "The Byzantine Exarch of Africa who broke from Emperor Constans II in 646 and moved his capital inland to Sufetula. In 647 he met Abdallah ibn Sa'd's expedition with imperial troops and Amazigh allies, falling in the battle.",
+    "deeds": [
+      "Governed the Byzantine Exarchate of Carthage",
+      "Rallied Roman-African and Amazigh forces at Sufetula"
+    ],
+    "anecdote": "Later Arabic accounts describe fierce midday fighting in the African heat followed by a decisive afternoon charge once fresh cavalry entered the field; exact tactical details remain debated.",
+    "battles": [
+      "sufetula"
+    ],
+    "sources": [
+      {
+        "title": "Walter E. Kaegi, Muslim Expansion and Byzantine Collapse in North Africa (Cambridge, 2010)",
+        "url": "https://books.google.com/books?hl=en&id=nV28i9Ticz0C"
+      },
+      {
+        "title": "Prosopography of the Byzantine Empire, 'Gregorios 1', King's College London",
+        "url": "https://pbe.kcl.ac.uk/"
+      }
+    ]
+  },
+  {
+    "id": "mahoe",
+    "name": "Mahoe Suri",
+    "side": "persian",
+    "title": "Marzban of Merv",
+    "years": "fl. 651",
+    "summary": "The Sasanian governor (marzban) of Merv during the collapse of Yazdegerd III's eastern court in 651. Sources portray him navigating between imperial collapse, steppe Hephthalite/Turkic allies, and the advancing forces of Khorasan.",
+    "deeds": [
+      "Governed the great Silk Road oasis of Merv",
+      "Negotiated terms along the eastern Khorasan frontier"
+    ],
+    "anecdote": "Medieval chronicles blame Mahoe for betraying Yazdegerd III before reaching terms with the advancing armies; historians note the story reflects bitter post-conquest Persian polemic.",
+    "battles": [
+      "merv",
+      "oxus",
+      "balkh"
+    ],
+    "sources": [
+      {
+        "title": "Al-Tabari, History, vol. XV: The Crisis of the Early Caliphate, trans. R. S. Humphreys (SUNY, 1990)",
+        "url": "https://www.iranicaonline.org/articles/arab-ii/"
+      },
+      {
+        "title": "Michael G. Morony, 'Arab ii. Arab conquest of Iran', Encyclopaedia Iranica",
+        "url": "https://www.iranicaonline.org/articles/arab-ii/"
+      }
+    ]
   }
 ];
 
@@ -795,5 +883,93 @@ export const BATTLES = [
     "place": "Middle Diyala valley, northeastern Iraq, on the road toward Khanaqin and Hulwan",
     "summary": "Conventionally a Muslim victory in late 637 after Ctesiphon's fall, over Persian forces defending the northeastern approaches to the Sawad. Hashim's command and entrenched defenses belong to disputed conquest traditions. Al-Baladhuri names Khurrazad, others Mihran Razi; dates and tactical detail remain uncertain.",
     "sides": "Muslim army, usually under Hashim ibn Utba, vs Sasanian forces"
+  },
+  {
+    "id": "hulwan",
+    "name": "Hulwan Pass",
+    "year": 637,
+    "place": "Sar-e Pol-e Zahab, western Zagros gateway on the ancient Royal Road",
+    "summary": "Following Jalula in late 637, Muslim advance forces under al-Qa'qa' ibn Amr secured the mountain pass of Hulwan as Yazdegerd III withdrew deeper into the Iranian plateau. Hulwan served as the strategic hinge between Iraq and western Iran.",
+    "sides": "Rashidun advance guard vs Sasanian highland garrison"
+  },
+  {
+    "id": "isfahan",
+    "name": "Jayy (Isfahan)",
+    "year": 642,
+    "place": "Plain of the Zayanderud, central Iran",
+    "summary": "After the decisive battle of Nahavand, Muslim columns pushed southeast onto the central Iranian plateau toward Jayy (early Isfahan). Accounts describe skirmishing outside the city followed by negotiated terms of surrender.",
+    "sides": "Rashidun eastern column vs Sasanian provincial forces"
+  },
+  {
+    "id": "heliopolis",
+    "name": "Heliopolis (Ayn Shams)",
+    "year": 640,
+    "place": "Ayn Shams, north of Roman Babylon (modern Cairo), Egypt",
+    "summary": "In July 640, Amr ibn al-As met Theodore's imperial field army outside Babylon. Using hidden flanking detachments positioned overnight, the Muslim force enveloped the Byzantine center and broke imperial field control in Lower Egypt.",
+    "sides": "Muslim expedition under Amr ibn al-As vs Byzantine field army under Theodore"
+  },
+  {
+    "id": "alexandria",
+    "name": "Siege of Alexandria",
+    "year": 641,
+    "place": "Alexandria, Mediterranean coast of Egypt",
+    "summary": "Protected by formidable sea-walls and supplied by the Byzantine fleet, Alexandria resisted throughout 641 until Patriarch Cyrus negotiated its capitulation in November 641, with the garrison evacuating by sea the following year.",
+    "sides": "Muslim army under Amr ibn al-As vs Byzantine garrison and imperial fleet"
+  },
+  {
+    "id": "barqa",
+    "name": "Expedition to Barqa",
+    "year": 642,
+    "place": "Barqa (al-Marj), Cyrenaica, eastern Libya",
+    "summary": "Following Alexandria's capitulation, Amr ibn al-As marched west into Cyrenaica in 642, securing the submission of Barqa and local Berber tribes on negotiated tribute terms.",
+    "sides": "Muslim expedition from Egypt vs Cyrenaican frontier defenders"
+  },
+  {
+    "id": "tripoli",
+    "name": "Siege of Tripoli",
+    "year": 643,
+    "place": "Tripoli (Oea), western Libyan coast",
+    "summary": "Amr's western column besieged fortified Tripoli in 643. Accounts describe a month-long blockade broken when attackers entered along an unwalled seaward section of the beach.",
+    "sides": "Muslim expedition under Amr ibn al-As vs Byzantine-African coastal garrison"
+  },
+  {
+    "id": "sufetula",
+    "name": "Battle of Sufetula",
+    "year": 647,
+    "place": "Sufetula (Sbeitla), central Tunisia",
+    "summary": "In 647, Abdallah ibn Sa'd defeated the rebellious Byzantine Exarch Gregory on the plains of Sufetula. Gregory was killed and the province negotiated a massive indemnity for the army's withdrawal.",
+    "sides": "Muslim expedition from Egypt vs Exarchate of Carthage and Amazigh allies"
+  },
+  {
+    "id": "nishapur",
+    "name": "Surrender of Nishapur",
+    "year": 651,
+    "place": "Nishapur, Khorasan, northeastern Iran",
+    "summary": "During the great eastern push into Khorasan in 651, forces under Abdallah ibn Amir besieged and secured the strategic Silk Road hub of Nishapur on terms.",
+    "sides": "Rashidun eastern army vs Khorasan highland garrisons"
+  },
+  {
+    "id": "merv",
+    "name": "Treaty of Merv",
+    "year": 651,
+    "place": "Merv, Murghab oasis, Turkmenistan",
+    "summary": "The great oasis city of Merv surrendered on treaty terms in 651 under its marzban Mahoe, becoming the premier military and administrative anchor of Khorasan.",
+    "sides": "Rashidun forces vs Sasanian-Sogdian garrison of Merv"
+  },
+  {
+    "id": "oxus",
+    "name": "Oxus Frontier Campaigns",
+    "year": 652,
+    "place": "Amu Darya (Oxus) crossings, Tokharistan",
+    "summary": "Along the Oxus crossings, al-Ahnaf ibn Qays checked coalition raids by Sogdian and Hephthalite-Turkic horsemen, securing the northern approaches of Khorasan.",
+    "sides": "Rashidun frontier army under al-Ahnaf vs Sogdian and steppe coalition"
+  },
+  {
+    "id": "balkh",
+    "name": "Submission of Balkh",
+    "year": 652,
+    "place": "Balkh (ancient Bactra), northern Afghanistan",
+    "summary": "Al-Ahnaf ibn Qays led the advance to ancient Balkh beneath the Hindu Kush in 652, securing its submission by treaty and marking the easternmost anchor of the early conquests.",
+    "sides": "Rashidun army under al-Ahnaf ibn Qays vs Bactrian and steppe coalition"
   }
 ];
