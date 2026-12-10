@@ -3052,15 +3052,10 @@ function buildForge(g) {
       const b = el('button', `tech${isCap ? ' capstone' : ''}`);
       b.type = 'button';
       b.dataset.id = r.id;
-      const iconHtml = isCap
-        ? '<i class="tech-fallback"><svg viewBox="0 0 24 24"><path d="M12 2l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 15.4 6.7 18.3l1.1-5.9-4.4-4.1 6-.8z"/></svg></i>'
-        : '<img alt="">';
-      b.innerHTML = `<span class="tech-icon">${iconHtml}</span><span class="tech-body"><strong></strong>${isCap ? `<span class="tech-pair">${r.pairName}</span>` : ''}<span class="tech-desc"></span><span class="tech-foot"><span class="tech-for"></span><em class="tech-state"></em></span></span><span class="tech-x" title="Call off: every coin back" hidden><svg class="x-mark" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></span><i class="tech-bar"></i>`;
-      if (!isCap) {
-        const img = b.querySelector('img');
-        img.src = FORGE_ICON(r.id);
-        img.onerror = () => img.replaceWith(Object.assign(el('i', 'tech-fallback'), { innerHTML: '<svg viewBox="0 0 24 24"><path d="M3 8h13c0 2.5 2 4 5 4v1c-3 0-5 1-6 3H9c-1-2-3-3-5-3z"/><path d="M8 16l-1 4h10l-1-4"/></svg>' }));
-      }
+      b.innerHTML = `<span class="tech-icon"><img alt=""></span><span class="tech-body"><strong></strong>${isCap ? `<span class="tech-pair">${r.pairName}</span>` : ''}<span class="tech-desc"></span><span class="tech-foot"><span class="tech-for"></span><em class="tech-state"></em></span></span><span class="tech-x" title="Call off: every coin back" hidden><svg class="x-mark" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></span><i class="tech-bar"></i>`;
+      const img = b.querySelector('img');
+      img.src = FORGE_ICON(r.id);
+      img.onerror = () => img.replaceWith(Object.assign(el('i', 'tech-fallback'), { innerHTML: '<svg viewBox="0 0 24 24"><path d="M3 8h13c0 2.5 2 4 5 4v1c-3 0-5 1-6 3H9c-1-2-3-3-5-3z"/><path d="M8 16l-1 4h10l-1-4"/></svg>' }));
       b.querySelector('strong').textContent = r.name;
       b.querySelector('.tech-desc').textContent = r.desc;
       b.title = `${r.name}: ${r.desc}\n${r.cost} gold (as much as ${swordsmen(r.cost)} Swordsmen) · ${r.time} seconds\nRight-click to call it off for a full refund.`;
@@ -3132,9 +3127,7 @@ function renderForge() {
       const d = el('div', `fslot ${kind}${job ? '' : ' empty'}`);
       if (job) {
         const r = forgeRes(job.id);
-        const icon = r.group === 'capstone'
-          ? '<i class="tech-fallback"><svg viewBox="0 0 24 24"><path d="M12 2l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 15.4 6.7 18.3l1.1-5.9-4.4-4.1 6-.8z"/></svg></i>'
-          : `<img alt="" src="${FORGE_ICON(r.id)}">`;
+        const icon = `<img alt="" src="${FORGE_ICON(r.id)}">`;
         d.innerHTML = `${icon}<span class="fslot-body"><small>${kind === 'working' ? 'Forging' : 'Next'}</small><b></b>${kind === 'working' ? '<span class="fslot-bar"><i></i></span>' : ''}</span><em></em><button type="button" class="fslot-x" title="Call off: every coin back" aria-label="Call off ${r.name}"><svg class="x-mark" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>`;
         d.querySelector('b').textContent = r.name;
         d.querySelector('.fslot-x').addEventListener('click', () => forgeCancel(r.id));
@@ -3172,9 +3165,7 @@ function renderCardForge() {
       const state = R.done.has(r.id) ? 'done' : R.active?.id === r.id ? 'working' : R.queued?.id === r.id ? 'queued' : null;
       if (!state) continue;
       const pip = el('span', `pip ${state}`);
-      pip.innerHTML = r.group === 'capstone'
-        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 15.4 6.7 18.3l1.1-5.9-4.4-4.1 6-.8z" fill="#f0c14b"/></svg>'
-        : `<img alt="" src="${FORGE_ICON(r.id)}">`;
+      pip.innerHTML = `<img alt="" src="${FORGE_ICON(r.id)}">`;
       pip.title = `${r.name}: ${state === 'done' ? r.brief : state === 'working' ? 'being forged' : 'next at the Forge'}`;
       pip.addEventListener('click', (e) => {
         e.stopPropagation();
