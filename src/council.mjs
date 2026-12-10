@@ -24,6 +24,41 @@ export const DOCTRINES = [
   },
 ];
 
+export const GAMBITS = [
+  { id: 'none', name: 'No Gambit', tag: 'Standard', desc: 'Fight with standard starting supplies and camp rules.' },
+  { id: 'forcedMarch', name: 'Forced March', tag: '+2 Riders · -140g', desc: 'Begin with two Camel Riders at the gate, but -140 starting gold.' },
+  { id: 'nightSabotage', name: 'Night Sabotage', tag: '-18% Foe Wall · +12% Foe Gold', desc: 'Sappers weaken the enemy stronghold to 82% HP, but their mines run 12% richer.' },
+  { id: 'fullCoffers', name: 'War Chest', tag: '+250g · -4 Army Cap', desc: 'Open with +250 treasury gold, but a smaller camp (-4 army limit).' },
+  { id: 'ironDiscipline', name: 'Iron Discipline', tag: '+12% Dmg · +10% Cost', desc: 'Every soldier strikes 12% harder, at +10% training cost.' },
+];
+
+export const RESOLVE_ORDERS = [
+  { id: 'rally', cost: 50, name: 'Sound the Rally', short: 'Rally', desc: 'Cleanse fear and surge army speed & attack rate +15% for 6s.' },
+  { id: 'barrage', cost: 75, name: 'Arrow Storm', short: 'Barrage', desc: 'Citadel and every living archer loose a synchronized volley at the front.' },
+  { id: 'vanguard', cost: 100, name: 'Doctrine Vanguard', short: 'Vanguard', desc: 'Summon an immediate elite reinforcement band matching your Doctrine.' },
+];
+
+export const VETERAN_TRAITS = {
+  ironclad: { id: 'ironclad', name: 'Ironclad', desc: '+15% extra HP & 15% less damage taken.' },
+  slayer: { id: 'slayer', name: 'Giant-Slayer', desc: '+30% damage against elephants, Ghuls & commanders.' },
+  marksman: { id: 'marksman', name: 'Marksman', desc: '+14% range & 10% faster shots.' },
+  guard: { id: 'guard', name: 'Banner-Guard', desc: 'Projects a 130px rally aura to adjacent soldiers.' },
+};
+
+export function veteranRank(v) {
+  const b = v?.battles ?? 1;
+  if (b >= 4) return { rank: 3, stars: '★★★', hpMult: 1.34, dmgMult: 1.26 };
+  if (b >= 2) return { rank: 2, stars: '★★', hpMult: 1.22, dmgMult: 1.18 };
+  return { rank: 1, stars: '★', hpMult: 1.12, dmgMult: 1.10 };
+}
+
+export function traitForUnit(type) {
+  if (type === 'banner') return 'guard';
+  if (type === 'archer' || type === 'horsearcher' || type === 'storm' || type === 'catapult') return 'marksman';
+  if (type === 'mubariz' || type === 'ballista' || type === 'lancer' || type === 'cataphract') return 'slayer';
+  return 'ironclad';
+}
+
 export const CAMPAIGN_DIFFS = [
   { id: 'story', name: 'Story', enemyIncome: 0.78, enemyFort: 0.85, playerGold: 120, desc: 'Gentler enemy economy and +120 starting gold.' },
   { id: 'normal', name: 'Normal', enemyIncome: 1.0, enemyFort: 1.0, playerGold: 0, desc: 'The canonical balance of the conquests.' },
@@ -33,23 +68,23 @@ export const CAMPAIGN_DIFFS = [
 export const PLAYER_FACTIONS = [
   {
     id: 'arab', name: 'Free Tribes', fort: 'fort-player.webp',
-    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'mubariz', 'storm', 'catapult'],
-    blurb: 'Camel riders, champions (Mubarizun), Naffatun fire throwers and mangonels.',
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'mubariz', 'storm', 'catapult', 'sapper', 'banner', 'horsearcher', 'ballista'],
+    blurb: 'Camel riders, champions (Mubarizun), Naffatun, Sappers, Standard-Bearers, Horse Archers & Ballistae.',
   },
   {
     id: 'persian', name: 'Sasanian Persia', fort: 'fort-persian.webp',
-    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'catapult', 'elephant'],
-    blurb: 'War Elephants, wicker-shield spearmen, Savaran horsemen and siege engines.',
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'horsearcher', 'catapult', 'elephant'],
+    blurb: 'War Elephants, wicker-shield spearmen, Savaran horsemen, horse archers and siege engines.',
   },
   {
     id: 'byzantine', name: 'Byzantine Rome', fort: 'fort-roman.webp',
-    units: ['miner', 'blade', 'archer', 'shield', 'cataphract', 'catapult'],
-    blurb: 'Heavy Cataphracts, Skoutatoi shield walls, Toxotes archers and mangonels.',
+    units: ['miner', 'blade', 'archer', 'shield', 'cataphract', 'banner', 'catapult', 'ballista'],
+    blurb: 'Heavy Cataphracts, Skoutatoi shield walls, Standard-Bearers, Ballistae and mangonels.',
   },
   {
     id: 'nubian', name: 'Makurian Nubia', fort: 'fort-nubian.webp',
-    units: ['miner', 'blade', 'archer', 'shield', 'lancer'],
-    blurb: 'Pupil-smiter long-range archers (+25% dmg, +15% range, cheaper) & sturdy spearmen.',
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'sapper', 'banner'],
+    blurb: 'Pupil-smiter long-range archers (+25% dmg, +15% range, cheaper), Sappers & sturdy spearmen.',
   },
 ];
 
@@ -121,17 +156,19 @@ export function updateVeteransAfterBattle(game, progress, victory) {
   for (const u of survivors) {
     if (updated.length >= 3) break;
     if (u.veteran) {
+      const battles = (u.veteran.battles ?? 1) + 1;
       const entry = {
         name: u.veteran.name,
         type: u.type,
         kills: (u.veteran.kills ?? 0) + (u.kills ?? 0),
-        battles: (u.veteran.battles ?? 1) + 1,
+        battles,
+        trait: u.veteran.trait ?? (battles >= 2 ? traitForUnit(u.type) : null),
       };
       updated.push(entry);
     } else {
       const name = nextVeteranName(usedNames, u.id + (game.level?.id ?? 0));
       usedNames.add(name);
-      const entry = { name, type: u.type, kills: u.kills ?? 0, battles: 1 };
+      const entry = { name, type: u.type, kills: u.kills ?? 0, battles: 1, trait: traitForUnit(u.type) };
       updated.push(entry);
       promoted.push(entry);
     }

@@ -84,7 +84,7 @@ export const DAMAGE = {
 // Damage multiplier for a braced Spearman hit from the front.
 export const BRACE = { slash: 0.55, pierce: 0.2, spear: 0.6, magic: 0.8, crush: 0.6, fire: 1 };
 
-export const ROW_OFFSET = { shield: 0, brute: 0, warlord: 0, elephant: 12, cataphract: 56, bahman: 30, mubariz: 14, hormozd: 60, rostam: 60, theodore: 60, vahan: 60, jabalah: 60, george: 60, qalidurut: 60, khurrazad: 60, mardanshah: 60, blade: 24, lancer: 50, archer: 130, storm: 190, catapult: 285 };
+export const ROW_OFFSET = { shield: 0, brute: 0, warlord: 0, sapper: 10, elephant: 12, mubariz: 14, blade: 24, bahman: 30, banner: 38, lancer: 50, cataphract: 56, hormozd: 60, rostam: 60, theodore: 60, vahan: 60, jabalah: 60, george: 60, qalidurut: 60, khurrazad: 60, mardanshah: 60, horsearcher: 112, archer: 130, storm: 190, ballista: 255, catapult: 285 };
 
 export const UNITS = {
   // Mission objective units: not trained, not fighters. Enemies go for them.
@@ -147,6 +147,34 @@ export const UNITS = {
     atk: { type: 'slash', dmg: 30, cd: 0.8, range: 30, windup: 0.22, dur: 0.58 },
     ability: { id: 'lunge', name: 'Challenge', cd: 9, auto: true, desc: 'Leap at the strongest foe nearby and strike for triple damage.' },
     desc: 'Champions who stepped out to duel before the lines met. Double damage against commanders, Ghuls and elephants.',
+  },
+  sapper: {
+    id: 'sapper', name: 'Sapper', role: 'Field engineer', hotkey: '9', cost: 240, train: 6.8, pop: 2,
+    hp: 320, speed: 76, armor: 'medium', height: 54, hw: 10, scale: 1, combat: true, mantlet: 0.5, siegeWall: 2.5,
+    atk: { type: 'crush', dmg: 20, cd: 1.05, range: 30, windup: 0.3, dur: 0.68 },
+    ability: { id: 'stakes', name: 'Spiked Stakes', cd: 14, auto: true, desc: 'Plant sharpened wooden stakes that impale charging cavalry.' },
+    desc: 'Desert engineer behind a woven mantlet shield. Plants anti-cavalry stakes, mends friendly siege engines, and undermines walls and earthworks.',
+  },
+  banner: {
+    id: 'banner', name: 'Standard-Bearer', role: 'Aura & morale', hotkey: '0', cost: 260, train: 7.2, pop: 2,
+    hp: 360, speed: 74, armor: 'medium', height: 58, hw: 10, scale: 1, combat: true, bannerAura: 195,
+    atk: { type: 'slash', dmg: 14, cd: 1.1, range: 34, windup: 0.28, dur: 0.64 },
+    ability: { id: 'bannerRally', name: 'Raise the Standard', cd: 15, auto: true, desc: 'Rally nearby soldiers and mend light wounds.' },
+    desc: 'Carries your army standard into the front line. Gives nearby troops +12% attack speed, steady morale and bandaging out of combat; if he falls, nearby troops waver.',
+  },
+  horsearcher: {
+    id: 'horsearcher', name: 'Horse Archer', role: 'Mounted skirmisher', hotkey: '-', cost: 310, train: 7.6, pop: 2,
+    hp: 240, speed: 148, armor: 'mounted', mount: 'horse', height: 84, hw: 22, scale: 1, combat: true, ranged: true, kite: 175,
+    atk: { type: 'pierce', dmg: 16, cd: 1.35, range: 320, windup: 0.48, dur: 0.78, projectile: 'arrow' },
+    ability: { id: 'parthian', name: 'Parthian Shot', cd: 10, auto: true, desc: 'Spur back while loosing a rapid three-arrow burst over the saddle.' },
+    desc: 'Light horseman with a composite bow who rides back while shooting behind him. Cuts down slow infantry and war beasts, but outranged by foot archers.',
+  },
+  ballista: {
+    id: 'ballista', name: 'Heavy Ballista', role: 'Anti-beast siege', hotkey: '=', cost: 460, train: 10.5, pop: 3,
+    hp: 440, speed: 44, armor: 'siege', height: 56, hw: 32, scale: 1, combat: true, ranged: true,
+    atk: { type: 'pierce', dmg: 82, cd: 4.0, range: 590, minRange: 110, windup: 0.55, dur: 1.15, projectile: 'bolt', pierceCount: 3, vsBeast: 2.2, vsHeavy: 1.5 },
+    ability: { id: 'skewer', name: 'Iron Skewer', cd: 14, desc: 'Fire an over-drawn siege bolt that pierces up to five foes in a line.' },
+    desc: 'Torsion bolt thrower on wheels. Heavy iron bolts skewer three foes in a line and shred War Elephants, Ghuls and Cataphracts.',
   },
   cataphract: {
     id: 'cataphract', name: 'Cataphract', role: 'Heavy cavalry', cost: 380, train: 9, pop: 3, mount: 'horse', musterOnly: true,
@@ -334,11 +362,12 @@ export const AI_TRAINABLE = ['elephant'];
 export const HERO_TYPES = ['khalid', 'qaqa', 'khawlah', 'dirar', 'muthanna', 'amr', 'abdallah', 'hashim', 'numan', 'hudhayfa'];
 export const COMMANDER_TYPES = ['hormozd', 'bahman', 'rostam', 'theodore', 'vahan', 'jabalah', 'george', 'qalidurut', 'khurrazad', 'mardanshah'];
 
-export const TRAINABLE = ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'];
-export const COMBAT_TYPES = ['blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'];
+export const CORE_TRAINABLE = ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'];
+export const TRAINABLE = [...CORE_TRAINABLE, 'sapper', 'banner', 'horsearcher', 'ballista'];
+export const COMBAT_TYPES = ['blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz', 'sapper', 'banner', 'horsearcher', 'ballista'];
 export const ALL_TRAINABLE = [...TRAINABLE, 'elephant', 'cataphract', 'brute'];
 // Units the Grand Muster lets the player field, whichever side they come from.
-export const MUSTER_POOL = ['blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz', 'cataphract', 'elephant', 'brute'];
+export const MUSTER_POOL = ['blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz', 'sapper', 'banner', 'horsearcher', 'ballista', 'cataphract', 'elephant', 'brute'];
 export const MUSTER_SLOTS = 7;
 
 for (const def of Object.values(UNITS)) {
@@ -353,7 +382,7 @@ for (const def of Object.values(UNITS)) {
 // Effects: `team` multiplies (or switches on) a side-wide modifier, `unit` multiplies one kind
 // of soldier's stats, `pop` raises the army limit, `fort` strengthens the citadel, and `looks`
 // changes how the soldiers are drawn (mail shirts, longer spears, fire arrows...).
-const FORGE_ARMY = ['blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'];
+const FORGE_ARMY = ['blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz', 'sapper', 'banner', 'horsearcher', 'ballista'];
 const lookAll = (types, tag) => Object.fromEntries(types.map((t) => [t, [tag]]));
 export const RESEARCH = [
   // Camp and citadel.
@@ -372,6 +401,18 @@ export const RESEARCH = [
   { id: 'firepots', brief: 'Mangonel stones burst into flame', group: 'army', name: 'Fire Pots', cost: 360, time: 30, needs: ['catapult'], for: ['catapult'], desc: 'Mangonel stones burn and splash 25% wider.', unit: { catapult: { splash: 1.25 } }, team: { boulderFire: true }, looks: { catapult: ['firepots'] } },
   { id: 'oath', brief: 'Mubarizun +35% health', group: 'army', name: "Champions' Oath", cost: 320, time: 28, needs: ['mubariz'], for: ['mubariz'], desc: 'Mubarizun +35% health; Challenge 40% sooner.', unit: { mubariz: { hp: 1.35, abilityCd: 0.6 } }, looks: { mubariz: ['oath'] } },
 ];
+
+// Tier-2 Capstone Forge pairs: mutually exclusive late-battle specializations.
+// Picking one in a pair locks its counterpart for the rest of that battle.
+export const CAPSTONES = [
+  { id: 'cap-damascus', pair: 'arms', pairName: 'Arms', group: 'capstone', name: 'Damascus Temper', brief: 'melee pierces heavy armour (+12% dmg)', cost: 420, time: 30, after: 'steel', needs: ['blade', 'shield', 'lancer', 'mubariz', 'sapper'], for: ['blade', 'mubariz', 'sapper'], desc: 'Watered steel blades cut 12% harder and pierce 25% of heavy armour resistance.', team: { melee: 1.12, armorPierce: 0.25 } },
+  { id: 'cap-bastion', pair: 'arms', pairName: 'Arms', group: 'capstone', name: 'Towering Shields', brief: 'Spearmen & Sappers +20% HP, tougher brace', cost: 420, time: 30, after: 'armor', needs: ['shield', 'sapper', 'banner'], for: ['shield', 'sapper', 'banner'], desc: 'Spearmen, Sappers and Standard-Bearers gain +20% health and stronger frontal resistance.', unit: { shield: { hp: 1.2 }, sapper: { hp: 1.2 }, banner: { hp: 1.2 } }, team: { braceBonus: 0.8 } },
+  { id: 'cap-counterweight', pair: 'siege', pairName: 'Siege', group: 'capstone', name: 'Counterweight Arm', brief: 'Mangonels +18% range & +15% wall dmg', cost: 440, time: 30, after: 'firepots', needs: ['catapult'], for: ['catapult'], desc: 'Heavy sling beams throw stones 18% further and batter walls 15% harder.', unit: { catapult: { range: 1.18, dmg: 1.15 } } },
+  { id: 'cap-ironbolts', pair: 'siege', pairName: 'Siege', group: 'capstone', name: 'Heavy Iron Bolts', brief: 'Ballistae pierce +2 foes & +20% dmg', cost: 440, time: 30, after: 'bodkin', needs: ['ballista'], for: ['ballista'], desc: 'Tempered iron bolts skewer two extra soldiers in a line and hit 20% harder.', unit: { ballista: { dmg: 1.2 } }, team: { boltPierce: 2 } },
+  { id: 'cap-parthian', pair: 'saddle', pairName: 'Saddle', group: 'capstone', name: 'Parthian Drills', brief: 'Horse Archers fire 20% faster & kite faster', cost: 420, time: 28, after: 'bodkin', needs: ['horsearcher'], for: ['horsearcher'], desc: 'Mounted archers loose 20% faster and ride 12% quicker when retreating.', unit: { horsearcher: { cd: 0.8, speed: 1.12 } } },
+  { id: 'cap-stirrups', pair: 'saddle', pairName: 'Saddle', group: 'capstone', name: 'Iron Stirrups', brief: 'Cavalry charge sooner & hit +20% harder', cost: 420, time: 28, after: 'barding', needs: ['lancer', 'cataphract'], for: ['lancer', 'cataphract'], desc: 'Mounted chargers reach full gallop faster and strike with +20% charge force.', unit: { lancer: { charge: 1.2 }, cataphract: { charge: 1.2 } }, team: { chargeReady: 0.75 } },
+];
+export const ALL_RESEARCH = [...RESEARCH, ...CAPSTONES];
 
 export const MAPS = [
   {
@@ -998,6 +1039,11 @@ export const TIPS = {
   vein: { title: 'Safe income', text: 'Sheltered miners still earn: see "vein" under your gold. Enemies who fall in your own third of the field leave spoils too, so holding the gate pays for your counter-attack.' },
   holdArchers: { title: 'Out of their reach', text: 'Their archers outrange your swordsmen. Right-click the field (or press [hold]) to plant a Hold banner where your line gathers safely, then push through together, or let your own archers answer.', touch: 'Their archers outrange your swordsmen. Tap Hold (the flag), then tap the field to plant a banner where your line gathers safely, then push through together, or let your own archers answer.' },
   brace: { title: 'Brace for the charge', text: 'Riders are coming. Spearmen in the front rank brace by themselves and impale a charging horse or camel. Keep them in front of your archers.' },
+  sapper: { title: 'Field Sappers', text: 'Sappers carry woven mantlets that shrug off half of arrow fire, repair friendly siege engines, undermine walls, and plant Spiked Stakes that impale cavalry.' },
+  banner: { title: 'Standard-Bearers', text: 'Standard-Bearers carry your banner into battle, boosting nearby attack speed, steadying morale and bandaging light wounds. Keep archers off them!' },
+  horsearcher: { title: 'Horse Archers', text: 'Horse Archers ride back when melee closes in, loosing Parthian shots over the saddle. Foot archers outrange them.' },
+  ballista: { title: 'Heavy Ballistae', text: 'Heavy Ballistae fire flat iron bolts that pierce three soldiers in a line and shred War Elephants, Ghuls and Cataphracts.' },
+  resolve: { title: 'War-Horn Resolve', text: 'Slaying foes and holding ground fills your Resolve horn. Spend 50 for a Rally, 75 for an Arrow Storm, or 100 to call your Doctrine Vanguard ([horn]).' },
 };
 
 // Practice drills: short battles outside the campaign, each built around one decision.

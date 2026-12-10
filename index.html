@@ -55,6 +55,18 @@
           <span class="cheat-badge" id="cheat-badge" title="Cheats used: this battle will not be recorded" hidden><svg aria-hidden="true"><use href="#i-lamp"/></svg>Cheats used</span>
         </div>
         <div class="objective-strip" id="objective" hidden><span class="obj-badge" id="objective-kind"></span><b id="objective-text"></b><div class="obj-meter"><i id="objective-bar"></i></div></div>
+        <div class="resolve-strip" id="resolve-strip" aria-label="Commander Resolve orders">
+          <div class="resolve-meter" title="Commander Resolve: builds from kills, parries, and holding ground">
+            <span class="resolve-lbl">Resolve</span>
+            <div class="resolve-bar"><i id="resolve-bar"></i></div>
+            <b id="resolve-val">20</b>
+          </div>
+          <div class="resolve-btns" role="group" aria-label="War-horn orders">
+            <button type="button" class="resolve-btn" data-order="rally" data-title="Sound the Rally ([horn]): 50 Resolve — cleanse fear and boost army speed &amp; attack rate +15% for 6s" title="Sound the Rally (H): 50 Resolve"><span>Rally</span><small>50</small><kbd data-key="horn">H</kbd></button>
+            <button type="button" class="resolve-btn" data-order="barrage" title="Arrow Storm: 75 Resolve — citadel and every archer loose a synchronized volley"><span>Barrage</span><small>75</small></button>
+            <button type="button" class="resolve-btn" data-order="vanguard" title="Doctrine Vanguard: 100 Resolve — summon an elite reinforcement band matching your Doctrine"><span>Vanguard</span><small>100</small></button>
+          </div>
+        </div>
         <button type="button" class="trap-btn" id="trap-btn" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 20c6 0 10-2 14-6l8-8 2 2-8 8c-4 4-6 8-6 14z"/><path d="M4 20l2 6 6 2"/></svg><span><b>Spring the trap</b><small id="trap-sub"></small></span><kbd id="trap-key"></kbd></button>
         <div class="water-meter" id="water" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3 5 6 8 6 12a6 6 0 0 1-12 0c0-4 3-7 6-12z"/></svg><div class="water-bar"><i id="water-bar"></i></div><span id="water-text"></span></div>
       </div>
@@ -214,6 +226,10 @@
           <div class="tab-pane" data-skpane="armies" hidden>
             <h4 class="label">Your army</h4>
             <div class="diffs factions" id="sk-player-factions" role="radiogroup" aria-label="Your army"></div>
+            <div class="sk-lineup-wrap" id="sk-lineup-wrap">
+              <h4 class="label">Battle lineup (7 combat slots + Miners) <span id="sk-lineup-count"></span></h4>
+              <div class="sk-lineup-pool" id="sk-lineup-pool"></div>
+            </div>
             <h4 class="label">Enemy</h4>
             <div class="diffs factions" id="factions" role="radiogroup" aria-label="Enemy army"></div>
           </div>
@@ -225,6 +241,8 @@
             <div class="diffs rules" id="rules" role="radiogroup" aria-label="Rules"></div>
             <h4 class="label">Battlefield condition</h4>
             <div class="diffs rules" id="sk-features" role="radiogroup" aria-label="Battlefield condition"></div>
+            <h4 class="label">Pre-battle gambit</h4>
+            <div class="diffs rules" id="sk-gambits" role="radiogroup" aria-label="Pre-battle gambit"></div>
           </div>
         </div>
         <footer class="panel-foot"><span class="record" id="skirmish-record"></span><button type="button" class="cta" id="skirmish-start">To battle</button></footer>

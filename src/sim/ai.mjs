@@ -16,21 +16,25 @@ import { UNITS, COMBAT_TYPES, AI_TRAINABLE, RESEARCH } from '../data.mjs';
 
 // Which unit types beat a given unit type.
 export const COUNTERS = {
-  blade: ['archer', 'storm', 'shield', 'elephant'],
-  archer: ['lancer', 'blade'],
-  shield: ['storm', 'catapult'],
-  lancer: ['shield', 'blade', 'elephant'],
-  storm: ['lancer', 'blade'],
-  catapult: ['lancer', 'blade'],
-  cataphract: ['shield', 'storm', 'mubariz'],
-  brute: ['storm', 'mubariz', 'catapult'],
-  warlord: ['storm', 'shield', 'mubariz'],
-  elephant: ['shield', 'archer', 'mubariz'],
-  mubariz: ['archer', 'lancer'],
+  blade: ['archer', 'storm', 'shield', 'elephant', 'horsearcher'],
+  archer: ['lancer', 'blade', 'horsearcher'],
+  shield: ['storm', 'catapult', 'ballista'],
+  lancer: ['shield', 'blade', 'elephant', 'sapper'],
+  storm: ['lancer', 'blade', 'horsearcher'],
+  catapult: ['lancer', 'blade', 'horsearcher'],
+  cataphract: ['shield', 'storm', 'mubariz', 'ballista'],
+  brute: ['storm', 'mubariz', 'catapult', 'ballista'],
+  warlord: ['storm', 'shield', 'mubariz', 'ballista'],
+  elephant: ['shield', 'archer', 'mubariz', 'ballista', 'horsearcher'],
+  mubariz: ['archer', 'lancer', 'horsearcher'],
+  sapper: ['blade', 'storm', 'archer'],
+  banner: ['archer', 'horsearcher', 'lancer'],
+  horsearcher: ['archer', 'lancer', 'cataphract'],
+  ballista: ['lancer', 'cataphract', 'storm', 'blade'],
   miner: [],
 };
 
-const BASE_MIX = { blade: 1.0, archer: 0.85, shield: 0.55, lancer: 0.5, storm: 0.4, catapult: 0.22, elephant: 0.3, mubariz: 0.25 };
+const BASE_MIX = { blade: 1.0, archer: 0.85, shield: 0.55, lancer: 0.5, storm: 0.4, catapult: 0.22, elephant: 0.3, mubariz: 0.25, sapper: 0.28, banner: 0.2, horsearcher: 0.38, ballista: 0.22 };
 const AI_TYPES = [...COMBAT_TYPES, ...AI_TRAINABLE];
 
 const power = (list) => list.reduce((sum, u) => sum + u.def.power * Math.max(0.2, u.hp / u.maxHp), 0);

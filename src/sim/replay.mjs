@@ -14,7 +14,7 @@ export function sanitizeMeta(opts = {}) {
   };
   const keys = [
     'level', 'trial', 'mapId', 'difficulty', 'faction', 'playerFaction',
-    'survivalFaction', 'campaignDiff', 'doctrine', 'veterans', 'lineup',
+    'survivalFaction', 'campaignDiff', 'doctrine', 'gambit', 'veterans', 'lineup',
     'preset', 'feature', 'noEnemyAi', 'coop', 'width',
   ];
   for (const k of keys) {

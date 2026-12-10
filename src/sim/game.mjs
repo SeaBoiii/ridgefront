@@ -1,7 +1,7 @@
 // Headless battle simulation. Rendering and audio read state and consume events;
 // nothing here touches the DOM, so the whole battle can run inside node tests.
 import {
-  UNITS, DAMAGE, BRACE, RESEARCH, MAPS, DIFFICULTIES, CAMPAIGN, TRAINABLE, ALL_TRAINABLE, COMBAT_TYPES,
+  UNITS, DAMAGE, BRACE, RESEARCH, CAPSTONES, ALL_RESEARCH, MAPS, DIFFICULTIES, CAMPAIGN, CORE_TRAINABLE, TRAINABLE, ALL_TRAINABLE, COMBAT_TYPES,
   ROW_OFFSET, PLAYER_FORTRESS_HP, SURVIVAL, FACTIONS,
 } from '../data.mjs';
 import { Rng } from './rng.mjs';
@@ -10,7 +10,7 @@ import { setupObjective, updateObjective, stepObjectiveUnit } from './objectives
 import { setupFeatures, updateFeatures, featureSpeed, featureDealt, featureTaken, canSee, isLit, struck, linkChain, noteDeath, inMud } from './features.mjs';
 import { applyPreset } from '../challenges.mjs';
 import { trialOf, trialLevel } from '../trials.mjs';
-import { CAMPAIGN_DIFFS, PLAYER_FACTIONS, pickRelics } from '../council.mjs';
+import { CAMPAIGN_DIFFS, PLAYER_FACTIONS, GAMBITS, RESOLVE_ORDERS, pickRelics, veteranRank, traitForUnit } from '../council.mjs';
 
 export const STEP = 1 / 60;
 export const GRAVITY = 620;
@@ -59,9 +59,12 @@ function makeTeam(id, opts) {
     queues: Object.fromEntries(ALL_TRAINABLE.map((t) => [t, { count: 0, t: 0 }])),
     // The Forge: what is finished, what is being worked and the one project waiting after it.
     research: { done: new Set(), active: null, queued: null },
+    capstonePairs: new Set(),
+    resolve: 20,
     mods: {
       melee: 1, arrow: 1, fire: false, hp: 1, carry: 1, mineSpeed: 1, chain: 0, magic: 1, turret: opts.turret ?? 1,
       impale: 1, vein: 1, spoils: 1, turretRate: 1, turretRange: 1, boulderFire: false, train: 1,
+      armorPierce: 0, braceBonus: 1, boltPierce: 0, chargeReady: 1, globalCost: 1, globalDmg: 1,
     },
     // Per-unit upgrades (multipliers on hp, dmg, cd, range, speed, train, charge, abilityCd,
     // duel, splash) and the unit definitions they produce for this side (see Game.defOf).
@@ -109,6 +112,7 @@ export class Game {
     this.faction = FACTIONS[faction] ? faction : 'ember';
     this.campaignDiff = mode === 'campaign' ? (CAMPAIGN_DIFFS.find((d) => d.id === opts.campaignDiff) ?? CAMPAIGN_DIFFS[1]) : null;
     this.doctrine = opts.doctrine && opts.doctrine !== 'none' ? opts.doctrine : null;
+    this.gambit = opts.gambit && opts.gambit !== 'none' && GAMBITS.some((g) => g.id === opts.gambit) ? opts.gambit : null;
     this.relics = new Set();
     this.fallenVeterans = [];
     this.spawnedVeterans = [];
@@ -181,6 +185,7 @@ export class Game {
     for (const team of Object.values(this.teams)) {
       team.marchX = this.defendLine(team);
     }
+    if (this.gambit) this.applyGambit(this.gambit);
 
     const mineGold = mode === 'survival' ? 99999 : 9000;
     this.mines = [
@@ -225,9 +230,17 @@ export class Game {
       for (const v of opts.veterans) {
         if (vi >= 3 || !this.teams.player.allowed.has(v.type)) continue;
         const u = this.spawn('player', v.type, this.door('player') + 38 + vi * 22);
-        u.veteran = { name: v.name, kills: v.kills ?? 0, battles: v.battles ?? 1 };
-        u.maxHp *= 1.12;
+        const vr = veteranRank(v);
+        const trait = v.trait ?? traitForUnit(v.type);
+        u.veteran = {
+          name: v.name, kills: v.kills ?? 0, battles: v.battles ?? 1,
+          rank: vr.rank, stars: vr.stars, dmgMult: vr.dmgMult, trait,
+        };
+        u.maxHp *= vr.hpMult * (trait === 'ironclad' ? 1.15 : 1);
         u.hp = u.maxHp;
+        if (trait === 'marksman' && u.def.atk) {
+          u.def = { ...u.def, atk: { ...u.def.atk, range: u.def.atk.range * 1.14, cd: u.def.atk.cd * 0.9 } };
+        }
         this.spawnedVeterans.push(v.name);
         vi++;
       }
@@ -325,9 +338,21 @@ export class Game {
     return d;
   }
 
-  // What a unit costs this team (a challenge can make some dearer).
+  // What a unit costs this team (a challenge or gambit can make some dearer).
   costOf(teamId, type) {
-    return Math.round(UNITS[type].cost * (this.teams[teamId].costMult?.[type] ?? 1));
+    const team = this.teams[teamId];
+    return Math.round(UNITS[type].cost * (team.costMult?.[type] ?? 1) * (team.mods.globalCost ?? 1));
+  }
+
+  chargeReadyOf(u) {
+    return u.def.charge ? u.def.charge.ready * (this.teams[u.team].mods.chargeReady ?? 1) : Infinity;
+  }
+
+  frontlineX(teamId) {
+    const team = this.teams[teamId];
+    const army = this.army(teamId);
+    if (!army.length) return this.defendLine(team);
+    return army.reduce((best, u) => (team.dir * u.x > team.dir * best ? u.x : best), army[0].x);
   }
 
   // Whether one more of this unit fits the army limit (and a challenge's soldier limit).
@@ -363,7 +388,7 @@ export class Game {
   }
 
   massOf(u) {
-    let m = u.def.mass ?? (u.def.charge || u.type === 'catapult' ? 2 : u.type === 'shield' ? 1.5 : u.def.ranged ? 0.85 : 1);
+    let m = u.def.mass ?? (u.def.charge || u.type === 'catapult' || u.type === 'ballista' ? 2 : u.type === 'shield' ? 1.5 : u.def.ranged ? 0.85 : 1);
     if (u.braced) m *= 2.2;
     if (u.chain) m *= 1.6;
     return m;
@@ -392,14 +417,14 @@ export class Game {
 
   dmgMult(u) {
     const team = this.teams[u.team];
-    let m = 1;
+    let m = team.mods.globalDmg ?? 1;
     const melee = !u.def.ranged;
     if (melee && u.type !== 'miner') m *= team.mods.melee;
-    if (u.type === 'archer') m *= team.mods.arrow;
+    if (u.type === 'archer' || u.type === 'horsearcher') m *= team.mods.arrow;
     if (u.type === 'storm') m *= team.mods.magic;
     if (u.buffT > 0) m *= 1.35;
     if ((u.bannerAuraT ?? 0) > 0) m *= 1.08;
-    if (u.veteran) m *= 1.1;
+    if (u.veteran) m *= (u.veteran.dmgMult ?? 1.1);
     if ((u.riposteT ?? 0) > 0) m *= 1.5;
     if ((u.shakenT ?? 0) > 0) m *= 0.88;
     if (team.controlled === u.id) m *= 1.4;
@@ -485,20 +510,124 @@ export class Game {
     };
     if (id === 'mobile') {
       t.mods.spoils *= 1.3;
-      t.costMult = { ...(t.costMult ?? {}), lancer: (t.costMult?.lancer ?? 1) * 0.85, cataphract: (t.costMult?.cataphract ?? 1) * 0.85 };
+      t.costMult = {
+        ...(t.costMult ?? {}),
+        lancer: (t.costMult?.lancer ?? 1) * 0.85,
+        cataphract: (t.costMult?.cataphract ?? 1) * 0.85,
+        horsearcher: (t.costMult?.horsearcher ?? 1) * 0.85,
+      };
       modU('lancer', { speed: 1.12 });
       modU('cataphract', { speed: 1.12 });
+      modU('horsearcher', { speed: 1.12 });
     } else if (id === 'oasis') {
       modU('shield', { hp: 1.15 });
+      modU('sapper', { hp: 1.15 });
+      modU('banner', { hp: 1.15 });
       t.mods.turretRate *= 0.85;
       t.mods.vein *= 1.25;
     } else if (id === 'siege') {
       t.mods.magic *= 1.15;
       modU('catapult', { dmg: 1.15, splash: 1.2 });
+      modU('ballista', { dmg: 1.15 });
     } else if (id === 'ridge') {
       modU('archer', { range: 1.1, speed: 1.12 });
+      modU('horsearcher', { range: 1.1 });
       t.mods.carry *= 1.15;
     }
+  }
+
+  applyGambit(id) {
+    const p = this.teams.player;
+    const e = this.teams.enemy;
+    if (id === 'forcedMarch') {
+      p.gold = Math.max(0, p.gold - 140);
+      for (let i = 0; i < 2; i++) this.spawn('player', 'lancer', this.door('player') + 44 + i * 28);
+    } else if (id === 'nightSabotage') {
+      if (e.fortress?.alive) {
+        e.fortress.hp = Math.max(1, Math.round(e.fortress.maxHp * 0.82));
+        e.fortress.stage = Math.min(4, Math.floor((1 - e.fortress.hp / e.fortress.maxHp) * 5 + 1e-6));
+      }
+      e.incomeMult *= 1.12;
+    } else if (id === 'fullCoffers') {
+      p.gold += 250;
+      p.popCap = Math.max(12, p.popCap - 4);
+    } else if (id === 'ironDiscipline') {
+      p.mods.globalDmg *= 1.12;
+      p.mods.globalCost *= 1.10;
+    }
+  }
+
+  addResolve(teamId, amount) {
+    const team = this.teams[teamId];
+    if (!team || this.status !== 'playing' || amount <= 0) return 0;
+    team.resolve = clamp((team.resolve ?? 0) + amount, 0, 100);
+    return team.resolve;
+  }
+
+  useResolveOrder(teamId, orderId, aimX = null) {
+    if (this.status !== 'playing') return { ok: false, reason: 'ended' };
+    const team = this.teams[teamId];
+    const ord = RESOLVE_ORDERS.find((o) => o.id === orderId);
+    if (!team || !ord) return { ok: false, reason: 'unknown' };
+    if ((team.resolve ?? 0) < ord.cost) return { ok: false, reason: 'resolve' };
+    team.resolve = Math.max(0, team.resolve - ord.cost);
+    let effectX = aimX ?? this.door(teamId);
+    if (orderId === 'rally') {
+      for (const u of this.units) {
+        if (u.team !== teamId || u.dead || !u.def.combat) continue;
+        u.shakenT = 0;
+        u.rallyT = Math.max(u.rallyT ?? 0, 6);
+        u.hasteT = Math.max(u.hasteT ?? 0, 6);
+      }
+      effectX = this.frontlineX(teamId);
+    } else if (orderId === 'barrage') {
+      const foes = this.units.filter((e) => e.team === team.foe && !e.dead && !e.sheltered && !e.bound);
+      const foeFort = this.teams[team.foe].fortress;
+      const frontFoe = foes.length ? foes.reduce((b, e) => (team.dir * e.x < team.dir * b.x ? e : b), foes[0]).x : null;
+      const targetX = aimX ?? frontFoe ?? (foeFort?.alive ? this.frontX(foeFort) : this.width / 2);
+      effectX = targetX;
+      if (team.fortress?.alive) {
+        const f = team.fortress;
+        for (let i = -2; i <= 2; i++) {
+          const sx = f.x - team.dir * 70;
+          const sy = 300;
+          const tx = clamp(targetX + i * 36, 40, this.width - 40);
+          const T = clamp(Math.abs(tx - sx) / 700 + 0.4, 0.45, 1.35);
+          this.projectiles.push({
+            kind: 'arrow', team: teamId, src: null, x: sx, y: sy, px: sx, py: sy, z: 0.5,
+            vx: (tx - sx) / T, vy: (20 - sy + 0.5 * GRAVITY * T * T) / T,
+            dmg: 22 * team.mods.turret, fire: team.mods.fire, age: 0, turret: true,
+          });
+        }
+      }
+      for (const u of this.units) {
+        if (u.team !== teamId || u.dead || u.sheltered || (u.type !== 'archer' && u.type !== 'horsearcher')) continue;
+        const tx = clamp(targetX + this.rng.range(-55, 55), 40, this.width - 40);
+        this.fireArrow(u, null, tx, this.dmgMult(u) * 1.1);
+      }
+    } else if (orderId === 'vanguard') {
+      const door = this.door(teamId);
+      effectX = door;
+      const doc = teamId === 'player' ? this.doctrine : null;
+      const band = doc === 'mobile' ? ['lancer', 'lancer']
+        : doc === 'oasis' ? ['shield', 'shield']
+        : doc === 'siege' ? ['storm', 'storm']
+        : doc === 'ridge' ? ['archer', 'archer', 'archer']
+        : ['mubariz', 'blade', 'blade'];
+      band.forEach((type, i) => {
+        const u = this.spawn(teamId, type, door + team.dir * (36 + i * 24));
+        u.scripted = true;
+        u.buffT = 8;
+        u.rallyT = 8;
+      });
+      if (doc === 'oasis' && team.fortress?.alive) {
+        team.fortress.hp = Math.min(team.fortress.maxHp, team.fortress.hp + team.fortress.maxHp * 0.12);
+        team.fortress.stage = Math.min(team.fortress.stage, Math.floor((1 - team.fortress.hp / team.fortress.maxHp) * 5 + 1e-6));
+      }
+      if (doc === 'siege') this.addFirePatch(this.frontlineX(teamId) + team.dir * 80, teamId, 68, 6);
+    }
+    this.emit({ type: 'resolveOrder', team: teamId, id: orderId, x: effectX });
+    return { ok: true, id: orderId, x: effectX };
   }
 
   applyRelic(id) {
@@ -541,14 +670,14 @@ export class Game {
   }
 
   moraleShock(teamId, x, radius, dur = 3.2) {
-    const heroes = this.units.filter((h) => h.team === teamId && !h.dead && (h.def.hero || h.def.commander));
+    const heroes = this.units.filter((h) => h.team === teamId && !h.dead && (h.def.hero || h.def.commander || h.type === 'banner'));
     const ctrl = this.teams[teamId]?.controlled;
     let affected = 0;
     for (const u of this.units) {
       if (u.team !== teamId || u.dead || u.sheltered || u.bound || !u.def.combat || u.veteran) continue;
-      if (u.id === ctrl || u.def.hero || u.def.commander || u.def.beast || u.type === 'catapult' || u.type === 'brute' || u.type === 'warlord' || u.chain) continue;
-      if ((u.rallyT ?? 0) > 0 || Math.abs(u.x - x) > radius) continue;
-      if (heroes.some((h) => Math.abs(h.x - u.x) <= 220)) continue;
+      if (u.id === ctrl || u.def.hero || u.def.commander || u.def.beast || u.type === 'catapult' || u.type === 'ballista' || u.type === 'brute' || u.type === 'warlord' || u.chain) continue;
+      if ((u.rallyT ?? 0) > 0 || (u.standardAuraT ?? 0) > 0 || Math.abs(u.x - x) > radius) continue;
+      if (heroes.some((h) => Math.abs(h.x - u.x) <= (h.def.bannerAura ?? 220))) continue;
       u.shakenT = Math.max(u.shakenT ?? 0, dur);
       affected++;
     }
@@ -582,11 +711,14 @@ export class Game {
   // bought as the one project to follow it (`queue: true`), as long as nothing waits yet.
   canResearch(teamId, id) {
     const team = this.teams[teamId];
-    const r = RESEARCH.find((x) => x.id === id);
+    const r = ALL_RESEARCH.find((x) => x.id === id);
     if (!r || this.status !== 'playing' || team.noForge) return { ok: false, reason: 'unavailable' };
     const R = team.research;
     if (R.done.has(id)) return { ok: false, reason: 'done' };
     if (R.active?.id === id || R.queued?.id === id) return { ok: false, reason: 'working' };
+    if (r.pair && (team.capstonePairs.has(r.pair) || R.active?.pair === r.pair || R.queued?.pair === r.pair)) {
+      return { ok: false, reason: 'lockedPair' };
+    }
     if (r.needs && !r.needs.some((t) => team.allowed.has(t))) return { ok: false, reason: 'locked' };
     if (r.after && !R.done.has(r.after) && R.active?.id !== r.after) return { ok: false, reason: 'requires' };
     if (R.active && R.queued) return { ok: false, reason: 'busy' };
@@ -601,7 +733,7 @@ export class Game {
     if (!check.ok) return check;
     const team = this.teams[teamId];
     team.gold -= check.r.cost;
-    const job = { id, t: 0, time: check.r.time };
+    const job = { id, t: 0, time: check.r.time, pair: check.r.pair ?? null };
     if (check.queue) {
       team.research.queued = job;
       this.emit({ type: 'researchQueued', team: teamId, id });
@@ -618,7 +750,7 @@ export class Game {
     const team = this.teams[teamId];
     const R = team.research;
     const refund = (job) => {
-      team.gold += RESEARCH.find((x) => x.id === job.id).cost;
+      team.gold += ALL_RESEARCH.find((x) => x.id === job.id).cost;
       this.emit({ type: 'researchCancel', team: teamId, id: job.id });
     };
     if (R.queued?.id === id) {
@@ -632,7 +764,7 @@ export class Game {
     const next = R.queued;
     R.queued = null;
     if (next) {
-      const r = RESEARCH.find((x) => x.id === next.id);
+      const r = ALL_RESEARCH.find((x) => x.id === next.id);
       if (r.after && !R.done.has(r.after)) refund(next);
       else {
         R.active = next;
@@ -681,6 +813,7 @@ export class Game {
       case 'trap': return this.springTrap();
       case 'relic': return this.applyRelic(cmd.id);
       case 'rally': this.rally(teamId, cmd.dur ?? 5); return true;
+      case 'order': return this.useResolveOrder(teamId, cmd.id, cmd.x ?? null).ok;
       default: return false;
     }
   }
@@ -698,6 +831,7 @@ export class Game {
     for (const id of ['player', 'enemy']) {
       const t = this.teams[id];
       mix(Math.round(t.gold * 10));
+      mix(Math.round((t.resolve ?? 0) * 10));
       mix(Math.round((t.fortress?.hp ?? 0) * 10));
       mix(t.stats.kills);
       mix(t.stats.lost);
@@ -735,7 +869,7 @@ export class Game {
       burnT: 0, buffT: 0, abilityCd: def.ability ? def.ability.cd * 0.4 : 0,
       panicT: 0, panicMeter: 0, panicImmunity: 0,
       atkBuf: 0, dodgeT: 0, dodgeCd: 0, dodgeDir: 0, parryT: 0, parryCd: 0, riposteT: 0, drawT: 0, shakenT: 0,
-      hasteT: 0, siegeMasterT: 0, bannerAuraT: 0, testudoT: 0,
+      hasteT: 0, siegeMasterT: 0, bannerAuraT: 0, standardAuraT: 0, testudoT: 0, parthianT: 0, kiting: false,
       powerCd: def.hero || def.commander ? 5 + this.rng.range(0, 3) : 0,
       lastHit: -9, born: this.time, sheltered: false, dead: false, heavyNext: false,
     };
@@ -767,6 +901,7 @@ export class Game {
         if (!killer.stats.ace || src.kills > killer.stats.ace.kills) killer.stats.ace = { id: src.id, type: src.type, kills: src.kills };
       }
       this.spoils(killer, u);
+      this.addResolve(killer.id, (u.def.beast || u.def.commander || u.type === 'brute' || u.type === 'warlord') ? 8 : 2.5);
       if (u.def.beast) killer.stats.elephants++;
       if (u.type === 'brute') killer.stats.ghuls++;
       if (opt.charge) killer.stats.chargeKills++;
@@ -785,6 +920,13 @@ export class Game {
       this.emit({ type: 'controlLost', team: u.team, id: u.id });
     }
     if (this.bossId === u.id) this.emit({ type: 'bossDown', x: u.x });
+    if (u.type === 'banner') {
+      // Standard falls: drop standardAuraT on nearby allies if no other Standard-Bearer covers them, then shock morale.
+      for (const a of this.units) {
+        if (a.team === u.team && !a.dead && Math.abs(a.x - u.x) <= 210) a.standardAuraT = 0;
+      }
+      this.moraleShock(u.team, u.x, 195, 2.8);
+    }
     if (opt.heavy && opt.dtype === 'crush') this.moraleShock(u.team, u.x, 140, 2.6);
     else if (opt.flank) this.moraleShock(u.team, u.x, 120, 2.4);
     else if (src?.type === 'dirar') this.moraleShock(u.team, u.x, 190, 3.2);
@@ -813,7 +955,7 @@ export class Game {
     if (target.isFort) {
       if (!target.alive) return 0;
       if (target.team === 'player' && this.cheats.citadel) return 0;
-      let dmg = amount * (DAMAGE[dtype]?.building ?? 1) * this.wallMult();
+      let dmg = amount * (DAMAGE[dtype]?.building ?? 1) * this.wallMult() * (src?.def?.siegeWall ?? 1);
       // Some walls cannot be broken in the time a battle lasts (Dongola): they stop at a floor.
       // In a mission the objective is the way to win: until it is done, the enemy walls stop at
       // 15%, so a relief force cannot win it by flattening the citadel instead.
@@ -834,7 +976,7 @@ export class Game {
       target.hitT = this.time;
       if (src && this.teams[src.team]) {
         this.teams[src.team].stats.damage += dmg;
-        if (src.type === 'catapult') this.teams[src.team].stats.siegeDmg += dmg;
+        if (src.type === 'catapult' || src.type === 'ballista' || src.type === 'sapper') this.teams[src.team].stats.siegeDmg += dmg;
       }
       this.emit({ type: 'fortHit', team: target.team, x: opt.x ?? this.frontX(target), y: opt.y ?? this.rng.range(30, 200), ang: opt.ang, dtype, amount: dmg, stage: target.stage });
       this.alertUnderAttack(target.team);
@@ -857,18 +999,25 @@ export class Game {
         src.stun = Math.max(src.stun, 0.65);
         src.atk = null;
       }
+      this.addResolve(target.team, 4);
       this.emit({ type: 'parry', id: target.id, by: src?.id ?? null, x: target.x, z: target.z, team: target.team });
       return 0;
     }
     let mult = DAMAGE[dtype]?.[target.def.armor] ?? 1;
+    if (target.def.armor === 'heavy' && src && !src.isFort && this.teams[src.team]?.mods.armorPierce && mult < 1) {
+      mult += (1 - mult) * this.teams[src.team].mods.armorPierce;
+    }
     let blocked = false;
     let flanked = false;
     const dxSrc = src && src.x != null ? src.x - target.x : 0;
     if (target.braced && src && sign(dxSrc) === target.facing) {
-      let bMult = BRACE[dtype] ?? 1;
+      let bMult = (BRACE[dtype] ?? 1) * (this.teams[target.team].mods.braceBonus ?? 1);
       if (this.teams[target.team].formationMode === 'tight') bMult *= 0.85;
       if (opt.pierceBrace) bMult = 1 - (1 - bMult) * 0.5;
       mult *= bMult;
+      blocked = true;
+    } else if (target.def.mantlet && dtype === 'pierce' && (!src || sign(dxSrc) === target.facing)) {
+      mult *= target.def.mantlet * (this.teams[target.team].mods.braceBonus ?? 1);
       blocked = true;
     } else if (src && !src.isFort && !opt.noFlank && Math.abs(dxSrc) > 8 && sign(dxSrc) === -target.facing) {
       flanked = true;
@@ -880,6 +1029,8 @@ export class Game {
       blocked = true;
     }
     if ((target.siegeMasterT ?? 0) > 0) mult *= 0.78;
+    if (target.veteran?.trait === 'ironclad') mult *= 0.85;
+    if (src?.veteran?.trait === 'slayer' && this.isChampion(target)) mult *= 1.3;
     if (src?.type === 'dirar' && this.isChampion(target)) mult *= 1.45;
     if (target.panicT > 0) mult *= 1.6;
     if (this.feat) {
@@ -965,6 +1116,7 @@ export class Game {
       st.kills++;
       st.commanders++;
       if (src.type === 'mubariz' || u.duelled) st.duels++; // champions fought him before he fled
+      this.addResolve(src.team, 10);
     }
     this.emit({ type: 'withdraw', id: u.id, utype: u.type, team: u.team, x: u.x, by: src?.type ?? null });
     this.moraleShock(u.team, u.x, 340, 4.0);
@@ -1095,6 +1247,7 @@ export class Game {
 
   economy(team, dt) {
     team.gold += team.passive * team.incomeMult * dt;
+    if (this.units.some((u) => u.team === team.id && !u.dead && u.def.combat)) this.addResolve(team.id, 0.35 * dt);
     const sheltered = team.fortress?.alive ? team.fortress.sheltered ?? 0 : 0;
     if (sheltered > 0) {
       const g = sheltered * VEIN_RATE * team.mods.carry * team.mods.vein * team.incomeMult * SIEGE_HOUR.safeIncome[this.siege?.stage ?? 0] * dt;
@@ -1144,12 +1297,13 @@ export class Game {
   // side-wide modifier, `unit` multiplies stats of particular soldiers, `pop` raises the army
   // limit and `fort` strengthens the citadel. Soldiers already on the field are upgraded too.
   applyResearch(team, id) {
-    const r = RESEARCH.find((x) => x.id === id);
+    const r = ALL_RESEARCH.find((x) => x.id === id);
     if (!r) return;
+    if (r.pair) team.capstonePairs.add(r.pair);
     const m = team.mods;
     for (const [key, v] of Object.entries(r.team ?? {})) {
       if (typeof v === 'boolean') m[key] = v;
-      else if (key === 'chain') m.chain += v;
+      else if (key === 'chain' || key === 'armorPierce' || key === 'boltPierce') m[key] = (m[key] ?? 0) + v;
       else m[key] = (m[key] ?? 1) * v;
     }
     if (r.team?.hp) {
@@ -1419,12 +1573,51 @@ export class Game {
     return h;
   }
 
+  addStakes(x, teamId, facing = 1) {
+    const cx = clamp(x, 60, this.width - 60);
+    const ownStakes = this.hazards.filter((h) => h.kind === 'stakes' && h.team === teamId);
+    if (ownStakes.length >= 4) {
+      const oldest = ownStakes[0];
+      const idx = this.hazards.indexOf(oldest);
+      if (idx >= 0) this.hazards.splice(idx, 1);
+    }
+    const h = { id: this.nextId++, kind: 'stakes', team: teamId, x: cx, facing, r: 30, t: 30, maxT: 30, uses: 3, hitAt: {} };
+    this.hazards.push(h);
+    this.emit({ type: 'stakes', team: teamId, x: cx, facing });
+    return h;
+  }
+
   updateHazards(dt) {
     if (!this.hazards.length) return;
     const rainMult = this.weather === 'rain' ? 1.8 : 1;
     let write = 0;
     for (let i = 0; i < this.hazards.length; i++) {
       const h = this.hazards[i];
+      if (h.kind === 'stakes') {
+        h.t -= dt;
+        if (h.t <= 0 || h.uses <= 0) continue;
+        if (this.status === 'playing') {
+          for (const e of this.units) {
+            if (e.dead || e.sheltered || e.bound || e.team === h.team) continue;
+            if (Math.abs(e.x - h.x) > h.r + e.def.hw * 0.4) continue;
+            if (this.time - (h.hitAt[e.id] ?? -9) < 1.0) continue;
+            h.hitAt[e.id] = this.time;
+            if (e.def.charge || e.def.mount || e.def.beast) {
+              e.chargeT = 0;
+              e.chargeGrace = 0;
+              this.damage(e, 75, 'spear', { x: h.x, team: h.team }, { knock: -e.facing * 170, stun: 1.2, heavy: true, noFlank: true });
+              this.emit({ type: 'impale', x: h.x, z: e.z, team: h.team, stakes: true });
+              h.uses -= 1;
+            } else {
+              this.damage(e, 16, 'spear', { x: h.x, team: h.team }, { stun: 0.25, noFlank: true });
+              h.uses -= 0.5;
+            }
+            if (h.uses <= 0) break;
+          }
+        }
+        if (h.uses > 0) this.hazards[write++] = h;
+        continue;
+      }
       const mudMult = this.feat?.mud && inMud(this, h.x) ? 1.8 : 1;
       h.t -= dt * Math.max(rainMult, mudMult);
       if (h.t <= 0) continue;
@@ -1466,6 +1659,7 @@ export class Game {
       const g = w.trickle * team.incomeMult * dt;
       team.gold += g;
       team.stats.mined += g;
+      this.addResolve(w.owner, 0.9 * dt);
       w.bank += g;
       if (w.bank >= 25) {
         this.emit({ type: 'deposit', team: w.owner, x: w.x, amount: Math.round(w.bank), waystation: true });
@@ -1532,8 +1726,8 @@ export class Game {
     for (const [type, list] of Object.entries(rows)) {
       list.sort((a, b) => a.id - b.id);
       const off = team.rowOffsets?.[type] ?? ROW_OFFSET[type] ?? 0;
-      const baseGap = type === 'catapult' ? 70 : UNITS[type]?.beast ? 64 : type === 'lancer' || UNITS[type]?.mount ? 34 : 15;
-      const gap = baseGap * (type === 'catapult' ? Math.max(0.85, fScale) : fScale);
+      const baseGap = (type === 'catapult' || type === 'ballista') ? 70 : UNITS[type]?.beast ? 64 : type === 'lancer' || UNITS[type]?.mount ? 34 : 15;
+      const gap = baseGap * ((type === 'catapult' || type === 'ballista') ? Math.max(0.85, fScale) : fScale);
       list.forEach((u, i) => {
         const back = off + (i % 5) * gap + Math.floor(i / 5) * 21;
         let x = line - team.dir * back;
@@ -1590,7 +1784,7 @@ export class Game {
 
     // 1. Solid braced spearman interception against charging cavalry.
     for (const u of active) {
-      if (!u.def.charge || u.chargeT < u.def.charge.ready || u.stun > 0 || u.atk || (u.dodgeT ?? 0) > 0) continue;
+      if (!u.def.charge || u.chargeT < this.chargeReadyOf(u) || u.stun > 0 || u.atk || (u.dodgeT ?? 0) > 0) continue;
       const lo = Math.min(u.px, u.x);
       const hi = Math.max(u.px, u.x);
       let wall = null;
@@ -1718,8 +1912,51 @@ export class Game {
     if ((u.hasteT ?? 0) > 0) u.hasteT -= dt;
     if ((u.siegeMasterT ?? 0) > 0) u.siegeMasterT -= dt;
     if ((u.bannerAuraT ?? 0) > 0) u.bannerAuraT -= dt;
+    if ((u.standardAuraT ?? 0) > 0) u.standardAuraT -= dt;
     if ((u.testudoT ?? 0) > 0) u.testudoT -= dt;
+    if ((u.parthianT ?? 0) > 0) u.parthianT -= dt;
     if (this.status === 'playing' && (u.def.hero || u.def.commander) && !u.withdrawing) this.stepCommanderPowers(u, dt);
+    // Standard-Bearer & Veteran Banner-Guard passive aura (attack speed, morale immunity, out-of-combat bandaging).
+    if (this.status === 'playing' && (u.def.bannerAura || u.veteran?.trait === 'guard') && !u.sheltered && u.stun <= 0) {
+      u.bannerPulseT = (u.bannerPulseT ?? 0) - dt;
+      if (u.bannerPulseT <= 0) {
+        u.bannerPulseT = 0.25;
+        const R = u.def.bannerAura ?? 130;
+        for (const a of this.units) {
+          if (a.dead || a.sheltered || a.team !== u.team || !a.def.combat) continue;
+          if (Math.abs(a.x - u.x) > R) continue;
+          a.standardAuraT = Math.max(a.standardAuraT ?? 0, 0.45);
+          a.shakenT = 0;
+          if (u.def.bannerAura && a.id !== u.id && this.time - a.lastHit > 3.0 && a.hp < a.maxHp) {
+            a.hp = Math.min(a.maxHp, a.hp + 1.5);
+          }
+        }
+      }
+    }
+    // Sapper field repair: mends damaged friendly siege engines, rams, wagons, or citadel wall out of combat.
+    if (this.status === 'playing' && u.type === 'sapper' && !u.sheltered && !u.atk && u.stun <= 0 && this.time - u.lastHit > 1.8) {
+      u.repairT = (u.repairT ?? 0) - dt;
+      if (u.repairT <= 0) {
+        u.repairT = 0.5;
+        let fix = null;
+        for (const a of this.units) {
+          if (a.dead || a.team !== u.team || a.hp >= a.maxHp) continue;
+          if (a.type !== 'catapult' && a.type !== 'ballista' && a.type !== 'ram' && a.type !== 'wagon') continue;
+          if (Math.abs(a.x - u.x) <= 85) { fix = a; break; }
+        }
+        if (fix) {
+          fix.hp = Math.min(fix.maxHp, fix.hp + 8);
+          this.emit({ type: 'repair', id: u.id, target: fix.id, x: fix.x, team: u.team });
+        } else {
+          const fort = team.fortress;
+          if (fort?.alive && fort.hp < fort.maxHp && Math.abs(this.frontX(fort) - u.x) <= 95) {
+            fort.hp = Math.min(fort.maxHp, fort.hp + 14);
+            fort.stage = Math.min(fort.stage, Math.floor((1 - fort.hp / fort.maxHp) * 5 + 1e-6));
+            this.emit({ type: 'repair', id: u.id, target: fort.id, x: this.frontX(fort), team: u.team });
+          }
+        }
+      }
+    }
     if ((u.shakenT ?? 0) > 0) {
       if ((u.rallyT ?? 0) > 0 || this.units.some((h) => h.team === u.team && !h.dead && (h.def.hero || h.def.commander) && Math.abs(h.x - u.x) <= 220)) {
         u.shakenT = 0;
@@ -1906,7 +2143,7 @@ export class Game {
         if (a.dead || a.sheltered || a.team !== u.team || a.id === u.id) continue;
         const d = Math.abs(a.x - u.x);
         if (u.type === 'khalid' && d <= 240 && a.def.combat) a.hasteT = Math.max(a.hasteT ?? 0, 0.45);
-        else if (u.type === 'amr' && d <= 280 && (a.type === 'catapult' || a.type === 'ram' || a.type === 'wagon')) a.siegeMasterT = Math.max(a.siegeMasterT ?? 0, 0.45);
+        else if (u.type === 'amr' && d <= 280 && (a.type === 'catapult' || a.type === 'ballista' || a.type === 'ram' || a.type === 'wagon')) a.siegeMasterT = Math.max(a.siegeMasterT ?? 0, 0.45);
         else if (u.def.hero && d <= 230 && a.def.combat) a.bannerAuraT = Math.max(a.bannerAuraT ?? 0, 0.45);
       }
     }
@@ -1966,7 +2203,7 @@ export class Game {
       let bd = 340;
       for (const e of this.units) {
         if (e.dead || e.sheltered || e.bound || e.team === u.team) continue;
-        if (e.type !== 'archer' && e.type !== 'storm' && e.type !== 'catapult') continue;
+        if (e.type !== 'archer' && e.type !== 'horsearcher' && e.type !== 'storm' && e.type !== 'catapult' && e.type !== 'ballista' && e.type !== 'banner') continue;
         if (this.feat && !canSee(this, u, e)) continue;
         const d = Math.abs(e.x - u.x);
         if (d < bd) { bd = d; prey = e; }
@@ -2038,7 +2275,7 @@ export class Game {
 
   progressAttack(u, dt) {
     const a = u.atk;
-    const rate = (u.buffT > 0 ? 1.15 : 1) * ((u.hasteT ?? 0) > 0 ? 1.15 : 1);
+    const rate = (u.buffT > 0 ? 1.15 : 1) * ((u.hasteT ?? 0) > 0 ? 1.15 : 1) * ((u.standardAuraT ?? 0) > 0 ? 1.12 : 1);
     a.t += dt * rate;
     const windup = a.windup ?? u.def.atk.windup;
     if (!a.fired && a.t >= windup) {
@@ -2095,6 +2332,40 @@ export class Game {
       for (let i = -2; i <= 2; i++) this.fireArrow(u, null, a.aimX + i * 34, mult * 0.9);
       return;
     }
+    if (kind === 'stakes') {
+      this.addStakes(u.x + u.facing * 24, u.team, u.facing);
+      return;
+    }
+    if (kind === 'bannerRally') {
+      for (const ally of this.units) {
+        if (ally.team !== u.team || ally.dead || ally.sheltered || !ally.def.combat) continue;
+        if (Math.abs(ally.x - u.x) > 220) continue;
+        ally.buffT = Math.max(ally.buffT, 5);
+        ally.shakenT = 0;
+        ally.hp = Math.min(ally.maxHp, ally.hp + 25);
+      }
+      this.emit({ type: 'bannerWave', id: u.id, team: u.team, x: u.x, z: u.z });
+      return;
+    }
+    if (kind === 'parthian') {
+      const team = this.teams[u.team];
+      const wall = this.wallX(team);
+      const from = u.x;
+      const target0 = a.target != null ? this.lookup(a.target) : null;
+      const aimX = target0 ? (target0.isFort ? this.frontX(target0) : target0.x) : (a.aimX ?? u.x + u.facing * 220);
+      const threatDir = sign(aimX - u.x) || u.facing;
+      let dest = u.x - threatDir * 85;
+      if (wall != null && team.dir * (dest - wall) < 0) dest = wall + team.dir * 6;
+      u.x = dest;
+      this.clampX(u);
+      u.facing = threatDir;
+      u.parthianT = 0.65;
+      for (let i = -1; i <= 1; i++) {
+        this.fireArrow(u, null, aimX + i * 24, mult * 0.78);
+      }
+      this.emit({ type: 'parthian', id: u.id, team: u.team, from, x: u.x, z: u.z });
+      return;
+    }
     if (kind === 'lunge') {
       const prey = a.target != null ? this.lookup(a.target) : null;
       if (prey && !prey.isFort && !prey.dead) {
@@ -2131,6 +2402,10 @@ export class Game {
     }
     if (def.atk.projectile === 'boulder') {
       if (a.aimX != null || target) this.fireBoulder(u, target, a.aimX, mult, !!a.heavy);
+      return;
+    }
+    if (def.atk.projectile === 'bolt') {
+      if (a.aimX != null || target) this.fireBolt(u, target, a.aimX, mult, !!a.skewer);
       return;
     }
     if (def.atk.chain) {
@@ -2184,7 +2459,7 @@ export class Game {
       }
       this.emit({ type: 'heavyStrike', id: u.id, x: target.isFort ? this.frontX(target) : target.x, z: u.z, team: u.team });
     }
-    if (def.charge && u.chargeT >= def.charge.ready && !target.isFort) {
+    if (def.charge && u.chargeT >= this.chargeReadyOf(u) && !target.isFort) {
       if (target.type === 'shield' && target.braced && sign(u.x - target.x) === target.facing) {
         // Impaled on the shield wall.
         u.chargeT = 0;
@@ -2301,6 +2576,48 @@ export class Game {
     this.emit({ type: 'launch', team: u.team, x: u.x, heavy });
   }
 
+  fireBolt(u, target, aimX, mult, skewer = false) {
+    const sx = u.x + u.facing * 26;
+    const sy = 34;
+    let tx;
+    let ty = 34;
+    if (target) {
+      if (target.isFort) {
+        tx = this.frontX(target);
+        ty = 65;
+      } else {
+        const flight = clamp(Math.abs(target.x - sx) / (skewer ? 1040 : 900), 0.12, 0.85);
+        const lead = target.moving ? target.facing * target.moving * flight * 0.5 : 0;
+        tx = target.x + lead;
+        ty = Math.min(54, Math.max(16, target.def.height * 0.45));
+      }
+    } else {
+      const maxR = u.def.atk.range * 1.15;
+      tx = u.x + clamp(aimX - u.x, -maxR, maxR);
+      ty = 26;
+      u.facing = sign(tx - u.x) || u.facing;
+    }
+    const dir = sign(tx - sx) || u.facing;
+    u.facing = dir;
+    const dx = Math.max(40, Math.abs(tx - sx)) * dir;
+    const speed = skewer ? 1040 : 900;
+    const grav = GRAVITY * 0.16;
+    const T = clamp(Math.abs(dx) / speed, 0.12, 0.9);
+    const vx = dir * speed;
+    const vy = (ty - sy + 0.5 * grav * T * T) / T;
+    const team = this.teams[u.team];
+    const pierceLeft = (u.def.atk.pierceCount ?? 3) + (team.mods.boltPierce ?? 0) + (skewer ? 2 : 0);
+    this.projectiles.push({
+      kind: 'bolt', team: u.team, src: u.id, x: sx, y: sy, px: sx, py: sy, z: u.z,
+      vx, vy, grav,
+      dmg: u.def.atk.dmg * mult * (skewer ? 1.25 : 1),
+      vsBeast: u.def.atk.vsBeast ?? 2.2,
+      vsHeavy: u.def.atk.vsHeavy ?? 1.5,
+      pierceLeft, hitIds: new Set(), skewer, age: 0,
+    });
+    this.emit({ type: 'shoot', team: u.team, x: sx, kind: skewer ? 'skewerBolt' : 'bolt' });
+  }
+
   // Naffatun throw fire; only the outlaws' kahins call down djinn lightning.
   fiery(u) {
     return u.team === 'player' || this.faction !== 'ember';
@@ -2380,9 +2697,9 @@ export class Game {
         if (e.dead || e.sheltered || e.bound || e.team === u.team) continue;
         const d = Math.abs(e.x - u.x);
         const prio = o.flank
-          ? (e.type === 'catapult' || e.type === 'storm' || e.type === 'archer' || e.type === 'miner' || e.def.objective)
+          ? (e.type === 'catapult' || e.type === 'ballista' || e.type === 'storm' || e.type === 'archer' || e.type === 'horsearcher' || e.type === 'banner' || e.type === 'miner' || e.def.objective)
           : (e.type === 'miner' || e.def.objective);
-        const score = prio ? d - (e.type === 'catapult' || e.type === 'storm' ? 120 : 0) : d < def.atk.range + 60 ? d + 50 : Infinity;
+        const score = prio ? d - (e.type === 'catapult' || e.type === 'ballista' || e.type === 'storm' || e.type === 'banner' ? 120 : 0) : d < def.atk.range + 60 ? d + 50 : Infinity;
         if (score < bd) {
           bd = score;
           best = e;
@@ -2465,6 +2782,7 @@ export class Game {
   updateSoldier(u, team, dt) {
     const def = u.def;
     const isShield = u.type === 'shield';
+    u.kiting = false;
 
     // Recruits from the gate, and anyone knocked back inside, step out before they fight.
     const wall = this.wallX(team);
@@ -2500,8 +2818,29 @@ export class Game {
 
     if (target) {
       let dist = this.distTo(u, target);
-      const perched = u.type === 'archer' && this.waystation?.owner === u.team && Math.abs(u.x - this.waystation.x) <= this.waystation.r;
+      const perched = (u.type === 'archer' || u.type === 'horsearcher') && this.waystation?.owner === u.team && Math.abs(u.x - this.waystation.x) <= this.waystation.r;
       const reach = def.atk.range * (def.ranged ? (perched ? 1.08 : 1) : u.engage);
+      // Horse Archers kite backward away from approaching melee threats while on bow cooldown.
+      if (def.kite && !target.isFort && u.cd > 0.12) {
+        let threat = null;
+        let bd = def.kite;
+        for (const e of this.units) {
+          if (e.dead || e.sheltered || e.bound || e.team === u.team || e.def.ranged) continue;
+          const d = Math.abs(e.x - u.x);
+          if (d < bd) { bd = d; threat = e; }
+        }
+        if (threat) {
+          const away = sign(u.x - threat.x) || -team.dir;
+          let back = clamp(u.x + away * 70, 40, this.width - 40);
+          if (wall != null && team.dir * (back - wall) < 0) back = wall + team.dir * 6;
+          if (Math.abs(back - u.x) >= 4) {
+            this.moveToward(u, back, dt, 0.95);
+            u.kiting = true;
+            u.facing = sign(threat.x - u.x) || team.dir;
+            return;
+          }
+        }
+      }
       if (def.atk.minRange && dist < def.atk.minRange && !target.isFort) {
         // Siege engines back away from melee, but never behind their own wall.
         let back = u.x - team.dir * 60;
@@ -2591,8 +2930,16 @@ export class Game {
       if (stance === 'defend' && fort && team.dir * (e.x - fort.x) > 900) continue;
       if (stance === 'hold' && team.holdX != null && team.dir * (e.x - team.holdX) > (def.ranged ? def.atk.range : 260)) continue;
       let score = d;
-      if (def.charge && (e.def.ranged || e.type === 'miner')) score -= 160;
+      if (def.charge && (e.def.ranged || e.type === 'miner' || e.type === 'banner')) score -= 160;
       if (u.type === 'catapult') score = -this.clusterAt(e.x, u.team);
+      if (u.type === 'ballista') {
+        if (e.def.beast) score -= 380;
+        else if (e.type === 'brute' || e.type === 'warlord') score -= 320;
+        else if (e.def.commander) score -= 260;
+        else if (e.type === 'cataphract') score -= 220;
+        else if (e.def.armor === 'siege') score -= 200;
+        else if (e.def.armor === 'heavy') score -= 120;
+      }
       if (e.type === 'miner' && !def.charge) score += 60;
       if (e.def.objective) score -= 110; // the wagons, columns and rams are what the fight is about
       if (score < bestScore) {
@@ -2608,7 +2955,7 @@ export class Game {
     const foeFort = this.teams[team.foe].fortress;
     // Siege engines out-range the tower: with no field army to shoot at they roll up to
     // bombard the walls, unless pulled back to defend. That forces the defender to sortie.
-    if (u.type === 'catapult' && foeFort?.alive && stance !== 'defend' && this.distTo(u, foeFort) <= def.atk.range + 220) return foeFort;
+    if ((u.type === 'catapult' || u.type === 'ballista') && foeFort?.alive && stance !== 'defend' && this.distTo(u, foeFort) <= def.atk.range + 220) return foeFort;
     if (foeFort?.alive && stance === 'attack') {
       const d = this.distTo(u, foeFort);
       if (d <= aggro + 40) return foeFort;
@@ -2673,6 +3020,42 @@ export class Game {
         return true;
       }
     }
+    if (id === 'stakes') {
+      const spot = u.x + u.facing * 24;
+      const crowded = this.hazards.some((h) => h.kind === 'stakes' && h.team === u.team && Math.abs(h.x - spot) < 95);
+      if (!crowded) {
+        const threat = this.units.some((e) => !e.dead && !e.sheltered && !e.bound && e.team !== u.team && (e.x - u.x) * u.facing > 0
+          && Math.abs(e.x - u.x) < ((e.def.charge || e.def.mount || e.def.beast) ? 310 : 180));
+        if (threat) {
+          u.abilityCd = u.def.ability.cd;
+          this.startAttack(u, null, { kind: 'stakes', windup: 0.4, dur: 0.75, cd: 0.8 });
+          return true;
+        }
+      }
+    }
+    if (id === 'bannerRally') {
+      let allies = 0;
+      let hurt = false;
+      for (const a of this.units) {
+        if (a.team !== u.team || a.dead || a.sheltered || !a.def.combat || a.id === u.id) continue;
+        if (Math.abs(a.x - u.x) > 220) continue;
+        allies++;
+        if (a.hp < a.maxHp * 0.78) hurt = true;
+      }
+      if (allies >= 2 && (hurt || this.enemiesNear(u, 280).length > 0)) {
+        u.abilityCd = u.def.ability.cd;
+        this.startAttack(u, null, { kind: 'bannerRally', windup: 0.3, dur: 0.7, cd: 0.8 });
+        return true;
+      }
+    }
+    if (id === 'parthian') {
+      const near = this.enemiesNear(u, 210, false)[0];
+      if (near && this.distTo(u, near) <= u.def.atk.range) {
+        u.abilityCd = u.def.ability.cd;
+        this.startAttack(u, near, { kind: 'parthian', aimX: near.x, windup: 0.18, dur: 0.55, cd: 0.85 });
+        return true;
+      }
+    }
     return false;
   }
 
@@ -2710,10 +3093,10 @@ export class Game {
         }
       }
     }
-    const canCharge = !inside && !u.braced && (u.type === 'archer' || (!def.ranged && u.type !== 'miner' && u.type !== 'catapult'));
+    const canCharge = !inside && !u.braced && (u.type === 'archer' || u.type === 'horsearcher' || (!def.ranged && u.type !== 'miner' && u.type !== 'catapult' && u.type !== 'ballista'));
     if (inp.charging && canCharge && u.cd <= 0) {
       u.drawT = Math.min(1, (u.drawT ?? 0) + dt);
-      if (u.type === 'archer' && inp.aimX != null && Math.abs(inp.aimX - u.x) > 8) u.facing = sign(inp.aimX - u.x);
+      if ((u.type === 'archer' || u.type === 'horsearcher') && inp.aimX != null && Math.abs(inp.aimX - u.x) > 8) u.facing = sign(inp.aimX - u.x);
     } else if (!inp.charging && !inp.releaseCharge && (u.drawT ?? 0) > 0) {
       u.drawT = 0;
     }
@@ -2723,7 +3106,7 @@ export class Game {
       const dtDraw = u.drawT ?? 0;
       u.drawT = 0;
       if (canCharge && u.cd <= 0 && dtDraw >= 0.45) {
-        if (u.type === 'archer') {
+        if (u.type === 'archer' || u.type === 'horsearcher') {
           const aim = inp.aimX ?? u.x + u.facing * def.atk.range * 0.75;
           this.startAttack(u, null, { aimX: aim, ap: dtDraw >= 0.55, windup: 0.08, dur: 0.25, cd: def.atk.cd * 0.85 });
           return;
@@ -2743,7 +3126,7 @@ export class Game {
       if (def.charge) {
         if (u.moving > def.speed * 0.7) {
           u.chargeT += dt;
-          if (u.chargeT >= def.charge.ready) u.chargeGrace = Math.max(u.chargeGrace, 0.15);
+          if (u.chargeT >= this.chargeReadyOf(u)) u.chargeGrace = Math.max(u.chargeGrace, 0.15);
         } else if (u.chargeGrace <= 0) {
           u.chargeT = 0;
         }
@@ -2797,7 +3180,7 @@ export class Game {
     if (ab.id === 'volley') this.startAttack(u, null, { kind: 'volley', aimX: aim, windup: 0.55, dur: 0.9, cd: 1.2 });
     if (ab.id === 'gallop') {
       u.gallopT = 1.6;
-      u.chargeT = u.def.charge.ready + 0.1;
+      u.chargeT = this.chargeReadyOf(u) + 0.1;
       u.chargeGrace = 0.45;
       this.emit({ type: 'gallop', id: u.id, x: u.x });
     }
@@ -2806,6 +3189,10 @@ export class Game {
       this.startAttack(u, null, { kind: 'tempest', aimX: u.x + clamp(aim - u.x, -maxR, maxR), windup: 0.6, dur: 1.1, cd: 1.2 });
     }
     if (ab.id === 'heavy') this.startAttack(u, null, { aimX: aim, heavy: true });
+    if (ab.id === 'skewer') this.startAttack(u, null, { aimX: aim, skewer: true, windup: 0.65, dur: 1.25, cd: u.def.atk.cd * 1.1 });
+    if (ab.id === 'stakes') this.startAttack(u, null, { kind: 'stakes', windup: 0.4, dur: 0.75, cd: 0.8 });
+    if (ab.id === 'bannerRally') this.startAttack(u, null, { kind: 'bannerRally', windup: 0.3, dur: 0.7, cd: 0.8 });
+    if (ab.id === 'parthian') this.startAttack(u, null, { kind: 'parthian', aimX: aim, windup: 0.18, dur: 0.55, cd: 0.85 });
     if (ab.id === 'lunge') {
       const prey = this.duelTarget(u, true);
       if (prey) this.startAttack(u, prey, { kind: 'lunge', windup: 0.32, dur: 0.7, cd: 0.8 });
@@ -3000,7 +3387,7 @@ export class Game {
       p.px = p.x;
       p.py = p.y;
       p.age += dt;
-      p.vy -= GRAVITY * dt;
+      p.vy -= (p.kind === 'bolt' ? (p.grav ?? GRAVITY * 0.16) : GRAVITY) * dt;
       if (p.kind === 'arrow' && wind) p.vx += wind * 0.38 * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -3032,6 +3419,43 @@ export class Game {
           done = true;
         }
         if (!done && (p.x < -100 || p.x > this.width + 300 || p.age > 5)) done = true;
+      } else if (p.kind === 'bolt') {
+        const lo = Math.min(p.px, p.x);
+        const hi = Math.max(p.px, p.x);
+        const dir = sign(p.vx) || 1;
+        const hits = [];
+        for (const e of this.units) {
+          if (e.dead || e.sheltered || e.bound || e.team !== foeId || p.hitIds.has(e.id)) continue;
+          if (e.x + e.def.hw < lo || e.x - e.def.hw > hi) continue;
+          if (p.y > e.def.height + 6 || p.y < -4) continue;
+          hits.push(e);
+        }
+        hits.sort((a, b) => (a.x - b.x) * dir);
+        for (const e of hits) {
+          p.hitIds.add(e.id);
+          let bDmg = p.dmg;
+          if (e.def.beast || e.type === 'brute' || e.type === 'warlord') bDmg *= p.vsBeast;
+          else if (e.def.armor === 'heavy' || e.type === 'cataphract' || e.def.armor === 'siege') bDmg *= p.vsHeavy;
+          this.damage(e, bDmg, 'pierce', src, {
+            y: Math.max(10, p.y), knock: dir * (p.skewer ? 165 : 115), heavy: true, pierceBrace: true, burn: this.teams[p.team].mods.fire,
+          });
+          this.emit({ type: 'boltHit', x: e.x, y: Math.max(12, p.y), id: e.id, ang: Math.atan2(p.vy, p.vx), team: e.team, skewer: p.skewer });
+          p.pierceLeft--;
+          p.dmg *= 0.85;
+          if (p.pierceLeft <= 0) {
+            done = true;
+            break;
+          }
+        }
+        if (!done && fort?.alive && Math.abs(p.x - fort.x) < FORT.front && p.y < FORT.height && p.y > 0 && sign(p.vx) === -fort.dir) {
+          this.damage(fort, p.dmg * 1.35, 'crush', src, { x: p.x, y: Math.max(20, p.y) });
+          this.emit({ type: 'arrowStickFort', team: fort.team, x: p.x, y: Math.max(20, p.y), ang: Math.atan2(p.vy, p.vx) });
+          done = true;
+        }
+        if (!done && (p.y <= 0 || p.x < -100 || p.x > this.width + 300 || p.age > 3)) {
+          if (p.y <= 0) this.emit({ type: 'arrowStick', x: p.x, z: p.z, ang: Math.atan2(p.vy, p.vx), fire: false });
+          done = true;
+        }
       } else if (p.kind === 'boulder') {
         if (fort?.alive && Math.abs(p.x - fort.x) < FORT.front && p.y < FORT.height * 0.85) {
           this.explode(p, src, p.x, Math.max(0, p.y), fort);

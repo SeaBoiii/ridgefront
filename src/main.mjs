@@ -1,6 +1,6 @@
 // Ridgefront: menus, HUD, input and the frame loop. The simulation lives in sim/,
 // drawing in render/, and sound in audio.mjs; this file wires them together.
-import { UNITS, TRAINABLE, RESEARCH, MAPS, DIFFICULTIES, CAMPAIGN, ACTS, CORE_LEVELS, TIPS, FACTIONS, HERO_TYPES, COMMANDER_TYPES, MUSTER_POOL, MUSTER_SLOTS, DRILLS, DAMAGE, BRACE, unitName, levelNo, prevLevel, nextLevel } from './data.mjs';
+import { UNITS, CORE_TRAINABLE, TRAINABLE, COMBAT_TYPES, RESEARCH, ALL_RESEARCH, CAPSTONES, MAPS, DIFFICULTIES, CAMPAIGN, ACTS, CORE_LEVELS, TIPS, FACTIONS, HERO_TYPES, COMMANDER_TYPES, MUSTER_POOL, MUSTER_SLOTS, DRILLS, DAMAGE, BRACE, unitName, levelNo, prevLevel, nextLevel } from './data.mjs';
 import { campaignStars, honourProgress, reliefText } from './honours.mjs';
 import { objectiveStatus, objectiveSummary, OBJECTIVE_NAME, trapRiders } from './sim/objectives.mjs';
 import { PRESETS, presetOf, dailyChallenge, recentDays, utcDay, recordDaily, dailyRecord, VANGUARD_CAP } from './challenges.mjs';
@@ -18,7 +18,7 @@ import { drawStandard } from './render/banner.mjs';
 import { SPEAKERS, speechesFor, speechWords, speechTiming } from './speeches.mjs';
 import { TIMELINE, mapPoint } from './timeline.mjs';
 import { TRIALS, trialOf } from './trials.mjs';
-import { DOCTRINES, CAMPAIGN_DIFFS, PLAYER_FACTIONS, LAST_STAND_FOES, updateVeteransAfterBattle } from './council.mjs';
+import { DOCTRINES, GAMBITS, RESOLVE_ORDERS, VETERAN_TRAITS, CAMPAIGN_DIFFS, PLAYER_FACTIONS, LAST_STAND_FOES, veteranRank, updateVeteransAfterBattle } from './council.mjs';
 import { VOICED } from './voice-manifest.mjs';
 import { AudioEngine } from './audio.mjs';
 
@@ -58,7 +58,8 @@ const settings = { master: 80, music: 55, sfx: 85, amb: 70, voice: 90, mono: fal
 if (store.get('settings', {}).reduceMotion === undefined && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) settings.reduceMotion = true;
 const progress = {
   stars: {}, skirmish: {}, survivalBest: 0, seen: {}, lastMap: 'sunscar', lastDiff: 'soldier', lastSurvivalMap: 'sunscar', lastFaction: 'ember', lastFeature: 'none',
-  lastPlayerFaction: 'arab', lastSurvivalFoe: 'ember', campaignDiff: 'normal', doctrine: 'none', hardWins: {}, veterans: [], fallen: [],
+  lastPlayerFaction: 'arab', lastSurvivalFoe: 'ember', campaignDiff: 'normal', doctrine: 'none', gambit: 'none', hardWins: {}, veterans: [], fallen: [],
+  skirmishLineup: ['blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'],
   achievements: {}, counters: {}, fronts: {}, cosmetics: { palette: 'lapis', emblem: 'falcon', banner: 'pennant' },
   ...store.get('progress', {}),
 };
@@ -73,6 +74,11 @@ for (const k of ['stars', 'skirmish', 'seen', 'achievements', 'counters', 'front
 }
 if (!Array.isArray(progress.veterans)) progress.veterans = [];
 if (!Array.isArray(progress.fallen)) progress.fallen = [];
+if (!Array.isArray(progress.skirmishLineup) || !progress.skirmishLineup.length) {
+  progress.skirmishLineup = ['blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'];
+}
+progress.skirmishLineup = progress.skirmishLineup.filter((t) => COMBAT_TYPES.includes(t)).slice(0, MUSTER_SLOTS);
+if (!progress.skirmishLineup.length) progress.skirmishLineup = ['blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'];
 for (const [id, n] of Object.entries(progress.stars)) if (typeof n !== 'number' || n < 0 || n > 3) delete progress.stars[id];
 if (typeof progress.survivalBest !== 'number') progress.survivalBest = 0;
 // Saves from before mission honours have star counts only: carry them over as honours.
@@ -89,6 +95,7 @@ const saveProgress = () => store.set('progress', { ...progress, v: SAVE_VERSION 
 const KEY_ACTIONS = [
   ['defend', 'Defend', 'KeyQ'], ['hold', 'Hold at the banner', 'KeyW'], ['attack', 'Attack', 'KeyE'],
   ['formation', 'Cycle formation (Tight / Loose)', 'KeyX'], ['raid', 'Send cavalry flank raid', 'KeyV'],
+  ['horn', 'Sound the Rally (Resolve)', 'KeyH'],
   ['miners', 'Shelter or send out the miners', 'KeyR'], ['forge', 'Open the Forge', 'KeyG'], ['command', 'Command a soldier', 'KeyC'],
   ['cycle', 'Command the next soldier', 'Tab'], ['ability', 'Ability, while commanding', 'KeyF'], ['dodge', 'Parry / quick-step dodge', 'ShiftLeft'],
   ['strike', 'Strike (hold charge), or jump to front', 'Space'], ['focus', 'Tactical slow-motion (0.25×)', 'AltLeft'],
@@ -401,6 +408,7 @@ const launchCampaign = (levelId) => startBattle({
   level: levelId,
   campaignDiff: progress.campaignDiff ?? 'normal',
   doctrine: progress.doctrine ?? 'none',
+  gambit: progress.gambit ?? 'none',
   veterans: progress.veterans ?? [],
 });
 
@@ -438,19 +446,36 @@ function renderWarCouncil() {
     });
     docG.append(b);
   }
+  const gamG = el('div', 'council-group');
+  gamG.append(Object.assign(el('span', 'council-label'), { textContent: 'Gambit' }));
+  for (const gam of GAMBITS) {
+    const b = el('button', `council-btn${(progress.gambit ?? 'none') === gam.id ? ' selected' : ''}`);
+    b.type = 'button';
+    b.textContent = gam.name;
+    b.title = `${gam.tag}: ${gam.desc}`;
+    b.addEventListener('click', () => {
+      audio.ui('click');
+      progress.gambit = gam.id;
+      saveProgress();
+      renderCampaign();
+    });
+    gamG.append(b);
+  }
   const retG = el('div', 'council-retinue');
   const vets = progress.veterans ?? [];
   if (vets.length) {
     for (const v of vets) {
+      const vr = veteranRank(v);
+      const tr = v.trait ? VETERAN_TRAITS[v.trait] : null;
       const chip = el('span', 'vet-chip');
-      chip.textContent = `★ ${v.name} · ${UNITS[v.type]?.name ?? v.type} (${v.kills})`;
-      chip.title = `${v.name}: ${v.battles ?? 1} battle${(v.battles ?? 1) > 1 ? 's' : ''}, ${v.kills} slain. Joins beside your gate (+12% HP, +10% dmg, immune to panic).`;
+      chip.textContent = `${vr.stars} ${v.name}${tr ? ` · ${tr.name}` : ''} (${v.kills})`;
+      chip.title = `${v.name} (Rank ${vr.rank} ${UNITS[v.type]?.name ?? v.type}): ${v.battles ?? 1} battle${(v.battles ?? 1) > 1 ? 's' : ''}, ${v.kills} slain · +${Math.round((vr.hpMult - 1) * 100)}% HP, +${Math.round((vr.dmgMult - 1) * 100)}% dmg${tr ? ` · ${tr.name}: ${tr.desc}` : ''}`;
       retG.append(chip);
     }
   } else {
     const empty = el('span', 'vet-chip muted');
     empty.textContent = 'Retinue: 0/3 (win with 3+ kill survivors)';
-    empty.title = 'Soldiers who survive a campaign victory with 3+ kills join your persistent Veteran Retinue.';
+    empty.title = 'Soldiers who survive a campaign victory with 3+ kills join your persistent Veteran Retinue and level up across battles.';
     retG.append(empty);
   }
   const fallen = progress.fallen ?? [];
@@ -466,7 +491,7 @@ function renderWarCouncil() {
     });
     retG.append(fb);
   }
-  bar.append(diffG, docG, retG);
+  bar.append(diffG, docG, gamG, retG);
 }
 
 // The campaign: acts along the top, the chosen act's battles below, the battle's details on the
@@ -768,6 +793,39 @@ function renderSkirmish() {
       pfBox.append(b);
     }
   }
+  const lw = $('sk-lineup-wrap');
+  const lp = $('sk-lineup-pool');
+  if (lw && lp) {
+    const isArab = (progress.lastPlayerFaction ?? 'arab') === 'arab';
+    lw.hidden = !isArab;
+    if (isArab) {
+      lp.innerHTML = '';
+      const chosen = progress.skirmishLineup;
+      $('sk-lineup-count').textContent = `${chosen.length}/${MUSTER_SLOTS}`;
+      for (const t of COMBAT_TYPES) {
+        const def = UNITS[t];
+        const on = chosen.includes(t);
+        const b = el('button', `sk-unit-chip${on ? ' chosen' : ''}`);
+        b.type = 'button';
+        b.disabled = !on && chosen.length >= MUSTER_SLOTS;
+        b.title = `${def.name} (${def.cost}g · ${def.role}): ${def.desc}`;
+        b.innerHTML = `<canvas></canvas><span></span><small>${def.cost}g</small>`;
+        b.querySelector('span').textContent = def.name;
+        b.addEventListener('click', () => {
+          audio.ui('click');
+          if (on) {
+            if (chosen.length > 1) progress.skirmishLineup = chosen.filter((x) => x !== t);
+          } else if (chosen.length < MUSTER_SLOTS) {
+            progress.skirmishLineup = [...chosen, t];
+          }
+          saveProgress();
+          renderSkirmish();
+        });
+        lp.append(b);
+        portrait(b.querySelector('canvas'), t, { w: 28, h: 24 });
+      }
+    }
+  }
   const fbox = $('factions');
   fbox.innerHTML = '';
   for (const f of Object.values(FACTIONS)) {
@@ -829,6 +887,25 @@ function renderSkirmish() {
         renderSkirmish();
       });
       ftrBox.append(b);
+    }
+  }
+  const gamBox = $('sk-gambits');
+  if (gamBox) {
+    gamBox.innerHTML = '';
+    const curG = progress.gambit ?? 'none';
+    for (const gam of GAMBITS) {
+      const b = el('button', `diff${gam.id === curG ? ' selected' : ''}`);
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(gam.id === curG));
+      b.innerHTML = `<strong>${gam.name}</strong><span>${gam.desc}</span><small class="diff-edge">${gam.tag}</small>`;
+      b.addEventListener('click', () => {
+        audio.ui('click');
+        progress.gambit = gam.id;
+        saveProgress();
+        renderSkirmish();
+      });
+      gamBox.append(b);
     }
   }
   const pfName = PLAYER_FACTIONS.find((f) => f.id === (progress.lastPlayerFaction ?? 'arab'))?.name ?? 'Arabs';
@@ -939,7 +1016,13 @@ function renderDaily() {
 }
 
 $('skirmish-start').addEventListener('click', () => {
-  startBattle({ mode: 'skirmish', mapId: progress.lastMap, difficulty: progress.lastDiff, faction: progress.lastFaction, playerFaction: progress.lastPlayerFaction ?? 'arab', preset: progress.lastPreset, feature: progress.lastFeature ?? 'none' });
+  const pf = progress.lastPlayerFaction ?? 'arab';
+  startBattle({
+    mode: 'skirmish', mapId: progress.lastMap, difficulty: progress.lastDiff, faction: progress.lastFaction,
+    playerFaction: pf, lineup: pf === 'arab' ? progress.skirmishLineup : undefined,
+    doctrine: progress.doctrine ?? 'none', gambit: progress.gambit ?? 'none',
+    preset: progress.lastPreset, feature: progress.lastFeature ?? 'none',
+  });
 });
 $('daily-start').addEventListener('click', () => {
   const ch = dailyChallenge(dailyPick ?? utcDay());
@@ -1055,7 +1138,10 @@ function renderSurvival() {
   $('stand-stars').innerHTML = STAND_STARS.map(([w, k]) => `<span class="${best >= w ? 'got' : ''}">${'★'.repeat(k)} ${w} waves</span>`).join('');
   $('survival-record').textContent = best ? `Best: ${best} waves held` : 'No record yet.';
 }
-$('survival-start').addEventListener('click', () => startBattle({ mode: 'survival', mapId: progress.lastSurvivalMap, survivalFaction: progress.lastSurvivalFoe ?? 'ember' }));
+$('survival-start').addEventListener('click', () => startBattle({
+  mode: 'survival', mapId: progress.lastSurvivalMap, survivalFaction: progress.lastSurvivalFoe ?? 'ember',
+  lineup: progress.skirmishLineup, doctrine: progress.doctrine ?? 'none',
+}));
 
 // ------------------------------------------------------------------ practice drills
 function renderDrills() {
@@ -1548,8 +1634,8 @@ function chronicleEntries(tab) {
   if (tab === 'army') {
     const list = TRAINABLE.map((t) => {
       const first = CAMPAIGN.find((l) => l.units.includes(t));
-      const known = t === 'miner' || CAMPAIGN.some((l) => unlocked(l) && l.units.includes(t));
-      return { key: t, unit: t, team: 'player', name: UNITS[t].name, sub: UNITS[t].role, known, hint: first ? `Joins your army in Battle ${levelNo(first.id)}: ${first.name}` : 'Joins your army in the campaign' };
+      const known = t === 'miner' || !first || CAMPAIGN.some((l) => unlocked(l) && l.units.includes(t));
+      return { key: t, unit: t, team: 'player', name: UNITS[t].name, sub: UNITS[t].role, known, hint: first ? `Joins your army in Battle ${levelNo(first.id)}: ${first.name}` : 'Available in Skirmish & Battle Lineup' };
     });
     for (const t of ['guard', 'rider']) {
       const first = CAMPAIGN.find((l) => allyHas(l, t));
@@ -2146,14 +2232,15 @@ function startBattle(cfg) {
     mode: cfg.mode, level: cfg.level, levelDef, trial: cfg.trial, mapId: cfg.mapId,
     difficulty: cfg.difficulty, faction: cfg.faction, playerFaction: cfg.playerFaction,
     survivalFaction: cfg.survivalFaction, campaignDiff: cfg.campaignDiff, doctrine: cfg.doctrine,
-    veterans: cfg.veterans, lineup: cfg.lineup, preset: cfg.preset, feature: cfg.feature, seed,
+    gambit: cfg.gambit, veterans: cfg.veterans, lineup: cfg.lineup, preset: cfg.preset, feature: cfg.feature, seed,
   });
   S.cheatSpeed = 1;
   S.focusToggle = false;
   S.atkHoldAt = 0;
-  // The unit bar: the muster lineup, or the trainable units this battle allows, in order.
+  // The unit bar: the muster/custom lineup, or the trainable units this battle allows (capped to 8 cards).
   const pfUnits = PLAYER_FACTIONS.find((f) => f.id === game.playerFaction)?.units;
-  S.lineup = game.lineup ?? (pfUnits && cfg.mode === 'skirmish' && !cfg.muster ? pfUnits.filter((t) => game.teams.player.allowed.has(t)) : TRAINABLE.filter((t) => game.teams.player.allowed.has(t)));
+  const fallbackUnits = game.level?.units ?? (pfUnits && game.playerFaction !== 'arab' ? pfUnits : CORE_TRAINABLE);
+  S.lineup = game.lineup ?? fallbackUnits.filter((t) => game.teams.player.allowed.has(t)).slice(0, 8);
   resetTrainTray();
   S.game = game;
   S.paused = false;
@@ -2164,7 +2251,7 @@ function startBattle(cfg) {
     mode: cfg.mode, level: cfg.level, trial: cfg.trial, mapId: game.map.id,
     difficulty: cfg.difficulty, faction: game.faction, playerFaction: game.playerFaction,
     survivalFaction: cfg.survivalFaction, campaignDiff: cfg.campaignDiff, doctrine: cfg.doctrine,
-    veterans: cfg.veterans, lineup: cfg.lineup, preset: cfg.preset, feature: cfg.feature, seed,
+    gambit: cfg.gambit, veterans: cfg.veterans, lineup: cfg.lineup, preset: cfg.preset, feature: cfg.feature, seed,
   }) : null;
   S.lastReplay = null;
   S.gpCard = 0;
@@ -2517,6 +2604,10 @@ function unitNotes(type, def = UNITS[type]) {
   if (type === 'shield') notes.push(`Braced from the front it takes ${Math.round(BRACE.pierce * DAMAGE.pierce[def.armor] * 100)}% of arrow damage and ${Math.round(BRACE.slash * DAMAGE.slash[def.armor] * 100)}% of cuts, and impales a charging rider.`);
   if (def.charge) notes.push(`A charge from a full gallop hits ${Math.round(def.charge.mult * 10) / 10}× as hard and knocks foes flying, but a braced Spearman impales it.`);
   if (def.duel) notes.push(`Deals ${Math.round(def.duel * 10) / 10}× damage to commanders, Ghuls and elephants.`);
+  if (type === 'sapper') notes.push('Woven mantlet cuts frontal arrow damage in half; plants anti-cavalry Spiked Stakes, repairs friendly siege & walls out of combat, and hits fortifications for 2.5× damage.');
+  if (type === 'banner') notes.push('Projects a 195-pace Rally Aura (+12% attack rate, morale-shock immunity, slow field bandaging). If he falls, nearby allies waver.');
+  if (type === 'horsearcher') notes.push('Kites backward from closing melee while loosing Parthian shots over the saddle.');
+  if (type === 'ballista') notes.push('Heavy iron bolts skewer up to 3 foes in a line and deal 2.2× to War Elephants & Ghuls (1.5× vs heavy armour and Cataphracts).');
   if (type === 'catapult') notes.push(`Throws ${Math.round(def.atk.range)} paces; the enemy tower reaches ${Math.round(600 * (S.game?.teams.enemy.mods.turretRange ?? 1))}, so it can shell the walls from just outside the tower's reach.`);
   if (def.atk?.minRange) notes.push('Cannot hit anything too close: keep a line in front of it.');
   const worst = Object.entries(DAMAGE).map(([d, row]) => [d, row[def.armor] ?? 1]).sort((a, b) => b[1] - a[1])[0];
@@ -2672,6 +2763,27 @@ function springTrap() {
 }
 $('trap-btn').addEventListener('click', springTrap);
 
+function issueResolveOrder(orderId) {
+  const g = S.game;
+  if (!g || g.status !== 'playing' || S.briefing || S.replay) return;
+  const tid = localTeam();
+  const ord = RESOLVE_ORDERS.find((o) => o.id === orderId);
+  if (!ord) return;
+  if ((g.teams[tid].resolve ?? 0) < ord.cost) {
+    audio.ui('error');
+    toast(`Need ${ord.cost} Resolve for ${ord.name}`, 'warn');
+    return;
+  }
+  const aimX = orderId === 'barrage' && S.mouse.inside ? renderer.screenToWorld(S.mouse.x, S.mouse.y).x : null;
+  const cmd = aimX != null ? { c: 'order', id: orderId, x: Math.round(aimX) } : { c: 'order', id: orderId };
+  if (sendOrRun(cmd, () => g.useResolveOrder(tid, orderId, aimX).ok)) {
+    audio.ui('click');
+  }
+}
+for (const btn of document.querySelectorAll('[data-order]')) {
+  btn.addEventListener('click', () => issueResolveOrder(btn.dataset.order));
+}
+
 function toggleMiners() {
   const g = S.game;
   if (!g || g.status !== 'playing' || S.briefing || S.replay) return;
@@ -2735,8 +2847,8 @@ $('forge-close').addEventListener('click', () => toggleForge(false));
 // tile, and a badge on their unit cards once it is done). One works at a time and one more can
 // wait behind it; × (or a right-click) calls a project off for every coin back.
 const FORGE_ICON = (id) => `assets/art/forge/${id}.webp`;
-const forgeRes = (id) => RESEARCH.find((r) => r.id === id);
-const forgeProjects = (team) => RESEARCH.filter((r) => !r.needs || r.needs.some((t) => team.allowed.has(t)));
+const forgeRes = (id) => ALL_RESEARCH.find((r) => r.id === id);
+const forgeProjects = (team) => ALL_RESEARCH.filter((r) => !r.needs || r.needs.some((t) => team.allowed.has(t)));
 const swordsmen = (cost) => Math.round((cost / UNITS.blade.cost) * 2) / 2;
 
 function forgeScope(r, team) {
@@ -2755,6 +2867,7 @@ function forgeState(g, r) {
   if (R.queued?.id === r.id) return { cls: 'queued', text: 'Next in line' };
   const check = g.canResearch(tid, r.id);
   if (check.reason === 'unavailable') return { cls: 'locked', text: 'Closed' };
+  if (check.reason === 'lockedPair') return { cls: 'locked', text: `${r.pairName} pair chosen` };
   if (check.reason === 'requires') return { cls: 'locked', text: `After ${forgeRes(r.after).name}` };
   if (check.reason === 'busy') return { cls: 'busy', text: `${r.cost} · ${r.time}s` };
   if (check.reason === 'gold') return { cls: 'poor', text: `${r.cost} · ${Math.ceil(r.cost - team.gold)} short` };
@@ -2785,6 +2898,7 @@ function forgeAct(r) {
     if (res.reason === 'gold') toast(`${r.name} needs ${Math.ceil(r.cost - g.teams[tid].gold)} more gold`, 'warn');
     if (res.reason === 'busy') toast('A project is already waiting. Call it off (×) to choose another', 'warn');
     if (res.reason === 'requires') toast(`Forge ${forgeRes(r.after).name} first`, 'warn');
+    if (res.reason === 'lockedPair') toast(`Only one ${r.pairName} capstone may be forged per battle`, 'warn');
   }
   renderForge();
 }
@@ -2805,7 +2919,7 @@ function buildForge(g) {
   const body = $('forge-list');
   body.innerHTML = '';
   body._game = g;
-  const groups = [['army', 'For your soldiers'], ['camp', 'Camp and citadel']];
+  const groups = [['army', 'For your soldiers'], ['camp', 'Camp and citadel'], ['capstone', 'Mastery capstones (pick one per pair)']];
   for (const [group, label] of groups) {
     const list = forgeProjects(team).filter((r) => r.group === group);
     if (!list.length) continue;
@@ -2813,13 +2927,19 @@ function buildForge(g) {
     sec.append(Object.assign(el('h4', 'label'), { textContent: label }));
     const grid = el('div', 'forge-grid');
     for (const r of list) {
-      const b = el('button', 'tech');
+      const isCap = r.group === 'capstone';
+      const b = el('button', `tech${isCap ? ' capstone' : ''}`);
       b.type = 'button';
       b.dataset.id = r.id;
-      b.innerHTML = '<span class="tech-icon"><img alt=""></span><span class="tech-body"><strong></strong><span class="tech-desc"></span><span class="tech-foot"><span class="tech-for"></span><em class="tech-state"></em></span></span><span class="tech-x" title="Call off: every coin back" hidden><svg class="x-mark" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></span><i class="tech-bar"></i>';
-      const img = b.querySelector('img');
-      img.src = FORGE_ICON(r.id);
-      img.onerror = () => img.replaceWith(Object.assign(el('i', 'tech-fallback'), { innerHTML: '<svg viewBox="0 0 24 24"><path d="M3 8h13c0 2.5 2 4 5 4v1c-3 0-5 1-6 3H9c-1-2-3-3-5-3z"/><path d="M8 16l-1 4h10l-1-4"/></svg>' }));
+      const iconHtml = isCap
+        ? '<i class="tech-fallback"><svg viewBox="0 0 24 24"><path d="M12 2l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 15.4 6.7 18.3l1.1-5.9-4.4-4.1 6-.8z"/></svg></i>'
+        : '<img alt="">';
+      b.innerHTML = `<span class="tech-icon">${iconHtml}</span><span class="tech-body"><strong></strong>${isCap ? `<span class="tech-pair">${r.pairName}</span>` : ''}<span class="tech-desc"></span><span class="tech-foot"><span class="tech-for"></span><em class="tech-state"></em></span></span><span class="tech-x" title="Call off: every coin back" hidden><svg class="x-mark" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></span><i class="tech-bar"></i>`;
+      if (!isCap) {
+        const img = b.querySelector('img');
+        img.src = FORGE_ICON(r.id);
+        img.onerror = () => img.replaceWith(Object.assign(el('i', 'tech-fallback'), { innerHTML: '<svg viewBox="0 0 24 24"><path d="M3 8h13c0 2.5 2 4 5 4v1c-3 0-5 1-6 3H9c-1-2-3-3-5-3z"/><path d="M8 16l-1 4h10l-1-4"/></svg>' }));
+      }
       b.querySelector('strong').textContent = r.name;
       b.querySelector('.tech-desc').textContent = r.desc;
       b.title = `${r.name}: ${r.desc}\n${r.cost} gold (as much as ${swordsmen(r.cost)} Swordsmen) · ${r.time} seconds\nRight-click to call it off for a full refund.`;
@@ -2870,7 +2990,7 @@ function renderForge() {
     const st = forgeState(g, r);
     if (b.dataset.state !== st.cls) {
       b.dataset.state = st.cls;
-      b.className = `tech ${st.cls}`;
+      b.className = `tech${r.group === 'capstone' ? ' capstone' : ''} ${st.cls}`;
       b.querySelector('.tech-x').hidden = st.cls !== 'working' && st.cls !== 'queued';
       b.setAttribute('aria-disabled', st.cls === 'done' || st.cls === 'locked' || st.cls === 'busy' ? 'true' : 'false');
     }
@@ -2891,7 +3011,10 @@ function renderForge() {
       const d = el('div', `fslot ${kind}${job ? '' : ' empty'}`);
       if (job) {
         const r = forgeRes(job.id);
-        d.innerHTML = `<img alt="" src="${FORGE_ICON(r.id)}"><span class="fslot-body"><small>${kind === 'working' ? 'Forging' : 'Next'}</small><b></b>${kind === 'working' ? '<span class="fslot-bar"><i></i></span>' : ''}</span><em></em><button type="button" class="fslot-x" title="Call off: every coin back" aria-label="Call off ${r.name}"><svg class="x-mark" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>`;
+        const icon = r.group === 'capstone'
+          ? '<i class="tech-fallback"><svg viewBox="0 0 24 24"><path d="M12 2l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 15.4 6.7 18.3l1.1-5.9-4.4-4.1 6-.8z"/></svg></i>'
+          : `<img alt="" src="${FORGE_ICON(r.id)}">`;
+        d.innerHTML = `${icon}<span class="fslot-body"><small>${kind === 'working' ? 'Forging' : 'Next'}</small><b></b>${kind === 'working' ? '<span class="fslot-bar"><i></i></span>' : ''}</span><em></em><button type="button" class="fslot-x" title="Call off: every coin back" aria-label="Call off ${r.name}"><svg class="x-mark" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>`;
         d.querySelector('b').textContent = r.name;
         d.querySelector('.fslot-x').addEventListener('click', () => forgeCancel(r.id));
       } else {
@@ -2928,7 +3051,9 @@ function renderCardForge() {
       const state = R.done.has(r.id) ? 'done' : R.active?.id === r.id ? 'working' : R.queued?.id === r.id ? 'queued' : null;
       if (!state) continue;
       const pip = el('span', `pip ${state}`);
-      pip.innerHTML = `<img alt="" src="${FORGE_ICON(r.id)}">`;
+      pip.innerHTML = r.group === 'capstone'
+        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 15.4 6.7 18.3l1.1-5.9-4.4-4.1 6-.8z" fill="#f0c14b"/></svg>'
+        : `<img alt="" src="${FORGE_ICON(r.id)}">`;
       pip.title = `${r.name}: ${state === 'done' ? r.brief : state === 'working' ? 'being forged' : 'next at the Forge'}`;
       pip.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -3366,10 +3491,21 @@ function handleUiEvents(events) {
         break;
       case 'researchDone':
         if (e.team === 'player') {
-          const r = RESEARCH.find((x) => x.id === e.id);
-          S.moments?.push({ t: g.time, label: r.name, forge: true });
-          toast(`${r.name} forged: ${r.brief}`, 'gold');
+          const r = forgeRes(e.id);
+          if (r) {
+            S.moments?.push({ t: g.time, label: r.name, forge: true });
+            toast(`${r.name} forged: ${r.brief}`, 'gold');
+          }
           if (S.forgeOpen) renderForge();
+        }
+        break;
+      case 'resolveOrder':
+        if (e.team === localTeam()) {
+          const ord = RESOLVE_ORDERS.find((o) => o.id === e.id);
+          if (ord) {
+            S.moments?.push({ t: g.time, label: ord.name, ally: true });
+            toast(`${ord.name}!`, 'gold');
+          }
         }
         break;
       case 'controlLost':
@@ -3775,6 +3911,10 @@ const H = {
   cmdAbility: document.querySelector('.command-ability'),
   stances: [...document.querySelectorAll('[data-stance]')],
   controlBtn: $('control-btn'),
+  resolveStrip: $('resolve-strip'),
+  resolveBar: $('resolve-bar'),
+  resolveVal: $('resolve-val'),
+  resolveBtns: [...document.querySelectorAll('[data-order]')],
 };
 
 // The training tray: one chip per unit type in training, in the order you queued them,
@@ -4006,10 +4146,24 @@ function updateHud(dt, running = true) {
     toggle(H.forgeBtn, 'closed', noForge);
     H.forgeBtn.title = noForge ? 'The Forge is closed in this trial' : keyText(H.forgeBtn.dataset.title);
   }
-  const affordable = !noForge && !active && RESEARCH.some((r) => g.canResearch('player', r.id).ok);
+  const affordable = !noForge && !active && ALL_RESEARCH.some((r) => g.canResearch(tid, r.id).ok);
   toggle(H.forgeBtn, 'ready', affordable);
   toggle(H.forgeBtn, 'on', S.forgeOpen && !noForge);
   toggle(H.controlBtn, 'on', team.controlled != null);
+
+  if (H.resolveStrip) {
+    const res = team.resolve ?? 0;
+    const showRes = g.status === 'playing' && !S.replay;
+    if (H.resolveStrip.hidden === showRes) H.resolveStrip.hidden = !showRes;
+    setWidth(H.resolveBar, res / 100);
+    setText(H.resolveVal, String(Math.floor(res)));
+    for (const b of H.resolveBtns) {
+      const ord = RESOLVE_ORDERS.find((o) => o.id === b.dataset.order);
+      const ready = !!ord && res >= ord.cost && g.status === 'playing';
+      toggle(b, 'ready', ready);
+      if (b.disabled === ready) b.disabled = !ready;
+    }
+  }
 
   if (S.forgeOpen) {
     S.forgeT -= dt;
@@ -4326,6 +4480,9 @@ window.addEventListener('keydown', (e) => {
       return;
     case 'raid':
       if (!e.repeat) sendCavalryRaid();
+      return;
+    case 'horn':
+      if (!e.repeat) issueResolveOrder('rally');
       return;
     case 'miners':
       if (!e.repeat) toggleMiners();
