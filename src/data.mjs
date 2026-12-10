@@ -1041,11 +1041,11 @@ export const CAMPAIGN = [
       script: [
         { t: 100, spawn: ['lancer', 'lancer', 'archer', 'archer'], msg: 'Persian hill horsemen sweep down the snowy ridge!' },
         { t: 220, spawn: ['elephant', 'shield', 'shield', 'blade', 'blade'], msg: 'A war elephant climbs the mountain road!' },
-        { t: 350, spawn: ['khurrazad', 'shield', 'shield', 'lancer', 'lancer'], msg: 'Persian mountain reserves counter-attack!', boss: true },
+        { t: 200, spawn: ['khurrazad', 'shield', 'shield', 'lancer', 'lancer'], msg: 'Persian mountain reserves counter-attack!', boss: true },
       ],
     },
     allies: [{
-      t: 260, playerHp: 0.45, spawn: ['qaqa', 'rider', 'rider', 'rider', 'rider', 'rider'],
+      t: 215, playerHp: 0.45, spawn: ['qaqa', 'rider', 'rider', 'rider', 'rider', 'rider'],
       hero: 'qaqa', msg: "al-Qa'qa' ibn Amr!", sub: 'His vanguard secures the heights of Hulwan',
     }],
     tips: ['banner'],
@@ -1273,7 +1273,7 @@ export const CAMPAIGN = [
     epilogue: 'Tripoli fell after a month-long siege in 643, opening the coastal road toward the Exarchate of Carthage.',
     player: { gold: 850, miners: 5, start: ['shield', 'shield', 'sapper', 'ballista'] },
     enemy: {
-      faction: 'carthage', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'sapper', 'catapult'], fortressHp: 4500, turret: 1.35, gold: 380, miners: 5, incomeMult: 0.98, research: 0.7,
+      faction: 'carthage', difficulty: 'veteran', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'sapper', 'catapult'], fortressHp: 4500, turret: 1.35, gold: 380, miners: 5, incomeMult: 1, research: 0.7,
       start: ['shield', 'shield', 'archer', 'archer'],
       script: [
         { t: 95, spawn: ['lancer', 'lancer', 'shield', 'archer', 'archer'], msg: 'Numidian riders sally around the sea-wall!' },
@@ -1281,7 +1281,7 @@ export const CAMPAIGN = [
       ],
     },
     allies: [{
-      t: 245, playerHp: 0.45, spawn: ['amr', 'rider', 'rider', 'rider', 'rider', 'rider', 'rider'],
+      t: 200, playerHp: 0.45, spawn: ['amr', 'rider', 'rider', 'rider', 'rider', 'rider', 'rider'],
       hero: 'amr', msg: 'Amr ibn al-As!', sub: 'He leads the assault along the sea-wall',
     }],
     tips: ['sapper', 'ballista'],
@@ -1293,8 +1293,8 @@ export const CAMPAIGN = [
       ridge: { zones: [[0.42, 0.56]], height: 20, ramp: 44 },
       phases: [
         { at: 0, name: 'Morning Skirmish', weather: 'dust', grade: { top: 'rgba(255, 225, 165, 0.08)', bottom: 'rgba(38, 22, 10, 0.24)' } },
-        { at: 150, name: 'High Noon Heat', weather: 'sandstorm', supply: 200, grade: { top: 'rgba(255, 192, 95, 0.16)', bottom: 'rgba(65, 36, 12, 0.36)' }, msg: 'Noon heat sweeps Sufetula — fresh supplies reach your lines!' },
-        { at: 300, name: 'Evening Breakthrough', weather: 'dust', supply: 220, grade: { top: 'rgba(235, 130, 80, 0.16)', bottom: 'rgba(36, 16, 18, 0.38)' }, msg: 'Dusk falls over the ruins — launch the final assault!' },
+        { at: 120, name: 'High Noon Heat', weather: 'sandstorm', supply: 200, grade: { top: 'rgba(255, 192, 95, 0.16)', bottom: 'rgba(65, 36, 12, 0.36)' }, msg: 'Noon heat sweeps Sufetula. Fresh supplies reach your lines!' },
+        { at: 225, name: 'Evening Breakthrough', weather: 'dust', supply: 220, grade: { top: 'rgba(235, 130, 80, 0.16)', bottom: 'rgba(36, 16, 18, 0.38)' }, msg: 'Dusk falls over the ruins. Launch the final assault!' },
       ],
     },
     units: ['miner', 'blade', 'shield', 'lancer', 'banner', 'horsearcher', 'ballista', 'mubariz'],
@@ -1302,16 +1302,16 @@ export const CAMPAIGN = [
     epilogue: 'At Sufetula in 647, Abdallah ibn Sa\'d defeated Exarch Gregory, who fell in the fighting; Byzantine Africa paid a heavy tribute for peace and never regained its former strength.',
     player: { gold: 940, miners: 5, start: ['shield', 'shield', 'horsearcher', 'banner', 'ballista'] },
     enemy: {
-      faction: 'carthage', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'banner'], fortressHp: 4200, turret: 1.25, gold: 340, miners: 5, incomeMult: 0.88, research: 0.6,
+      faction: 'carthage', difficulty: 'veteran', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'banner'], fortressHp: 6000, turret: 1.25, gold: 340, miners: 5, incomeMult: 1, research: 0.6,
       start: ['shield', 'shield', 'archer', 'archer'],
       script: [
         { t: 95, spawn: ['lancer', 'lancer', 'archer', 'archer', 'shield'], msg: 'Numidian horse and Amazigh skirmishers rush the ridge!' },
-        { t: 195, spawn: ['gregory', 'cataphract', 'shield', 'shield', 'banner', 'archer'], boss: true, msg: 'Exarch Gregory rides forth beneath the sunburst banner!' },
-        { t: 315, spawn: ['cataphract', 'lancer', 'lancer', 'shield', 'shield', 'archer'], msg: 'The evening reserve of Carthage advances!' },
+        { t: 110, spawn: ['gregory', 'cataphract', 'shield', 'shield', 'banner', 'archer'], boss: true, msg: 'Exarch Gregory rides forth beneath the sunburst banner!' },
+        { t: 230, spawn: ['cataphract', 'lancer', 'lancer', 'shield', 'shield', 'archer'], msg: 'The evening reserve of Carthage advances!' },
       ],
     },
     allies: [{
-      t: 230, playerHp: 0.55, spawn: ['abdallah', 'guard', 'guard', 'guard', 'guard', 'guard', 'guard'],
+      t: 160, playerHp: 0.55, spawn: ['abdallah', 'guard', 'guard', 'guard', 'guard', 'guard', 'guard'],
       hero: 'abdallah', msg: "Abdallah ibn Sa'd!", sub: 'His reserve charges into the weakened Roman-African centre',
     }],
     tips: ['banner', 'horsearcher'],
@@ -1329,7 +1329,7 @@ export const CAMPAIGN = [
     epilogue: 'With the highland passes secured and tribute agreed, the first expedition returned east to Egypt; a generation later new armies would push all the way to the Atlantic.',
     player: { gold: 860, miners: 5, start: ['shield', 'shield', 'sapper', 'banner', 'archer'] },
     enemy: {
-      faction: 'carthage', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'banner'], fortressHp: 5200, fortFloor: 0.25, floorMsg: 'Their mountain keep holds — hold the Atlas Pass to secure the western frontier.', turret: 1.4, gold: 400, miners: 5, incomeMult: 1.0, research: 0.75,
+      faction: 'carthage', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'banner'], fortressHp: 5600, fortFloor: 0.25, floorMsg: 'Their mountain keep stands. Hold the Atlas Pass to secure the western frontier.', turret: 1.4, gold: 400, miners: 5, incomeMult: 1.0, research: 0.75,
       start: ['shield', 'shield', 'archer', 'archer', 'lancer'],
       script: [
         { t: 60, spawn: ['lancer', 'lancer', 'archer', 'archer', 'archer'], msg: 'Swift Numidian riders race up the pass!' },
@@ -1338,7 +1338,7 @@ export const CAMPAIGN = [
       ],
     },
     allies: [{
-      t: 220, playerHp: 0.45, spawn: ['abdallah', 'guard', 'guard', 'guard', 'guard', 'guard'],
+      t: 185, playerHp: 0.45, spawn: ['abdallah', 'guard', 'guard', 'guard', 'guard', 'guard'],
       hero: 'abdallah', msg: "Abdallah ibn Sa'd!", sub: 'He brings up cavalry to secure the mountain crest',
     }],
     tips: ['sapper', 'hold'],
@@ -1358,7 +1358,7 @@ export const CAMPAIGN = [
     epilogue: 'Nishapur came to terms in the early 650s under Abdallah ibn Amir\'s eastern campaigns, opening the road across Khorasan toward Merv.',
     player: { gold: 900, miners: 5, start: ['shield', 'shield', 'sapper', 'sapper', 'ballista'] },
     enemy: {
-      faction: 'khorasan', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'horsearcher', 'ballista'], fortressHp: 4600, turret: 1.35, gold: 400, miners: 5, incomeMult: 0.98, research: 0.75,
+      faction: 'khorasan', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'horsearcher', 'ballista'], fortressHp: 4600, turret: 1.35, gold: 400, miners: 5, incomeMult: 1, research: 0.75,
       start: ['shield', 'shield', 'horsearcher', 'horsearcher', 'ballista'],
       script: [
         { t: 90, spawn: ['horsearcher', 'horsearcher', 'horsearcher', 'lancer', 'lancer'], msg: 'Steppe horse archers wheel out from behind the outer rampart!' },
@@ -1379,7 +1379,7 @@ export const CAMPAIGN = [
     epilogue: 'Merv yielded on treaty terms in 651, becoming the great garrison city from which future campaigns reached Transoxiana.',
     player: { gold: 900, miners: 5, start: ['shield', 'shield', 'archer', 'archer', 'banner'] },
     enemy: {
-      faction: 'khorasan', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'horsearcher'], fortressHp: 5600, fortFloor: 0.3, floorMsg: 'Keep the wagons safe — the garrison yields once your supply train reaches camp.', turret: 1.4, gold: 360, miners: 5, incomeMult: 0.9, research: 0.6,
+      faction: 'khorasan', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'horsearcher'], fortressHp: 5600, fortFloor: 0.3, floorMsg: 'Keep the wagons safe: the garrison yields once your supply train reaches camp.', turret: 1.4, gold: 360, miners: 5, incomeMult: 1, research: 0.6,
       start: ['shield', 'horsearcher', 'horsearcher'],
       script: [
         { t: 72, spawn: ['horsearcher', 'horsearcher', 'lancer', 'lancer'], msg: 'Steppe horse archers sweep toward the first caravan!' },
@@ -1405,7 +1405,7 @@ export const CAMPAIGN = [
     epilogue: 'Al-Ahnaf ibn Qays held the Oxus frontier with measured patience, turning back steppe counter-offensives before advancing toward Balkh.',
     player: { gold: 960, miners: 5, start: ['shield', 'shield', 'archer', 'archer', 'banner', 'ballista'] },
     enemy: {
-      faction: 'khorasan', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'horsearcher', 'banner', 'ballista'], fortressHp: 4400, turret: 1.3, gold: 360, miners: 5, incomeMult: 0.9, research: 0.65,
+      faction: 'khorasan', difficulty: 'veteran', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'horsearcher', 'banner', 'ballista'], fortressHp: 5200, turret: 1.3, gold: 360, miners: 5, incomeMult: 1.05, research: 0.65,
       start: ['shield', 'shield', 'horsearcher', 'horsearcher'],
       script: [
         { t: 90, spawn: ['horsearcher', 'horsearcher', 'shield', 'shield'], msg: 'Steppe bowmen race for the dry causeway!' },
@@ -1414,7 +1414,7 @@ export const CAMPAIGN = [
       ],
     },
     allies: [{
-      t: 235, playerHp: 0.55, spawn: ['ahnaf', 'guard', 'guard', 'guard', 'guard', 'guard', 'guard'],
+      t: 195, playerHp: 0.55, spawn: ['ahnaf', 'guard', 'guard', 'guard', 'guard', 'guard', 'guard'],
       hero: 'ahnaf', msg: 'al-Ahnaf ibn Qays!', sub: 'He anchors the causeway and presses the counter-attack',
     }],
     tips: ['mud', 'ballista'],
@@ -1427,8 +1427,8 @@ export const CAMPAIGN = [
       trench: [{ x: 0.65, hp: 640, team: 'enemy', label: 'Balkh Wall-Ditch' }],
       phases: [
         { at: 0, name: 'Dawn of the Steppe', weather: 'dust', grade: { top: 'rgba(165, 215, 220, 0.08)', bottom: 'rgba(34, 24, 14, 0.24)' } },
-        { at: 165, name: 'High Sun Coalition', weather: 'sandstorm', supply: 240, grade: { top: 'rgba(255, 198, 105, 0.16)', bottom: 'rgba(58, 34, 14, 0.36)' }, msg: 'Dust storms sweep the Silk Road — fresh supplies reach your lines!' },
-        { at: 330, name: 'Dusk of Khorasan', weather: 'dust', supply: 260, grade: { top: 'rgba(240, 128, 86, 0.18)', bottom: 'rgba(26, 16, 26, 0.42)' }, msg: 'Dusk settles over Balkh — break the final citadel!' },
+        { at: 130, name: 'High Sun Coalition', weather: 'sandstorm', supply: 240, grade: { top: 'rgba(255, 198, 105, 0.16)', bottom: 'rgba(58, 34, 14, 0.36)' }, msg: 'Dust storms sweep the Silk Road. Fresh supplies reach your lines!' },
+        { at: 255, name: 'Dusk of Khorasan', weather: 'dust', supply: 260, grade: { top: 'rgba(240, 128, 86, 0.18)', bottom: 'rgba(26, 16, 26, 0.42)' }, msg: 'Dusk settles over Balkh. Break the last citadel!' },
       ],
     },
     units: ['miner', 'blade', 'shield', 'sapper', 'banner', 'horsearcher', 'ballista', 'mubariz'],
@@ -1436,7 +1436,7 @@ export const CAMPAIGN = [
     epilogue: 'Al-Ahnaf ibn Qays entered Balkh on terms in 652, closing the first great wave of campaigns that stretched from the wells of Arabia to the Mediterranean and the Silk Road.',
     player: { gold: 980, miners: 5, start: ['shield', 'shield', 'sapper', 'banner', 'horsearcher', 'ballista'] },
     enemy: {
-      faction: 'khorasan', difficulty: 'veteran', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'horsearcher', 'banner', 'ballista'], fortressHp: 5000, turret: 1.45, gold: 440, miners: 5, incomeMult: 1.0, research: 0.85,
+      faction: 'khorasan', difficulty: 'warlord', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'horsearcher', 'banner', 'ballista'], fortressHp: 5800, turret: 1.45, gold: 440, miners: 5, incomeMult: 1.1, research: 0.85,
       start: ['shield', 'shield', 'horsearcher', 'horsearcher', 'ballista'],
       script: [
         { t: 85, spawn: ['horsearcher', 'horsearcher', 'lancer', 'lancer', 'shield', 'shield'], msg: 'The Sogdian vanguard sweeps forward across the plateau!' },
@@ -1445,7 +1445,7 @@ export const CAMPAIGN = [
       ],
     },
     allies: [{
-      t: 270, playerHp: 0.45, spawn: ['ahnaf', 'guard', 'guard', 'guard', 'guard', 'guard', 'guard', 'guard'],
+      t: 225, playerHp: 0.45, spawn: ['ahnaf', 'guard', 'guard', 'guard', 'guard', 'guard', 'guard', 'guard'],
       hero: 'ahnaf', msg: 'al-Ahnaf ibn Qays!', sub: 'He leads the Tamimi vanguard for the final push on Balkh',
     }],
     tips: ['ballista', 'resolve'],
