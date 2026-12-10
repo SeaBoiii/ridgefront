@@ -48,6 +48,7 @@
       <div class="hud-stack hud-only">
         <canvas class="minimap" id="minimap" width="300" height="44" aria-label="Minimap. Click to move camera; right-click to plant Hold banner."></canvas>
         <div class="hud-chips">
+          <span class="phase-chip" id="phase-chip" hidden></span>
           <span class="net-chip" id="net-chip" hidden>P2P</span>
           <span class="relief-chip" id="relief-chip" hidden></span>
           <span class="siege-chip" id="siege-chip" hidden title="From 8:00 the walls weaken: towers shoot slower, walls take more from every blow, and safe income from the inner vein and spoils shrinks. More so at 12:00."></span>
@@ -84,6 +85,7 @@
       </aside>
       <button class="tip-replay hud-only" id="tip-replay" type="button" hidden title="Field orders: reopen the tips from this battle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V7"/><path d="M6 3a2 2 0 0 0-2 2v2h3M9 9h7M9 13h7M9 17h4"/></svg><span>Orders</span></button>
       <div class="inspect" id="inspect" hidden role="tooltip"></div>
+      <div class="card-peek" id="card-peek" hidden role="tooltip"></div>
 
       <aside class="command-card hud-only" id="command" hidden>
         <span class="medallion"><canvas class="command-portrait" id="command-portrait" width="64" height="64"></canvas></span>
@@ -135,7 +137,7 @@
           <button type="button" class="order" data-stance="attack" role="radio" data-title="Attack ([attack]): march on the enemy" title="Attack (E): march on the enemy"><svg viewBox="0 0 24 24"><path d="M4 3l9 9-2 2-9-9V3zM20 3v2l-9 9-2-2 9-9zM6 15l3 3-3 3-2-1-1-2zM18 15l-3 3 3 3 2-1 1-2z"/></svg><span>Attack</span><kbd data-key="attack">E</kbd></button>
         </div>
         <div class="order-row tactics">
-          <button type="button" class="tool compact" id="formation-btn" data-title="Formation ([formation]): cycle Standard, Tight (+15% shield resist, vulnerable to splash) and Loose (breaks fire chains &amp; splash, softer vs cavalry)" title="Formation (X): cycle Standard, Tight and Loose"><span id="formation-label">Line: Normal</span><kbd data-key="formation">X</kbd></button>
+          <button type="button" class="tool compact" id="formation-btn" data-title="Formation ([formation]): cycle Standard, Tight (+15% shield resist, vulnerable to splash) and Loose (breaks fire chains &amp; splash, softer vs cavalry)" title="Formation (X): cycle Standard, Tight and Loose"><span class="fl-pre">Line: </span><span id="formation-label">Normal</span><kbd data-key="formation">X</kbd></button>
           <button type="button" class="tool compact" id="raid-btn" data-title="Cavalry Flank ([raid]): send up to 4 cavalry past the front to hunt enemy archers, siege engines and miners" title="Cavalry Flank (V): send cavalry to raid enemy archers, siege and miners"><span>Flank</span><kbd data-key="raid">V</kbd></button>
         </div>
         <div class="order-row">
@@ -184,6 +186,11 @@
           </div>
         </nav>
       </div>
+      <aside class="home-tip" id="home-tip" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M5 11v9h14v-9"/></svg>
+        <p><b>Play without the browser bar.</b> Tap <i>Share</i>, then <i>Add to Home Screen</i>: Ridgefront then opens full screen, like an app.</p>
+        <button type="button" class="link-btn" id="home-tip-close">Got it</button>
+      </aside>
       <p class="title-foot"><span class="lore">Arabia, early in the seventh century: between two empires, and a fire in the black lava fields.</span><span class="hint">Click anywhere to enable sound · Best with keyboard and mouse</span></p>
     </section>
 
@@ -431,6 +438,7 @@
             </div>
             <label class="toggle"><span><b>Follow big moments</b><small>Turn the camera to arriving heroes and a falling citadel</small></span><input type="checkbox" name="follow"><i class="switch"></i></label>
             <label class="toggle"><span><b>Scroll at screen edges</b><small>Move the camera with the mouse at the edges</small></span><input type="checkbox" name="edge"><i class="switch"></i></label>
+            <label class="toggle"><span><b>Full screen for battles</b><small>On phones and tablets: hides the browser's address bar while you fight</small></span><input type="checkbox" name="fullscreen"><i class="switch"></i></label>
             <label class="toggle"><span><b>Field tips</b><small>Hints in the early campaign battles</small></span><input type="checkbox" name="tips"><i class="switch"></i></label>
             <label class="toggle"><span><b>Commander speeches</b><small>Voiced rallying moments in campaign battles</small></span><input type="checkbox" name="speeches"><i class="switch"></i></label>
           </fieldset>

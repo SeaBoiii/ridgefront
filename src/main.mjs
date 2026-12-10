@@ -54,7 +54,7 @@ const store = {
 };
 // The save's layout version; backups carry it so an old file can be read by a newer game.
 const SAVE_VERSION = 2;
-const settings = { master: 80, music: 55, sfx: 85, amb: 70, voice: 90, mono: false, shake: 100, gore: true, bars: false, status: true, markers: true, postFx: true, quality: 'auto', edge: false, tips: true, speeches: true, follow: true, textScale: 100, calmFlash: false, reduceMotion: false, keys: {}, muted: false, weather: true, tags: true, speed: 1, cheats: false, cheatFlags: {}, ...store.get('settings', {}) };
+const settings = { master: 80, music: 55, sfx: 85, amb: 70, voice: 90, mono: false, shake: 100, gore: true, bars: false, status: true, markers: true, postFx: true, quality: 'auto', edge: false, tips: true, speeches: true, follow: true, textScale: 100, fullscreen: true, calmFlash: false, reduceMotion: false, keys: {}, muted: false, weather: true, tags: true, speed: 1, cheats: false, cheatFlags: {}, ...store.get('settings', {}) };
 if (store.get('settings', {}).reduceMotion === undefined && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) settings.reduceMotion = true;
 const progress = {
   stars: {}, skirmish: {}, survivalBest: 0, seen: {}, lastMap: 'sunscar', lastDiff: 'soldier', lastSurvivalMap: 'sunscar', lastFaction: 'ember', lastFeature: 'none',
@@ -384,6 +384,7 @@ document.addEventListener('pointerover', (e) => {
 });
 
 function renderTitle() {
+  $('home-tip').hidden = !(IS_IOS && !STANDALONE() && !progress.seen.homeTip);
   const total = Object.values(progress.stars).reduce((a, b) => a + b, 0);
   const done = Object.keys(progress.stars).length;
   const next = CAMPAIGN.find((l) => unlocked(l) && !progress.stars[l.id]);
@@ -2411,6 +2412,7 @@ function startAttract(mapId) {
 
 // ------------------------------------------------------------------ battle lifecycle
 function startBattle(cfg) {
+  goFullscreen();
   audio.unlock();
   audio.ui('click');
   S.cfg = cfg;
@@ -2554,7 +2556,8 @@ function startBattle(cfg) {
       portrait(c, level.unlock, { w: 64, h: 64 });
     }
     $('modal-brief').hidden = false;
-    $('modal-brief').querySelector('.cta').focus();
+    $('modal-brief').querySelector('.modal-card').scrollTop = 0;
+    $('modal-brief').querySelector('.cta').focus({ preventScroll: true });
   } else {
     S.briefing = false;
     $('modal-brief').hidden = true;
@@ -2712,6 +2715,12 @@ function sendOrRun(cmd, runLocal) {
   return ok;
 }
 
+function markCardOverflow() {
+  const box = $('cards');
+  toggle(box, 'more', box.scrollWidth > box.clientWidth + 2 && box.scrollLeft + box.clientWidth < box.scrollWidth - 2);
+}
+$('cards').addEventListener('scroll', markCardOverflow, { passive: true });
+window.addEventListener('resize', () => requestAnimationFrame(markCardOverflow));
 function buildCards() {
   if (!S.game || !S.lineup) return;
   const tid = localTeam();
@@ -2729,9 +2738,17 @@ function buildCards() {
     b.title = `${uname} (${key}): ${def.role}\n${def.desc}\n${cost} gold · ${def.pop} army · ${def.hp} health\nRight-click to cancel one from the queue.`;
     b.innerHTML = `<canvas></canvas><kbd data-key="train${key}">${keyLabel(keyOf(`train${key}`))}</kbd><span class="forge-pips"></span><span class="name">${uname}</span><span class="cost">${cost}</span><span class="eta"></span><span class="queue" hidden></span><i class="progress"></i>`;
     b.title = '';
-    b.addEventListener('mouseenter', () => showInspect(type, b));
-    b.addEventListener('mouseleave', hideInspect);
-    b.addEventListener('focus', () => showInspect(type, b));
+    // The full details follow the mouse (and keyboard focus). A tap is a tap: it trains, and shows
+    // nothing that would cover the field.
+    b.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'mouse') showInspect(type, b);
+    });
+    b.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'mouse') hideInspect();
+    });
+    b.addEventListener('focus', () => {
+      if (b.matches(':focus-visible')) showInspect(type, b);
+    });
     b.addEventListener('blur', hideInspect);
     b.addEventListener('click', (e) => {
       // A long press showed the details; it does not also train one.
@@ -2757,12 +2774,12 @@ function buildCards() {
       b._held = false;
       b._press = setTimeout(() => {
         b._held = true;
-        showInspect(type, b);
-      }, 450);
+        showPeek(type, b);
+      }, 420);
     });
     const endPress = () => {
       clearTimeout(b._press);
-      if (b._held) setTimeout(hideInspect, 1600);
+      if (b._held) setTimeout(hidePeek, 1800);
     };
     b.addEventListener('pointerup', endPress);
     b.addEventListener('pointercancel', endPress);
@@ -2772,6 +2789,7 @@ function buildCards() {
   });
   renderCardForge.key = null;
   renderCardForge();
+  requestAnimationFrame(markCardOverflow);
 }
 
 // ------------------------------------------------------------------ unit inspect panel
@@ -2859,10 +2877,57 @@ function hideInspect() {
   $('inspect').hidden = true;
 }
 
+// Touch: press and hold a card for a compact peek above it: name, what it costs and does, what it
+// beats and what beats it. It never covers more than a strip of the field, and goes on release.
+function showPeek(type, card) {
+  const box = $('card-peek');
+  const def = S.game ? S.game.defOf('player', type) : UNITS[type];
+  const cost = S.game ? S.game.costOf('player', type) : def.cost;
+  const names = (list) => list.map((t) => UNITS[t].name).join(', ');
+  const beats = Object.entries(COUNTERS).filter(([foe, l]) => l.includes(type) && UNITS[foe] && foe !== 'miner').map(([foe]) => foe).slice(0, 3);
+  const fears = (COUNTERS[type] ?? []).filter((t) => UNITS[t] && t !== 'miner').slice(0, 3);
+  const reach = def.ranged || (def.atk?.range ?? 0) > 120 ? `reach ${Math.round(def.atk.range)}` : 'melee';
+  box.innerHTML = '<header><strong></strong><span></span></header><p class="peek-stats"></p><p class="peek-desc"></p><p class="peek-vs"></p>';
+  box.querySelector('strong').textContent = unitName(type, S.game, localTeam());
+  box.querySelector('header span').textContent = def.role;
+  box.querySelector('.peek-stats').textContent = `${cost} gold · ${def.pop} army · ${Math.round(def.hp)} health · ${reach}`;
+  box.querySelector('.peek-desc').textContent = def.desc;
+  const vs = [beats.length ? `Beats ${names(beats)}` : '', fears.length ? `Fears ${names(fears)}` : ''].filter(Boolean).join(' · ');
+  box.querySelector('.peek-vs').textContent = vs;
+  box.querySelector('.peek-vs').hidden = !vs;
+  box.hidden = false;
+  const r = card.getBoundingClientRect();
+  const w = box.offsetWidth;
+  box.style.left = `${Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2))}px`;
+  box.style.bottom = `${innerHeight - r.top + 8}px`;
+}
+function hidePeek() {
+  $('card-peek').hidden = true;
+}
+
+// Phones and tablets: battles go full screen, so the browser's address bar does not eat the field
+// (and, where the browser allows, the screen stays on its side). Pages cannot do this on an
+// iPhone; there the title screen suggests adding the game to the Home Screen instead.
+const STANDALONE = () => !!(navigator.standalone || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches);
+const TOUCH_DEVICE = matchMedia('(pointer: coarse)');
+function goFullscreen() {
+  if (!settings.fullscreen || !TOUCH_DEVICE.matches || STANDALONE() || document.fullscreenElement) return;
+  const root = document.documentElement;
+  if (!root.requestFullscreen) return;
+  root.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
+}
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+$('home-tip-close').addEventListener('click', () => {
+  progress.seen.homeTip = true;
+  saveProgress();
+  $('home-tip').hidden = true;
+});
+
 function cancelPlacing() {
   if (!S.placing) return;
   S.placing = null;
   canvas.classList.remove('placing');
+  document.querySelector('[data-order="barrage"]')?.classList.remove('aiming');
 }
 
 function trainUnit(type) {
@@ -2904,7 +2969,7 @@ function setStance(stance) {
 }
 
 const FORMATIONS = ['normal', 'tight', 'loose'];
-const FORMATION_LABEL = { normal: 'Line: Normal', tight: 'Line: Tight', loose: 'Line: Loose' };
+const FORMATION_LABEL = { normal: 'Normal', tight: 'Tight', loose: 'Loose' };
 function cycleFormation() {
   const g = S.game;
   if (!g || g.status !== 'playing' || S.briefing || S.replay) return;
@@ -2951,7 +3016,7 @@ function springTrap() {
 }
 $('trap-btn').addEventListener('click', springTrap);
 
-function issueResolveOrder(orderId, { aim = false } = {}) {
+function issueResolveOrder(orderId, { aim = false, x = null } = {}) {
   const g = S.game;
   if (!g || g.status !== 'playing' || S.briefing || S.replay) return;
   const tid = localTeam();
@@ -2962,14 +3027,33 @@ function issueResolveOrder(orderId, { aim = false } = {}) {
     toast(`Need ${ord.cost} Resolve for ${ord.name}`, 'warn');
     return;
   }
-  const aimX = aim && orderId === 'barrage' && S.mouse.inside ? renderer.screenToWorld(S.mouse.x, S.mouse.y).x : null;
+  const aimX = x ?? (aim && orderId === 'barrage' && S.mouse.inside ? renderer.screenToWorld(S.mouse.x, S.mouse.y).x : null);
   const cmd = aimX != null ? { c: 'order', id: orderId, x: Math.round(aimX) } : { c: 'order', id: orderId };
   if (sendOrRun(cmd, () => g.useResolveOrder(tid, orderId, aimX).ok)) {
     audio.ui('click');
   }
 }
 for (const btn of document.querySelectorAll('[data-order]')) {
-  btn.addEventListener('click', () => issueResolveOrder(btn.dataset.order));
+  btn.addEventListener('pointerdown', (e) => {
+    btn._touch = e.pointerType !== 'mouse';
+  });
+  btn.addEventListener('click', () => {
+    const id = btn.dataset.order;
+    // On a touchscreen the Arrow Storm can be aimed: tap it, then tap the field. Tapping it again
+    // looses the volley at the enemy front.
+    if (id === 'barrage' && btn._touch && S.game) {
+      const ord = RESOLVE_ORDERS.find((o) => o.id === id);
+      if ((S.game.teams[localTeam()].resolve ?? 0) >= ord.cost && S.placing !== 'barrage') {
+        S.placing = 'barrage';
+        canvas.classList.add('placing');
+        btn.classList.add('aiming');
+        toast('Tap the field to aim the Arrow Storm, or tap Barrage again to loose it at the front', 'gold');
+        return;
+      }
+      if (S.placing === 'barrage') cancelPlacing();
+    }
+    issueResolveOrder(id);
+  });
 }
 
 function toggleMiners() {
@@ -4077,6 +4161,7 @@ const H = {
   clock: $('clock'),
   cheatBadge: $('cheat-badge'),
   relief: $('relief-chip'),
+  phase: $('phase-chip'),
   siege: $('siege-chip'),
   losses: $('losses-chip'),
   objective: $('objective'),
@@ -4245,6 +4330,14 @@ function updateHud(dt, running = true) {
     setText(H.waterText, water.dry ? 'Out of water: your soldiers falter' : water.refilling ? `Refilling at the well · ${Math.round(water.level)}%` : `Water ${Math.round(water.level)}% · about ${secs} s left`);
     const state = water.dry ? 'dry' : water.refilling ? 'refill' : water.level < 25 ? 'low' : 'ok';
     if (H.water.dataset.state !== state) H.water.dataset.state = state;
+  }
+  // A battle over several days: which day it is, glowing as a new one dawns.
+  const ph = g.feat?.phases;
+  const phaseOn = !!ph && g.status === 'playing';
+  if (H.phase.hidden === phaseOn) H.phase.hidden = !phaseOn;
+  if (phaseOn) {
+    setText(H.phase, `${ph.name} · ${ph.idx + 1} of ${ph.list.length}`);
+    toggle(H.phase, 'dawn', ph.transT > 0);
   }
   // Relief on its way: count down to the hero's arrival.
   const ally = g.level?.allies?.[0];
@@ -4488,6 +4581,11 @@ canvas.addEventListener('pointerup', (e) => {
   if (alertX != null) {
     S.input.jump = alertX;
     audio.ui('click');
+    return;
+  }
+  if (S.placing === 'barrage') {
+    cancelPlacing();
+    issueResolveOrder('barrage', { x: renderer.screenToWorld(p.x, p.y).x });
     return;
   }
   if (S.placing === 'hold') {

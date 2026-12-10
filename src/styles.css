@@ -1903,3 +1903,88 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
 }
 .unit-strip .lineup-tag { align-self: center; font-size: 0.7rem; }
 
+/* ------------------------------------------------------------------ phones: card peek, the day chip, the Home Screen tip */
+.card-peek {
+  position: absolute; z-index: 31; width: min(300px, calc(100vw - 12px)); padding: 8px 11px 9px; border-radius: 10px; pointer-events: none;
+  background: linear-gradient(180deg, rgba(28, 22, 34, 0.97), rgba(16, 12, 22, 0.97)); border: 1px solid var(--gold-line); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+}
+.card-peek[hidden] { display: none; }
+.card-peek header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.card-peek strong { font: 800 0.92rem/1.1 var(--display); color: #f6e6c0; }
+.card-peek header span { font: 700 0.62rem/1 var(--display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
+.card-peek p { margin: 3px 0 0; font-size: 0.74rem; line-height: 1.3; }
+.peek-stats { color: var(--gold); }
+.peek-desc { color: var(--soft); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.peek-vs { color: #cdeeff; }
+.peek-vs[hidden] { display: none; }
+.phase-chip {
+  padding: 1px 10px; border-radius: 999px; font: 700 0.66rem/1.5 var(--display); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;
+  color: #f6df9e; background: rgba(18, 14, 12, 0.84); border: 1px solid var(--gold-line); transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+.phase-chip[hidden] { display: none; }
+.phase-chip.dawn { border-color: #ffe08a; box-shadow: 0 0 14px rgba(255, 210, 110, 0.55); }
+.home-tip {
+  position: absolute; z-index: 4; top: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+  width: min(560px, calc(100vw - 24px)); padding: 8px 10px 8px 12px; border: 1px solid var(--gold-line); border-radius: 12px;
+  background: rgba(14, 11, 18, 0.94); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5); animation: rise 0.5s ease both;
+}
+.home-tip[hidden] { display: none; }
+.home-tip svg { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--gold); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.home-tip p { margin: 0; font-size: 0.78rem; line-height: 1.35; color: var(--soft); }
+.home-tip b { color: #f6e6c0; }
+.home-tip .link-btn { flex: none; color: var(--gold); }
+.horn-btn.aiming { border-color: #7fd1ff; box-shadow: 0 0 12px rgba(127, 209, 255, 0.55); }
+
+/* ------------------------------------------------------------------ phones on their side: a compact battle HUD */
+/* A phone browser keeps its address bar, so a sideways phone may have only 320-360 px of height.
+   The dock shrinks to two rows of full-size touch targets, and the field keeps the rest. */
+@media (pointer: coarse) and (max-height: 520px) {
+  .topbar { padding: max(4px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left)); }
+  .icon-btn { flex: none; width: 34px; height: 34px; }
+  .hud-stack { top: 42px; }
+  .dock { gap: 6px; padding: 4px max(6px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); }
+  .purse { width: 78px; padding-right: 6px; }
+  .gold strong { font-size: 1.15rem; }
+  .miners-row .src, .income { display: none; }
+  .cards { height: 70px; gap: 4px; }
+  /* When the cards outrun the strip, its edge fades: there are more to swipe to. */
+  .cards.more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
+  .card { flex: 1 0 46px; min-width: 46px; }
+  .card canvas { height: 46px; }
+  .card kbd { display: none; }
+  /* The war horn: a thin gauge over three square buttons with their icons and costs. */
+  .horn { display: grid; grid-template-columns: repeat(3, 38px); grid-template-rows: auto 40px; align-content: center; gap: 3px; width: auto; padding-left: 6px; }
+  .horn-head { grid-column: 1 / -1; height: 10px; }
+  .horn-head b { font-size: 0.62rem; }
+  .horn-btn { height: 40px; grid-template-columns: 1fr; grid-template-rows: 1fr auto; justify-items: center; gap: 0; padding: 3px 1px 2px; }
+  .horn-btn img { width: 22px; height: 22px; }
+  .horn-btn span, .horn-btn kbd { display: none; }
+  .horn-btn small { font-size: 0.58rem; }
+  /* Orders: Defend, Hold and Attack over one row of five tools. */
+  .orders { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: 34px 34px; gap: 4px; width: 262px; padding-left: 6px; }
+  .stance { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .order-row { display: contents; }
+  .order { height: 34px; }
+  .tool, .tool.compact { height: 34px; padding: 0 2px; font-size: 0.6rem; gap: 2px; }
+  .tool kbd, .order kbd, .fl-pre { display: none; }
+  .tool .anvil { width: 12px; height: 12px; }
+}
+
+/* A sideways phone in its browser (about 340 px tall): the title menu drops its notes, so the
+   whole menu sits clear of the sound button and the bands. */
+@media (max-height: 400px) and (min-width: 560px) {
+  .menu .menu-btn small { display: none; }
+  .menu .menu-btn, .menu .menu-btn.primary { padding-top: 5px; padding-bottom: 5px; }
+  .menu .menu-collect { padding-top: 5px; }
+  .menu-minor { margin-top: 0; }
+  .link-btn { min-height: 32px; }
+  .title-sound { top: 4px; }
+  .logo-wrap { width: min(100%, 300px); justify-self: center; }
+  /* The campaign keeps room for its battles: the War Council is one slim line of values. */
+  .council-bar { padding: 3px 6px 3px 10px; margin-bottom: 5px; }
+  .council-chip small, .council-title { display: none; }
+  .council-chip { padding: 2px 8px; }
+  .council-edit { min-height: 32px; padding: 4px 12px; }
+  .acts .act-tab { min-height: 40px; }
+  .act-num { display: none; }
+}
