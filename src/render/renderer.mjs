@@ -8,7 +8,7 @@ import { Effects, Ragdoll, Corpse } from './effects.mjs';
 import { FortDamage, drawFire, stageOf } from './fortdamage.mjs';
 import { drawObjectiveUnit, drawObjectiveField } from './objectives.mjs';
 import { drawStandard, citadelBannerPath } from './banner.mjs';
-import { drawMissionField, drawMud, drawChains, drawDarkness, drawNightLights, hiddenInDark, mudSplash, drawSurrender, drawRidges, drawTrenches, drawCoastHorizon, drawPhaseRibbon } from './features.mjs';
+import { drawMissionField, drawMud, drawChains, drawDarkness, drawNightLights, hiddenInDark, mudSplash, drawSurrender, drawRidges, drawTrenches, drawCoastHorizon } from './features.mjs';
 import { ridgeAt } from '../sim/features.mjs';
 import { art, preloadArt, DEPOSIT_STAGES, depositPath, FOREGROUND, foregroundPath } from './art.mjs';
 import { PostFX } from './postfx.mjs';
@@ -1086,7 +1086,7 @@ export class Renderer {
     let rightY = 82;
     const v = this.view;
     ctx.save();
-    ctx.font = '700 11px Cinzel, serif';
+    ctx.font = '700 11px "Reem Kufi", "Segoe UI", sans-serif';
     for (const a of this.alerts) {
       if (a.x >= camL + 30 && a.x <= camR - 30) continue;
       const isLeft = a.x < camL + 30;
@@ -1565,7 +1565,6 @@ export class Renderer {
     this.drawAtmosphere(ctx, game, camX);
     this.drawWeather(ctx, game, dt);
     this.drawGrade(ctx, game);
-    if (!this.attract) drawPhaseRibbon(ctx, game, v, this.now);
 
     // Overlays in world space, above the grade.
     setWorldTransform(-camX + sx, sy - top);
@@ -2712,7 +2711,7 @@ export class Renderer {
     }
     ctx.fillStyle = col;
     ctx.globalAlpha = 0.85;
-    ctx.font = '600 10px Cinzel, serif';
+    ctx.font = '600 10px "Reem Kufi", "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(w.owner === 'player' ? 'Waystation · Drop-off' : w.owner === 'enemy' ? 'Enemy Waystation' : 'Waystation', w.x, y - 101);
     ctx.restore();
@@ -2736,7 +2735,7 @@ export class Renderer {
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = 'rgba(255,150,120,0.82)';
-      ctx.font = '600 10px Cinzel, serif';
+      ctx.font = '600 10px "Reem Kufi", "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('Enemy tower range', tx, GROUND_TOP + 8);
       ctx.restore();

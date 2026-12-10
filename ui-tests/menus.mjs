@@ -22,6 +22,8 @@ const VIEWPORTS = [
   { name: 'laptop', width: 1280, height: 720 },
   { name: 'tablet', width: 768, height: 1024, touch: true },
   { name: 'phone-sideways', width: 844, height: 390, touch: true },
+  // The same phone in its browser, with the address bar at the top.
+  { name: 'phone-in-browser', width: 844, height: 340, touch: true },
   { name: 'phone-upright', width: 390, height: 844, touch: true },
   { name: 'small-phone', width: 360, height: 640, touch: true },
 ];
@@ -134,7 +136,7 @@ function audit({ touch }) {
   if (!modal) {
     reachable(scope.querySelector('.panel-head .back'), 'Back');
     reachable(scope.querySelector('.panel-foot .cta'), 'the main action');
-    if (scope.id === 'screen-title') for (const b of scope.querySelectorAll('.menu-btn, .link-btn:not([hidden])')) reachable(b, 'a menu button');
+    if (scope.id === 'screen-title') for (const b of scope.querySelectorAll('.menu-btn, .link-btn:not([hidden])')) if (!b.closest('[hidden]')) reachable(b, 'a menu button');
   } else for (const b of modal.querySelectorAll('.modal-actions button:not([hidden])')) {
     // A tall dialog may scroll; each button must be reachable once scrolled to.
     b.scrollIntoView({ block: 'nearest' });
@@ -377,6 +379,26 @@ for (const vp of VIEWPORTS) {
             return out;
           });
           if (vp.height >= 600) assert.deepEqual(hudIssues, [], `${vp.name}: the dock, the war horn and the unit cards`);
+          if (vp.touch) {
+            // Touch: every battle control is big enough to press, nothing at the top reaches the
+            // dock, and tapping a card trains without opening anything over the field.
+            const touchIssues = await page.evaluate(() => {
+              const out = [];
+              const box = (el) => el.getBoundingClientRect();
+              for (const b of document.querySelectorAll('.dock button, .topbar button')) {
+                const r = box(b);
+                if (!r.width || getComputedStyle(b).visibility === 'hidden' || b.closest('[hidden]') || b.closest('.forge-panel')) continue;
+                if (r.width < 31.5 || r.height < 31.5) out.push(`too small to tap (${Math.round(r.width)}×${Math.round(r.height)}): ${b.id || b.className}`);
+              }
+              const dock = box(document.querySelector('.dock'));
+              for (const e of document.querySelectorAll('.hud-stack, .topbar')) if (box(e).bottom > dock.top + 1) out.push(`${e.className} reaches into the dock`);
+              return out;
+            });
+            assert.deepEqual(touchIssues, [], `${vp.name}: battle controls on touch`);
+            await page.locator('.cards .card').nth(1).tap();
+            await page.waitForTimeout(300);
+            assert.equal(await page.locator('#inspect:not([hidden])').count(), 0, `${vp.name}: a tap on a card opens no panel over the field`);
+          }
         }
         await page.evaluate(() => document.querySelector('#pause-btn').click());
         await page.waitForSelector('#modal-pause:not([hidden])');

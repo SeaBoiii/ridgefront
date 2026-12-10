@@ -204,7 +204,7 @@ export const SPEECHES = {
     S('33-turn', 'wellTaken', 'amr', 'The third well is ours! *Hold* the oasis and Cyrenaica opens before us!', 'البئرُ الثالثةُ لنا! احموا الواحةَ وتنفتحْ برقةُ أمامَنا!', 'shout', { n: 3 }),
   ],
   34: [
-    S('34-start', 'start', 'captain', "Tripoli's sea-walls look out to the imperial fleet, and a deep ditch bars the gate. Seize both *beacons* to silence the fire-ships, then send the Sappers forward!", 'أسوارُ طرابلسَ تُطلّ على أسطولِ الروم، وخندقٌ عميقٌ يسدّ البوّابة. سيطروا على المنارتَينِ لإسكاتِ السفن، ثمّ أرسلوا النقّابين إلى الأمام!', 'determined'),
+    S('34-start', 'start', 'captain', "A ditch bars Tripoli's gate, and the fleet guards its walls. Take both *beacons*, then send the Sappers in!", 'خندقٌ يسدُّ بابَ طرابلس، والأسطولُ يحرسُ أسوارَها. خذوا المنارتين، ثمّ أرسلوا النقّابين!', 'determined'),
     S('34-turn', 'heroes', 'amr', 'The ditch is broken and the coast road is clear! *Press* on to the walls of Tripoli!', 'كُسرَ الخندقُ وانفتحَ طريقُ الساحل! تقدّموا نحو أسوارِ طرابلس!', 'shout'),
   ],
   35: [
@@ -226,13 +226,13 @@ export const SPEECHES = {
   ],
   39: [
     S('39-start', 'start', 'ahnaf', "Snowmelt floods the banks of the Oxus, leaving only the high causeway firm. Hold the *ridge* against Mahoe's riders and smash his line!", 'مياهُ الثلجِ تغمرُ ضفافَ جيحون، ولم يبقَ ثابتًا سوى الجسرِ المرتفع. اثبتوا على المرتفعِ أمامَ خيلِ ماهويه واكسروا صفّه!', 'determined'),
-    S('39-foe', 'boss', 'mahoe', 'No foreign banner crosses the Oxus while Merv stands! Loose every *bow* and drive them into the river!', 'هیچ درفش بیگانه‌ای تا مرو برپاست از جیحون نخواهد گذشت! همه کمان‌ها را بکشید و آنان را به رود برانید!', 'shout', { utype: 'mahoe' }),
+    S('39-foe', 'boss', 'mahoe', 'No foreign banner crosses the Oxus! Loose every *bow* and drive them into the river!', 'هیچ درفش بیگانه‌ای از جیحون نمی‌گذرد! همهٔ کمان‌ها را بکشید و آنان را به رود برانید!', 'shout', { utype: 'mahoe' }),
     S('39-turn', 'heroes', 'ahnaf', 'The crossing is ours! Press across the mud and *break* their camp!', 'المعبرُ لنا! اندفعوا عبرَ الوحلِ وحطّموا معسكرَهم!', 'shout'),
   ],
   40: [
-    S('40-start', 'start', 'ahnaf', 'Balkh stands beneath the white peaks at the edge of the world, guarded by trenches, elephants, and steppe horse. Seize the *ridge*, breach their ditch, and end this long road!', 'بلخُ تقومُ تحتَ القممِ البيضاءِ على تخومِ الأرض، تحرسُها الخنادقُ والفيلةُ وخيلُ السهوب. سيطروا على المرتفعِ واخترقوا خندقَهم وأنهوا هذا الطريقَ الطويل!', 'determined'),
+    S('40-start', 'start', 'ahnaf', 'Balkh, at the edge of the world. Take the *ridge*, breach their ditch, and end this long road!', 'بلخُ على تخومِ الأرض. خذوا المرتفعَ واخترقوا خندقَهم، وأنهوا هذا الطريقَ الطويل!', 'determined'),
     S('40-foe', 'boss', 'mahoe', 'All Khorasan rides beneath my standard today! *Break* them before the walls of Balkh!', 'امروز همه خراسان زیر درفش من می‌تازد! آنان را پیش از دیوارهای بلخ درهم بشکنید!', 'shout', { utype: 'mahoe' }),
-    S('40-turn', 'heroes', 'ahnaf', 'Every empire from the Red Wadi to the Oxus has tested our line! Raise the *banner* one last time and claim Balkh!', 'كلّ إمبراطوریةٍ من الوادي الأحمرِ إلى جيحون اختبرت صفّنا! ارفعوا الرايةَ مرّةً أخيرةً وافتحوا بلخ!', 'shout'),
+    S('40-turn', 'heroes', 'ahnaf', 'From the Red Wadi to the Oxus, every empire has tested us! Raise the *banner* one last time!', 'من الوادي الأحمرِ إلى جيحون، اختبرَتنا كلُّ إمبراطورية! ارفعوا الرايةَ مرّةً أخيرة!', 'shout'),
   ],
 };
 

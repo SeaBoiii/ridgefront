@@ -896,27 +896,3 @@ export function drawCoastField(ctx, game, now, laneY, teamColors, fx, dt, x0 = -
 }
 
 // Multi-Day Battle Phase screen-space indicator ribbon (clean parchment pill beneath the citadel bar).
-export function drawPhaseRibbon(ctx, game, v, now) {
-  const ph = game.feat?.phases;
-  if (!ph) return;
-  const text = `${ph.name}  ·  ${ph.idx + 1}/${ph.list.length}`;
-  ctx.save();
-  ctx.font = '700 11px Cinzel, serif';
-  const tw = ctx.measureText(text).width + 24;
-  const bx = 18;
-  const by = 48;
-  const glow = ph.transT > 0 ? clamp(ph.transT / 3.5, 0, 1) : 0;
-  ctx.fillStyle = 'rgba(18, 14, 12, 0.84)';
-  ctx.strokeStyle = glow > 0 ? `rgba(255, 220, 125, ${0.7 + 0.3 * glow})` : 'rgba(240, 193, 75, 0.6)';
-  ctx.lineWidth = glow > 0 ? 1.8 : 1.2;
-  ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(bx, by, tw, 24, 12);
-  else ctx.rect(bx, by, tw, 24);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#f6df9e';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, bx + tw / 2, by + 12.5);
-  ctx.restore();
-}
