@@ -63,10 +63,26 @@ export const TIMELINE = [
     line: 'The “victory of victories”: an-Nu’man ibn Muqrin fell, Hudhayfa ibn al-Yaman carried the army forward, and the Persian field army broke.' },
   { level: 29, year: 642, when: 'Late 642', place: 'Jayy (Isfahan), on the Zayanderud', lat: 32.65, lon: 51.67,
     line: 'Following Nahavand, Muslim columns advanced across the golden Iranian steppe to Jayy, securing central Iran on terms.' },
+  { level: 33, year: 642, when: 'Late 642', place: 'Barqa, Cyrenaica (to the west)', lat: 32.5, lon: 20.9,
+    line: 'Amr ibn al-As pushed west from Alexandria across the desert coast to Barqa, securing Cyrenaica on terms.' },
   { level: 30, year: 643, when: '643', place: 'The Elburz road, toward Rayy', lat: 35.58, lon: 51.43,
     line: 'Layered earthworks and upland noble levies resisted along the road toward Rayy and the Elburz foothills before the highway east opened.' },
+  { level: 34, year: 643, when: '643', place: 'Tripoli, on the Libyan coast (to the west)', lat: 30.8, lon: 13.2,
+    line: 'After a month-long coastal siege, Tripoli opened the western road toward the Byzantine Exarchate of Carthage.' },
+  { level: 35, year: 647, when: '647', place: 'Sufetula, Ifriqiya (far to the west)', lat: 34.4, lon: 9.1,
+    line: 'Abdallah ibn Sa’d defeated Exarch Gregory on the olive plain of Sufetula, breaking Byzantine military dominance in Roman Africa.' },
+  { level: 36, year: 648, when: '648', place: 'The Atlas foothills, Ifriqiya (far to the west)', lat: 36.2, lon: 7.4,
+    line: 'Advance guards secured the mountain passes west of Sufetula before terms were settled with the African provinces.' },
+  { level: 37, year: 651, when: '651', place: 'Nishapur, Khorasan (to the east)', lat: 36.2, lon: 58.8,
+    line: 'Eastward along the Silk Road, entrenched ramparts before Nishapur yielded to siege and negotiated terms.' },
+  { level: 38, year: 651, when: '651', place: 'Merv, Khorasan (far to the east)', lat: 34.5, lon: 62.1,
+    line: 'The great oasis city of Merv surrendered on treaty terms, anchoring the eastern frontier along the Silk Road.' },
+  { level: 39, year: 652, when: '652', place: 'The Oxus (Amu Darya) crossing (far to the east)', lat: 32.4, lon: 64.5,
+    line: 'Al-Ahnaf ibn Qays checked Sogdian and steppe riders along the muddy river crossings of the Oxus.' },
   { level: 19, year: 652, when: '652', place: 'Dongola, in Makuria (far to the south)', lat: 18.2, lon: 30.75,
     line: 'Two campaigns against Makuria could not take Dongola. Abdallah ibn Sa’d and King Qalidurut agreed the Baqt, which held for centuries.' },
+  { level: 40, year: 652, when: '652', place: 'Balkh, Bactria (far to the east)', lat: 30.2, lon: 66.9,
+    line: 'Ancient Balkh beneath the Hindu Kush submitted to al-Ahnaf ibn Qays, closing the first great wave of campaigns from Arabia to the Oxus.' },
   { level: 13, year: null, when: 'The tale’s ending', place: 'The lava fields', lat: 25.6, lon: 39.9, tale: true,
     line: 'Home again, where the Ifrit’s outlaws are burning the wells.' },
   { level: 27, year: null, when: 'The tale’s ending', place: 'The Obsidian Gate, harrat', lat: 25.4, lon: 40.15, tale: true,
@@ -86,5 +102,6 @@ export function mapPoint(e) {
   const y = (WAR_MAP.lat[1] - e.lat) / (WAR_MAP.lat[1] - WAR_MAP.lat[0]);
   const cx = Math.min(0.98, Math.max(0.02, x));
   const cy = Math.min(0.97, Math.max(0.03, y));
-  return { x: cx, y: cy, off: cx !== x || cy !== y };
+  const offDir = x < 0.02 ? 'west' : x > 0.98 ? 'east' : y > 0.97 ? 'south' : y < 0.03 ? 'north' : null;
+  return { x: cx, y: cy, off: !!offDir, offDir };
 }

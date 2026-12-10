@@ -204,7 +204,7 @@ describe('Phase 4: War Council — Doctrines, Difficulty & Persistent Veteran Re
 
 describe('Phase 4: Playable Skirmish Factions', () => {
   it('unlocks authentic rosters, faction perks, names, and colors for Persia, Byzantium, and Makuria', () => {
-    assert.equal(PLAYER_FACTIONS.length, 4);
+    assert.equal(PLAYER_FACTIONS.length, 6);
     const persia = new Game({ mode: 'skirmish', mapId: 'euphrates', playerFaction: 'persian', faction: 'byzantine', seed: 420 });
     const rome = new Game({ mode: 'skirmish', mapId: 'damascus', playerFaction: 'byzantine', faction: 'persian', seed: 421 });
     const nubia = new Game({ mode: 'skirmish', mapId: 'dongola', playerFaction: 'nubian', faction: 'ember', seed: 422 });
@@ -230,7 +230,7 @@ describe('Phase 4: Playable Skirmish Factions', () => {
 
 describe('Phase 4: Roguelike Last Stand & Caravan Supply Relics', () => {
   it('supports Coalition rotating waves, post-wave-6 enemy Forge scaling, and Relic choice after wave 3', () => {
-    assert.equal(LAST_STAND_FOES.length, 5);
+    assert.equal(LAST_STAND_FOES.length, 7);
     assert.equal(RELICS.length, 8);
     const g = new Game({ mode: 'survival', mapId: 'sunscar', survivalFaction: 'coalition', seed: 430 });
 

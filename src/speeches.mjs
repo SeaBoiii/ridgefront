@@ -26,6 +26,7 @@ export const SPEAKERS = {
   hudhayfa: { name: 'Hudhayfa ibn al-Yaman', title: 'Keeper of the secret', portrait: 'hudhayfa', lang: 'ar', tts: 'ar-QA-MoazNeural' },
   hashim: { name: 'Hashim ibn Utba', title: 'The one-eyed', portrait: 'hashim', lang: 'ar', tts: 'ar-AE-HamdanNeural' },
   abdallah: { name: "Abdallah ibn Sa'd", title: 'Governor of Egypt', portrait: 'abdallah-sad', lang: 'ar', tts: 'ar-LY-OmarNeural' },
+  ahnaf: { name: 'al-Ahnaf ibn Qays', title: 'Commander of Khorasan', portrait: 'ahnaf', lang: 'ar', tts: 'ar-IQ-BasselNeural' },
   abuubayd: { name: 'Abu Ubayd al-Thaqafi', title: 'Commander at the Bridge', portrait: 'abu-ubayd', lang: 'ar', tts: 'ar-BH-AliNeural' },
   shurahbil: { name: 'Shurahbil ibn Hasana', title: 'Commander in Palestine', portrait: 'shurahbil', lang: 'ar', tts: 'ar-SY-LaithNeural' },
   // The enemy's commanders, in their own languages.
@@ -38,6 +39,8 @@ export const SPEAKERS = {
   theodoreEgypt: { name: 'Theodore', title: 'Imperial commander in Egypt', portrait: 'theodore-egypt', lang: 'el', tts: 'el-GR-NestorasNeural', foe: true },
   vahan: { name: 'Vahan', title: 'Commander of the Roman army', portrait: 'vahan', lang: 'el', tts: 'el-GR-NestorasNeural', foe: true },
   george: { name: 'George', title: 'Roman commander', portrait: 'george-babylon', lang: 'el', tts: 'el-GR-NestorasNeural', foe: true },
+  gregory: { name: 'Exarch Gregory', title: 'Patrician of Carthage', portrait: 'gregory', lang: 'el', tts: 'el-GR-NestorasNeural', foe: true },
+  mahoe: { name: 'Mahoe Suri', title: 'Marzban of Merv', portrait: 'mahoe', lang: 'fa', tts: 'fa-IR-FaridNeural', foe: true },
 };
 
 const S = (id, on, who, text, native, tone = 'rousing', more = {}) => ({ id, on, who, text, native, tone, n: null, ...more });
@@ -195,6 +198,41 @@ export const SPEECHES = {
     S('32-start', 'start', 'amr', 'The Pharos watches over Alexandria, and Roman fire-ships sweep the mole. Seize the *Signal Towers* to silence the fleet, and wheel up the Heavy Ballistae!', 'المنارةُ تُطلّ على الإسكندرية، وسفنُ النار الرومية تمسحُ الرصيف. سيطروا على أبراجِ الإشارة لإسكاتِ الأسطول، وقدّموا المنجنيقاتِ الثقيلة!', 'determined'),
     S('32-foe', 'boss', 'theodoreEgypt', 'The imperial fleet rules these waters! Burn them back into the *sand*!', 'Ο αυτοκρατορικός στόλος κυριαρχεί σε αυτά τα νερά! Κάψτε τους πίσω στην άμμο!', 'shout', { utype: 'theodore' }),
     S('32-turn', 'heroes', 'amr', 'The harbor defenses are breaking! Push to the Sea-Gate and *claim* Alexandria!', 'دفاعاتُ الميناء تتداعى! اندفعوا نحو بابِ البحر واستولوا على الإسكندرية!', 'shout'),
+  ],
+  33: [
+    S('33-start', 'start', 'amr', 'West of Alexandria the desert stretches to Barqa, and every skin of water counts. Take the *wells* along the coast road and keep moving!', 'غربَ الإسكندريةِ تمتدّ الصحراءُ إلى برقة، وكلّ قِربةِ ماءٍ لها ثمن. خذوا الآبارَ على طريقِ الساحلِ وواصلوا المسير!', 'determined'),
+    S('33-turn', 'wellTaken', 'amr', 'The third well is ours! *Hold* the oasis and Cyrenaica opens before us!', 'البئرُ الثالثةُ لنا! احموا الواحةَ وتنفتحْ برقةُ أمامَنا!', 'shout', { n: 3 }),
+  ],
+  34: [
+    S('34-start', 'start', 'captain', "Tripoli's sea-walls look out to the imperial fleet, and a deep ditch bars the gate. Seize both *beacons* to silence the fire-ships, then send the Sappers forward!", 'أسوارُ طرابلسَ تُطلّ على أسطولِ الروم، وخندقٌ عميقٌ يسدّ البوّابة. سيطروا على المنارتَينِ لإسكاتِ السفن، ثمّ أرسلوا النقّابين إلى الأمام!', 'determined'),
+    S('34-turn', 'heroes', 'amr', 'The ditch is broken and the coast road is clear! *Press* on to the walls of Tripoli!', 'كُسرَ الخندقُ وانفتحَ طريقُ الساحل! تقدّموا نحو أسوارِ طرابلس!', 'shout'),
+  ],
+  35: [
+    S('35-start', 'start', 'abdallah', 'Exarch Gregory has marched the whole host of Carthage onto the plain of Sufetula. Hold the *ridge* through the heat of noon, and break them at dusk!', 'خرجَ البطريقُ جرجيرُ بكلّ جيشِ قرطاجةَ إلى سهلِ سُبَيطلة. اثبتوا على المرتفعِ في قيظِ الظهيرة، واكسروهم عند المساء!', 'determined'),
+    S('35-foe', 'boss', 'gregory', 'Africa stands under my banner! Lock shields and *sweep* them back into the sand!', 'Η Αφρική στέκεται υπό τη σημαία μου! Κλείστε τις ασπίδες και σαρώστε τους πίσω στην άμμο!', 'shout', { utype: 'gregory' }),
+    S('35-turn', 'heroes', 'abdallah', 'Fresh riders are up and the Roman centre wavers! *Charge* and take Sufetula!', 'وصلتِ الخيلُ الجديدةُ وقلبُ الروم يتزعزع! اهجموا وافتحوا سُبَيطلة!', 'shout'),
+  ],
+  36: [
+    S('36-start', 'start', 'captain', 'The mountain pass rises above the olive plains, lined with swift riders and skirmishers. Claim the *high pass* and hold it against their counter-charges!', 'يرتفعُ الممرّ الجبليّ فوقَ سهولِ الزيتون، وتملؤه الخيلُ السريعةُ والمناوشون. سيطروا على الممرّ العالي واثبتوا أمامَ هجماتِهم!', 'determined'),
+    S('36-turn', 'heroes', 'abdallah', 'We hold the crest of the Atlas! Keep the line *firm* and the western road is ours!', 'نحن نُمسكُ بقمّةِ الأطلس! أبقوا الصفّ ثابتًا والطريقُ الغربيّ لنا!', 'shout'),
+  ],
+  37: [
+    S('37-start', 'start', 'ahnaf', 'Two lines of ramparts and heavy ballistae guard the gates of Nishapur. Bring up the *Sappers* under mantlets and clear both earthworks!', 'خطّانِ من المتاريسِ والمنجنيقاتِ الثقيلةِ يحرسانِ أبوابَ نيسابور. قدّموا النقّابين تحتَ المتاريسِ وافتحوا الخطّين!', 'determined'),
+    S('37-turn', 'enemyHalf', 'ahnaf', 'Their ramparts are shattered and Khorasan lies open! *Finish* the siege!', 'تحطّمت متاريسُهم وانفتحت خراسان! أتمّوا الحصار!', 'shout'),
+  ],
+  38: [
+    S('38-start', 'start', 'ahnaf', 'Steppe horsemen circle the canals of Merv, hunting our camel train. Keep shields and archers close to the *wagons* until they reach camp!', 'فرسانُ السهوبِ يطوفون حولَ قنواتِ مرو ويطاردون قافلتنا. أبقوا التروسَ والرماةَ قربَ العرباتِ حتى تصلَ المعسكر!', 'calm'),
+    S('38-turn', 'heroes', 'ahnaf', 'Our riders have cleared the canal bank! Bring the *supply train* safely home!', 'طهّرَ فرسانُنا ضفّةَ القناة! أوصلوا القافلةَ سالمةً إلى الديار!', 'shout'),
+  ],
+  39: [
+    S('39-start', 'start', 'ahnaf', "Snowmelt floods the banks of the Oxus, leaving only the high causeway firm. Hold the *ridge* against Mahoe's riders and smash his line!", 'مياهُ الثلجِ تغمرُ ضفافَ جيحون، ولم يبقَ ثابتًا سوى الجسرِ المرتفع. اثبتوا على المرتفعِ أمامَ خيلِ ماهويه واكسروا صفّه!', 'determined'),
+    S('39-foe', 'boss', 'mahoe', 'No foreign banner crosses the Oxus while Merv stands! Loose every *bow* and drive them into the river!', 'هیچ درفش بیگانه‌ای تا مرو برپاست از جیحون نخواهد گذشت! همه کمان‌ها را بکشید و آنان را به رود برانید!', 'shout', { utype: 'mahoe' }),
+    S('39-turn', 'heroes', 'ahnaf', 'The crossing is ours! Press across the mud and *break* their camp!', 'المعبرُ لنا! اندفعوا عبرَ الوحلِ وحطّموا معسكرَهم!', 'shout'),
+  ],
+  40: [
+    S('40-start', 'start', 'ahnaf', 'Balkh stands beneath the white peaks at the edge of the world, guarded by trenches, elephants, and steppe horse. Seize the *ridge*, breach their ditch, and end this long road!', 'بلخُ تقومُ تحتَ القممِ البيضاءِ على تخومِ الأرض، تحرسُها الخنادقُ والفيلةُ وخيلُ السهوب. سيطروا على المرتفعِ واخترقوا خندقَهم وأنهوا هذا الطريقَ الطويل!', 'determined'),
+    S('40-foe', 'boss', 'mahoe', 'All Khorasan rides beneath my standard today! *Break* them before the walls of Balkh!', 'امروز همه خراسان زیر درفش من می‌تازد! آنان را پیش از دیوارهای بلخ درهم بشکنید!', 'shout', { utype: 'mahoe' }),
+    S('40-turn', 'heroes', 'ahnaf', 'Every empire from the Red Wadi to the Oxus has tested our line! Raise the *banner* one last time and claim Balkh!', 'كلّ إمبراطوریةٍ من الوادي الأحمرِ إلى جيحون اختبرت صفّنا! ارفعوا الرايةَ مرّةً أخيرةً وافتحوا بلخ!', 'shout'),
   ],
 };
 

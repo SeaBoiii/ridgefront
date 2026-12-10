@@ -86,6 +86,16 @@ export const PLAYER_FACTIONS = [
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'sapper', 'banner'],
     blurb: 'Pupil-smiter long-range archers (+25% dmg, +15% range, cheaper), Sappers & sturdy spearmen.',
   },
+  {
+    id: 'carthage', name: 'Exarchate of Carthage', fort: 'fort-carthage.webp',
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'sapper', 'banner', 'catapult'],
+    blurb: 'Swift Numidian horse (+12% speed, cheaper), rapid Amazigh skirmishers, Africana shields & onagers.',
+  },
+  {
+    id: 'khorasan', name: 'Sogdian Coalition', fort: 'fort-khorasan.webp',
+    units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'horsearcher', 'banner', 'ballista'],
+    blurb: 'Deadly Steppe Horse Archers (+15% dmg, cheaper), armoured Sogdian lancers & fast Heavy Ballistae.',
+  },
 ];
 
 export const LAST_STAND_FOES = [
@@ -93,7 +103,9 @@ export const LAST_STAND_FOES = [
   { id: 'persian', name: 'Sasanian Persia', desc: 'Savaran riders, spearmen and war elephants.' },
   { id: 'byzantine', name: 'Byzantine Rome', desc: 'Skoutatoi walls, cataphracts and mangonels.' },
   { id: 'nubian', name: 'Makurian Nubia', desc: 'Massed pupil-smiter archers and shield lines.' },
-  { id: 'coalition', name: 'Imperial Coalition', desc: 'Rotating waves drawn from every empire.' },
+  { id: 'carthage', name: 'Exarchate of Carthage', desc: 'Numidian riders, Amazigh skirmishers and Africana shields.' },
+  { id: 'khorasan', name: 'Sogdian Coalition', desc: 'Steppe horse archers, armoured lancers and heavy ballistae.' },
+  { id: 'coalition', name: 'Imperial Coalition', desc: 'Rotating waves drawn from all six empires.' },
 ];
 
 export const RELICS = [

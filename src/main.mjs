@@ -380,7 +380,7 @@ function renderTitle() {
   const done = Object.keys(progress.stars).length;
   const next = CAMPAIGN.find((l) => unlocked(l) && !progress.stars[l.id]);
   $('campaign-progress').textContent = !done
-    ? `${CAMPAIGN.length} battles, from Arabia to the Nile`
+    ? `${CAMPAIGN.length} battles, from Arabia to Carthage & the Oxus`
     : next ? `Continue: ${next.name} · ${total}★` : `All ${CAMPAIGN.length} battles won · ${total}★`;
   $('survival-best').textContent = progress.survivalBest ? `Best: wave ${progress.survivalBest}` : 'Endless waves, rising odds';
   const open = campaignDone();
@@ -1676,14 +1676,16 @@ function renderArmoury() {
 const LINKABLE = ['islamansiklopedisi.org.tr', 'books.google.com', 'doi.org', 'www.iranicaonline.org', 'pbe.kcl.ac.uk', 'press.princeton.edu', 'saraceni.uni-koeln.de', 'www.britannica.com'];
 const SIDE_NAME = { muslim: 'The early Muslim armies', persian: 'Sasanian Persia', byzantine: 'The Roman (Byzantine) Empire', nubian: 'The kingdom of Makuria' };
 // Painted History portraits (generated with Codex; faces are never shown).
-const PORTRAITS = new Set(['khalid', 'qaqa', 'khawlah', 'dirar', 'muthanna', 'asim', 'abu-ubayd', 'amr', 'shurahbil', 'numan', 'hormozd', 'bahman', 'rostam', 'mardanshah', 'vahan', 'theodore-trithyrios', 'theodore-brother', 'theodore-egypt', 'jabalah', 'abdallah-sad', 'george-babylon', 'hashim', 'hudhayfa', 'khurrazad', 'qalidurut']);
+const PORTRAITS = new Set(['khalid', 'qaqa', 'khawlah', 'dirar', 'muthanna', 'asim', 'abu-ubayd', 'amr', 'shurahbil', 'numan', 'hormozd', 'bahman', 'rostam', 'mardanshah', 'vahan', 'theodore-trithyrios', 'theodore-brother', 'theodore-egypt', 'jabalah', 'abdallah-sad', 'george-babylon', 'hashim', 'hudhayfa', 'khurrazad', 'qalidurut', 'ahnaf', 'gregory', 'mahoe']);
 // The unit that plays each History figure on the battlefield.
 const FIGURE_UNIT = { khalid: 'khalid', qaqa: 'qaqa', khawlah: 'khawlah', dirar: 'dirar', muthanna: 'muthanna', hormozd: 'hormozd', bahman: 'bahman', rostam: 'rostam', 'theodore-brother': 'theodore', vahan: 'vahan', jabalah: 'jabalah',
-  amr: 'amr', 'abdallah-sad': 'abdallah', hashim: 'hashim', numan: 'numan', hudhayfa: 'hudhayfa', 'george-babylon': 'george', qalidurut: 'qalidurut', khurrazad: 'khurrazad', mardanshah: 'mardanshah' };
+  amr: 'amr', 'abdallah-sad': 'abdallah', hashim: 'hashim', numan: 'numan', hudhayfa: 'hudhayfa', 'george-babylon': 'george', qalidurut: 'qalidurut', khurrazad: 'khurrazad', mardanshah: 'mardanshah',
+  ahnaf: 'ahnaf', gregory: 'gregory', mahoe: 'mahoe' };
 const BATTLE_LEVEL = {
   chains: 21, walaja: 22, bridge: 5, qadisiyyah: 6, bosra: 8, ajnadayn: 9, fihl: 23, yarmouk: 12,
   jerusalem: 25, samawa: 24, jalula: 15, hulwan: 28, nahavand: 16, isfahan: 29, elburz: 30,
   pelusium: 17, heliopolis: 31, babylon: 18, alexandria: 32, dongola: 19,
+  barqa: 33, tripoli: 34, sufetula: 35, atlas: 36, nishapur: 37, merv: 38, oxus: 39, balkh: 40,
 };
 const CHRONICLE_TABS = [
   { id: 'war', name: 'The war' },
@@ -1756,7 +1758,7 @@ function chronicleEntries(tab) {
   if (tab === 'enemy') {
     const list = [];
     for (const [f, fac] of Object.entries(FACTIONS)) {
-      const types = [...fac.units.filter((t) => t !== 'miner'), ...(f === 'ember' ? ['brute', 'warlord'] : f === 'byzantine' ? ['cataphract'] : [])];
+      const types = [...fac.units.filter((t) => t !== 'miner'), ...(f === 'ember' ? ['brute', 'warlord'] : (f === 'byzantine' || f === 'carthage') ? ['cataphract'] : f === 'khorasan' ? ['elephant'] : [])];
       for (const t of types) {
         const first = CAMPAIGN.find((l) => l.enemy.faction === f && ((l.enemy.units ?? []).includes(t) || scriptHas(l, t) || (l.objective?.relief?.spawn ?? []).includes(t)));
         list.push({
@@ -1859,6 +1861,8 @@ function renderWar(animate = true) {
     ['Syria and Palestine', [8, 9, 10, 23, 12, 25]],
     ['Egypt', [17, 31, 18, 32]],
     ['Iran', [16, 29, 30]],
+    ['Ifriqiya', [33, 34, 35, 36]],
+    ['Khorasan', [37, 38, 39, 40]],
     ['Makuria', [19]],
   ];
   const reached = regions.filter(([, ids]) => ids.some((id) => progress.stars[id] > 0)).map(([n]) => n);
@@ -1896,7 +1900,7 @@ function renderWar(animate = true) {
   for (const e of TIMELINE) {
     const p = mapPoint(e);
     const lvl = lvlOf(e);
-    const b = el('button', `war-pin${won(e) ? ' won' : unlocked(lvl) ? '' : ' locked'}${e.tale ? ' tale' : ''}${e.level === warPick ? ' selected' : ''}${p.off ? ' off' : ''}`);
+    const b = el('button', `war-pin${won(e) ? ' won' : unlocked(lvl) ? '' : ' locked'}${e.tale ? ' tale' : ''}${e.level === warPick ? ' selected' : ''}${p.off ? ` off off-${p.offDir}` : ''}`);
     b.type = 'button';
     b.style.left = `${p.x * 100}%`;
     b.style.top = `${p.y * 100}%`;
@@ -2326,7 +2330,7 @@ $('reset-progress').addEventListener('click', () => {
 
 // ------------------------------------------------------------------ attract mode (menu background)
 // The title battle favours the desert maps; the first one (while loading) is the Red Wadi.
-const ATTRACT_MAPS = ['sunscar', 'sunscar', 'cinder', 'fogfen', 'iron-ridge', 'euphrates', 'damascus', 'ctesiphon', 'isfahan', 'alexandria'];
+const ATTRACT_MAPS = ['sunscar', 'sunscar', 'cinder', 'fogfen', 'iron-ridge', 'euphrates', 'damascus', 'ctesiphon', 'isfahan', 'alexandria', 'carthage', 'khorasan'];
 function startAttract(mapId) {
   const ids = ATTRACT_MAPS.filter((id) => renderer.ready(id));
   const pick = mapId ?? (ids.length ? ids[Math.floor(Math.random() * ids.length)] : 'sunscar');

@@ -494,7 +494,7 @@ function roundShield(ctx, c, r, col, tilt = 0, squash = 0.86) {
 // ---------------------------------------------------------------- faction gear and upgrades
 
 const has = (col, id) => !!col.up?.has(id);
-const empire = (col) => col.faction === 'persian' || col.faction === 'byzantine';
+const empire = (col) => col.faction === 'persian' || col.faction === 'byzantine' || col.faction === 'carthage' || col.faction === 'khorasan';
 
 // Mail shirt over the torso with a short skirt; the Mail Coats upgrade.
 function mailShirt(ctx, J, w, tint = MAIL, belt = LEATHER) {
@@ -844,11 +844,11 @@ function footHelm(ctx, J, col, kind) {
   const armour = has(col, 'armor');
   if (col.faction === 'nubian') {
     linenCap(ctx, J, kind === 'archer' ? col.light : col.accent);
-  } else if (col.faction === 'byzantine') {
+  } else if (col.faction === 'byzantine' || col.faction === 'carthage') {
     // Only the spearmen wear the classic crested bronze helmet.
     if (kind === 'shield') crestedHelmet(ctx, J, col.accent);
     else byzantineHelmet(ctx, J, col.accent);
-  } else if (col.faction === 'persian') {
+  } else if (col.faction === 'persian' || col.faction === 'khorasan') {
     if (kind === 'archer' && !armour) feltCap(ctx, J, col.accent, true);
     else mailVeilHelmet(ctx, J, kind === 'shield' ? col.accent : null);
   } else if (kind === 'shield') {
@@ -1119,8 +1119,8 @@ function drawBlade(ctx, J, p, u, col, w, vis) {
   if (has(col, 'armor')) mailShirt(ctx, J, w);
   sash(ctx, J, col.accent);
   // Shield on the far hand: a buckler for the tribes, oval for Romans, round for Persians.
-  if (col.faction === 'byzantine') ovalShield(ctx, { x: J.hF.x + 2, y: J.hF.y - 1 }, 6, 10, col, J.lean * 0.5);
-  else if (col.faction === 'persian') roundShield(ctx, { x: J.hF.x + 1.5, y: J.hF.y }, 7.5, col, J.lean, 0.7);
+  if (col.faction === 'byzantine' || col.faction === 'carthage') ovalShield(ctx, { x: J.hF.x + 2, y: J.hF.y - 1 }, 6, 10, col, J.lean * 0.5);
+  else if (col.faction === 'persian' || col.faction === 'khorasan') roundShield(ctx, { x: J.hF.x + 1.5, y: J.hF.y }, 7.5, col, J.lean, 0.7);
   else if (col.faction === 'nubian') hideShield(ctx, { x: J.hF.x + 2, y: J.hF.y - 1 }, 5.5, 10, J.lean * 0.5);
   else roundShield(ctx, { x: J.hF.x + 1.5, y: J.hF.y }, 6.4, { dark: LEATHER, accent: col.dark }, J.lean, 0.8);
   footHelm(ctx, J, col, 'blade');
@@ -1384,8 +1384,8 @@ function drawBanner(ctx, J, p, u, col, w, vis, now = 0) {
   body(ctx, J, w);
   if (has(col, 'armor')) mailShirt(ctx, J, w);
   sash(ctx, J, GOLD);
-  if (col.faction === 'byzantine') byzantineHelmet(ctx, J, col.accent, true);
-  else if (col.faction === 'persian') mailVeilHelmet(ctx, J, GOLD);
+  if (col.faction === 'byzantine' || col.faction === 'carthage') byzantineHelmet(ctx, J, col.accent, true);
+  else if (col.faction === 'persian' || col.faction === 'khorasan') mailVeilHelmet(ctx, J, GOLD);
   else if (col.faction === 'nubian') linenCap(ctx, J, GOLD);
   else turbanHelmet(ctx, J, col.cloth ?? col.accent, GOLD);
   vis.tip = sword(ctx, J.hN, p.w ?? 0.45, 22, !empire(col), GOLD);
@@ -1544,8 +1544,9 @@ function drawShield(ctx, J, p, u, col, w) {
   // Shield on the far arm: round and brass-rimmed, a great Roman oval, or Persian wicker.
   const sx = J.sh.x + (p.sx ?? 9);
   const sy = J.sh.y + (p.sy ?? -2) + 8;
-  if (col.faction === 'byzantine') ovalShield(ctx, { x: sx + 1, y: sy - 2 }, 9, 17, col, J.lean * 0.4);
+  if (col.faction === 'byzantine' || col.faction === 'carthage') ovalShield(ctx, { x: sx + 1, y: sy - 2 }, 9, 17, col, J.lean * 0.4);
   else if (col.faction === 'persian') wickerShield(ctx, { x: sx + 1, y: sy - 3 }, 11, 34, J.lean * 0.4);
+  else if (col.faction === 'khorasan') roundShield(ctx, { x: sx + 1, y: sy - 2 }, 15, col, J.lean * 0.4, 0.65);
   else if (col.faction === 'nubian') hideShield(ctx, { x: sx + 1, y: sy - 3 }, 10, 22, J.lean * 0.4);
   else roundShield(ctx, { x: sx + 1, y: sy - 2 }, 14, col, J.lean * 0.4, 0.62);
   // Spear; steel upgrade gives a broad leaf blade.
@@ -2257,6 +2258,7 @@ const HERO_LOOK = {
   hashim: { coat: INK, mane: '#2a2420', cloth: '#5a2a14', trim: GOLD, tassels: true, head: 'turbanHelmet', cloth2: '#2b2420', band: GOLD, armour: true, cloak: '#7a3a14', lining: '#2a1208', weapon: 'sword', majestic: true },
   numan: { coat: '#6b4a2c', coatFar: '#4e3520', mane: INK, cloth: '#1d3f7c', trim: GOLD, tassels: true, head: 'turbanHelmet', cloth2: '#efe7d6', band: '#9e2a2a', armour: true, cloak: '#7a2a24', lining: '#3e1210', weapon: 'sword', majestic: true },
   hudhayfa: { coat: '#5b3a22', coatFar: '#43291a', mane: INK, cloth: '#1d3f7c', trim: GOLD, tassels: true, head: 'turbanHelmet', cloth2: '#e9e1cf', band: '#1d3f7c', armour: true, cloak: '#245a8a', lining: '#0f2a44', weapon: 'sword', majestic: true },
+  ahnaf: { coat: '#6e4526', coatFar: '#4d2f1a', mane: INK, cloth: '#1d3f7c', trim: GOLD, tassels: true, head: 'turbanHelmet', cloth2: '#233554', band: '#f0e6d2', armour: true, cloak: '#dfd3bc', lining: '#8c6b3b', weapon: 'sword', majestic: true },
 };
 
 // Enemy commanders: distinct mounts, cloaks and helmets.
@@ -2270,16 +2272,19 @@ const COMMANDER_LOOK = {
   qalidurut: { coat: '#f0ebe0', coatFar: '#c9c2b2', mane: '#8a7f6c', cloth: '#2fb36b', trim: GOLD, tassels: true, head: 'turban', cloth2: '#f1ece0', band: GOLD, armour: false, cloak: '#0f5a33', lining: '#c9a14a', weapon: 'sword' },
   khurrazad: { coat: '#3b2a20', coatFar: '#2b1f18', mane: INK, barding: '#46195e', cloth: '#b552e6', trim: GOLD, tassels: true, head: 'mailveil', armour: true, cloak: '#46195e', weapon: 'sword' },
   mardanshah: { coat: '#2b1f18', coatFar: '#1d1512', mane: INK, barding: '#6a2a7a', cloth: '#d07ae8', trim: GOLD, tassels: true, head: 'mailveil', armour: true, cloak: '#2a0f3a', lining: '#c9973f', weapon: 'sword' },
+  gregory: { coat: '#5b3a22', coatFar: '#422818', mane: INK, barding: '#b89448', cloth: '#b8326a', trim: GOLD, tassels: true, head: 'byzGilded', armour: true, cloak: '#6b1840', lining: '#e2b858', weapon: 'sword' },
+  mahoe: { coat: '#3d281c', coatFar: '#2a1a12', mane: INK, barding: '#1b6d64', cloth: '#1fb5a3', trim: GOLD, tassels: true, head: 'mailveil', armour: true, cloak: '#d8a23e', lining: '#0e5850', weapon: 'sword' },
 };
 
 function riderLook(u, col) {
   if (HERO_LOOK[u.type]) return HERO_LOOK[u.type];
   if (COMMANDER_LOOK[u.type]) return COMMANDER_LOOK[u.type];
   if (u.type === 'guard') return { coat: '#5b3a22', coatFar: '#43291a', mane: INK, cloth: col.accent, trim: GOLD, tassels: true, head: 'turbanHelmet', cloth2: col.cloth ?? col.accent, band: GOLD, armour: true, weapon: 'lance', pennant: GOLD };
-  if (u.type === 'cataphract') return { coat: col.coat ?? '#4a3020', coatFar: '#36231a', mane: INK, barding: col.dark, cloth: col.accent, trim: GOLD, tassels: true, head: empire(col) ? (col.faction === 'persian' ? 'mailveil' : 'byz') : 'turbanHelmet', cloth2: col.accent, band: GOLD, armour: true, weapon: 'lance', pennant: col.accent };
+  if (u.type === 'cataphract') return { coat: col.coat ?? '#4a3020', coatFar: '#36231a', mane: INK, barding: col.dark, cloth: col.accent, trim: GOLD, tassels: true, head: empire(col) ? (col.faction === 'persian' || col.faction === 'khorasan' ? 'mailveil' : 'byz') : 'turbanHelmet', cloth2: col.accent, band: GOLD, armour: true, weapon: 'lance', pennant: col.accent };
   if (u.type === 'rider') return { cloth: col.accent, trim: GOLD, head: 'turban', cloth2: col.accent, band: GOLD, armour: false, weapon: 'lance', pennant: col.accent };
   if (col.faction === 'byzantine') return { coat: '#5b3a22', coatFar: '#43291a', mane: INK, barding: '#8a9099', cloth: col.accent, trim: GOLD, head: 'byz', armour: true, weapon: 'lance', pennant: col.accent };
-  if (col.faction === 'persian') return { coat: '#3b2a20', coatFar: '#2b1f18', mane: INK, barding: col.dark, cloth: col.accent, trim: GOLD, tassels: true, head: 'mailveil', armour: true, weapon: 'lance', pennant: col.accent };
+  if (col.faction === 'carthage') return { coat: '#6b4428', coatFar: '#4d301c', mane: INK, barding: '#b89448', cloth: col.accent, trim: GOLD, head: 'byz', armour: true, weapon: 'lance', pennant: col.accent };
+  if (col.faction === 'persian' || col.faction === 'khorasan') return { coat: '#3b2a20', coatFar: '#2b1f18', mane: INK, barding: col.dark, cloth: col.accent, trim: GOLD, tassels: true, head: 'mailveil', armour: true, weapon: 'lance', pennant: col.accent };
   if (col.faction === 'nubian') return { coat: '#7a5232', coatFar: '#5c3c24', mane: INK, cloth: col.accent, trim: BRASS, head: 'turban', cloth2: '#efe8d8', band: col.accent, armour: false, weapon: 'lance', pennant: col.accent };
   return { cloth: col.accent, trim: GOLD, head: has(col, 'armor') ? 'turbanHelmet' : 'turban', cloth2: col.cloth ?? col.accent, band: GOLD, armour: has(col, 'armor'), weapon: 'lance', pennant: col.accent, veil: col.veil, coat: col.coat };
 }
@@ -2503,9 +2508,9 @@ function horseArcherRig(u, vis, now, game) {
 
 function drawHorseArcher(ctx, p, u, col, w, vis, now) {
   const H = p.horse;
-  const look = col.faction === 'persian'
+  const look = (col.faction === 'persian' || col.faction === 'khorasan')
     ? { coat: '#6b4a2c', coatFar: '#4e3520', mane: INK, cloth: col.accent, trim: GOLD, head: 'felt', cloth2: col.accent, band: GOLD }
-    : col.faction === 'byzantine'
+    : (col.faction === 'byzantine' || col.faction === 'carthage')
       ? { coat: '#7a5232', coatFar: '#5c3c24', mane: INK, cloth: col.accent, trim: BRASS, head: 'byz', cloth2: col.accent, band: BRASS }
       : { coat: col.coat ?? '#8a603a', coatFar: '#644428', mane: INK, cloth: col.accent, trim: GOLD, head: 'turban', cloth2: col.cloth ?? col.accent, band: BRASS, veil: col.veil ?? col.dark };
   // When kiting (Parthian shot), the mount runs backward while the rider shoots forward at the threat!
@@ -3089,8 +3094,8 @@ function drawBallista(ctx, p, u, col, w, vis, now) {
   ctx.translate(-26, 0);
   body(ctx, crewJ, w);
   if (has(col, 'armor')) mailShirt(ctx, crewJ, w);
-  if (col.faction === 'byzantine') byzantineHelmet(ctx, crewJ, col.accent);
-  else if (col.faction === 'persian') feltCap(ctx, crewJ, col.accent, true);
+  if (col.faction === 'byzantine' || col.faction === 'carthage') byzantineHelmet(ctx, crewJ, col.accent);
+  else if (col.faction === 'persian' || col.faction === 'khorasan') feltCap(ctx, crewJ, col.accent, true);
   else turban(ctx, crewJ, col.cloth ?? col.accent, BRASS);
   nearArm(ctx, crewJ, w);
   ctx.restore();

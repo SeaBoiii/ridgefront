@@ -11,19 +11,19 @@ import { Game } from '../src/sim/game.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 
-test('campaign reaches 32 battles across 6 thickened acts with unique IDs 1..32 and <= 8 unit slots', () => {
-  assert.equal(CAMPAIGN.length, 32);
-  assert.deepEqual(ACTS.map((a) => a.levels.length), [4, 7, 7, 4, 5, 5]);
+test('campaign reaches 32+ battles across Acts I-VI with unique IDs 1..N and <= 8 unit slots', () => {
+  assert.ok(CAMPAIGN.length >= 32);
+  assert.deepEqual(ACTS.slice(0, 6).map((a) => a.levels.length), [4, 7, 7, 4, 5, 5]);
   const ids = CAMPAIGN.map((l) => l.id).sort((a, b) => a - b);
-  assert.deepEqual(ids, Array.from({ length: 32 }, (_, i) => i + 1));
+  assert.deepEqual(ids, Array.from({ length: CAMPAIGN.length }, (_, i) => i + 1));
   const actIds = ACTS.flatMap((a) => a.levels);
-  assert.equal(new Set(actIds).size, 32);
-  assert.equal(actIds.length, 32);
+  assert.equal(new Set(actIds).size, CAMPAIGN.length);
+  assert.equal(actIds.length, CAMPAIGN.length);
 
   for (const lvl of CAMPAIGN) {
     assert.ok(lvl.units.length <= MUSTER_SLOTS + 1, `Battle ${lvl.id} (${lvl.name}) exceeds 8 dock slots: ${lvl.units.length}`);
     assert.equal(lvl.units[0], 'miner', `Battle ${lvl.id} must open with miner`);
-    assert.ok(levelNo(lvl.id) >= 1 && levelNo(lvl.id) <= 32);
+    assert.ok(levelNo(lvl.id) >= 1 && levelNo(lvl.id) <= CAMPAIGN.length);
   }
 });
 
@@ -106,13 +106,13 @@ test('all 7 new Phase 8 battles instantiate cleanly with their terrain setpieces
   }
 });
 
-test('TIMELINE covers all 32 campaign battles and HISTORY links cleanly to new Phase 8 battles', () => {
+test('TIMELINE covers all campaign battles and HISTORY links cleanly to new Phase 8 battles', () => {
   assert.equal(TIMELINE.length, CAMPAIGN.length);
   const tIds = new Set(TIMELINE.map((e) => e.level));
-  assert.equal(tIds.size, 32);
+  assert.equal(tIds.size, CAMPAIGN.length);
   for (const l of CAMPAIGN) assert.ok(tIds.has(l.id), `TIMELINE missing level ${l.id} (${l.name})`);
 
-  assert.equal(HISTORY.length, 25);
+  assert.ok(HISTORY.length >= 25);
   const battleMap = new Map(BATTLES.map((b) => [b.id, b]));
   for (const key of ['hulwan', 'isfahan', 'heliopolis', 'alexandria']) {
     const b = battleMap.get(key);

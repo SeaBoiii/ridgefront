@@ -521,9 +521,9 @@ kbd {
 /* campaign: an act rail, the act's battles as compact cards, the details on the right */
 .campaign { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; min-height: 0; }
 .campaign-left { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-.acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.acts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .act-tab {
-  position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-height: 58px; padding: 6px 9px 7px; text-align: left;
+  position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-height: 54px; padding: 5px 8px 6px; text-align: left;
   border: 1px solid var(--line-2); border-radius: 10px; overflow: hidden; background: #111 center 62% / cover no-repeat; color: var(--text);
   transition: transform 0.12s ease, border-color 0.12s ease, filter 0.12s ease;
 }
@@ -536,7 +536,7 @@ kbd {
 .act-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold-dim), var(--gold)); }
 .act-tab:hover:not(.locked) { transform: translateY(-2px); border-color: var(--gold-line); }
 .act-tab.selected { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 6px 18px rgba(0, 0, 0, 0.4); }
-.act-tab.done .act-num::after { content: " · complete"; color: var(--green); }
+.act-tab.done .act-num::after { content: " ✓"; color: var(--green); }
 .act-tab.locked { filter: grayscale(1) brightness(0.5); }
 .act-tab.locked strong::after { content: " 🔒"; font-size: 0.75em; }
 .levels { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0 4px 0 0; list-style: none; overflow-y: auto; min-height: 0; flex: 1 1 0; }
@@ -620,6 +620,7 @@ kbd {
 .map-card span { font-size: 0.72rem; color: var(--soft); line-height: 1.25; }
 .map-card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .diffs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.diffs.factions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .diff { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; text-align: left; border: 1px solid var(--line-2); border-radius: 10px; background: #1a1622; }
 .diff strong { font: 800 1rem/1.1 var(--display); }
 .diff span { font-size: 0.76rem; color: var(--muted); }
@@ -762,8 +763,8 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 /* ------------------------------------------------------------------ factions, history and armoury */
 .head-note { margin-left: auto; color: var(--muted); font: 500 0.82rem/1.2 var(--display); letter-spacing: 0.04em; }
 .level-note { margin: 0; font-size: 0.8rem; color: var(--gold); }
-.diffs.factions { grid-template-columns: repeat(4, 1fr); }
-.diff.faction-ember, .diff.faction-persian, .diff.faction-byzantine, .diff.faction-nubian { border-left: 4px solid var(--fc, var(--accent)); }
+.diffs.factions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.diff.faction-arab, .diff.faction-ember, .diff.faction-persian, .diff.faction-byzantine, .diff.faction-nubian, .diff.faction-carthage, .diff.faction-khorasan { border-left: 4px solid var(--fc, var(--accent)); }
 .diff.selected { border-color: var(--gold); }
 
 .history-panel { height: min(86vh, 760px); }
@@ -1384,7 +1385,9 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 .war-pin.tale { border-style: dashed; }
 .war-pin.locked { background: #5c5446; color: #2a241b; opacity: 0.75; }
 .war-pin.selected { z-index: 3; transform: translate(-50%, -50%) scale(1.3); box-shadow: 0 0 0 3px rgba(255, 240, 200, 0.85), 0 0 18px rgba(255, 200, 90, 0.9); }
-.war-pin.off::after { content: "↓"; position: absolute; top: 100%; font-size: 0.8rem; color: #2a1e12; }
+.war-pin.off::after { content: "↓"; position: absolute; top: 100%; font-size: 0.78rem; color: #2a1e12; font-weight: 800; }
+.war-pin.off-west::after { content: "←"; top: 50%; left: 105%; transform: translateY(-50%); color: #f6e6c0; text-shadow: 0 1px 3px #000; }
+.war-pin.off-east::after { content: "→"; top: 50%; right: 105%; left: auto; transform: translateY(-50%); color: #f6e6c0; text-shadow: 0 1px 3px #000; }
 .war-tag { position: absolute; transform: translate(-50%, calc(-100% - 18px)); padding: 5px 9px; border-radius: 8px; background: rgba(20, 14, 8, 0.9); border: 1px solid var(--gold-line); color: #f6e6c0; font: 700 0.78rem/1.2 var(--display); white-space: nowrap; pointer-events: none; z-index: 4; }
 .war-tag small { display: block; font: 500 0.7rem/1.2 var(--body); color: var(--soft); }
 .war-side { display: flex; flex-direction: column; min-height: 0; }
@@ -1459,7 +1462,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
   background: linear-gradient(135deg, #dce6f0, #7c8c9e); color: #11161d;
   font: 800 0.58rem/1.4 var(--display); letter-spacing: 0.08em; text-transform: uppercase; vertical-align: middle;
 }
-.diffs.factions.compact { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.diffs.factions.compact { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
 .diffs.factions.compact .diff { padding: 8px 9px; }
 .diffs.factions.compact .diff strong { font-size: 0.86rem; }
 .diffs.factions.compact .diff span { font-size: 0.7rem; }

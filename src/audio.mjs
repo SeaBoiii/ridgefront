@@ -19,6 +19,7 @@ const AMBIENCE = {
   nile: 'river', dongola: 'river', nahavand: 'mountain_wind', nightwadi: 'desert_wind',
   walaja: 'desert_wind', samawa: 'desert_wind', jerusalem: 'orchard',
   isfahan: 'mountain_wind', alexandria: 'river',
+  carthage: 'orchard', khorasan: 'desert_wind',
 };
 export const BIOME_REVERB = {
   sunscar: 0.85, walaja: 0.9, samawa: 0.8, nightwadi: 1.05,
@@ -26,6 +27,7 @@ export const BIOME_REVERB = {
   damascus: 1.0, jerusalem: 1.25, 'iron-ridge': 1.2, nahavand: 1.4,
   cinder: 1.45, ctesiphon: 1.35, frostmere: 1.18,
   isfahan: 1.28, alexandria: 1.15,
+  carthage: 1.12, khorasan: 1.32,
 };
 const AUDIO_BASE = new URL('../assets/audio/', import.meta.url);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -49,6 +51,8 @@ export const VOICES = {
   persian: { id: 'persian', tr: -2, tempo: 104, scale: HIJAZ },
   byzantine: { id: 'byzantine', tr: 3, tempo: 118, scale: HIJAZ },
   nubian: { id: 'nubian', tr: 5, tempo: 110, scale: PENTA },
+  carthage: { id: 'carthage', tr: 2, tempo: 116, scale: HIJAZ },
+  khorasan: { id: 'khorasan', tr: -1, tempo: 114, scale: PENTA },
 };
 
 const MELODY_A = [
@@ -1835,14 +1839,14 @@ export class AudioEngine {
       return;
     }
     if (step === 0) {
-      const droneNotes = fac === 'byzantine' ? [root[0], root[0] + 7, root[0] + 12] : root;
+      const droneNotes = (fac === 'byzantine' || fac === 'carthage') ? [root[0], root[0] + 7, root[0] + 12] : root;
       this.drone(droneNotes, t, stepDur * 16, L.pad, 900 + m.intensity * 700);
       if (phraseEnd) this.cymbal(t + stepDur * 8, stepDur * 8, L.perc);
     }
     if (on('harp') && step % 2 === 0) {
-      const k = (step / 2 + bar * (fac === 'nubian' ? 3 : 2)) % 12;
+      const k = (step / 2 + bar * (fac === 'nubian' || fac === 'khorasan' ? 3 : 2)) % 12;
       const idx = k < 6 ? k : 12 - k;
-      this.qanun(midi(scale[idx] + 12 + tr), t, L.harp, fac === 'nubian' ? 0.36 : 0.3, 0.7);
+      this.qanun(midi(scale[idx] + 12 + tr), t, L.harp, (fac === 'nubian' || fac === 'khorasan') ? 0.36 : 0.3, 0.7);
     }
     const penta = scale === PENTA;
     if (on('pulse')) {
@@ -1850,24 +1854,24 @@ export class AudioEngine {
       for (const [s, off] of oudPat) if (s === step) this.oud(midi(root[0] + 12 + off), t, L.pulse, s % 4 === 0 ? 0.24 : 0.16, 0.32);
     }
     if (on('taiko')) {
-      const rhythm = fac === 'byzantine' ? ROMAN_MARCH : fac === 'persian' ? PERSIAN_MARCH : fac === 'nubian' ? NUBIAN_PERC : (m.intensity > 0.55 ? SAIDI : MAQSUM);
+      const rhythm = (fac === 'byzantine' || fac === 'carthage') ? ROMAN_MARCH : (fac === 'persian' || fac === 'khorasan') ? PERSIAN_MARCH : fac === 'nubian' ? NUBIAN_PERC : (m.intensity > 0.55 ? SAIDI : MAQSUM);
       if (rhythm[step]) this.darbuka(rhythm[step], t, step === 0 ? 1 : 0.8, L.taiko);
       if (step === 0 && (bar % 2 === 0 || m.siegeStage > 0)) this.daf(t, 0.82, L.taiko);
       if (m.siegeStage >= 1 && (step === 8 || (m.siegeStage >= 2 && step % 4 === 0))) this.naqqara(t, 0.65, L.taiko, step % 8 === 4);
     }
     if (on('perc')) {
-      if (AYOUB[step] === 'D' || (fac === 'persian' && step === 10)) this.naqqara(t, step === 0 ? 1 : 0.7, L.perc, step % 8 === 4);
+      if (AYOUB[step] === 'D' || ((fac === 'persian' || fac === 'khorasan') && step === 10)) this.naqqara(t, step === 0 ? 1 : 0.7, L.perc, step % 8 === 4);
       if (step % 2 === 1) this.riq(t, step % 4 === 3 ? 1 : 0.6, L.perc);
       if (phraseEnd && step >= 8) this.darbuka(step % 2 ? 'k' : 'T', t, 0.5 + (step - 8) * 0.07, L.perc);
     }
     if (on('lead')) {
       const mel = penta ? (sectionB ? MELODY_PENTA_B : MELODY_PENTA_A)
         : fac === 'persian' ? (sectionB ? MELODY_PERSIAN_B : MELODY_PERSIAN_A)
-        : fac === 'byzantine' ? (sectionB ? MELODY_BYZ_B : MELODY_BYZ_A)
+        : (fac === 'byzantine' || fac === 'carthage') ? (sectionB ? MELODY_BYZ_B : MELODY_BYZ_A)
         : (sectionB ? MELODY_B : MELODY_A);
       for (const [s, n, len] of mel[bar % 8]) {
         if (s !== step) continue;
-        if (fac === 'byzantine' || (fac === 'persian' && bar % 2 === 0)) this.cornu(midi(n + tr - 12), t, len * stepDur, L.lead, 0.58);
+        if (fac === 'byzantine' || (fac === 'carthage' && bar % 2 === 0) || (fac === 'persian' && bar % 2 === 0)) this.cornu(midi(n + tr - 12), t, len * stepDur, L.lead, 0.58);
         else this.zurna(midi(n + tr), t, len * stepDur, L.lead, 0.55);
       }
     }

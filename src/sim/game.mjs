@@ -171,8 +171,30 @@ export class Game {
       delete t.defs.archer;
       delete t.defs.shield;
     };
+    const applyCarthage = (t) => {
+      t.unitMods.lancer = { ...(t.unitMods.lancer ?? {}), speed: (t.unitMods.lancer?.speed ?? 1) * 1.12 };
+      t.unitMods.archer = { ...(t.unitMods.archer ?? {}), cd: (t.unitMods.archer?.cd ?? 1) * 0.9 };
+      t.unitMods.shield = { ...(t.unitMods.shield ?? {}), hp: (t.unitMods.shield?.hp ?? 1) * 1.12 };
+      t.costMult = { ...(t.costMult ?? {}), lancer: (t.costMult?.lancer ?? 1) * 0.9 };
+      delete t.defs.lancer;
+      delete t.defs.archer;
+      delete t.defs.shield;
+    };
+    const applyKhorasan = (t) => {
+      t.unitMods.horsearcher = { ...(t.unitMods.horsearcher ?? {}), dmg: (t.unitMods.horsearcher?.dmg ?? 1) * 1.15 };
+      t.unitMods.lancer = { ...(t.unitMods.lancer ?? {}), hp: (t.unitMods.lancer?.hp ?? 1) * 1.12 };
+      t.unitMods.ballista = { ...(t.unitMods.ballista ?? {}), cd: (t.unitMods.ballista?.cd ?? 1) * 0.9 };
+      t.costMult = { ...(t.costMult ?? {}), horsearcher: (t.costMult?.horsearcher ?? 1) * 0.88 };
+      delete t.defs.horsearcher;
+      delete t.defs.lancer;
+      delete t.defs.ballista;
+    };
     if (this.faction === 'nubian') applyNubian(this.teams.enemy);
     if (this.playerFaction === 'nubian') applyNubian(this.teams.player);
+    if (this.faction === 'carthage') applyCarthage(this.teams.enemy);
+    if (this.playerFaction === 'carthage') applyCarthage(this.teams.player);
+    if (this.faction === 'khorasan') applyKhorasan(this.teams.enemy);
+    if (this.playerFaction === 'khorasan') applyKhorasan(this.teams.player);
     if (this.doctrine) this.applyDoctrine(this.doctrine);
 
     const W = this.width;
@@ -209,7 +231,7 @@ export class Game {
     }
     if (attract) {
       for (const team of ['player', 'enemy']) {
-        const last = team === 'player' ? 'storm' : this.faction === 'persian' ? 'elephant' : this.faction === 'byzantine' ? 'shield' : 'storm';
+        const last = team === 'player' ? 'storm' : this.faction === 'persian' ? 'elephant' : (this.faction === 'byzantine' || this.faction === 'carthage') ? 'shield' : this.faction === 'khorasan' ? 'horsearcher' : 'storm';
         for (const type of ['blade', 'blade', 'blade', 'blade', 'archer', 'archer', 'shield', 'lancer', last]) {
           this.spawn(team, type, this.door(team) + this.teams[team].dir * this.rng.range(80, 260));
         }
@@ -1416,9 +1438,9 @@ export class Game {
       this.wave.n++;
       const wn = this.wave.n;
       this.wave.next = this.time + SURVIVAL.interval + Math.min(20, wn * 1.5);
-      // Coalition rotates waves across all four empires; single-faction Last Stand stays thematic.
+      // Coalition rotates waves across all six empires; single-faction Last Stand stays thematic.
       const waveFac = this.survivalFaction === 'coalition'
-        ? ['ember', 'persian', 'byzantine', 'nubian'][(wn - 1) % 4]
+        ? ['ember', 'persian', 'byzantine', 'nubian', 'carthage', 'khorasan'][(wn - 1) % 6]
         : (this.survivalFaction ?? 'ember');
       if (FACTIONS[waveFac]) this.faction = waveFac;
       // Scale enemy strength beyond wave 10 with periodic Forge tech & wave mutators.
@@ -1705,17 +1727,18 @@ export class Game {
     if (n >= 2) pool.push('archer');
     if (n >= 3) pool.push(fac === 'nubian' ? 'archer' : 'blade');
     if (n >= 4) pool.push('shield');
-    if (n >= 5) pool.push(fac === 'byzantine' ? 'cataphract' : 'lancer');
-    if (n >= 6) pool.push(fac === 'ember' ? 'storm' : fac === 'persian' ? 'elephant' : 'shield', 'archer');
-    if (n >= 8 && (fac === 'persian' || fac === 'byzantine' || fac === 'ember')) pool.push('catapult');
+    if (n >= 5) pool.push(fac === 'byzantine' ? 'cataphract' : fac === 'khorasan' ? 'horsearcher' : 'lancer');
+    if (n >= 6) pool.push(fac === 'ember' ? 'storm' : fac === 'persian' ? 'elephant' : fac === 'khorasan' ? 'horsearcher' : 'shield', 'archer');
+    if (n >= 8 && (fac === 'persian' || fac === 'byzantine' || fac === 'ember' || fac === 'carthage')) pool.push('catapult');
+    if (n >= 8 && fac === 'khorasan') pool.push('ballista');
     let budget = 260 + n * 200 + n * n * 14;
     const group = [];
     if (n % 5 === 0) {
-      const heavy = fac === 'persian' ? 'elephant' : fac === 'byzantine' ? 'cataphract' : fac === 'nubian' ? 'shield' : 'brute';
+      const heavy = fac === 'persian' ? 'elephant' : (fac === 'byzantine' || fac === 'carthage') ? 'cataphract' : fac === 'khorasan' ? 'ballista' : fac === 'nubian' ? 'shield' : 'brute';
       for (let i = 0; i < Math.floor(n / 5); i++) group.push(heavy);
     }
     if (n % 10 === 0) {
-      const boss = fac === 'persian' ? 'bahman' : fac === 'byzantine' ? 'vahan' : fac === 'nubian' ? 'qalidurut' : 'warlord';
+      const boss = fac === 'persian' ? 'bahman' : fac === 'byzantine' ? 'vahan' : fac === 'nubian' ? 'qalidurut' : fac === 'carthage' ? 'gregory' : fac === 'khorasan' ? 'mahoe' : 'warlord';
       group.push(boss);
     }
     const maxUnits = Math.min(44, 34 + Math.max(0, n - 10) * 2);
@@ -2194,7 +2217,10 @@ export class Game {
       for (const a of this.units) {
         if (a.dead || a.sheltered || a.team !== u.team || a.id === u.id) continue;
         const d = Math.abs(a.x - u.x);
-        if (u.type === 'khalid' && d <= 240 && a.def.combat) a.hasteT = Math.max(a.hasteT ?? 0, 0.45);
+        if ((u.type === 'khalid' || u.type === 'ahnaf') && d <= 240 && a.def.combat) {
+          a.hasteT = Math.max(a.hasteT ?? 0, 0.45);
+          if (u.type === 'ahnaf') a.shakenT = 0;
+        }
         else if (u.type === 'amr' && d <= 280 && (a.type === 'catapult' || a.type === 'ballista' || a.type === 'ram' || a.type === 'wagon')) a.siegeMasterT = Math.max(a.siegeMasterT ?? 0, 0.45);
         else if (u.def.hero && d <= 230 && a.def.combat) a.bannerAuraT = Math.max(a.bannerAuraT ?? 0, 0.45);
       }
@@ -2285,8 +2311,8 @@ export class Game {
       return;
     }
 
-    if (u.type === 'vahan' || u.type === 'theodore' || u.type === 'george') {
-      // Roman Testudo: locks nearby infantry shields against arrows while advancing.
+    if (u.type === 'vahan' || u.type === 'theodore' || u.type === 'george' || u.type === 'gregory') {
+      // Roman / Exarchate Testudo: locks nearby infantry shields against arrows while advancing.
       const foot = this.units.filter((a) => a.team === u.team && !a.dead && (a.type === 'shield' || a.type === 'blade') && Math.abs(a.x - u.x) <= 270);
       if (foot.length < 2) { u.powerCd = 2.5; return; }
       for (const a of foot) {
@@ -2294,13 +2320,13 @@ export class Game {
         a.shakenT = 0;
       }
       u.powerCd = 12;
-      this.emit({ type: 'commanderPower', id: u.id, hero: u.type, power: 'testudo', label: 'Testudo!', x: u.x, z: u.z, team: u.team });
+      this.emit({ type: 'commanderPower', id: u.id, hero: u.type, power: 'testudo', label: u.type === 'gregory' ? 'Exarchate Wall!' : 'Testudo!', x: u.x, z: u.z, team: u.team });
       return;
     }
 
-    if (u.type === 'qalidurut') {
-      // Pupil-Smiter Volley: synchronized volley from nearby Makurian archers.
-      const archers = this.units.filter((a) => a.team === u.team && !a.dead && a.type === 'archer' && Math.abs(a.x - u.x) <= 360).slice(0, 5);
+    if (u.type === 'qalidurut' || u.type === 'mahoe') {
+      // Synchronized ranged volley (Pupil-Smiter Volley for Qalidurut, Steppe Volley for Mahoe).
+      const archers = this.units.filter((a) => a.team === u.team && !a.dead && (a.type === 'archer' || a.type === 'horsearcher') && Math.abs(a.x - u.x) <= 380).slice(0, 5);
       const foes = this.units.filter((e) => e.team !== u.team && !e.dead && !e.sheltered && !e.bound && Math.abs(e.x - u.x) <= 580);
       if (archers.length < 2 || !foes.length) { u.powerCd = 2.5; return; }
       for (const a of archers) {
@@ -2308,7 +2334,7 @@ export class Game {
         this.fireArrow(a, tgt, null, this.dmgMult(a) * 0.85);
       }
       u.powerCd = 10;
-      this.emit({ type: 'commanderPower', id: u.id, hero: 'qalidurut', power: 'volleyOrder', label: 'Pupil-Smiter Volley!', x: u.x, z: u.z, team: u.team });
+      this.emit({ type: 'commanderPower', id: u.id, hero: u.type, power: 'volleyOrder', label: u.type === 'mahoe' ? 'Steppe Volley!' : 'Pupil-Smiter Volley!', x: u.x, z: u.z, team: u.team });
       return;
     }
 

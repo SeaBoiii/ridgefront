@@ -59,12 +59,14 @@ function effPower(list, vs) {
 }
 
 // The plan each side fights to (see the top of this file).
-export const PLANS = { ember: 'raid', persian: 'screen', byzantine: 'siege', nubian: 'volley' };
+export const PLANS = { ember: 'raid', persian: 'screen', byzantine: 'siege', nubian: 'volley', carthage: 'flank', khorasan: 'steppe' };
 const PLAN_MIX = {
   volley: { archer: 1.7, shield: 1.35 },
   raid: { blade: 1.2, lancer: 1.3 },
   screen: { shield: 1.45, elephant: 1.4 },
   siege: { shield: 1.4, catapult: 1.7 },
+  flank: { lancer: 1.5, archer: 1.35, shield: 1.25 },
+  steppe: { horsearcher: 1.75, lancer: 1.25, ballista: 1.35 },
 };
 
 export class AIController {
@@ -449,6 +451,38 @@ export class AIController {
       }
       this.planStance = 'hold';
       this.planHoldX = home + (g.width / 2 - home) * 0.6;
+      return true;
+    }
+    if (this.style === 'flank') {
+      // Carthage holds a disciplined shield-and-skirmisher center while Numidian horse sweep forward.
+      const ready = count('lancer') >= 2 && (count('shield') >= 2 || count('archer') >= 3);
+      if (!ready) return false;
+      if (!this.committed) {
+        this.committed = true;
+        this.announce('flank', 'Exarchate shields and Numidian horse are advancing together.');
+      }
+      if (myPower >= foePower * ratio * 0.95) {
+        this.planStance = 'attack';
+        return true;
+      }
+      this.planStance = 'hold';
+      this.planHoldX = home + (g.width / 2 - home) * 0.65;
+      return true;
+    }
+    if (this.style === 'steppe') {
+      // Khorasan masses Steppe Horse Archers and Heavy Ballistae behind iron-clad Sogdian foot.
+      const ready = (count('horsearcher') + count('archer')) >= 4 && (count('shield') + count('lancer')) >= 2;
+      if (!ready) return false;
+      if (!this.committed) {
+        this.committed = true;
+        this.announce('steppe', 'Sogdian horse archers and torsion ballistae are wheeling into range.');
+      }
+      if (myPower >= foePower * ratio * 1.0) {
+        this.planStance = 'attack';
+        return true;
+      }
+      this.planStance = 'hold';
+      this.planHoldX = home + (g.width / 2 - home) * 0.62;
       return true;
     }
     if (this.style === 'siege') {

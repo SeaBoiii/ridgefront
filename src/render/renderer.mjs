@@ -1171,7 +1171,7 @@ export class Renderer {
       fx.emit('debris', e.x, ground - 20, 18, { color: '#6e4b2c', speed: [80, 260], life: [0.8, 1.5], size: [2, 5], g: 700, ground, angle: -Math.PI / 2, spread: 1.4 });
       fx.emit('dust', e.x, ground, 8, { color: this.game.map.haze, speed: [20, 90], life: [0.7, 1.2], size: [6, 12], grow: 16 });
     }
-    const mountKind = e.utype === 'lancer' ? (col.faction === 'persian' || col.faction === 'byzantine' || col.faction === 'nubian' ? 'horse' : 'camel') : (e.utype === 'guard' || e.utype === 'horsearcher' || e.utype === 'cataphract') ? 'horse' : e.utype === 'rider' ? 'camel' : null;
+    const mountKind = e.utype === 'lancer' ? (col.faction === 'persian' || col.faction === 'byzantine' || col.faction === 'nubian' || col.faction === 'carthage' || col.faction === 'khorasan' ? 'horse' : 'camel') : (e.utype === 'guard' || e.utype === 'horsearcher' || e.utype === 'cataphract') ? 'horse' : e.utype === 'rider' ? 'camel' : null;
     if (mountKind) fx.body(new Corpse(e.x, ground, e.facing, mountKind, col.accent, e.z));
     if (e.utype === 'elephant') {
       fx.body(new Corpse(e.x, ground, e.facing, 'elephant', col.accent, e.z));
@@ -1472,7 +1472,7 @@ export class Renderer {
         continue;
       }
       const fac = teamColors(game, u.team).faction;
-      const cloth = fac !== 'persian' && fac !== 'byzantine';
+      const cloth = fac !== 'persian' && fac !== 'byzantine' && fac !== 'carthage' && fac !== 'khorasan';
       if (vis.joints && ((cloth && (u.type === 'blade' || u.type === 'lancer')) || u.type === 'rider' || u.type === 'guard' || u.def.hero || u.def.commander)) {
         this.drawScarf(ctx, u, vis, frozen ? 0 : dt, it.x, !!(u.def.hero || u.def.commander));
       }
@@ -2018,8 +2018,8 @@ export class Renderer {
 
   // Mud-brick ramparts: a sloped stone apron and a studded beam at the foot of the walls.
   drawRamparts(ctx, x, w, teamId, game) {
-    const persian = teamId === 'player' || game.faction === 'persian';
-    const stone = persian ? ['#c9a46a', '#9c784a'] : game.faction === 'byzantine' ? ['#90959b', '#6b7076'] : ['#3d3636', '#2a2525'];
+    const persian = teamId === 'player' || game.faction === 'persian' || game.faction === 'khorasan' || game.faction === 'carthage';
+    const stone = game.faction === 'carthage' && teamId !== 'player' ? ['#d2ba88', '#a68b5a'] : persian ? ['#c9a46a', '#9c784a'] : game.faction === 'byzantine' ? ['#90959b', '#6b7076'] : ['#3d3636', '#2a2525'];
     const bx = x + w * 0.05;
     const bw = w * 0.9;
     const top = FORT_BASE - 32;
@@ -2076,7 +2076,7 @@ export class Renderer {
   drawRubble(ctx, fx, w, teamId, grow = 1, stone = null) {
     const r = seeded(teamId === 'player' ? 5 : 9);
     const base = stone ? `rgb(${stone.map((c) => Math.round(c * 0.72)).join(',')})` : null;
-    ctx.fillStyle = base ?? (teamId === 'player' ? '#b38a58' : { persian: '#b08656', byzantine: '#77797c' }[this.game?.faction] ?? '#2f2a2a');
+    ctx.fillStyle = base ?? (teamId === 'player' ? '#b38a58' : { persian: '#b08656', khorasan: '#b8925a', carthage: '#c4aa78', byzantine: '#77797c' }[this.game?.faction] ?? '#2f2a2a');
     ctx.strokeStyle = INK;
     ctx.lineWidth = 1.5;
     const count = Math.round(34 * grow);
