@@ -35,6 +35,7 @@ export const SPEAKERS = {
   khurrazad: { name: 'Khurrazad', title: 'Persian commander at Jalula', portrait: 'khurrazad', lang: 'fa', tts: 'fa-IR-FaridNeural', foe: true },
   mardanshah: { name: 'Mardanshah', title: 'Persian commander at Nahavand', portrait: 'mardanshah', lang: 'fa', tts: 'fa-IR-FaridNeural', foe: true },
   theodore: { name: 'Theodore', title: "The emperor's brother", portrait: 'theodore-brother', lang: 'el', tts: 'el-GR-NestorasNeural', foe: true },
+  theodoreEgypt: { name: 'Theodore', title: 'Imperial commander in Egypt', portrait: 'theodore-egypt', lang: 'el', tts: 'el-GR-NestorasNeural', foe: true },
   vahan: { name: 'Vahan', title: 'Commander of the Roman army', portrait: 'vahan', lang: 'el', tts: 'el-GR-NestorasNeural', foe: true },
   george: { name: 'George', title: 'Roman commander', portrait: 'george-babylon', lang: 'el', tts: 'el-GR-NestorasNeural', foe: true },
 };
@@ -163,6 +164,37 @@ export const SPEECHES = {
   19: [
     S('19-start', 'start', 'captain', 'The archers of Makuria do not miss. Shields up, heads down, and *hold* until help comes.', 'رماةُ المقُرّة لا يُخطئون. ارفعوا التروس، واخفضوا الرؤوس، واصمدوا حتى يأتيَ المدد.', 'determined'),
     S('19-turn', 'heroes', 'abdallah', 'We have shown them we will not break. Now let us make an *honourable* peace.', 'أريناهم أنّنا لا ننكسر. فلنعقدِ الآنَ صلحًا كريمًا.', 'calm'),
+  ],
+  26: [
+    S('26-start', 'start', 'captain', 'They have taken the salt ridge above the caravan trail. Claim the *high ground* and clear the flats!', 'لقد احتلّوا التلّةَ المالحةَ فوقَ دربِ القوافل. سيطروا على المرتفعِ وطهّروا السبخة!', 'determined'),
+    S('26-turn', 'enemyHalf', 'captain', 'The crest is ours and their camp is breaking. *Drive* them off the salt!', 'القمّةُ لنا ومعسكرُهم يتداعى. اطردوهم عن الملح!', 'shout'),
+  ],
+  27: [
+    S('27-start', 'start', 'captain', 'They barred the gorge with black basalt and timber. Send the *Sappers* forward to crack the barricade!', 'سدّوا الممرَّ بالبازلتِ الأسودِ والخشب. أرسلوا النقّابين إلى الأمام لتحطيمِ المتراس!', 'determined'),
+    S('27-turn', 'enemyHalf', 'captain', 'The obsidian wall is breached! Pour through the gap and *break* their gate!', 'اختُرقَ سورُ البازلت! اندفعوا عبر الثغرةِ وحطّموا بوّابتَهم!', 'shout'),
+  ],
+  28: [
+    S('28-start', 'start', 'qaqa', 'Hulwan is the hinge between Iraq and the mountains of Iran. Raise the *standard* and push them off the ridge!', 'حلوانُ هي المفصلُ بين العراقِ وجبالِ إيران. ارفعوا الرايةَ وادفعوهم عن القمّة!', 'determined'),
+    S('28-turn', 'heroes', 'qaqa', 'The vanguard has reached the pass! Follow the banner and *take* the road east!', 'وصلتِ الطليعةُ إلى الممرّ! اتبعوا الرايةَ وافتحوا الطريقَ شرقًا!', 'shout'),
+  ],
+  29: [
+    S('29-start', 'start', 'hudhayfa', 'Beyond Nahavand lies the plain of Jayy, and Persian horsemen ride its roads. Loose our *Horse Archers* to turn their flanks!', 'وراءَ نهاوند يمتدّ سهلُ جيّ، وفرسانُ الفرس يجوبون طرقه. أطلقوا رماةَ الخيل للالتفافِ على أجنحتهم!', 'determined'),
+    S('29-turn', 'enemyHalf', 'hudhayfa', 'Their elephants falter before the city walls! Press the advantage and *open* Isfahan!', 'فيلتُهم تتعثرُ أمام أسوارِ المدينة! استثمروا التفوّقَ وافتحوا أصفهان!', 'shout'),
+  ],
+  30: [
+    S('30-start', 'start', 'hashim', 'Two lines of trenches and chained immortals guard the last mountain road. Bring up the *Sappers* and tear both lines apart!', 'خطّانِ من الخنادقِ ومقيّدون يحرسون آخرَ طريقٍ جبليّ. قدّموا النقّابين ومزّقوا الخطّينِ معًا!', 'determined'),
+    S('30-foe', 'boss', 'mardanshah', 'Here the road ends in blood and iron. Not one rider crosses the *Elburz*!', 'اینجا راه به خون و آهن می‌رسد. حتی یک سوار از البرز نخواهد گذشت!', 'shout', { utype: 'mardanshah' }),
+    S('30-turn', 'enemyHalf', 'hashim', 'Both earthworks are fallen and the plateau lies open! Finish the *campaign*!', 'سقطَ المتراسانِ وانفتحتِ الهضبة! أتمّوا الحملة!', 'shout'),
+  ],
+  31: [
+    S('31-start', 'start', 'amr', 'Theodore marches out from Babylon with the whole Roman army of Egypt. Draw him onto the plain, then *spring* the hidden wings!', 'تيودور يخرجُ من بابليون بكلّ جيشِ الروم في مصر. استدرجوه إلى السهل، ثمّ أطلقوا الجناحينِ الكامنين!', 'determined'),
+    S('31-foe', 'boss', 'theodoreEgypt', 'Egypt belongs to the empire! Advance the shields and *crush* them on the plain!', 'Η Αίγυπτος ανήκει στην αυτοκρατορία! Προχωρήστε τις ασπίδες και συντρίψτε τους στον κάμπο!', 'shout', { utype: 'theodore' }),
+    S('31-turn', 'trapSprung', 'amr', 'Now! Close the jaws from behind and *shatter* their centre!', 'الآن! أطبِقوا عليهم من الخلفِ وحطّموا قلبَهم!', 'shout'),
+  ],
+  32: [
+    S('32-start', 'start', 'amr', 'The Pharos watches over Alexandria, and Roman fire-ships sweep the mole. Seize the *Signal Towers* to silence the fleet, and wheel up the Heavy Ballistae!', 'المنارةُ تُطلّ على الإسكندرية، وسفنُ النار الرومية تمسحُ الرصيف. سيطروا على أبراجِ الإشارة لإسكاتِ الأسطول، وقدّموا المنجنيقاتِ الثقيلة!', 'determined'),
+    S('32-foe', 'boss', 'theodoreEgypt', 'The imperial fleet rules these waters! Burn them back into the *sand*!', 'Ο αυτοκρατορικός στόλος κυριαρχεί σε αυτά τα νερά! Κάψτε τους πίσω στην άμμο!', 'shout', { utype: 'theodore' }),
+    S('32-turn', 'heroes', 'amr', 'The harbor defenses are breaking! Push to the Sea-Gate and *claim* Alexandria!', 'دفاعاتُ الميناء تتداعى! اندفعوا نحو بابِ البحر واستولوا على الإسكندرية!', 'shout'),
   ],
 };
 

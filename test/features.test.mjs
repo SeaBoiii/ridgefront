@@ -12,9 +12,10 @@ const level = (id) => CAMPAIGN.find((l) => l.id === id);
 
 test('campaign order: numbers, neighbours and the new battles in their acts', () => {
   assert.equal(levelNo(1), 1);
-  assert.equal(levelNo(20), 3, 'the Oasis Raid closes Act I');
+  assert.equal(levelNo(20), 3, 'the Oasis Raid is the third battle of Act I');
+  assert.equal(levelNo(26), 4, 'the Salt Flats closes Act I');
   assert.equal(nextLevel(level(2)).id, 20);
-  assert.equal(prevLevel(level(3)).id, 20);
+  assert.equal(prevLevel(level(3)).id, 26);
   assert.equal(prevLevel(level(1)), null);
   assert.equal(nextLevel(CAMPAIGN[CAMPAIGN.length - 1]), null);
 });

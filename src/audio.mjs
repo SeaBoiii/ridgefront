@@ -18,12 +18,14 @@ const AMBIENCE = {
   euphrates: 'river', ctesiphon: 'desert_wind', damascus: 'orchard',
   nile: 'river', dongola: 'river', nahavand: 'mountain_wind', nightwadi: 'desert_wind',
   walaja: 'desert_wind', samawa: 'desert_wind', jerusalem: 'orchard',
+  isfahan: 'mountain_wind', alexandria: 'river',
 };
 export const BIOME_REVERB = {
   sunscar: 0.85, walaja: 0.9, samawa: 0.8, nightwadi: 1.05,
   fogfen: 1.05, euphrates: 1.05, nile: 1.1, dongola: 1.05,
   damascus: 1.0, jerusalem: 1.25, 'iron-ridge': 1.2, nahavand: 1.4,
   cinder: 1.45, ctesiphon: 1.35, frostmere: 1.18,
+  isfahan: 1.28, alexandria: 1.15,
 };
 const AUDIO_BASE = new URL('../assets/audio/', import.meta.url);
 const rand = (a, b) => a + Math.random() * (b - a);

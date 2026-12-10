@@ -123,7 +123,7 @@ kbd {
 
 /* ------------------------------------------------------------------ announcements & toasts */
 .announce {
-  position: absolute; top: 22%; left: 0; right: 0; z-index: 6; text-align: center; pointer-events: none;
+  position: absolute; top: max(188px, 28%); left: 0; right: 0; z-index: 6; text-align: center; pointer-events: none;
   font: 800 clamp(1.5rem, 3.6vw, 2.8rem)/1.1 var(--display); letter-spacing: 0.04em; text-transform: uppercase;
   text-shadow: 0 3px 0 rgba(0, 0, 0, 0.6), 0 0 30px rgba(0, 0, 0, 0.8); opacity: 0;
 }
@@ -523,7 +523,7 @@ kbd {
 .campaign-left { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .act-tab {
-  position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-height: 74px; padding: 8px 10px 10px; text-align: left;
+  position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-height: 58px; padding: 6px 9px 7px; text-align: left;
   border: 1px solid var(--line-2); border-radius: 10px; overflow: hidden; background: #111 center 62% / cover no-repeat; color: var(--text);
   transition: transform 0.12s ease, border-color 0.12s ease, filter 0.12s ease;
 }
@@ -539,22 +539,25 @@ kbd {
 .act-tab.done .act-num::after { content: " · complete"; color: var(--green); }
 .act-tab.locked { filter: grayscale(1) brightness(0.5); }
 .act-tab.locked strong::after { content: " 🔒"; font-size: 0.75em; }
-.levels { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0 4px 0 0; list-style: none; overflow-y: auto; min-height: 0; flex: 0 1 auto; }
-/* The act card takes whatever room the battle list leaves, so a short act is not a half-empty panel. */
+.levels { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0 4px 0 0; list-style: none; overflow-y: auto; min-height: 0; flex: 1 1 0; }
+/* The act card sizes cleanly to its summary so its chips never crowd the title, while the battle list scrolls beneath. */
 .act-card {
-  position: relative; flex: 1 1 0; min-height: 118px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px;
-  padding: 14px 16px 14px; border: 1px solid var(--gold-line); border-radius: 12px; overflow: hidden; background: #111 center 58% / cover no-repeat;
+  position: relative; flex: 0 0 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 3px;
+  padding: 10px 14px 10px; border: 1px solid var(--gold-line); border-radius: 12px; overflow: hidden; background: #111 center 58% / cover no-repeat;
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.4);
 }
-.act-card::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(8, 6, 4, 0) 10%, rgba(8, 6, 4, 0.55) 45%, rgba(10, 8, 12, 0.94)); }
+.act-card::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(8, 6, 4, 0) 6%, rgba(8, 6, 4, 0.58) 40%, rgba(10, 8, 12, 0.94)); }
 .act-card > * { position: relative; }
-.act-card-kicker { font: 700 0.66rem/1 var(--display); letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold); }
-.act-card strong { font: 800 1.45rem/1.05 var(--display); letter-spacing: 0.03em; color: #f6e6c0; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7); }
-.act-card p { margin: 0; max-width: 46ch; color: var(--soft); font-size: 0.84rem; line-height: 1.4; }
-.act-card-foot { display: flex; gap: 6px; margin-top: 4px; }
-.act-card .chip { background: rgba(8, 6, 4, 0.66); }
-.act-card .chip.gold { background: rgba(60, 40, 8, 0.7); }
-.act-card .act-bar { height: 4px; margin-top: 6px; }
+.act-card-kicker { font: 700 0.62rem/1 var(--display); letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold); }
+.act-card strong { font: 800 1.2rem/1.1 var(--display); letter-spacing: 0.03em; color: #f6e6c0; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7); }
+.act-card p { margin: 0; max-width: 54ch; color: var(--soft); font-size: 0.78rem; line-height: 1.32; }
+.act-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 3px; }
+.act-card .chip { background: rgba(8, 6, 4, 0.72); font-size: 0.7rem; padding: 2px 8px; }
+.act-card .chip.gold { background: rgba(60, 40, 8, 0.78); }
+.act-card .chip.act-unlocks { background: rgba(24, 42, 58, 0.8); border: 1px solid rgba(127, 209, 255, 0.35); color: #cdeeff; }
+.act-card.done { border-color: rgba(110, 220, 150, 0.5); }
+.act-card.done .act-card-kicker { color: #8fe8b0; }
+.act-card .act-bar { height: 4px; margin-top: 4px; }
 .level {
   display: grid; grid-template-columns: 78px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; padding: 6px 12px 6px 6px; text-align: left;
   border: 1px solid var(--line-2); border-radius: 10px; background: rgba(255, 255, 255, 0.03); color: var(--text);
@@ -898,7 +901,7 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 @media (max-width: 860px) { .history-portrait { float: none; display: block; margin: 0 auto 12px; width: 160px; } }
 
 /* The campaign fills a fixed-height panel: the battle list and the details scroll inside it. */
-#screen-campaign .panel { height: min(88vh, 780px); }
+#screen-campaign .panel { height: min(92vh, 840px); }
 #screen-campaign .campaign { flex: 1; min-height: 0; }
 #screen-campaign .level-detail { overflow-y: auto; min-height: 0; }
 /* On short screens the detail scrolls; the March out button stays pinned to its foot. */
@@ -1428,15 +1431,15 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 
 /* ------------------------------------------------------------------ war council, playable factions & last stand relics */
 .council-bar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
-  margin-bottom: 12px; padding: 8px 12px; border-radius: 10px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
+  margin-bottom: 9px; padding: 6px 10px; border-radius: 10px;
   border: 1px solid var(--gold-line); background: linear-gradient(90deg, rgba(240, 193, 75, 0.09), rgba(20, 16, 26, 0.65));
 }
-.council-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.council-label { font: 700 0.66rem/1 var(--display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); margin-right: 2px; }
+.council-group { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.council-label { font: 700 0.62rem/1 var(--display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); margin-right: 2px; }
 .council-btn {
-  padding: 4px 9px; border-radius: 999px; border: 1px solid var(--line-2);
-  background: rgba(255, 255, 255, 0.04); color: var(--soft); font: 600 0.74rem/1.2 var(--display);
+  padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line-2);
+  background: rgba(255, 255, 255, 0.04); color: var(--soft); font: 600 0.7rem/1.15 var(--display);
   cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease;
 }
 .council-btn:hover { border-color: var(--gold-line); color: var(--text); }
@@ -1594,7 +1597,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 .act-card::before { background: linear-gradient(90deg, rgba(10, 8, 12, 0.94) 30%, rgba(10, 8, 12, 0.55)); }
 .act-card strong { font-size: 1.12rem; }
 .act-card p { max-width: none; font-size: 0.8rem; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.act-card > .act-card-foot { position: absolute; top: 9px; right: 10px; margin: 0; }
+.act-card > .act-card-foot { margin-top: 4px; }
 .act-card .act-bar { display: none; }
 .levels { flex: 1 1 auto; padding-bottom: 6px; }
 .detail-back { display: none; }
@@ -1688,7 +1691,7 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
   .council-bar { flex: none; flex-wrap: nowrap; gap: 14px; margin-bottom: 8px; padding: 6px 10px; overflow-x: auto; scrollbar-width: none; }
   .council-bar::-webkit-scrollbar { display: none; }
   .council-bar, .acts { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
-  .council-group, .council-retinue { flex: none; flex-wrap: nowrap; margin-left: 0; }
+  .council-group, .council-retinue, .council-lineup { flex: none; flex-wrap: nowrap; margin-left: 0; padding-top: 0; border-top: 0; }
   .council-btn, .vet-chip { white-space: nowrap; }
   .acts { display: flex; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; padding-bottom: 2px; }
   .acts::-webkit-scrollbar { display: none; }
@@ -1860,6 +1863,13 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
 .sk-unit-chip small { font: 500 0.66rem/1 var(--body); color: var(--muted); }
 .sk-unit-chip.chosen { border-color: var(--gold); background: rgba(240, 193, 75, 0.15); color: #fff2cc; }
 .sk-unit-chip:disabled { opacity: 0.42; cursor: not-allowed; }
+.council-lineup {
+  flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  padding-top: 6px; border-top: 1px solid var(--line);
+}
+.sk-unit-chip.compact { padding: 2px 6px 2px 3px; gap: 4px; font-size: 0.66rem; border-radius: 7px; }
+.sk-unit-chip.compact canvas { width: 20px; height: 18px; }
+.unit-strip .lineup-tag { align-self: center; font-size: 0.7rem; }
 @media (max-width: 680px) {
   .resolve-strip { flex-wrap: wrap; justify-content: center; border-radius: 14px; padding: 4px 6px; gap: 5px; }
   .resolve-bar { width: 46px; }

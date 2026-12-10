@@ -60,6 +60,8 @@ const progress = {
   stars: {}, skirmish: {}, survivalBest: 0, seen: {}, lastMap: 'sunscar', lastDiff: 'soldier', lastSurvivalMap: 'sunscar', lastFaction: 'ember', lastFeature: 'none',
   lastPlayerFaction: 'arab', lastSurvivalFoe: 'ember', campaignDiff: 'normal', doctrine: 'none', gambit: 'none', hardWins: {}, veterans: [], fallen: [],
   skirmishLineup: ['blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'],
+  campaignCustomLineup: false,
+  campaignLineup: ['blade', 'archer', 'shield', 'sapper', 'banner', 'horsearcher', 'ballista'],
   achievements: {}, counters: {}, fronts: {}, cosmetics: { palette: 'lapis', emblem: 'falcon', banner: 'pennant' },
   ...store.get('progress', {}),
 };
@@ -79,6 +81,12 @@ if (!Array.isArray(progress.skirmishLineup) || !progress.skirmishLineup.length) 
 }
 progress.skirmishLineup = progress.skirmishLineup.filter((t) => COMBAT_TYPES.includes(t)).slice(0, MUSTER_SLOTS);
 if (!progress.skirmishLineup.length) progress.skirmishLineup = ['blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'];
+if (!Array.isArray(progress.campaignLineup) || !progress.campaignLineup.length) {
+  progress.campaignLineup = ['blade', 'archer', 'shield', 'sapper', 'banner', 'horsearcher', 'ballista'];
+}
+progress.campaignLineup = progress.campaignLineup.filter((t) => COMBAT_TYPES.includes(t)).slice(0, MUSTER_SLOTS);
+if (!progress.campaignLineup.length) progress.campaignLineup = ['blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'];
+progress.campaignCustomLineup = !!progress.campaignCustomLineup;
 for (const [id, n] of Object.entries(progress.stars)) if (typeof n !== 'number' || n < 0 || n > 3) delete progress.stars[id];
 if (typeof progress.survivalBest !== 'number') progress.survivalBest = 0;
 // Saves from before mission honours have star counts only: carry them over as honours.
@@ -403,14 +411,32 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'
 const actOf = (id) => ACTS.findIndex((a) => a.levels.includes(id));
 const objKind = (lvl) => lvl.objective?.kind ?? 'destroy';
 const starText = (n, of = 3) => `${'★'.repeat(n)}<span class="off">${'★'.repeat(Math.max(0, of - n))}</span>`;
-const launchCampaign = (levelId) => startBattle({
-  mode: 'campaign',
-  level: levelId,
-  campaignDiff: progress.campaignDiff ?? 'normal',
-  doctrine: progress.doctrine ?? 'none',
-  gambit: progress.gambit ?? 'none',
-  veterans: progress.veterans ?? [],
-});
+function unlockedCampaignUnits() {
+  const set = new Set();
+  for (const l of CAMPAIGN) {
+    if (!unlocked(l)) continue;
+    for (const u of l.units) if (u !== 'miner' && COMBAT_TYPES.includes(u)) set.add(u);
+  }
+  return COMBAT_TYPES.filter((t) => set.has(t));
+}
+function activeCampaignLineup() {
+  const pool = unlockedCampaignUnits();
+  if (!progress.campaignCustomLineup || pool.length <= MUSTER_SLOTS) return null;
+  const chosen = (progress.campaignLineup ?? []).filter((t) => pool.includes(t)).slice(0, MUSTER_SLOTS);
+  return chosen.length ? chosen : null;
+}
+const launchCampaign = (levelId) => {
+  const lineup = activeCampaignLineup();
+  startBattle({
+    mode: 'campaign',
+    level: levelId,
+    ...(lineup ? { lineup } : {}),
+    campaignDiff: progress.campaignDiff ?? 'normal',
+    doctrine: progress.doctrine ?? 'none',
+    gambit: progress.gambit ?? 'none',
+    veterans: progress.veterans ?? [],
+  });
+};
 
 function renderWarCouncil() {
   const bar = $('war-council');
@@ -491,7 +517,68 @@ function renderWarCouncil() {
     });
     retG.append(fb);
   }
-  bar.append(diffG, docG, gamG, retG);
+  const pool = unlockedCampaignUnits();
+  const canCustom = pool.length > MUSTER_SLOTS;
+  let lineG = null;
+  let lineRow = null;
+  if (canCustom) {
+    // Keep campaignLineup synced with unlocked units so the count is always accurate.
+    const valid = (progress.campaignLineup ?? []).filter((t) => pool.includes(t)).slice(0, MUSTER_SLOTS);
+    const chosen = valid.length ? valid : pool.slice(0, MUSTER_SLOTS);
+    lineG = el('div', 'council-group');
+    lineG.append(Object.assign(el('span', 'council-label'), { textContent: 'Lineup' }));
+    const defB = el('button', `council-btn${!progress.campaignCustomLineup ? ' selected' : ''}`);
+    defB.type = 'button';
+    defB.textContent = 'Battle default';
+    defB.title = 'Use each battle’s curated 7-slot roster.';
+    defB.addEventListener('click', () => {
+      audio.ui('click');
+      progress.campaignCustomLineup = false;
+      saveProgress();
+      renderCampaign();
+    });
+    const cusB = el('button', `council-btn${progress.campaignCustomLineup ? ' selected' : ''}`);
+    cusB.type = 'button';
+    cusB.textContent = `Custom (${chosen.length}/${MUSTER_SLOTS})`;
+    cusB.title = `Choose any ${MUSTER_SLOTS} unlocked units to bring into campaign battles.`;
+    cusB.addEventListener('click', () => {
+      audio.ui('click');
+      progress.campaignCustomLineup = true;
+      progress.campaignLineup = chosen;
+      saveProgress();
+      renderCampaign();
+    });
+    lineG.append(defB, cusB);
+    if (progress.campaignCustomLineup) {
+      lineRow = el('div', 'council-lineup');
+      for (const t of pool) {
+        const def = UNITS[t];
+        const on = chosen.includes(t);
+        const chip = el('button', `sk-unit-chip compact${on ? ' chosen' : ''}`);
+        chip.type = 'button';
+        chip.disabled = !on && chosen.length >= MUSTER_SLOTS;
+        chip.title = `${def.name} (${def.cost}g · ${def.role}): ${def.desc}`;
+        chip.innerHTML = `<canvas></canvas><span></span><small>${def.cost}g</small>`;
+        chip.querySelector('span').textContent = def.name;
+        chip.addEventListener('click', () => {
+          audio.ui('click');
+          if (on) {
+            if (chosen.length > 1) progress.campaignLineup = chosen.filter((x) => x !== t);
+          } else if (chosen.length < MUSTER_SLOTS) {
+            progress.campaignLineup = [...chosen, t];
+          }
+          saveProgress();
+          renderCampaign();
+        });
+        lineRow.append(chip);
+        portrait(chip.querySelector('canvas'), t, { w: 24, h: 20 });
+      }
+    }
+  }
+  bar.append(diffG, docG, gamG);
+  if (lineG) bar.append(lineG);
+  bar.append(retG);
+  if (lineRow) bar.append(lineRow);
 }
 
 // The campaign: acts along the top, the chosen act's battles below, the battle's details on the
@@ -539,12 +626,18 @@ function renderCampaign(focus = false) {
     const amap = MAPS.find((m) => m.id === act.map);
     const won = act.levels.filter((id) => progress.stars[id] > 0).length;
     const stars = act.levels.reduce((a, id) => a + (progress.stars[id] ?? 0), 0);
+    const iron = act.levels.filter((id) => progress.hardWins?.[id]).length;
     const foes = [...new Set(act.levels.map((id) => CAMPAIGN.find((l) => l.id === id).enemy.faction))].map((f) => FACTIONS[f].name);
+    const unlocks = act.levels.map((id) => CAMPAIGN.find((l) => l.id === id)?.unlock).filter(Boolean).map((u) => UNITS[u]?.name ?? u);
+    const done = won === act.levels.length;
     card.style.backgroundImage = `url(assets/art/${amap.art})`;
-    card.innerHTML = `<span class="act-card-kicker">Act ${ROMAN[selectedAct]}</span><strong></strong><p></p><div class="act-card-foot"><span class="chip"></span><span class="chip gold">${stars} / ${act.levels.length * 3} ★</span></div><span class="act-bar"><i style="width:${(won / act.levels.length) * 100}%"></i></span>`;
+    card.classList.toggle('done', done);
+    card.innerHTML = `<span class="act-card-kicker">Act ${ROMAN[selectedAct]}${done ? ' · Complete' : ''}</span><strong></strong><p></p><div class="act-card-foot"><span class="chip"></span><span class="chip gold">${stars} / ${act.levels.length * 3} ★</span>${iron ? `<span class="iron-badge">${iron} Iron</span>` : ''}${unlocks.length ? '<span class="chip act-unlocks"></span>' : ''}</div><span class="act-bar"><i style="width:${(won / act.levels.length) * 100}%"></i></span>`;
     card.querySelector('strong').textContent = act.name;
     card.querySelector('p').textContent = `${act.blurb} Against ${foes.join(' and ')}.`;
     card.querySelector('.chip').textContent = `${won} of ${act.levels.length} battles won`;
+    const uEl = card.querySelector('.act-unlocks');
+    if (uEl) uEl.textContent = `Unlocks: ${unlocks.join(', ')}`;
   }
   const list = $('levels');
   list.innerHTML = '';
@@ -634,11 +727,20 @@ function renderCampaign(focus = false) {
   if (reliefHero) goals.after(Object.assign(el('p', 'level-relief'), { textContent: reliefText(lvl, reliefHero) }));
   // What really happened, once the battle is won.
   const strip = d.querySelector('.unit-strip');
-  for (const t of lvl.units) {
+  const customLineup = activeCampaignLineup();
+  const shownUnits = customLineup ? ['miner', ...customLineup] : lvl.units;
+  for (const t of shownUnits) {
     const c = el('canvas', t === lvl.unlock ? 'new' : '');
     c.title = UNITS[t].name + (t === lvl.unlock ? ' (new)' : '');
     strip.append(c);
     portrait(c, t, { w: 46, h: 46 });
+  }
+  if (customLineup) {
+    const tag = el('span', 'chip gold lineup-tag');
+    tag.textContent = lvl.unlock && !customLineup.includes(lvl.unlock)
+      ? `Custom lineup · Unlocks ${UNITS[lvl.unlock].name}`
+      : 'Custom 7-slot lineup';
+    strip.append(tag);
   }
   const cta = d.querySelector('.cta');
   // What really happened, once the battle is won.
@@ -1578,7 +1680,11 @@ const PORTRAITS = new Set(['khalid', 'qaqa', 'khawlah', 'dirar', 'muthanna', 'as
 // The unit that plays each History figure on the battlefield.
 const FIGURE_UNIT = { khalid: 'khalid', qaqa: 'qaqa', khawlah: 'khawlah', dirar: 'dirar', muthanna: 'muthanna', hormozd: 'hormozd', bahman: 'bahman', rostam: 'rostam', 'theodore-brother': 'theodore', vahan: 'vahan', jabalah: 'jabalah',
   amr: 'amr', 'abdallah-sad': 'abdallah', hashim: 'hashim', numan: 'numan', hudhayfa: 'hudhayfa', 'george-babylon': 'george', qalidurut: 'qalidurut', khurrazad: 'khurrazad', mardanshah: 'mardanshah' };
-const BATTLE_LEVEL = { chains: 21, walaja: 22, bridge: 5, qadisiyyah: 6, bosra: 8, ajnadayn: 9, fihl: 23, yarmouk: 12, jerusalem: 25, samawa: 24, jalula: 15, nahavand: 16, pelusium: 17, babylon: 18, dongola: 19 };
+const BATTLE_LEVEL = {
+  chains: 21, walaja: 22, bridge: 5, qadisiyyah: 6, bosra: 8, ajnadayn: 9, fihl: 23, yarmouk: 12,
+  jerusalem: 25, samawa: 24, jalula: 15, hulwan: 28, nahavand: 16, isfahan: 29, elburz: 30,
+  pelusium: 17, heliopolis: 31, babylon: 18, alexandria: 32, dongola: 19,
+};
 const CHRONICLE_TABS = [
   { id: 'war', name: 'The war' },
   { id: 'army', name: 'Your army' },
@@ -1748,7 +1854,13 @@ function renderWar(animate = true) {
   const done = TIMELINE.filter(won);
   if (!TIMELINE.some((e) => e.level === warPick)) warPick = (done.at(-1) ?? TIMELINE[0]).level;
   // Summary: how far the conquest has reached.
-  const regions = [['Iraq', [3, 4, 21, 22, 5, 6, 7, 15]], ['Syria and Palestine', [8, 9, 10, 23, 12, 25]], ['Egypt', [17, 18]], ['Iran', [16]], ['Makuria', [19]]];
+  const regions = [
+    ['Iraq', [3, 4, 21, 22, 5, 6, 7, 15, 28]],
+    ['Syria and Palestine', [8, 9, 10, 23, 12, 25]],
+    ['Egypt', [17, 31, 18, 32]],
+    ['Iran', [16, 29, 30]],
+    ['Makuria', [19]],
+  ];
   const reached = regions.filter(([, ids]) => ids.some((id) => progress.stars[id] > 0)).map(([n]) => n);
   const years = done.map((e) => e.year).filter(Boolean);
   $('war-summary').innerHTML = `<strong></strong><span></span><div class="meter small"><i style="width:${(done.length / TIMELINE.length) * 100}%"></i></div>`;
@@ -1816,7 +1928,7 @@ function renderWar(animate = true) {
   let year;
   for (const e of TIMELINE) {
     const lvl = lvlOf(e);
-    const heading = e.year ?? (e.tale && e.level >= 13 && e.level <= 14 ? 'The tale’s ending' : 'Before the conquests');
+    const heading = e.year ?? (e.tale && (e.level === 27 || (e.level >= 13 && e.level <= 14)) ? 'The tale’s ending' : 'Before the conquests');
     if (heading !== year) {
       year = heading;
       list.append(Object.assign(el('li', 'war-year'), { textContent: String(heading) }));
@@ -2203,6 +2315,7 @@ $('reset-progress').addEventListener('click', () => {
   progress.hardWins = {};
   progress.veterans = [];
   progress.fallen = [];
+  progress.campaignCustomLineup = false;
   progress.seen = {};
   selectedLevel = null;
   selectedTrial = null;
@@ -2213,7 +2326,7 @@ $('reset-progress').addEventListener('click', () => {
 
 // ------------------------------------------------------------------ attract mode (menu background)
 // The title battle favours the desert maps; the first one (while loading) is the Red Wadi.
-const ATTRACT_MAPS = ['sunscar', 'sunscar', 'cinder', 'fogfen', 'iron-ridge', 'euphrates', 'damascus', 'ctesiphon'];
+const ATTRACT_MAPS = ['sunscar', 'sunscar', 'cinder', 'fogfen', 'iron-ridge', 'euphrates', 'damascus', 'ctesiphon', 'isfahan', 'alexandria'];
 function startAttract(mapId) {
   const ids = ATTRACT_MAPS.filter((id) => renderer.ready(id));
   const pick = mapId ?? (ids.length ? ids[Math.floor(Math.random() * ids.length)] : 'sunscar');

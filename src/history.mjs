@@ -48,6 +48,7 @@ export const HISTORY = [
     "battles": [
       "yarmouk",
       "qadisiyyah",
+      "hulwan",
       "nahavand"
     ],
     "sources": [
@@ -219,7 +220,9 @@ export const HISTORY = [
       "ajnadayn",
       "yarmouk",
       "pelusium",
-      "babylon"
+      "heliopolis",
+      "babylon",
+      "alexandria"
     ],
     "sources": [
       {
@@ -588,7 +591,9 @@ export const HISTORY = [
     ],
     "anecdote": "Butler places him at Babylon before Heliopolis, then probably at Alexandria. A battle link here means involvement in the wider campaign, not proven presence throughout Babylon's siege.",
     "battles": [
-      "babylon"
+      "heliopolis",
+      "babylon",
+      "alexandria"
     ],
     "sources": [
       {
@@ -795,5 +800,37 @@ export const BATTLES = [
     "place": "Middle Diyala valley, northeastern Iraq, on the road toward Khanaqin and Hulwan",
     "summary": "Conventionally a Muslim victory in late 637 after Ctesiphon's fall, over Persian forces defending the northeastern approaches to the Sawad. Hashim's command and entrenched defenses belong to disputed conquest traditions. Al-Baladhuri names Khurrazad, others Mihran Razi; dates and tactical detail remain uncertain.",
     "sides": "Muslim army, usually under Hashim ibn Utba, vs Sasanian forces"
+  },
+  {
+    "id": "hulwan",
+    "name": "Hulwan Pass",
+    "year": 637,
+    "place": "Sar-e Pol-e Zahab, western Zagros gateway on the ancient Royal Road",
+    "summary": "Following Jalula in late 637, Muslim advance forces under al-Qa'qa' ibn Amr secured the mountain pass of Hulwan as Yazdegerd III withdrew deeper into the Iranian plateau. Hulwan served as the strategic hinge between Iraq and western Iran.",
+    "sides": "Rashidun advance guard vs Sasanian highland garrison"
+  },
+  {
+    "id": "isfahan",
+    "name": "Jayy (Isfahan)",
+    "year": 642,
+    "place": "Plain of the Zayanderud, central Iran",
+    "summary": "After the decisive battle of Nahavand, Muslim columns pushed southeast onto the central Iranian plateau toward Jayy (early Isfahan). Accounts describe skirmishing outside the city followed by negotiated terms of surrender.",
+    "sides": "Rashidun eastern column vs Sasanian provincial forces"
+  },
+  {
+    "id": "heliopolis",
+    "name": "Heliopolis (Ayn Shams)",
+    "year": 640,
+    "place": "Ayn Shams, north of Roman Babylon (modern Cairo), Egypt",
+    "summary": "In July 640, Amr ibn al-As met Theodore's imperial field army outside Babylon. Using hidden flanking detachments positioned overnight, the Muslim force enveloped the Byzantine center and broke imperial field control in Lower Egypt.",
+    "sides": "Muslim expedition under Amr ibn al-As vs Byzantine field army under Theodore"
+  },
+  {
+    "id": "alexandria",
+    "name": "Siege of Alexandria",
+    "year": 641,
+    "place": "Alexandria, Mediterranean coast of Egypt",
+    "summary": "Protected by formidable sea-walls and supplied by the Byzantine fleet, Alexandria resisted throughout 641 until Patriarch Cyrus negotiated its capitulation in November 641, with the garrison evacuating by sea the following year.",
+    "sides": "Muslim army under Amr ibn al-As vs Byzantine garrison and imperial fleet"
   }
 ];

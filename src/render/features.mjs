@@ -607,7 +607,11 @@ export function drawRidges(ctx, game, now, laneY, x0 = -Infinity, x1 = Infinity)
       ctx.fill();
       ctx.stroke();
     }
-    label(ctx, 'High Ground', r.a + 64, yTop - h - 10, 'rgba(246, 224, 174, 0.88)', 10);
+    const minMineDist = (x) => Math.min(Infinity, ...(game.mines ?? []).map((m) => Math.abs(m.x - x)));
+    const lxLeft = r.a + 52;
+    const lxRight = r.b - 56;
+    const lx = minMineDist(lxRight) > minMineDist(lxLeft) + 20 ? lxRight : lxLeft;
+    label(ctx, 'High Ground', lx, yTop - h - 10, 'rgba(246, 224, 174, 0.9)', 10);
     ctx.restore();
   }
 }
