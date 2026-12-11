@@ -1,5 +1,6 @@
 // Battlefield renderer: parallax painting, textured ground, fortresses, mines,
 // inked soldiers, projectiles, effects, weather and colour grading.
+import { TEXT_MIN, tpx } from './text.mjs';
 import { VIEW_H, GROUND_Y, LANE_DEPTH, TEAM_COLORS, MAPS, FACTIONS, HERO_TYPES, RESEARCH, ALL_RESEARCH, teamColors } from '../data.mjs';
 import { FORT, STEP, GRAVITY } from '../sim/game.mjs';
 import { drawUnit, newVis, stepVis, INK, biomeLight } from './rig.mjs';
@@ -1086,7 +1087,7 @@ export class Renderer {
     let rightY = 82;
     const v = this.view;
     ctx.save();
-    ctx.font = '700 11px "Reem Kufi", "Segoe UI", sans-serif';
+    ctx.font = '700 12px "Reem Kufi", "Segoe UI", sans-serif';
     for (const a of this.alerts) {
       if (a.x >= camL + 30 && a.x <= camR - 30) continue;
       const isLeft = a.x < camL + 30;
@@ -1289,6 +1290,7 @@ export class Renderer {
   // ---------------------------------------------------------------- draw
 
   render(game, dt, input) {
+    TEXT_MIN.px = 12 / (this.view.scale || 1);
     this.now += dt;
     this.fx.frozen = !(dt > 0);
     this.fx.budget = this.settings.reduceMotion ? 0.5 : this.settings.lowFx ? 0.6 : 1;
@@ -2735,7 +2737,7 @@ export class Renderer {
     }
     ctx.fillStyle = col;
     ctx.globalAlpha = 0.85;
-    ctx.font = '600 10px "Reem Kufi", "Segoe UI", sans-serif';
+    ctx.font = `600 ${tpx(10)}px "Reem Kufi", "Segoe UI", sans-serif`;
     ctx.textAlign = 'center';
     ctx.fillText(w.owner === 'player' ? 'Waystation · Drop-off' : w.owner === 'enemy' ? 'Enemy Waystation' : 'Waystation', w.x, y - 101);
     ctx.restore();
@@ -2759,7 +2761,7 @@ export class Renderer {
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = 'rgba(255,150,120,0.82)';
-      ctx.font = '600 10px "Reem Kufi", "Segoe UI", sans-serif';
+      ctx.font = `600 ${tpx(10)}px "Reem Kufi", "Segoe UI", sans-serif`;
       ctx.textAlign = 'center';
       ctx.fillText('Enemy tower range', tx, GROUND_TOP + 8);
       ctx.restore();
@@ -2887,15 +2889,16 @@ export class Renderer {
         const tr = u.veteran.trait ? VETERAN_TRAITS[u.veteran.trait]?.name : null;
         const label = tr ? `${stars} ${u.veteran.name} · ${tr}` : `${stars} ${u.veteran.name}`;
         ctx.save();
-        ctx.font = '700 10px "Reem Kufi", "Segoe UI", sans-serif';
+        const fpx = Math.round(tpx(10));
+        ctx.font = `700 ${fpx}px "Reem Kufi", "Segoe UI", sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        let tw = this._tagW.get(label);
+        let tw = this._tagW.get(`${fpx}|${label}`);
         if (tw == null) {
           tw = ctx.measureText(label).width;
-          this._tagW.set(label, tw);
+          this._tagW.set(`${fpx}|${label}`, tw);
         }
-        const ty = this.placeTag(it.x, y, tw + 8, 13);
+        const ty = this.placeTag(it.x, y, tw + 8, fpx + 3);
         ctx.lineWidth = 3;
         ctx.strokeStyle = 'rgba(14,10,18,0.75)';
         ctx.strokeText(label, it.x, ty);
@@ -3025,19 +3028,21 @@ export class Renderer {
     const ally = u.team === 'player';
     const label = u.withdrawing ? `${u.def.name} (withdrawing)` : u.def.name;
     ctx.save();
-    ctx.font = '600 11px "Reem Kufi", "Segoe UI", sans-serif';
+    const fpx = Math.round(tpx(11));
+    const th = fpx + 5;
+    ctx.font = `600 ${fpx}px "Reem Kufi", "Segoe UI", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    let tw = this._tagW.get(label);
+    let tw = this._tagW.get(`${fpx}|${label}`);
     if (tw == null) {
       tw = ctx.measureText(label).width;
-      this._tagW.set(label, tw);
+      this._tagW.set(`${fpx}|${label}`, tw);
     }
     const w = tw + 16;
-    top = this.placeTag(x, top, w, 16);
+    top = this.placeTag(x, top, w, th);
     ctx.fillStyle = 'rgba(14,10,18,0.78)';
     ctx.beginPath();
-    rrect(ctx, x - w / 2, top - 8, w, 16, 8);
+    rrect(ctx, x - w / 2, top - th / 2, w, th, th / 2);
     ctx.fill();
     ctx.lineWidth = 1;
     ctx.strokeStyle = ally ? 'rgba(240,193,75,0.85)' : u.withdrawing ? 'rgba(160,160,160,0.6)' : 'rgba(255,120,90,0.8)';

@@ -2,6 +2,7 @@
 // retreating columns, roped captives, camel supply wagons and roofed battering rams, plus the
 // banner poles of a position to hold and the stakes of a lure line.
 import { INK } from './rig.mjs';
+import { tpx } from './text.mjs';
 import { art } from './art.mjs';
 
 const TAU = Math.PI * 2;
@@ -351,7 +352,7 @@ export function drawObjectiveField(ctx, game, now, laneY, teamColors) {
       ctx.stroke();
     }
     if (st.def.label) {
-      ctx.font = '700 13px "Reem Kufi", sans-serif';
+      ctx.font = `700 ${Math.round(tpx(13))}px "Reem Kufi", sans-serif`;
       ctx.textAlign = 'center';
       ctx.lineWidth = 4;
       ctx.strokeStyle = 'rgba(16,12,10,0.85)';
@@ -368,7 +369,7 @@ export function drawObjectiveField(ctx, game, now, laneY, teamColors) {
     ctx.lineTo(st.line, bottom + 6);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.font = '700 12px "Reem Kufi", sans-serif';
+    ctx.font = `700 ${Math.round(tpx(12))}px "Reem Kufi", sans-serif`;
     ctx.textAlign = 'center';
     ctx.fillStyle = '#f0c14b';
     ctx.fillText('the line', st.line, top - 10);
