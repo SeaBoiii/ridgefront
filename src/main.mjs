@@ -18,6 +18,7 @@ import { drawStandard } from './render/banner.mjs';
 import { SPEAKERS, speechesFor, speechWords, speechTiming } from './speeches.mjs';
 import { TIMELINE, mapPoint } from './timeline.mjs';
 import { TRIALS, trialOf } from './trials.mjs';
+import { FIELD_SCHOOL, fieldItem, reachedBattle, controlsFor, introducedAt } from './fieldschool.mjs';
 import { DOCTRINES, GAMBITS, RESOLVE_ORDERS, VETERAN_TRAITS, CAMPAIGN_DIFFS, PLAYER_FACTIONS, LAST_STAND_FOES, veteranRank, updateVeteransAfterBattle } from './council.mjs';
 import { VOICED } from './voice-manifest.mjs';
 import { AudioEngine } from './audio.mjs';
@@ -54,8 +55,12 @@ const store = {
 };
 // The save's layout version; backups carry it so an old file can be read by a newer game.
 const SAVE_VERSION = 2;
-const settings = { master: 80, music: 55, sfx: 85, amb: 70, voice: 90, mono: false, shake: 100, gore: true, bars: false, status: true, markers: true, postFx: true, quality: 'auto', edge: false, tips: true, speeches: true, follow: true, textScale: 100, fullscreen: true, calmFlash: false, reduceMotion: false, keys: {}, muted: false, weather: true, tags: true, speed: 1, cheats: false, cheatFlags: {}, ...store.get('settings', {}) };
+const settings = { master: 80, music: 55, sfx: 85, amb: 70, voice: 90, mono: false, shake: 100, gore: true, bars: false, status: true, markers: true, postFx: true, quality: 'auto', edge: false, tips: true, speeches: true, follow: true, textScale: 100, fullscreen: true, spokenLine: true, allControls: false, calmFlash: false, reduceMotion: false, keys: {}, muted: false, weather: true, tags: true, speed: 1, cheats: false, cheatFlags: {}, ...store.get('settings', {}) };
 if (store.get('settings', {}).reduceMotion === undefined && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) settings.reduceMotion = true;
+// Saves already well into the campaign start with every control on screen.
+if (store.get('settings', {}).allControls === undefined && reachedBattle(store.get('progress', {}).stars ?? {}, CAMPAIGN) > 10) settings.allControls = true;
+// On a phone the commander's own-language line makes the speech too tall: English only, unless asked.
+if (store.get('settings', {}).spokenLine === undefined && window.matchMedia?.('(pointer: coarse)').matches) settings.spokenLine = false;
 const progress = {
   stars: {}, skirmish: {}, survivalBest: 0, seen: {}, lastMap: 'sunscar', lastDiff: 'soldier', lastSurvivalMap: 'sunscar', lastFaction: 'ember', lastFeature: 'none',
   lastPlayerFaction: 'arab', lastSurvivalFoe: 'ember', campaignDiff: 'normal', doctrine: 'none', gambit: 'none', hardWins: {}, veterans: [], fallen: [],
@@ -210,6 +215,11 @@ function applySettings() {
   renderer.settings.gore = settings.gore;
   renderer.settings.weather = settings.weather;
   renderer.settings.tags = settings.tags;
+  document.documentElement.classList.toggle('no-spoken', !settings.spokenLine);
+  if (S.game && S.controls && S.cfg) {
+    S.controls = controlsFor({ battle: S.battleNo ?? 0, reached: reachedBattle(progress.stars, CAMPAIGN), all: !!settings.allControls || !!S.net || S.cfg.mode === 'drill' });
+    applyControls();
+  }
   if (settings.quality === 'low') {
     renderer.settings.lowFx = true;
     renderer.setDprCap(1.25);
@@ -300,6 +310,10 @@ const article = (word) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
 
 let announceTimer = null;
 function announce(title, sub = '', kind = '') {
+  if (S.speech) {
+    (S.announceLater ??= []).push([title, sub, kind]);
+    return;
+  }
   const a = $('announce');
   a.className = `announce ${kind}`;
   a.innerHTML = '';
@@ -319,6 +333,8 @@ const RESERVED_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'
 let activeKeyListener = null;
 
 function showMenu(name) {
+  if (MODE_LOCKS[name] && !modeOpen(name)) name = 'battles';
+  if (name === 'council' && !councilOpen()) name = 'campaign';
   if (activeKeyListener && name !== 'settings') {
     window.removeEventListener('keydown', activeKeyListener, true);
     activeKeyListener = null;
@@ -326,6 +342,7 @@ function showMenu(name) {
   S.menu = name;
   for (const sec of document.querySelectorAll('.screen')) sec.classList.toggle('active', sec.id === `screen-${name}`);
   if (name === 'title') renderTitle();
+  if (name === 'battles' || name === 'collection') renderTitle();
   if (name === 'council') renderCouncil();
   if (name === 'campaign') {
     campView = 'list';
@@ -364,11 +381,16 @@ document.addEventListener('click', (e) => {
     // Shake on the separate `translate` property: a CSS animation class here would replace
     // the button's entrance animation, so it would stop rising in with the rest of the menu.
     btn.animate?.([{ translate: '0' }, { translate: '-5px' }, { translate: '5px' }, { translate: '-5px' }, { translate: '5px' }, { translate: '0' }], { duration: 400, easing: 'ease-out' });
-    toast(`Win the ${CORE_LEVELS.length} battles of the first four acts to open the Grand Muster`, 'warn');
+    toast(btn.dataset.lock || `Win the ${CORE_LEVELS.length} battles of the first four acts to open the Grand Muster`, 'warn');
     return;
   }
   audio.ui('click');
   const to = btn.dataset.go;
+  if (S.menu === 'history' && to === 'title' && chronView === 'detail' && chronTab !== 'war' && PHONE.matches) {
+    chronView = 'list';
+    renderHistory();
+    return;
+  }
   if (S.menu === 'campaign' && to === 'title' && campView === 'detail' && PHONE.matches) {
     campView = 'list';
     renderCampaign();
@@ -383,25 +405,61 @@ document.addEventListener('pointerover', (e) => {
   }
 });
 
+// Modes join as the campaign reaches them, so a new player meets one road at a time.
+const wonBattle = (n) => (progress.stars[CAMPAIGN[n - 1]?.id] ?? 0) > 0;
+const MODE_LOCKS = {
+  skirmish: { open: () => wonBattle(1), why: 'Win the first campaign battle to open Skirmish' },
+  daily: { open: () => wonBattle(10), why: 'Win campaign battle 10 to open the Daily challenge' },
+  survival: { open: () => ACTS[0].levels.every((id) => (progress.stars[id] ?? 0) > 0), why: `Win Act I, ${ACTS[0].name}, to open Last Stand` },
+  muster: { open: () => campaignDone(), why: `Win the ${CORE_LEVELS.length} battles of the first four acts to open the Grand Muster` },
+};
+const modeOpen = (id) => !MODE_LOCKS[id] || MODE_LOCKS[id].open();
+const MODE_NEWS = {
+  skirmish: ['Skirmish', 'Any battlefield, any enemy, your own rules. Find it under Other battles.', 'ui/hud-attack'],
+  daily: ['The Daily challenge', 'One battle a day, the same for everyone. Find it under Other battles.', 'ui/hud-tactics'],
+  survival: ['Last Stand', 'Endless waves, each larger than the last. Find it under Other battles.', 'ui/hud-defend'],
+  muster: ['The Grand Muster', 'Any unit from any side, in your own lineup. Find it under Other battles.', 'ui/hud-formation'],
+};
+function renderHubs() {
+  for (const [id, lock] of Object.entries(MODE_LOCKS)) {
+    const b = document.querySelector(`#screen-battles [data-go="${id}"]`);
+    if (!b) continue;
+    const open = lock.open();
+    b.classList.toggle('locked', !open);
+    b.dataset.lock = open ? '' : lock.why;
+  }
+  const shut = Object.keys(MODE_LOCKS).filter((id) => !modeOpen(id));
+  $('battles-hint').textContent = shut.length ? 'More battles open as you win the campaign.' : '';
+  $('battles-hint').hidden = !shut.length;
+}
+
 function renderTitle() {
+  renderHubs();
   $('home-tip').hidden = !(IS_IOS && !STANDALONE() && !progress.seen.homeTip);
   const total = Object.values(progress.stars).reduce((a, b) => a + b, 0);
   const done = Object.keys(progress.stars).length;
   const next = CAMPAIGN.find((l) => unlocked(l) && !progress.stars[l.id]);
+  $('play-label').textContent = !done ? 'Start' : next ? 'Continue' : 'Campaign';
   $('campaign-progress').textContent = !done
-    ? `${CAMPAIGN.length} battles, from Arabia to Carthage & the Oxus`
-    : next ? `Continue: ${next.name} · ${total}★` : `All ${CAMPAIGN.length} battles won · ${total}★`;
+    ? `Battle 1 · ${CAMPAIGN[0].name}`
+    : next ? `Battle ${levelNo(next.id)} · ${next.name}` : `All ${CAMPAIGN.length} battles won · ${total}★`;
+  const openModes = ['skirmish', 'daily', 'survival', 'muster'].filter(modeOpen).length;
+  $('battles-note').textContent = openModes ? `${openModes + 2} ways to play` : 'Multiplayer and replays';
   $('survival-best').textContent = progress.survivalBest ? `Best: wave ${progress.survivalBest}` : 'Endless waves, rising odds';
   const open = campaignDone();
   $('muster-btn').classList.toggle('locked', !open);
-  $('muster-note').textContent = open ? 'Any unit from any side, your own lineup' : 'Win the first four acts to unlock';
+  $('muster-note').textContent = open ? 'Any unit from any side, your own lineup' : 'Win the first four acts to open';
+  if (!modeOpen('skirmish')) document.querySelector('#screen-battles [data-go="skirmish"] small').textContent = 'Win battle 1 to open';
+  else document.querySelector('#screen-battles [data-go="skirmish"] small').textContent = 'Custom battle';
+  if (!modeOpen('survival')) $('survival-best').textContent = 'Win Act I to open';
   const feats = Object.keys(progress.achievements ?? {}).length;
   $('armoury-note').textContent = `${feats} of ${ACHIEVEMENTS.length} earned`;
   const chron = CHRONICLE_TABS.flatMap((t) => chronicleEntries(t.id));
   $('chronicle-note').textContent = `${chron.filter((x) => x.known).length} of ${chron.length} found`;
   const today = dailyChallenge(utcDay());
   const todayRec = dailyRecord(progress, today);
-  $('daily-note').textContent = todayRec?.won ? `Won today · ${'★'.repeat(todayRec.stars)}` : MAPS.find((m) => m.id === today.mapId)?.name ?? "Today's challenge";
+  $('collection-note').textContent = `${chron.filter((x) => x.known).length} found · ${feats} earned`;
+  $('daily-note').textContent = !modeOpen('daily') ? 'Win battle 10 to open' : todayRec?.won ? `Won today · ${'★'.repeat(todayRec.stars)}` : MAPS.find((m) => m.id === today.mapId)?.name ?? "Today's challenge";
 }
 
 // A battle opens once the one before it in the campaign is won (or it has been won itself:
@@ -434,16 +492,22 @@ function activeCampaignLineup() {
   const chosen = (progress.campaignLineup ?? []).filter((t) => pool.includes(t)).slice(0, MUSTER_SLOTS);
   return chosen.length ? chosen : null;
 }
+// The War Council is New Game+: it opens once the campaign's last battle is won. A save that
+// already shaped its campaign (a doctrine, a gambit, its own seven, a retinue) keeps it.
+const FINAL_BATTLE = CAMPAIGN[CAMPAIGN.length - 1].id;
+const councilOpen = () => (progress.stars[FINAL_BATTLE] ?? 0) > 0 || (progress.doctrine ?? 'none') !== 'none' || (progress.gambit ?? 'none') !== 'none'
+  || !!progress.campaignCustomLineup || (progress.veterans ?? []).length > 0;
 const launchCampaign = (levelId) => {
-  const lineup = activeCampaignLineup();
+  const ng = councilOpen();
+  const lineup = ng ? activeCampaignLineup() : null;
   startBattle({
     mode: 'campaign',
     level: levelId,
     ...(lineup ? { lineup } : {}),
     campaignDiff: progress.campaignDiff ?? 'normal',
-    doctrine: progress.doctrine ?? 'none',
-    gambit: progress.gambit ?? 'none',
-    veterans: progress.veterans ?? [],
+    doctrine: ng ? progress.doctrine ?? 'none' : 'none',
+    gambit: ng ? progress.gambit ?? 'none' : 'none',
+    veterans: ng ? progress.veterans ?? [] : [],
   });
 };
 
@@ -466,7 +530,29 @@ function councilSummary() {
 function renderWarCouncil() {
   const bar = $('war-council');
   if (!bar) return;
-  bar.innerHTML = '<span class="council-title">War Council</span><span class="council-sum"></span><button type="button" class="council-edit" data-go="council">Change</button>';
+  bar.classList.toggle('diff-only', !councilOpen());
+  if (!councilOpen()) {
+    const cur = progress.campaignDiff ?? 'normal';
+    bar.innerHTML = '<span class="council-title">Difficulty</span><span class="diff-pills" role="radiogroup" aria-label="Difficulty"></span><span class="diff-note"></span>';
+    const pills = bar.querySelector('.diff-pills');
+    for (const d of CAMPAIGN_DIFFS) {
+      const b = el('button', `diff-pill${d.id === cur ? ' on' : ''}`);
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(d.id === cur));
+      b.textContent = d.name;
+      b.addEventListener('click', () => {
+        audio.ui('click');
+        progress.campaignDiff = d.id;
+        saveProgress();
+        renderWarCouncil();
+      });
+      pills.append(b);
+    }
+    bar.querySelector('.diff-note').textContent = CAMPAIGN_DIFFS.find((d) => d.id === cur)?.desc ?? '';
+    return;
+  }
+  bar.innerHTML = '<span class="council-title">War Council<small>New Game+</small></span><span class="council-sum"></span><button type="button" class="council-edit" data-go="council">Change</button>';
   const sum = bar.querySelector('.council-sum');
   for (const [k, v] of councilSummary()) {
     const c = el('span', 'council-chip');
@@ -575,6 +661,8 @@ function renderCampaign(focus = false) {
 
   const rail = $('acts');
   rail.innerHTML = '';
+  // Acts not yet open are a numbered path after the open ones.
+  const path = el('div', 'act-path');
   ACTS.forEach((act, i) => {
     const map = MAPS.find((m) => m.id === act.map);
     const won = act.levels.filter((id) => progress.stars[id] > 0).length;
@@ -587,7 +675,11 @@ function renderCampaign(focus = false) {
     b.style.backgroundImage = `url(assets/art/${map.art})`;
     b.innerHTML = `<span class="act-num">Act ${ROMAN[i]}</span><strong></strong><span class="act-stars">${stars}/${act.levels.length * 3} ★</span><span class="act-bar"><i style="width:${(won / act.levels.length) * 100}%"></i></span>`;
     b.querySelector('strong').textContent = act.name;
-    b.title = open ? act.blurb : `${act.blurb} Win the battle before it to open this act.`;
+    if (!open) {
+      b.querySelector('.act-num').textContent = ROMAN[i];
+      b.setAttribute('aria-label', `Act ${ROMAN[i]}, ${act.name}: not yet open`);
+    }
+    b.title = open ? act.blurb : `${act.name}. ${act.blurb} Win the battle before it to open this act.`;
     b.addEventListener('click', () => {
       audio.ui('click');
       selectedAct = i;
@@ -595,8 +687,10 @@ function renderCampaign(focus = false) {
       selectedLevel = pick.id;
       renderCampaign();
     });
-    rail.append(b);
+    (open ? rail : path).append(b);
   });
+  path.style.setProperty('--n', path.children.length);
+  if (path.children.length) rail.append(path);
 
   const act = ACTS[selectedAct];
   // The act card fills the foot of the list: the act's art, its story line, and how far you are.
@@ -691,9 +785,9 @@ function renderCampaign(focus = false) {
     <h3></h3>
     <div class="meta"><span class="chip">${map.name}</span><span class="chip">${FACTIONS[lvl.enemy.faction].name}</span><span class="chip gold">${stars ? `Won · ${stars} ★` : 'Not yet won'}</span>${hardWon ? '<span class="iron-badge">Iron Medal</span>' : ''}</div>
     <p class="detail-objective"><span class="obj-badge obj-${kind}">${OBJECTIVE_NAME[kind]}</span> <span></span></p>
-    <p class="brief-text"></p>
     <div class="unit-strip"></div>
-    <ul class="honours goals"></ul>${lvl.note ? `<p class="level-note">${lvl.note}</p>` : ''}
+    <details class="about-battle"${stars ? '' : ' open'}><summary>About this battle</summary><p class="brief-text"></p>
+    <ul class="honours goals"></ul>${lvl.note ? `<p class="level-note">${lvl.note}</p>` : ''}</details>
     <div class="detail-foot"><button type="button" class="cta">${stars ? 'Fight again' : 'March out'}</button></div>`;
   d.querySelector('h3').textContent = lvl.name;
   d.querySelector('.detail-objective span:last-child').textContent = objectiveSummary(lvl) ?? `Break the ${FACTIONS[lvl.enemy.faction].fort}.`;
@@ -723,7 +817,7 @@ function renderCampaign(focus = false) {
   }
   const cta = d.querySelector('.cta');
   // What really happened, once the battle is won.
-  if (stars && lvl.epilogue) d.querySelector('.detail-foot').before(Object.assign(el('p', 'level-epilogue'), { textContent: lvl.epilogue }));
+  if (stars && lvl.epilogue) d.querySelector('.about-battle').append(Object.assign(el('p', 'level-epilogue'), { textContent: lvl.epilogue }));
   cta.disabled = !unlocked(lvl);
   cta.addEventListener('click', () => launchCampaign(lvl.id));
 }
@@ -1052,6 +1146,12 @@ function renderSkirmish() {
     rules: `${presetOf(progress.lastPreset).name}${progress.skirmishGambit !== 'none' ? ` · ${nameOf(GAMBITS, progress.skirmishGambit)}` : ''}`,
   };
   setTabs('[data-sk]', 'sk', '[data-skpane]', 'skpane', skPane, picked);
+  quickTiles('skirmish', $('sk-quick'), [
+    { label: 'Battlefield', value: MAPS.find((m) => m.id === progress.lastMap)?.name ?? '', art: MAPS.find((m) => m.id === progress.lastMap)?.art, tab: 'field' },
+    { label: 'Enemy', value: FACTIONS[progress.lastFaction]?.name ?? '', tab: 'armies' },
+    { label: 'Enemy commander', value: DIFFICULTIES.find((d) => d.id === progress.lastDiff)?.name ?? '', tab: 'commander' },
+  ]);
+  applyQuick('skirmish', (progress.skirmishDoctrine ?? 'none') !== 'none' || (progress.skirmishGambit ?? 'none') !== 'none' || (progress.lastFeature ?? 'none') !== 'none' || (progress.lastPreset ?? 'standard') !== 'standard');
   const total = Object.values(progress.skirmish).reduce((a, b) => a + b, 0);
   $('skirmish-record').textContent = total ? `Skirmish victories: ${total}` : 'Tip: finish the first campaign battles to learn every unit.';
 }
@@ -1101,6 +1201,56 @@ wireTabs('[data-sk]', 'sk', (id) => {
   skPane = id;
   renderSkirmish();
 });
+
+// Skirmish and Last Stand open ready to play: the first page, with the rest under More options.
+// They open fully for a player who has already changed something there.
+const quickOpen = { skirmish: false, survival: false };
+// The quick view: what is chosen, as three large tiles; each opens its page to change it.
+function quickTiles(screen, box, tiles) {
+  box.innerHTML = '';
+  for (const t of tiles) {
+    const b = el('button', `quick-tile${t.art ? ' art' : ''}`);
+    b.type = 'button';
+    if (t.art) b.style.backgroundImage = `url(assets/art/${t.art})`;
+    b.innerHTML = '<small></small><strong></strong><span>Change ›</span>';
+    b.querySelector('small').textContent = t.label;
+    b.querySelector('strong').textContent = t.value;
+    b.addEventListener('click', () => {
+      audio.ui('click');
+      quickOpen[screen] = true;
+      if (screen === 'skirmish') {
+        skPane = t.tab;
+        renderSkirmish();
+      } else {
+        lsPane = t.tab;
+        renderSurvival();
+      }
+    });
+    box.append(b);
+  }
+}
+function applyQuick(screen, advanced) {
+  const panel = document.querySelector(`#screen-${screen} .panel`);
+  const more = quickOpen[screen] || advanced;
+  panel.classList.toggle('quick', !more);
+  const b = panel.querySelector('.more-options');
+  b.textContent = more ? 'Fewer options' : 'More options';
+  b.setAttribute('aria-expanded', String(more));
+  b.hidden = advanced && !quickOpen[screen];
+}
+for (const screen of ['skirmish', 'survival']) {
+  document.querySelector(`#screen-${screen} .more-options`).addEventListener('click', () => {
+    audio.ui('click');
+    quickOpen[screen] = !quickOpen[screen];
+    if (screen === 'skirmish') {
+      skPane = 'field';
+      renderSkirmish();
+    } else {
+      lsPane = 'field';
+      renderSurvival();
+    }
+  });
+}
 
 // ------------------------------------------------------------------ daily challenge (§3.3)
 let dailyPick = null;
@@ -1289,6 +1439,12 @@ function renderSurvival() {
     foe: LAST_STAND_FOES.find((f) => f.id === foeId)?.name ?? '',
     army: `${progress.survivalLineup.length} of ${MUSTER_SLOTS} · ${nameOf(DOCTRINES, progress.survivalDoctrine)}`,
   });
+  quickTiles('survival', $('ls-quick'), [
+    { label: 'Battlefield', value: map.name, art: map.art, tab: 'field' },
+    { label: 'Besiegers', value: LAST_STAND_FOES.find((f) => f.id === foeId)?.name ?? '', tab: 'foe' },
+    { label: 'Your army', value: `${progress.survivalLineup.length} units · ${nameOf(DOCTRINES, progress.survivalDoctrine)}`, tab: 'army' },
+  ]);
+  applyQuick('survival', false);
 }
 let lsPane = 'field';
 wireTabs('[data-ls]', 'ls', (id) => {
@@ -1301,7 +1457,40 @@ $('survival-start').addEventListener('click', () => startBattle({
 }));
 
 // ------------------------------------------------------------------ practice drills
+// How to play: one card for each thing to learn, in the order the campaign teaches it. Cards for
+// what is still to come say when it arrives.
+const HOWTO = [
+  { icon: 'forge/picks', title: 'Mine gold', text: 'Miners dig the gold and carry it home. More miners, more army.' },
+  { icon: 'ui/hud-command', title: 'Train an army', text: 'Tap a unit card at the bottom to train that soldier. It costs the gold on the card.', keys: 'Keys 1 to 8' },
+  { icon: 'ui/hud-defend', title: 'Defend, then Attack', text: 'Defend gathers your army at your walls. Attack sends it at the enemy stronghold: break it to win.', keys: 'Q and E' },
+  { id: 'hold', icon: 'ui/hud-hold', title: 'Hold a line', text: 'Plant a banner where your army should stand. Drag the banner to move the line.', keys: 'W, or right-click the field' },
+  { id: 'shelter', icon: 'ui/hud-shelter', title: 'Shelter your miners', text: 'When raiders come, send the miners inside your walls. They man the tower and keep earning.', keys: 'R' },
+  { id: 'forge', icon: 'ui/hud-forge', title: 'The Forge', text: 'Upgrades for this battle. The battle slows while it is open, and one upgrade is suggested.', keys: 'G' },
+  { id: 'command', icon: 'ui/hud-attack', title: 'Fight as one soldier', text: 'Take one of your soldiers and fight in the front rank. Commanded soldiers hit harder.', keys: 'C, then A and D to move, Space to strike' },
+  { id: 'flank', icon: 'ui/hud-tactics', title: 'Tactics', text: 'Close or spread your ranks, and send riders round the side to hunt archers and engines.', keys: 'X and V' },
+  { id: 'rally', icon: 'ui/order-rally', title: 'The war horn', text: "Your army's Resolve grows as it fights. Spend it on a Rally, a Barrage of arrows, or a fresh Vanguard.", keys: 'H, J and K' },
+];
+function renderHowtoCards() {
+  const box = $('howto-cards');
+  if (!box) return;
+  box.innerHTML = '';
+  const reached = reachedBattle(progress.stars, CAMPAIGN);
+  for (const c of HOWTO) {
+    const fs = c.id ? fieldItem(c.id) : null;
+    const later = fs && !settings.allControls && fs.at > reached;
+    const card = el('article', `howto-card${later ? ' later' : ''}`);
+    card.innerHTML = '<img alt=""><div><h4></h4><p></p><small></small></div>';
+    card.querySelector('img').src = `assets/art/${c.icon}.webp`;
+    card.querySelector('h4').textContent = c.title;
+    card.querySelector('p').textContent = c.text;
+    card.querySelector('small').textContent = later ? `Joins in battle ${fs.at}` : c.keys ?? '';
+    card.querySelector('small').hidden = !card.querySelector('small').textContent;
+    box.append(card);
+  }
+}
+
 function renderDrills() {
+  renderHowtoCards();
   const box = $('drills');
   const head = box.previousElementSibling?.previousElementSibling;
   // Not from the pause menu: a drill would end the battle in progress.
@@ -1717,6 +1906,8 @@ progress.foes ??= {}; // troops met in battle, as "faction:type" ("player:guard"
 let chronTab = 'war';
 let warPick = null;
 let chronPick = null;
+// On an upright phone the Chronicle shows the list or one entry, never both squeezed.
+let chronView = 'list';
 let stageRaf = 0;
 
 const scriptHas = (l, t) => (l.enemy.script ?? []).some((sc) => sc.spawn.includes(t));
@@ -1817,6 +2008,7 @@ function renderHistory() {
       audio.ui('click');
       chronTab = t.id;
       chronPick = null;
+      chronView = 'list';
       renderHistory();
     });
     tabs.append(b);
@@ -1846,7 +2038,9 @@ function renderHistory() {
     b.addEventListener('click', () => {
       audio.ui('click');
       chronPick = e.key;
+      chronView = 'detail';
       renderHistory();
+      if (PHONE.matches) $('history-detail').scrollTop = 0;
     });
     list.append(b);
     const cvs = b.querySelector('canvas');
@@ -1861,7 +2055,17 @@ function renderHistory() {
       if (e.unit) cvs.classList.add('badge-figure');
     }
   }
+  document.querySelector('#screen-history .history').dataset.view = chronView;
   renderChronicleDetail(entries.find((x) => x.key === chronPick));
+  const back = el('button', 'detail-back chron-back');
+  back.type = 'button';
+  back.textContent = '‹ All entries';
+  back.addEventListener('click', () => {
+    audio.ui('click');
+    chronView = 'list';
+    renderHistory();
+  });
+  $('history-detail').prepend(back);
 }
 
 // The war: every battle on the painted map and in time, filling in as you win them. The route
@@ -2411,6 +2615,18 @@ function startAttract(mapId) {
 }
 
 // ------------------------------------------------------------------ battle lifecycle
+// A briefing reads in a breath: whole sentences, up to about forty words.
+function shortBrief(text) {
+  const sentences = text.match(/[^.!?]+[.!?]+(\s|$)/g) ?? [text];
+  let out = '';
+  for (const s of sentences) {
+    const next = out + s;
+    if (out && next.trim().split(/\s+/).length > 40) break;
+    out = next;
+  }
+  return out.trim() || text;
+}
+
 function startBattle(cfg) {
   goFullscreen();
   audio.unlock();
@@ -2453,9 +2669,18 @@ function startBattle(cfg) {
   S.endReal = null;
   S.resultShown = false;
   S.forgeOpen = false;
+  S.cardSuggestAt = 0;
+  S.cardSuggest = null;
   S.incomeLog = [];
   S.hud = {};
   S.taught = new Set(); // one-off teaching prompts already shown this battle
+  const battleNo = cfg.mode === 'campaign' ? CAMPAIGN.findIndex((l) => l.id === cfg.level) + 1 : 0;
+  S.battleNo = battleNo;
+  S.controls = controlsFor({ battle: battleNo, reached: reachedBattle(progress.stars, CAMPAIGN), all: !!settings.allControls || !!S.net || cfg.mode === 'drill' });
+  S.coachQueue = battleNo && !cfg.trial && !cfg._replay ? introducedAt(battleNo).filter((f) => !progress.seen[`fs-${f.id}`]) : [];
+  S.coach = null;
+  $('coach').hidden = true;
+  applyControls();
   // The battle report's timeline: army strength every few seconds, and the moments that mattered.
   S.timeline = [];
   S.moments = [];
@@ -2526,7 +2751,16 @@ function startBattle(cfg) {
     const trial = game.trial;
     $('brief-kicker').textContent = drill ? `Practice drill · ${level.lesson}` : trial ? `${trial.kind === 'heroic' ? 'Heroic battle' : 'Challenge'} · ${trial.rule}` : `Battle ${levelNo(level.id)} · ${mapName}`;
     $('brief-title').textContent = level.name;
-    $('brief-text').textContent = level.brief;
+    const short = shortBrief(level.brief);
+    $('brief-text').textContent = short;
+    $('brief-honours').classList.remove('all');
+    $('brief-more').hidden = short === level.brief && !(level.honours?.length);
+    $('brief-more').onclick = () => {
+      audio.ui('click');
+      $('brief-text').textContent = level.brief;
+      $('brief-honours').classList.add('all');
+      $('brief-more').hidden = true;
+    };
     // Mission honours: the second and third stars, and what is already earned.
     const hon = $('brief-honours');
     hon.innerHTML = '';
@@ -2557,6 +2791,7 @@ function startBattle(cfg) {
     }
     $('modal-brief').hidden = false;
     $('modal-brief').querySelector('.modal-card').scrollTop = 0;
+    $('modal-brief').querySelector('.modal-card').classList.add('pinned-actions');
     $('modal-brief').querySelector('.cta').focus({ preventScroll: true });
   } else {
     S.briefing = false;
@@ -2585,6 +2820,7 @@ function beginAnnounce() {
 
 function leaveBattle() {
   cancelPlacing();
+  endCoach();
   endSpeech(true, false);
   if (S.net) {
     S.net.close();
@@ -2638,6 +2874,9 @@ function pause(on) {
   }
   if (on) {
     S.keys.clear();
+    endCoach();
+    $('pause-slowmo').textContent = `Slow motion: ${S.focusToggle ? 'on' : 'off'}`;
+    $('pause-slowmo').hidden = !!S.net;
     $('modal-pause').querySelector('.cta').focus();
   }
 }
@@ -2648,6 +2887,10 @@ document.addEventListener('click', (e) => {
   audio.ui('click');
   const act = btn.dataset.act;
   if (act === 'resume') pause(false);
+  if (act === 'slowmo') {
+    toggleFocus();
+    pause(false);
+  }
   if (act === 'restart') startBattle(S.cfg);
   if (act === 'quit') leaveBattle();
   if (act === 'howto' || act === 'settings') {
@@ -2736,7 +2979,7 @@ function buildCards() {
     const cost = S.game.costOf(tid, type);
     const uname = unitName(type, S.game, tid);
     b.title = `${uname} (${key}): ${def.role}\n${def.desc}\n${cost} gold · ${def.pop} army · ${def.hp} health\nRight-click to cancel one from the queue.`;
-    b.innerHTML = `<canvas></canvas><kbd data-key="train${key}">${keyLabel(keyOf(`train${key}`))}</kbd><span class="forge-pips"></span><span class="name">${uname}</span><span class="cost">${cost}</span><span class="eta"></span><span class="queue" hidden></span><i class="progress"></i>`;
+    b.innerHTML = `<canvas></canvas><kbd data-key="train${key}">${keyLabel(keyOf(`train${key}`))}</kbd><span class="forge-pips"></span><span class="card-anvil" role="button" aria-label="An upgrade is ready at the Forge" hidden><img alt="" src="./assets/art/ui/hud-forge.webp"></span><span class="name">${uname}</span><span class="cost">${cost}</span><span class="eta"></span><span class="queue" hidden></span><i class="progress"></i>`;
     b.title = '';
     // The full details follow the mouse (and keyboard focus). A tap is a tap: it trains, and shows
     // nothing that would cover the field.
@@ -2784,7 +3027,13 @@ function buildCards() {
     b.addEventListener('pointerup', endPress);
     b.addEventListener('pointercancel', endPress);
     box.append(b);
-    cardEls[type] = { b, queue: b.querySelector('.queue'), progress: b.querySelector('.progress'), eta: b.querySelector('.eta'), pips: b.querySelector('.forge-pips') };
+    cardEls[type] = { b, queue: b.querySelector('.queue'), progress: b.querySelector('.progress'), eta: b.querySelector('.eta'), pips: b.querySelector('.forge-pips'), anvil: b.querySelector('.card-anvil') };
+    cardEls[type].anvil.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = cardEls[type].anvil.dataset.id;
+      if (id) toggleForge(true, id);
+    });
+    cardEls[type].anvil.addEventListener('pointerdown', (e) => e.stopPropagation());
     requestAnimationFrame(() => portrait(b.querySelector('canvas'), type, { w: b.querySelector('canvas').clientWidth || 80, h: b.querySelector('canvas').clientHeight || 58, team: tid, faction: S.game?.faction, game: S.game }));
   });
   renderCardForge.key = null;
@@ -2877,6 +3126,121 @@ function hideInspect() {
   $('inspect').hidden = true;
 }
 
+// ------------------------------------------------------------------ Field School
+const ctlOn = (id) => !S.controls || S.controls.has(id);
+// The tips that are about one control, and the control each needs on screen.
+const TIP_CONTROL = { control: 'command', hold: 'hold', holdArchers: 'hold', forge: 'forge', shelter: 'shelter', vein: 'shelter', resolve: 'rally' };
+const tipReady = (id) => !TIP_CONTROL[id] || ctlOn(TIP_CONTROL[id]);
+const CONTROL_EL = {
+  hold: '[data-stance="hold"]', shelter: '#miners-btn', forge: '#forge-btn', formation: '#formation-btn',
+  command: '#control-btn', flank: '#raid-btn', rally: '[data-order="rally"]', barrage: '[data-order="barrage"]', vanguard: '[data-order="vanguard"]',
+};
+// Controls not yet reached are not on screen at all, so a first battle is short to read.
+function applyControls() {
+  for (const [id, sel] of Object.entries(CONTROL_EL)) document.querySelector(sel)?.classList.toggle('fs-off', !ctlOn(id));
+  const tools = ['formation', 'flank', 'shelter', 'command'].some(ctlOn);
+  $('tactics-btn').classList.toggle('fs-off', !tools);
+  $('tools').classList.toggle('fs-off', !tools);
+  $('horn-wrap').classList.toggle('fs-off', !['rally', 'barrage', 'vanguard'].some(ctlOn));
+  closeTrays();
+}
+function closeTrays() {
+  $('tools').classList.remove('open');
+  $('resolve-strip').classList.remove('open');
+  $('tactics-btn').setAttribute('aria-expanded', 'false');
+  $('horn-btn').setAttribute('aria-expanded', 'false');
+}
+$('tactics-btn').addEventListener('click', () => {
+  audio.ui('click');
+  const open = !$('tools').classList.contains('open');
+  closeTrays();
+  $('tools').classList.toggle('open', open);
+  $('tactics-btn').setAttribute('aria-expanded', String(open));
+});
+$('horn-btn').addEventListener('click', () => {
+  audio.ui('click');
+  const open = !$('resolve-strip').classList.contains('open');
+  closeTrays();
+  $('resolve-strip').classList.toggle('open', open);
+  $('horn-btn').setAttribute('aria-expanded', String(open));
+});
+// A tray closes once one of its orders is given.
+for (const b of document.querySelectorAll('#tools button, #resolve-strip button')) b.addEventListener('click', () => setTimeout(closeTrays, 0));
+
+// The first battle with a new control pauses once to show it: the control is ringed, one line
+// says what it does, and using it (or "Got it") carries on.
+function coachNext() {
+  const g = S.game;
+  if (!g || S.coach || !S.coachQueue?.length || g.status !== 'playing' || S.briefing || S.speech || S.paused || S.forgeOpen || S.placing) return;
+  const item = S.coachQueue[0];
+  // The war horn is shown when it can first be used, and the Forge's mastery when it opens.
+  const order = ['rally', 'barrage', 'vanguard'].includes(item.id) ? RESOLVE_ORDERS.find((o) => o.id === item.id) : null;
+  if (order && (g.teams[localTeam()].resolve ?? 0) < order.cost) return;
+  if (!order && g.time < 4) return;
+  const target = item.id === 'capstones' ? $('forge-btn') : document.querySelector(CONTROL_EL[item.id]);
+  if (!target || target.classList.contains('fs-off')) {
+    S.coachQueue.shift();
+    return;
+  }
+  S.coachQueue.shift();
+  showCoach(item, target);
+}
+function showCoach(item, target) {
+  // On a phone the tools and the war horn live in trays: open the one holding the target.
+  if (target.closest('#tools') && getComputedStyle($('tactics-btn')).display !== 'none') $('tools').classList.add('open');
+  if (target.closest('#resolve-strip') && getComputedStyle($('horn-btn')).display !== 'none') $('resolve-strip').classList.add('open');
+  S.coach = { item, target };
+  $('tip').classList.add('held');
+  const same = { hold: ['hold'], forge: ['forge'], command: ['control'], rally: ['resolve'] }[item.id] ?? [];
+  same.forEach((id) => S.taught?.add(id));
+  if (S.tips) S.tips.queue = S.tips.queue.filter((q) => !same.includes(q.id));
+  progress.seen[`fs-${item.id}`] = true;
+  saveProgress();
+  $('coach-ico').src = `assets/art/${item.icon}.webp`;
+  $('coach-title').textContent = item.name;
+  $('coach-line').textContent = item.line;
+  $('coach').hidden = false;
+  requestAnimationFrame(placeCoach);
+  audio.ui('hover');
+}
+function placeCoach() {
+  const c = S.coach;
+  if (!c) return;
+  const r = c.target.getBoundingClientRect();
+  const ring = $('coach-ring');
+  ring.style.left = `${r.left - 6}px`;
+  ring.style.top = `${r.top - 6}px`;
+  ring.style.width = `${r.width + 12}px`;
+  ring.style.height = `${r.height + 12}px`;
+  const card = $('coach-card');
+  const w = card.offsetWidth;
+  const h = card.offsetHeight;
+  card.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
+  card.style.top = `${Math.max(8, r.top - h - 18)}px`;
+}
+function endCoach() {
+  if (!S.coach) return;
+  S.coach = null;
+  $('coach').hidden = true;
+  if (!S.speech) $('tip').classList.remove('held');
+}
+$('coach-ok').addEventListener('click', () => {
+  audio.ui('click');
+  endCoach();
+});
+// Using the ringed control carries on too (its own handler does what it does), and a control
+// used before its guide came needs no guide.
+document.addEventListener('click', (e) => {
+  if (S.coach && S.coach.target.contains(e.target)) endCoach();
+  if (!S.coachQueue?.length) return;
+  S.coachQueue = S.coachQueue.filter((f) => {
+    const used = !!CONTROL_EL[f.id] && !!document.querySelector(CONTROL_EL[f.id])?.contains(e.target);
+    if (used) progress.seen[`fs-${f.id}`] = true;
+    return !used;
+  });
+}, true);
+window.addEventListener('resize', () => requestAnimationFrame(placeCoach));
+
 // Touch: press and hold a card for a compact peek above it: name, what it costs and does, what it
 // beats and what beats it. It never covers more than a strip of the field, and goes on release.
 function showPeek(type, card) {
@@ -2934,7 +3298,6 @@ function trainUnit(type) {
   const g = S.game;
   if (!g || g.status !== 'playing' || S.briefing || S.replay) return;
   const tid = localTeam();
-  cancelPlacing();
   audio.unlock();
   if (S.net) {
     S.net.queueCommand({ c: 'train', u: type });
@@ -3078,7 +3441,7 @@ for (const btn of document.querySelectorAll('[data-stance]')) {
     if (btn.dataset.stance === 'hold' && btn._touch && S.game) {
       S.placing = 'hold';
       canvas.classList.add('placing');
-      toast('Tap the field to plant the banner', 'gold');
+      toast('Tap the field to plant the banner. Drag the banner to move it later.', 'gold');
     }
   });
 }
@@ -3100,6 +3463,8 @@ function toggleForge(force, focusId = null) {
   S.forgeOpen = force ?? !S.forgeOpen;
   $('forge').hidden = !S.forgeOpen;
   if (S.forgeOpen) {
+    S.forgeOpenedAt = performance.now();
+    setText($('forge-sub'), S.net ? 'For this battle' : 'For this battle · slowed while open');
     renderForge();
     S.tips?.flag('forge');
     if (focusId) {
@@ -3186,44 +3551,81 @@ function forgeCancel(id) {
   }
 }
 
+// What each upgrade improves, in words a new player already has: the subjects, in the order a
+// campaign meets them. Only subjects with an upgrade for this battle's units appear.
+const FORGE_SUBJECTS = [
+  ['camp', 'Miners and camp', ['picks', 'barracks']],
+  ['soldiers', 'Soldiers', ['steel', 'armor', 'spears', 'oath']],
+  ['archers', 'Archers and fire', ['bodkin', 'fire', 'focus']],
+  ['riders', 'Riders', ['barding']],
+  ['engines', 'Engines', ['firepots']],
+  ['walls', 'Walls and tower', ['watch', 'walls']],
+];
+const forgeSubject = (r) => FORGE_SUBJECTS.find((s) => s[2].includes(r.id))?.[0] ?? 'soldiers';
+const capFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// One suggestion a first-timer can just take: the upgrade that helps the most of the army in the
+// field (or the camp, when the camp is what is short).
+function forgeSuggest(g) {
+  const tid = localTeam();
+  const team = g.teams[tid];
+  const army = g.units.filter((u) => u.team === tid && u.def.combat);
+  let best = null;
+  for (const r of forgeProjects(team)) {
+    if (r.group === 'capstone') continue;
+    const st = forgeState(g, r).cls;
+    if (!/ready|poor/.test(st)) continue;
+    let score = 0;
+    let why = '';
+    if (r.id === 'picks') {
+      const miners = g.count(tid, 'miner');
+      score = miners * 0.7;
+      why = `More gold from your ${miners} miner${miners === 1 ? '' : 's'}`;
+    } else if (r.id === 'barracks') {
+      score = g.popUsed(tid) >= team.popCap - 2 ? 9 : 0;
+      why = 'Your camp is nearly full';
+    } else if (r.id === 'walls') {
+      score = team.fortress && team.fortress.hp < team.fortress.maxHp * 0.6 ? 7 : 0;
+      why = 'Your walls are badly damaged';
+    } else if (r.for?.length) {
+      const helped = army.filter((u) => r.for.includes(u.type)).length;
+      score = helped;
+      why = `Helps ${helped} of your ${army.length} soldiers`;
+    }
+    score /= r.cost / 300;
+    if (score > 0 && (!best || score > best.score)) best = { id: r.id, why, score };
+  }
+  return best;
+}
+
 function buildForge(g) {
   const team = g.teams[localTeam()];
   const body = $('forge-list');
   body.innerHTML = '';
   body._game = g;
-  const groups = [['army', 'For your soldiers'], ['camp', 'Camp and citadel'], ['capstone', 'Mastery capstones (pick one per pair)']];
-  for (const [group, label] of groups) {
-    const list = forgeProjects(team).filter((r) => r.group === group);
+  const projects = forgeProjects(team);
+  const groups = FORGE_SUBJECTS.map(([id, label]) => [id, label, projects.filter((r) => r.group !== 'capstone' && forgeSubject(r) === id)]);
+  // Mastery joins later in the campaign, folded away until it is opened.
+  if (ctlOn('capstones')) groups.push(['mastery', 'Mastery: one of each pair', projects.filter((r) => r.group === 'capstone')]);
+  for (const [group, label, list] of groups) {
     if (!list.length) continue;
-    const sec = el('section', 'forge-group');
-    sec.append(Object.assign(el('h4', 'label'), { textContent: label }));
+    const sec = el(group === 'mastery' ? 'details' : 'section', `forge-group ${group}`);
+    sec.append(Object.assign(el(group === 'mastery' ? 'summary' : 'h4', 'label'), { textContent: label }));
     const grid = el('div', 'forge-grid');
     for (const r of list) {
-      const isCap = r.group === 'capstone';
-      const b = el('button', `tech${isCap ? ' capstone' : ''}`);
+      const b = el('button', 'tech');
       b.type = 'button';
       b.dataset.id = r.id;
-      b.innerHTML = `<span class="tech-icon"><img alt=""></span><span class="tech-body"><strong></strong>${isCap ? `<span class="tech-pair">${r.pairName}</span>` : ''}<span class="tech-desc"></span><span class="tech-foot"><span class="tech-for"></span><em class="tech-state"></em></span></span><span class="tech-x" title="Call off: every coin back" hidden><svg class="x-mark" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></span><i class="tech-bar"></i>`;
+      b.innerHTML = `<span class="tech-icon"><img alt=""></span><span class="tech-body"><strong></strong><span class="tech-why" hidden></span><span class="tech-brief"></span><span class="tech-more"></span></span><em class="tech-state"></em><span class="tech-x" role="button" aria-label="Call off: every coin back" hidden><svg class="x-mark" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></span><i class="tech-bar"></i>`;
       const img = b.querySelector('img');
       img.src = FORGE_ICON(r.id);
       img.onerror = () => img.replaceWith(Object.assign(el('i', 'tech-fallback'), { innerHTML: '<svg viewBox="0 0 24 24"><path d="M3 8h13c0 2.5 2 4 5 4v1c-3 0-5 1-6 3H9c-1-2-3-3-5-3z"/><path d="M8 16l-1 4h10l-1-4"/></svg>' }));
       b.querySelector('strong').textContent = r.name;
-      b.querySelector('.tech-desc').textContent = r.desc;
-      b.title = `${r.name}: ${r.desc}\n${r.cost} gold (as much as ${swordsmen(r.cost)} Swordsmen) · ${r.time} seconds\nRight-click to call it off for a full refund.`;
-      const who = b.querySelector('.tech-for');
+      b.querySelector('.tech-brief').textContent = capFirst(r.brief);
+      // Details: the exact numbers, the forge time and who it is for.
+      const units = (r.for ?? []).filter((t) => team.allowed.has(t)).map((t) => UNITS[t].name);
       const scope = forgeScope(r, team);
-      const units = (r.for ?? []).filter((t) => team.allowed.has(t));
-      if (scope) who.append(Object.assign(el('span', 'tech-scope'), { textContent: scope }));
-      else if (units.length > 4) who.append(Object.assign(el('span', 'tech-scope'), { textContent: 'Every soldier' }));
-      else {
-        for (const t of units.slice(0, units.length > 3 ? 2 : 3)) {
-          const c = el('canvas');
-          c.title = UNITS[t].name;
-          who.append(c);
-          requestAnimationFrame(() => portrait(c, t, { w: 24, h: 24 }));
-        }
-        if (units.length > 3) who.append(Object.assign(el('span', 'tech-scope more'), { textContent: `+${units.length - 2}`, title: units.slice(2).map((t) => UNITS[t].name).join(', ') }));
-      }
+      b.querySelector('.tech-more').textContent = [r.desc, `${r.time} s to forge.`, r.pairName ? `${r.pairName} pair: the other is closed once one is chosen.` : '', units.length && units.length <= 4 ? `For ${units.join(', ')}.` : '', scope ? `(${scope})` : ''].filter(Boolean).join(' ');
       b.addEventListener('click', (e) => {
         if (e.target.closest('.tech-x')) forgeCancel(r.id);
         else forgeAct(r);
@@ -3246,55 +3648,55 @@ function buildForge(g) {
   }
 }
 
+// The price says what to do: the gold it costs, how much is still needed, or that it is owned.
+function forgePrice(g, r, st) {
+  const team = g.teams[localTeam()];
+  const R = team.research;
+  if (st.cls === 'done') return 'Owned';
+  if (st.cls === 'working') return `Forging ${Math.ceil(R.active.time - R.active.t)}s`;
+  if (st.cls === 'queued') return 'Next';
+  if (st.cls === 'poor') return `Need ${Math.ceil(r.cost - team.gold)} more`;
+  if (st.cls === 'ready queue') return `${r.cost} · next`;
+  if (st.cls === 'locked') return st.text;
+  return String(r.cost);
+}
+
 function renderForge() {
   const g = S.game;
   if (!g) return;
-  const team = g.teams.player;
+  const team = g.teams[localTeam()];
   const body = $('forge-list');
   if (body._game !== g) buildForge(g);
+  const R = team.research;
+  // The suggestion holds still while the Forge is open, and moves on once it is taken.
+  const sKey = `${[...R.done].join(',')}|${R.active?.id ?? ''}|${R.queued?.id ?? ''}|${S.forgeOpenedAt ?? 0}`;
+  if (S.forgeSuggestKey !== sKey) {
+    S.forgeSuggestKey = sKey;
+    S.forgeSuggest = forgeSuggest(g);
+  }
   for (const b of body.querySelectorAll('.tech')) {
     const r = forgeRes(b.dataset.id);
     const st = forgeState(g, r);
-    if (b.dataset.state !== st.cls) {
-      b.dataset.state = st.cls;
-      b.className = `tech${r.group === 'capstone' ? ' capstone' : ''} ${st.cls}`;
+    const suggested = S.forgeSuggest?.id === r.id;
+    const cls = `tech ${st.cls}${suggested ? ' suggested' : ''}`;
+    if (b.className !== cls) {
+      b.className = cls;
       b.querySelector('.tech-x').hidden = st.cls !== 'working' && st.cls !== 'queued';
       b.setAttribute('aria-disabled', st.cls === 'done' || st.cls === 'locked' || st.cls === 'busy' ? 'true' : 'false');
+      const why = b.querySelector('.tech-why');
+      why.hidden = !suggested;
+      why.textContent = suggested ? `Suggested: ${S.forgeSuggest.why}` : '';
     }
-    setText(b.querySelector('.tech-state'), st.text);
-    const scope = forgeScope(r, team);
-    if (scope) setText(b.querySelector('.tech-scope'), scope);
-    const R = team.research;
+    setText(b.querySelector('.tech-state'), forgePrice(g, r, st));
     setWidth(b.querySelector('.tech-bar'), R.active?.id === r.id ? R.active.t / R.active.time : st.cls === 'done' ? 1 : 0);
   }
-  // The smiths' bench: what is being forged and what waits.
-  const work = $('forge-work');
-  const R = team.research;
-  const key = `${R.active?.id ?? ''}|${R.queued?.id ?? ''}`;
-  if (work._key !== key) {
-    work._key = key;
-    work.innerHTML = '';
-    const slot = (job, kind) => {
-      const d = el('div', `fslot ${kind}${job ? '' : ' empty'}`);
-      if (job) {
-        const r = forgeRes(job.id);
-        const icon = `<img alt="" src="${FORGE_ICON(r.id)}">`;
-        d.innerHTML = `${icon}<span class="fslot-body"><small>${kind === 'working' ? 'Forging' : 'Next'}</small><b></b>${kind === 'working' ? '<span class="fslot-bar"><i></i></span>' : ''}</span><em></em><button type="button" class="fslot-x" title="Call off: every coin back" aria-label="Call off ${r.name}"><svg class="x-mark" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>`;
-        d.querySelector('b').textContent = r.name;
-        d.querySelector('.fslot-x').addEventListener('click', () => forgeCancel(r.id));
-      } else {
-        d.innerHTML = `<span class="fslot-body"><small>${kind === 'working' ? 'Forging' : 'Next'}</small><span>${kind === 'working' ? 'The smiths are idle: pick a project' : 'Pick another to line it up'}</span></span>`;
-      }
-      return d;
-    };
-    work.append(slot(R.active, 'working'));
-    if (R.active) work.append(slot(R.queued, 'next'));
-  }
-  if (R.active) {
-    setWidth(work.querySelector('.fslot-bar i'), R.active.t / R.active.time);
-    setText(work.querySelector('.fslot.working em'), `${Math.ceil(R.active.time - R.active.t)}s`);
-  }
 }
+$('forge-details').addEventListener('click', () => {
+  audio.ui('click');
+  const on = !$('forge').classList.contains('details');
+  $('forge').classList.toggle('details', on);
+  $('forge-details').setAttribute('aria-pressed', String(on));
+});
 
 // Badges on the unit cards: the finished upgrades each kind of soldier carries, and the one being
 // forged for it. A badge opens the Forge on that project.
@@ -3302,6 +3704,24 @@ function renderCardForge() {
   const g = S.game;
   if (!g) return;
   const R = g.teams.player.research;
+  // The anvil: on the cards of the soldiers the Forge's suggestion helps, while it can be bought.
+  const forgeOn = ctlOn('forge') && !g.teams.player.noForge && !S.replay && !S.forgeOpen;
+  const now = performance.now();
+  if (now - (S.cardSuggestAt ?? 0) > 1000) {
+    S.cardSuggestAt = now;
+    S.cardSuggest = forgeOn ? forgeSuggest(g) : null;
+  }
+  const sr = forgeOn && S.cardSuggest ? forgeRes(S.cardSuggest.id) : null;
+  // An upgrade for the whole army marks no single card: the Forge button's glow says it.
+  const offer = sr && forgeState(g, sr).cls === 'ready' && (sr.for ?? []).filter((t) => cardEls[t]).length <= 2 ? sr : null;
+  for (const [type, c] of Object.entries(cardEls)) {
+    const r = offer && (offer.for ?? []).includes(type) ? offer : null;
+    if (c.anvil.dataset.id !== (r?.id ?? '')) {
+      c.anvil.dataset.id = r?.id ?? '';
+      c.anvil.hidden = !r;
+      c.anvil.title = r ? `${r.name}: ${r.brief}. Tap to see it at the Forge.` : '';
+    }
+  }
   const key = `${[...R.done].join(',')}|${R.active?.id ?? ''}|${R.queued?.id ?? ''}`;
   if (renderCardForge.key === key && renderCardForge.game === g) return;
   const fresh = renderCardForge.game === g ? new Set([...R.done].filter((id) => !renderCardForge.done?.has(id))) : new Set();
@@ -3337,7 +3757,7 @@ function renderCardForge() {
 function commandUnit(u) {
   const g = S.game;
   const tid = localTeam();
-  if (!g || !u || S.paused || S.replay || u.team !== tid) return false;
+  if (!g || !u || S.paused || S.replay || u.team !== tid || !ctlOn('command')) return false;
   if (S.net) {
     S.net.queueCommand({ c: 'control', id: u.id });
   } else {
@@ -3454,9 +3874,11 @@ function updateTips() {
   const now = performance.now() / 1000;
   // A tip stays until it is dismissed or done: no racing to read it mid-battle.
   if (T.current) return;
+  // One thing at a time: no new tip while a commander speaks or a new control is shown.
+  if (S.speech || S.coach) return;
   const next = T.queue[0];
   if (!next) return;
-  if (next.skip?.()) {
+  if (next.skip?.() || !tipReady(next.id)) {
     T.queue.shift();
     return;
   }
@@ -3494,7 +3916,7 @@ function openTip(id) {
 // once: only ever once per player (it is remembered); otherwise once per battle.
 function teach(id, { once = false } = {}) {
   const T = S.tips;
-  if (!T || !settings.tips || !TIPS[id] || S.taught?.has(id)) return;
+  if (!T || !settings.tips || !TIPS[id] || S.taught?.has(id) || !tipReady(id)) return;
   if (once && progress.seen[id]) return;
   S.taught?.add(id);
   if (once) {
@@ -4079,7 +4501,7 @@ function showResult() {
   }
   $('result-replay').hidden = !S.lastReplay;
   $('result-receipt').hidden = !S.lastReplay;
-  if (recorded && ((cfg.mode === 'campaign' && !cfg.trial) || cfg.expedition)) {
+  if (recorded && ((cfg.mode === 'campaign' && !cfg.trial && councilOpen()) || cfg.expedition)) {
     const vetRes = updateVeteransAfterBattle(g, progress, victory);
     if (vetRes.promoted.length) note += `${note ? ' ' : ''}Joined Veteran Retinue: ${vetRes.promoted.map((v) => v.name).join(', ')}.`;
     if (vetRes.fallen.length) note += `${note ? ' ' : ''}Fallen veterans: ${vetRes.fallen.map((f) => f.name).join(', ')}.`;
@@ -4131,6 +4553,38 @@ function showResult() {
   if (obj && cfg.mode === 'campaign') stats.push(['Objective', obj.text, 'obj']);
   $('result-stats').innerHTML = stats.map(([k, v, c]) => `<div${c ? ` class="${c}"` : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   $('result-note').textContent = note;
+  // What this victory opens: New Game+, a mode, and the control the next battle brings.
+  const unlockBox = $('result-unlock');
+  const news = [];
+  if (cfg.mode === 'campaign' && victory && !cfg.trial) {
+    if (cfg.level === FINAL_BATTLE && !progress.seen.councilOpen) {
+      progress.seen.councilOpen = true;
+      news.push(['ui/hud-tactics', 'New Game+', 'The War Council', 'Shape every campaign battle: a doctrine, a gambit, your own seven units, and a retinue of veterans who remember. Find it over the campaign.']);
+    }
+    for (const id of Object.keys(MODE_LOCKS)) {
+      if (!modeOpen(id) || progress.seen[`mode-${id}`]) continue;
+      progress.seen[`mode-${id}`] = true;
+      const [name, line, icon] = MODE_NEWS[id];
+      news.push([icon, 'Now open', name, line]);
+    }
+    if (!settings.allControls) {
+      const nextNo = CAMPAIGN.findIndex((l) => l.id === cfg.level) + 2;
+      const f = introducedAt(nextNo).find((x) => !progress.seen[`fs-${x.id}`]);
+      if (f) news.push([f.icon, 'Next battle brings', f.name, f.line]);
+    }
+    if (news.length) saveProgress();
+  }
+  unlockBox.innerHTML = '';
+  for (const [icon, kicker, name, line] of news) {
+    const row = el('div', 'unlock-row');
+    row.innerHTML = '<img alt=""><div><small></small><strong></strong><span></span></div>';
+    row.querySelector('img').src = `assets/art/${icon}.webp`;
+    row.querySelector('small').textContent = kicker;
+    row.querySelector('strong').textContent = name;
+    row.querySelector('span').textContent = line;
+    unlockBox.append(row);
+  }
+  unlockBox.hidden = !news.length;
   $('modal-result').hidden = false;
   (next.hidden ? $('modal-result').querySelector('[data-act="restart"]') : next).focus();
   renderReport(g, victory);
@@ -4195,6 +4649,8 @@ const H = {
   stances: [...document.querySelectorAll('[data-stance]')],
   controlBtn: $('control-btn'),
   resolveStrip: $('resolve-strip'),
+  hornBtn: $('horn-btn'),
+  hornVal: $('horn-val'),
   resolveBar: $('resolve-bar'),
   resolveVal: $('resolve-val'),
   resolveBtns: [...document.querySelectorAll('[data-order]')],
@@ -4441,11 +4897,19 @@ function updateHud(dt, running = true) {
   toggle(H.forgeBtn, 'ready', affordable);
   toggle(H.forgeBtn, 'on', S.forgeOpen && !noForge);
   toggle(H.controlBtn, 'on', team.controlled != null);
+  toggle(app, 'commanding', team.controlled != null);
 
   if (H.resolveStrip) {
     const res = team.resolve ?? 0;
     const showRes = g.status === 'playing' && !S.replay;
     if (H.resolveStrip.hidden === showRes) H.resolveStrip.hidden = !showRes;
+    const ring = Math.min(1, res / 100).toFixed(2);
+    if (H.hornBtn._r !== ring) {
+      H.hornBtn._r = ring;
+      H.hornBtn.style.setProperty('--fill', ring);
+    }
+    setText(H.hornVal, String(Math.floor(res)));
+    toggle(H.hornBtn, 'ready', H.resolveBtns.some((b) => b.classList.contains('ready') && !b.classList.contains('fs-off')));
     setWidth(H.resolveBar, res / 100);
     setText(H.resolveVal, String(Math.floor(res)));
     for (const b of H.resolveBtns) {
@@ -4536,6 +5000,17 @@ canvas.addEventListener('pointerdown', (e) => {
   S.mouse.startX = p.x;
   S.mouse.startCam = renderer.cam.target;
   const g = S.game;
+  // Grab the Hold banner by its pole to move the line it marks.
+  const team = g.teams[localTeam()];
+  if (!S.replay && team.stance === 'hold' && team.holdX != null && team.controlled == null) {
+    const b = renderer.worldToScreen(team.holdX, laneY(0.05));
+    const reach = e.pointerType === 'mouse' ? 18 : 34;
+    if (Math.abs(p.x - b.x) < reach && p.y > b.y - 100 * renderer.view.scale - 12 && p.y < b.y + 24) {
+      S.bannerDrag = { x: team.holdX };
+      renderer.bannerPreview = team.holdX;
+      canvas.classList.add('dragging-banner');
+    }
+  }
   if (!S.replay && g.teams[localTeam()].controlled != null && e.button === 0 && e.pointerType === 'mouse') {
     S.mouse.attack = true;
     S.atkHoldAt = performance.now();
@@ -4550,6 +5025,11 @@ canvas.addEventListener('pointermove', (e) => {
   S.mouse.pointerType = e.pointerType;
   if (!S.game) return;
   const commanding = !S.replay && S.game.teams[localTeam()].controlled != null;
+  if (S.bannerDrag) {
+    S.bannerDrag.x = Math.max(60, Math.min(S.game.width - 60, renderer.screenToWorld(p.x, p.y).x));
+    renderer.bannerPreview = S.bannerDrag.x;
+    return;
+  }
   if (S.mouse.down && !commanding) {
     const dx = p.x - S.mouse.startX;
     if (Math.abs(dx) > 6) S.mouse.dragging = true;
@@ -4562,6 +5042,20 @@ canvas.addEventListener('pointermove', (e) => {
 
 canvas.addEventListener('pointerup', (e) => {
   const g = S.game;
+  if (S.bannerDrag) {
+    const wx = S.bannerDrag.x;
+    S.bannerDrag = null;
+    renderer.bannerPreview = null;
+    canvas.classList.remove('dragging-banner');
+    S.mouse.down = false;
+    S.mouse.dragging = false;
+    if (S.game) {
+      sendOrRun({ c: 'holdX', x: wx }, () => S.game.setHoldX(localTeam(), wx));
+      audio.ui('click');
+      S.tips?.flag('stance-hold');
+    }
+    return;
+  }
   const wasDrag = S.mouse.dragging;
   const wasMouseAtk = S.mouse.attack;
   S.mouse.down = false;
@@ -4621,7 +5115,7 @@ canvas.addEventListener('pointerleave', () => {
 
 canvas.addEventListener('contextmenu', (e) => {
   e.preventDefault();
-  if (!inBattle() || S.replay) return;
+  if (!inBattle() || S.replay || !ctlOn('hold')) return;
   const p = canvasPoint(e);
   const x = renderer.screenToWorld(p.x, p.y).x;
   sendOrRun({ c: 'holdX', x }, () => S.game.setHoldX(localTeam(), x));
@@ -4662,7 +5156,7 @@ minimap.addEventListener('pointerdown', (e) => {
 });
 minimap.addEventListener('contextmenu', (e) => {
   e.preventDefault();
-  if (!inBattle() || S.replay) return;
+  if (!inBattle() || S.replay || !ctlOn('hold')) return;
   const r = minimap.getBoundingClientRect();
   const wx = clamp((e.clientX - r.left) / r.width, 0, 1) * S.game.width;
   sendOrRun({ c: 'holdX', x: wx }, () => S.game.setHoldX(localTeam(), wx));
@@ -4695,7 +5189,11 @@ window.addEventListener('keydown', (e) => {
   const g = S.game;
 
   if (!g) {
-    if (code === 'Escape' && S.menu && S.menu !== 'title') showMenu('title');
+    if (code === 'Escape' && S.menu && S.menu !== 'title') {
+      const back = document.querySelector('.screen.active .panel-head .back');
+      if (back) back.click();
+      else showMenu('title');
+    }
     else campaignKey(e);
     return;
   }
@@ -4770,6 +5268,8 @@ window.addEventListener('keydown', (e) => {
     }
     return;
   }
+  const ctlFor = { hold: 'hold', formation: 'formation', raid: 'flank', horn: 'rally', barrage: 'barrage', vanguard: 'vanguard', miners: 'shelter', forge: 'forge', command: 'command' }[act];
+  if (ctlFor && !ctlOn(ctlFor)) return;
   switch (act) {
     case 'defend':
       setStance('defend');
@@ -5103,6 +5603,7 @@ function speak(sp) {
     return span;
   });
   SP.el.hidden = false;
+  $('tip').classList.add('held');
   requestAnimationFrame(() => SP.el.classList.add('on'));
   const moment = sp.on !== 'start' && !who.foe;
   S.speech = { sp, who, spans, timing, t0: performance.now() / 1000, voice: null, shown: 0, slowUntil: moment && !settings.reduceMotion ? performance.now() + 2000 : 0 };
@@ -5132,6 +5633,10 @@ function endSpeech(skipped, rally = true) {
   const sh = S.speech;
   if (!sh) return;
   S.speech = null;
+  $('tip').classList.remove('held');
+  const later = S.announceLater ?? [];
+  S.announceLater = [];
+  later.forEach((a, i) => setTimeout(() => S.game && announce(...a), 300 + i * 3500));
   sh.voice?.stop();
   SP.el.classList.remove('on');
   setTimeout(() => {
@@ -5158,7 +5663,8 @@ $('speech-skip').addEventListener('click', () => endSpeech(true));
 function battleFrame(dt) {
   const g = S.game;
   // The clock also holds while a phone is upright (the rotate hint covers the field).
-  const running = !S.paused && !S.menu && !S.assetWait && !portraitPhone?.matches;
+  const running = !S.paused && !S.menu && !S.assetWait && !portraitPhone?.matches && !S.coach;
+  if (!S.coach) coachNext();
   if (running) {
     readControls(dt);
     if (S.endReal != null) {
@@ -5168,7 +5674,7 @@ function battleFrame(dt) {
     }
     // A commander's speech slows the field for a breath; Tactical Focus runs at 0.25× speed.
     const breath = S.speech?.slowUntil > performance.now() ? 0.5 : 1;
-    const focus = !S.net && (S.focusToggle || S.gpFocus || S.keys.has(keyOf('focus'))) && g.status === 'playing' ? 0.25 : 1;
+    const focus = !S.net && (S.focusToggle || S.gpFocus || S.forgeOpen || S.keys.has(keyOf('focus'))) && g.status === 'playing' ? 0.25 : 1;
     const simScale = S.timeScale * breath * focus;
     if (S.replay) {
       S.replay.advance(dt);
@@ -5468,6 +5974,7 @@ $('install-pwa').addEventListener('click', async () => {
 // ------------------------------------------------------------------ boot
 async function boot() {
   applySettings();
+  for (const id of Object.keys(MODE_LOCKS)) if (modeOpen(id)) progress.seen[`mode-${id}`] = true;
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
@@ -5484,6 +5991,6 @@ async function boot() {
 }
 
 // Handy for poking at a battle from the dev console.
-window.ridgefront = { S, renderer, audio };
+window.ridgefront = { S, renderer, audio, laneY };
 
 boot();

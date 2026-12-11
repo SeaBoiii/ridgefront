@@ -1,5 +1,6 @@
 // Visual effects: verlet ragdolls, particles, ground decals, lightning bolts and rings.
 import { INK } from './rig.mjs';
+import { tpx } from './text.mjs';
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -842,7 +843,7 @@ export class Effects {
     for (const t of this.texts) {
       const k = t.age / t.life;
       ctx.globalAlpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
-      ctx.font = `700 ${Math.round(t.size * (1 + (t.pop ?? 0) * 0.35))}px "Reem Kufi", "Trebuchet MS", system-ui, sans-serif`;
+      ctx.font = `700 ${Math.round(tpx(t.size) * (1 + (t.pop ?? 0) * 0.35))}px "Reem Kufi", "Trebuchet MS", system-ui, sans-serif`;
       const y = t.y - k * 26;
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(10,10,12,0.8)';

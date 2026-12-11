@@ -1,6 +1,7 @@
 // Drawings for the later campaign battles: beacons, wells, road posts, mud, chained blocks and
 // the dark (sim/features.mjs and the newer objectives in sim/objectives.mjs).
 import { INK } from './rig.mjs';
+import { tpx } from './text.mjs';
 import { drawProp } from './props.mjs';
 import { inMud, ridgeAt } from '../sim/features.mjs';
 
@@ -52,7 +53,7 @@ function lanternSprite() {
 }
 
 function label(ctx, text, x, y, color = '#f3e3c0', size = 12) {
-  ctx.font = `700 ${size}px "Reem Kufi", sans-serif`;
+  ctx.font = `700 ${Math.round(tpx(size))}px "Reem Kufi", sans-serif`;
   ctx.textAlign = 'center';
   ctx.lineWidth = 4;
   ctx.strokeStyle = 'rgba(14,10,8,0.85)';

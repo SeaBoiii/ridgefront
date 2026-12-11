@@ -65,8 +65,9 @@ const PROFILES = {
 };
 
 // Screens, and the steps that reach each state. `tabs` visits every tab of the screen.
-const SCREENS = ['campaign', 'council', 'skirmish', 'daily', 'survival', 'muster', 'history', 'armoury', 'multi', 'settings', 'howto', 'credits'];
-const FRESH_SCREENS = ['campaign', 'council', 'skirmish', 'daily', 'survival', 'armoury', 'settings'];
+const SCREENS = ['campaign', 'council', 'battles', 'skirmish', 'daily', 'survival', 'muster', 'collection', 'history', 'armoury', 'multi', 'settings', 'howto', 'credits'];
+// A new save meets the campaign and the collection; the other modes and the War Council open later.
+const FRESH_SCREENS = ['campaign', 'battles', 'collection', 'armoury', 'multi', 'settings', 'howto'];
 
 // ------------------------------------------------------------------ the in-page audit
 function audit({ touch }) {
@@ -112,8 +113,9 @@ function audit({ touch }) {
     // Out past an edge, unless inside a strip or panel that scrolls (and is itself on screen).
     if ((r.left < -1 || r.right > W + 1) && !contained(el, 'overflowX')) out.push(`off the side of the screen: ${label(el)} [${Math.round(r.left)}..${Math.round(r.right)}]`);
     if ((r.top < -1 || r.bottom > H + 1) && !contained(el, 'overflowY')) out.push(`off the top or bottom: ${label(el)} [${Math.round(r.top)}..${Math.round(r.bottom)}]`);
-    // Text cut off.
+    // Text cut off, or too small to read.
     const ownText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (ownText && parseFloat(cs.fontSize) < 11.95) out.push(`text under 12 px (${parseFloat(cs.fontSize).toFixed(1)}): ${label(el)}`);
     const scrolls = (o) => o === 'auto' || o === 'scroll';
     if (el.matches(MUST_FIT)) {
       if (el.scrollWidth > el.clientWidth + 1) out.push(`label does not fit: ${label(el)} (${el.scrollWidth} > ${el.clientWidth})`);
@@ -248,6 +250,8 @@ async function goTo(page, screen) {
 }
 // Visit every tab of the screen (Skirmish, Settings, Chronicle), checking each.
 async function eachTab(page, vp, screen) {
+  // Skirmish and Last Stand open on their first page: More options shows the rest.
+  if (await page.locator(`#screen-${screen} .panel.quick .more-options:not([hidden])`).count()) await press(page, vp, `#screen-${screen} .more-options`);
   const tabs = page.locator(`#screen-${screen} .tabbar .tab-btn, #screen-${screen} .history-tabs .tab`);
   const n = await tabs.count();
   for (let i = 0; i < n; i++) {
@@ -283,13 +287,62 @@ for (const vp of VIEWPORTS) {
         });
       }
       if (profile !== 'veteran') {
-        test('Grand Muster stays locked on a new save', async () => {
-          await goTo(page, 'title');
-          await page.evaluate(() => document.querySelector('#muster-btn').click());
-          await settle(page);
-          assert.ok(await page.locator('#screen-title.active').count(), `${vp.name}: a locked Grand Muster does not open`);
-          assert.ok(await page.locator('#muster-btn.locked').count(), `${vp.name}: the Grand Muster tile shows its lock`);
+        test('a new save: the other modes open as the campaign goes, and the War Council after it', async () => {
+          await goTo(page, 'battles');
+          for (const mode of ['skirmish', 'daily', 'survival', 'muster']) {
+            await page.evaluate((m) => document.querySelector(`#screen-battles [data-go="${m}"]`).click(), mode);
+            await settle(page);
+            assert.ok(await page.locator('#screen-battles.active').count(), `${vp.name}: a locked ${mode} does not open`);
+            assert.ok(await page.locator(`#screen-battles [data-go="${mode}"].locked`).count(), `${vp.name}: the ${mode} tile shows its lock`);
+          }
+          await goTo(page, 'campaign');
+          assert.equal(await page.locator('#war-council .council-edit').count(), 0, `${vp.name}: no War Council before New Game+`);
+          assert.equal(await page.locator('#war-council .diff-pill').count(), 3, `${vp.name}: the campaign's one choice is the difficulty`);
+          await page.evaluate(() => document.querySelector('[data-go="council"]')?.click());
+          assert.equal(await page.locator('#screen-council.active').count(), 0, `${vp.name}: the council screen stays shut`);
         });
+        if (vp.width >= vp.height) {
+          test('a first battle: a few controls, and one thing at a time', async () => {
+            // With the speeches and tips on, as a new player has them.
+            await page.evaluate(() => {
+              const s = JSON.parse(localStorage.getItem('ridgefront.settings') ?? '{}');
+              localStorage.setItem('ridgefront.settings', JSON.stringify({ ...s, speeches: true, tips: true }));
+            });
+            await page.reload();
+            await page.waitForSelector('#screen-title.active', { timeout: 30000 });
+            await goTo(page, 'campaign');
+            await page.evaluate(() => document.querySelector('#level-detail .cta').click());
+            await page.waitForFunction(() => document.querySelector('.app').dataset.screen === 'battle', null, { timeout: 30000 });
+            await page.evaluate(() => document.querySelector('#modal-brief:not([hidden]) .cta')?.click());
+            const overlaps = [];
+            for (let i = 0; i < 8; i++) {
+              await page.waitForTimeout(700);
+              overlaps.push(...await page.evaluate(() => {
+                const vis = (sel) => [...document.querySelectorAll(sel)].filter((e) => {
+                  const r = e.getBoundingClientRect();
+                  const cs = getComputedStyle(e);
+                  return r.width && r.height && !e.closest('[hidden]') && cs.visibility !== 'hidden' && Number(cs.opacity) > 0.05;
+                }).map((e) => [e.id || e.className, e.getBoundingClientRect()]);
+                const boxes = vis('#speech .speech-card, #tip, #coach-card, #announce, .tutorial-card');
+                const out = [];
+                for (let a = 0; a < boxes.length; a++) for (let b = a + 1; b < boxes.length; b++) {
+                  const [n1, r1] = boxes[a];
+                  const [n2, r2] = boxes[b];
+                  if (r1.left < r2.right && r2.left < r1.right && r1.top < r2.bottom && r2.top < r1.bottom) out.push(`${n1} over ${n2}`);
+                }
+                return out;
+              }));
+            }
+            assert.deepEqual([...new Set(overlaps)], [], `${vp.name}: speech, tip and announcement never overlap`);
+            const controls = await page.evaluate(() => [...document.querySelectorAll('.dock button, .topbar button')].filter((b) => {
+              const r = b.getBoundingClientRect();
+              return r.width && !b.closest('[hidden]') && getComputedStyle(b).visibility !== 'hidden';
+            }).length);
+            assert.ok(controls <= 8, `${vp.name}: battle 1 shows at most 8 controls (shows ${controls})`);
+            await page.evaluate(() => document.querySelector('#pause-btn').click());
+            await page.evaluate(() => document.querySelector('#modal-pause [data-act="quit"]').click());
+          });
+        }
         return;
       }
 
@@ -324,6 +377,7 @@ for (const vp of VIEWPORTS) {
 
       test('lineup picker: take a unit out, put one in, and the keys follow the slots', async () => {
         await goTo(page, 'skirmish');
+        if (await page.locator('#screen-skirmish .panel.quick .more-options:not([hidden])').count()) await press(page, vp, '#screen-skirmish .more-options');
         await press(page, vp, '[data-sk="lineup"]');
         const count = () => page.locator('#sk-lineup .slot:not(.empty):not(.fixed)').count();
         const before = await count();
@@ -388,7 +442,7 @@ for (const vp of VIEWPORTS) {
               for (const b of document.querySelectorAll('.dock button, .topbar button')) {
                 const r = box(b);
                 if (!r.width || getComputedStyle(b).visibility === 'hidden' || b.closest('[hidden]') || b.closest('.forge-panel')) continue;
-                if (r.width < 31.5 || r.height < 31.5) out.push(`too small to tap (${Math.round(r.width)}×${Math.round(r.height)}): ${b.id || b.className}`);
+                if (r.width < 43.5 || r.height < 43.5) out.push(`too small to tap (${Math.round(r.width)}×${Math.round(r.height)}): ${b.id || b.className}`);
               }
               const dock = box(document.querySelector('.dock'));
               for (const e of document.querySelectorAll('.hud-stack, .topbar')) if (box(e).bottom > dock.top + 1) out.push(`${e.className} reaches into the dock`);
@@ -399,6 +453,47 @@ for (const vp of VIEWPORTS) {
             await page.waitForTimeout(300);
             assert.equal(await page.locator('#inspect:not([hidden])').count(), 0, `${vp.name}: a tap on a card opens no panel over the field`);
           }
+        }
+        if (!upright) {
+          // The Forge is a side panel: the field beside it stays clear, and a solo battle slows.
+          // (A daily whose rules close the Forge has nothing to open.)
+          const forgeOpen = await page.evaluate(() => !window.ridgefront.S.game.teams.player.noForge);
+          await page.evaluate(() => { window.ridgefront.S.game.teams.player.gold = 900; document.querySelector('#forge-btn').click(); });
+          await page.waitForTimeout(400);
+          const forge = await page.evaluate(() => {
+            const f = document.querySelector('#forge').getBoundingClientRect();
+            const st = document.querySelector('#stage').getBoundingClientRect();
+            return { clearLeft: f.left - st.left, width: st.width, field: st.height };
+          });
+          if (forgeOpen) assert.ok(forge.clearLeft >= forge.width * 0.45, `${vp.name}: the Forge leaves the left of the field clear (${Math.round(forge.clearLeft)} of ${Math.round(forge.width)} px)`);
+          assert.ok(forge.field >= 230, `${vp.name}: the field keeps 230 px of height (${Math.round(forge.field)})`);
+          const t0 = await page.evaluate(() => window.ridgefront.S.game.time);
+          await page.waitForTimeout(1000);
+          const ran = (await page.evaluate(() => window.ridgefront.S.game.time)) - t0;
+          if (forgeOpen) assert.ok(ran < 0.5, `${vp.name}: the battle slows while the Forge is open (${ran.toFixed(2)} s in 1 s)`);
+          await page.evaluate(() => document.querySelector('#forge-close').click());
+          // The Hold banner moves by dragging it.
+          await page.evaluate(() => {
+            const { S, renderer } = window.ridgefront;
+            const st = document.querySelector('#stage').getBoundingClientRect();
+            S.game.setStance('player', 'hold');
+            S.game.setHoldX('player', renderer.screenToWorld(st.width * 0.4, st.height * 0.5).x);
+          });
+          await page.waitForTimeout(200);
+          const from = await page.evaluate(() => {
+            const { renderer, S, laneY } = window.ridgefront;
+            const foot = renderer.worldToScreen(S.game.teams.player.holdX, laneY(0.05));
+            const st = document.querySelector('#stage').getBoundingClientRect();
+            return { x: st.left + foot.x, y: st.top + foot.y - 20, hx: S.game.teams.player.holdX };
+          });
+          await page.mouse.move(from.x, from.y);
+          await page.mouse.down();
+          await page.mouse.move(from.x + 60, from.y, { steps: 4 });
+          await page.mouse.move(from.x + 120, from.y, { steps: 4 });
+          await page.mouse.up();
+          await page.waitForTimeout(200);
+          const hx = await page.evaluate(() => window.ridgefront.S.game.teams.player.holdX);
+          assert.ok(hx > from.hx + 40, `${vp.name}: dragging the Hold banner moves the line (${Math.round(from.hx)} → ${Math.round(hx)})`);
         }
         await page.evaluate(() => document.querySelector('#pause-btn').click());
         await page.waitForSelector('#modal-pause:not([hidden])');

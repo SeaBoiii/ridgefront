@@ -163,21 +163,23 @@ test('every tab bar has a page per tab, and the code wires it', () => {
 const BATTLE_MODES = ['campaign', 'skirmish', 'daily', 'survival', 'muster'];
 const COLLECTIONS = ['history', 'armoury'];
 
-test('main menu: battle modes are cartouches, Chronicle and Armoury are collections set apart', () => {
+test('main menu: three ways in, and every mode is a cartouche in its hub', () => {
   const menu = within(byId.get('screen-title'), (n) => n.tag === 'nav' && has(n, 'menu'))[0];
   assert.ok(menu, 'the title has nav.menu');
-  const btn = (go) => within(menu, (n) => has(n, 'menu-btn') && n.attrs['data-go'] === go)[0];
   const order = within(menu, (n) => has(n, 'menu-btn')).map((n) => n.attrs['data-go']);
-  for (const go of [...BATTLE_MODES, ...COLLECTIONS]) {
-    const b = btn(go);
-    assert.ok(b, `the menu has a ${go} tile`);
-    assert.ok(within(b, (n) => has(n, 'ico')).length && within(b, (n) => n.tag === 'span').length && within(b, (n) => n.tag === 'small').length, `${go}: icon, name and a note`);
-  }
-  for (const go of BATTLE_MODES) assert.equal(closest(btn(go), (n) => has(n, 'menu-collect')), null, `${go} is a battle mode, not a collection`);
-  for (const go of COLLECTIONS) assert.ok(closest(btn(go), (n) => has(n, 'menu-collect')), `${go} sits in .menu-collect`);
-  const firstCollection = Math.min(...COLLECTIONS.map((g) => order.indexOf(g)));
-  assert.ok(BATTLE_MODES.every((g) => order.indexOf(g) < firstCollection), 'every battle mode comes before the collections');
-  assert.equal(order[0], 'campaign', 'Campaign leads the menu');
+  assert.deepEqual(order, ['campaign', 'battles', 'collection'], 'the title offers the campaign, other battles and the collection');
+  // Other battles and the Collection are hubs of cartouches: an icon, a name and a note each.
+  const hub = (id, gos) => {
+    const nav = within(byId.get(`screen-${id}`), (n) => n.tag === 'nav' && has(n, 'hub'))[0];
+    assert.ok(nav, `#screen-${id} has nav.hub`);
+    for (const go of gos) {
+      const b = within(nav, (n) => has(n, 'menu-btn') && n.attrs['data-go'] === go)[0];
+      assert.ok(b, `${id} has a ${go} tile`);
+      assert.ok(within(b, (n) => has(n, 'ico')).length && within(b, (n) => n.tag === 'span').length && within(b, (n) => n.tag === 'small').length, `${go}: icon, name and a note`);
+    }
+  };
+  hub('battles', BATTLE_MODES.filter((g) => g !== 'campaign'));
+  hub('collection', COLLECTIONS);
   for (const row of within(menu, (n) => has(n, 'menu-tiles'))) {
     const tiles = kids(row);
     assert.equal(tiles.length, 2, 'a tile row holds a pair');
