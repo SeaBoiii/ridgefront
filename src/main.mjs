@@ -2487,6 +2487,8 @@ function startBattle(cfg) {
   S.endReal = null;
   S.resultShown = false;
   S.forgeOpen = false;
+  S.cardSuggestAt = 0;
+  S.cardSuggest = null;
   S.incomeLog = [];
   S.hud = {};
   S.taught = new Set(); // one-off teaching prompts already shown this battle
@@ -2786,7 +2788,7 @@ function buildCards() {
     const cost = S.game.costOf(tid, type);
     const uname = unitName(type, S.game, tid);
     b.title = `${uname} (${key}): ${def.role}\n${def.desc}\n${cost} gold · ${def.pop} army · ${def.hp} health\nRight-click to cancel one from the queue.`;
-    b.innerHTML = `<canvas></canvas><kbd data-key="train${key}">${keyLabel(keyOf(`train${key}`))}</kbd><span class="forge-pips"></span><span class="name">${uname}</span><span class="cost">${cost}</span><span class="eta"></span><span class="queue" hidden></span><i class="progress"></i>`;
+    b.innerHTML = `<canvas></canvas><kbd data-key="train${key}">${keyLabel(keyOf(`train${key}`))}</kbd><span class="forge-pips"></span><span class="card-anvil" role="button" aria-label="An upgrade is ready at the Forge" hidden><img alt="" src="./assets/art/ui/hud-forge.webp"></span><span class="name">${uname}</span><span class="cost">${cost}</span><span class="eta"></span><span class="queue" hidden></span><i class="progress"></i>`;
     b.title = '';
     // The full details follow the mouse (and keyboard focus). A tap is a tap: it trains, and shows
     // nothing that would cover the field.
@@ -2834,7 +2836,13 @@ function buildCards() {
     b.addEventListener('pointerup', endPress);
     b.addEventListener('pointercancel', endPress);
     box.append(b);
-    cardEls[type] = { b, queue: b.querySelector('.queue'), progress: b.querySelector('.progress'), eta: b.querySelector('.eta'), pips: b.querySelector('.forge-pips') };
+    cardEls[type] = { b, queue: b.querySelector('.queue'), progress: b.querySelector('.progress'), eta: b.querySelector('.eta'), pips: b.querySelector('.forge-pips'), anvil: b.querySelector('.card-anvil') };
+    cardEls[type].anvil.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = cardEls[type].anvil.dataset.id;
+      if (id) toggleForge(true, id);
+    });
+    cardEls[type].anvil.addEventListener('pointerdown', (e) => e.stopPropagation());
     requestAnimationFrame(() => portrait(b.querySelector('canvas'), type, { w: b.querySelector('canvas').clientWidth || 80, h: b.querySelector('canvas').clientHeight || 58, team: tid, faction: S.game?.faction, game: S.game }));
   });
   renderCardForge.key = null;
@@ -2972,7 +2980,7 @@ for (const b of document.querySelectorAll('#tools button, #resolve-strip button'
 // says what it does, and using it (or "Got it") carries on.
 function coachNext() {
   const g = S.game;
-  if (!g || S.coach || !S.coachQueue?.length || g.status !== 'playing' || S.briefing || S.speech || S.paused) return;
+  if (!g || S.coach || !S.coachQueue?.length || g.status !== 'playing' || S.briefing || S.speech || S.paused || S.forgeOpen || S.placing) return;
   const item = S.coachQueue[0];
   // The war horn is shown when it can first be used, and the Forge's mastery when it opens.
   const order = ['rally', 'barrage', 'vanguard'].includes(item.id) ? RESOLVE_ORDERS.find((o) => o.id === item.id) : null;
@@ -3029,9 +3037,16 @@ $('coach-ok').addEventListener('click', () => {
   audio.ui('click');
   endCoach();
 });
-// Using the ringed control carries on too (its own handler does what it does).
+// Using the ringed control carries on too (its own handler does what it does), and a control
+// used before its guide came needs no guide.
 document.addEventListener('click', (e) => {
   if (S.coach && S.coach.target.contains(e.target)) endCoach();
+  if (!S.coachQueue?.length) return;
+  S.coachQueue = S.coachQueue.filter((f) => {
+    const used = !!CONTROL_EL[f.id] && !!document.querySelector(CONTROL_EL[f.id])?.contains(e.target);
+    if (used) progress.seen[`fs-${f.id}`] = true;
+    return !used;
+  });
 }, true);
 window.addEventListener('resize', () => requestAnimationFrame(placeCoach));
 
@@ -3257,6 +3272,8 @@ function toggleForge(force, focusId = null) {
   S.forgeOpen = force ?? !S.forgeOpen;
   $('forge').hidden = !S.forgeOpen;
   if (S.forgeOpen) {
+    S.forgeOpenedAt = performance.now();
+    setText($('forge-sub'), S.net ? 'For this battle' : 'For this battle · slowed while open');
     renderForge();
     S.tips?.flag('forge');
     if (focusId) {
@@ -3343,44 +3360,81 @@ function forgeCancel(id) {
   }
 }
 
+// What each upgrade improves, in words a new player already has: the subjects, in the order a
+// campaign meets them. Only subjects with an upgrade for this battle's units appear.
+const FORGE_SUBJECTS = [
+  ['camp', 'Miners and camp', ['picks', 'barracks']],
+  ['soldiers', 'Soldiers', ['steel', 'armor', 'spears', 'oath']],
+  ['archers', 'Archers and fire', ['bodkin', 'fire', 'focus']],
+  ['riders', 'Riders', ['barding']],
+  ['engines', 'Engines', ['firepots']],
+  ['walls', 'Walls and tower', ['watch', 'walls']],
+];
+const forgeSubject = (r) => FORGE_SUBJECTS.find((s) => s[2].includes(r.id))?.[0] ?? 'soldiers';
+const capFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// One suggestion a first-timer can just take: the upgrade that helps the most of the army in the
+// field (or the camp, when the camp is what is short).
+function forgeSuggest(g) {
+  const tid = localTeam();
+  const team = g.teams[tid];
+  const army = g.units.filter((u) => u.team === tid && u.def.combat);
+  let best = null;
+  for (const r of forgeProjects(team)) {
+    if (r.group === 'capstone') continue;
+    const st = forgeState(g, r).cls;
+    if (!/ready|poor/.test(st)) continue;
+    let score = 0;
+    let why = '';
+    if (r.id === 'picks') {
+      const miners = g.count(tid, 'miner');
+      score = miners * 0.7;
+      why = `More gold from your ${miners} miner${miners === 1 ? '' : 's'}`;
+    } else if (r.id === 'barracks') {
+      score = g.popUsed(tid) >= team.popCap - 2 ? 9 : 0;
+      why = 'Your camp is nearly full';
+    } else if (r.id === 'walls') {
+      score = team.fortress && team.fortress.hp < team.fortress.maxHp * 0.6 ? 7 : 0;
+      why = 'Your walls are badly damaged';
+    } else if (r.for?.length) {
+      const helped = army.filter((u) => r.for.includes(u.type)).length;
+      score = helped;
+      why = `Helps ${helped} of your ${army.length} soldiers`;
+    }
+    score /= r.cost / 300;
+    if (score > 0 && (!best || score > best.score)) best = { id: r.id, why, score };
+  }
+  return best;
+}
+
 function buildForge(g) {
   const team = g.teams[localTeam()];
   const body = $('forge-list');
   body.innerHTML = '';
   body._game = g;
-  const groups = [['army', 'For your soldiers'], ['camp', 'Camp and citadel'], ['capstone', 'Mastery capstones (pick one per pair)']];
-  for (const [group, label] of groups) {
-    const list = forgeProjects(team).filter((r) => r.group === group);
+  const projects = forgeProjects(team);
+  const groups = FORGE_SUBJECTS.map(([id, label]) => [id, label, projects.filter((r) => r.group !== 'capstone' && forgeSubject(r) === id)]);
+  // Mastery joins later in the campaign, folded away until it is opened.
+  if (ctlOn('capstones')) groups.push(['mastery', 'Mastery: one of each pair', projects.filter((r) => r.group === 'capstone')]);
+  for (const [group, label, list] of groups) {
     if (!list.length) continue;
-    const sec = el('section', 'forge-group');
-    sec.append(Object.assign(el('h4', 'label'), { textContent: label }));
+    const sec = el(group === 'mastery' ? 'details' : 'section', `forge-group ${group}`);
+    sec.append(Object.assign(el(group === 'mastery' ? 'summary' : 'h4', 'label'), { textContent: label }));
     const grid = el('div', 'forge-grid');
     for (const r of list) {
-      const isCap = r.group === 'capstone';
-      const b = el('button', `tech${isCap ? ' capstone' : ''}`);
+      const b = el('button', 'tech');
       b.type = 'button';
       b.dataset.id = r.id;
-      b.innerHTML = `<span class="tech-icon"><img alt=""></span><span class="tech-body"><strong></strong>${isCap ? `<span class="tech-pair">${r.pairName}</span>` : ''}<span class="tech-desc"></span><span class="tech-foot"><span class="tech-for"></span><em class="tech-state"></em></span></span><span class="tech-x" title="Call off: every coin back" hidden><svg class="x-mark" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></span><i class="tech-bar"></i>`;
+      b.innerHTML = `<span class="tech-icon"><img alt=""></span><span class="tech-body"><strong></strong><span class="tech-why" hidden></span><span class="tech-brief"></span><span class="tech-more"></span></span><em class="tech-state"></em><span class="tech-x" role="button" aria-label="Call off: every coin back" hidden><svg class="x-mark" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></span><i class="tech-bar"></i>`;
       const img = b.querySelector('img');
       img.src = FORGE_ICON(r.id);
       img.onerror = () => img.replaceWith(Object.assign(el('i', 'tech-fallback'), { innerHTML: '<svg viewBox="0 0 24 24"><path d="M3 8h13c0 2.5 2 4 5 4v1c-3 0-5 1-6 3H9c-1-2-3-3-5-3z"/><path d="M8 16l-1 4h10l-1-4"/></svg>' }));
       b.querySelector('strong').textContent = r.name;
-      b.querySelector('.tech-desc').textContent = r.desc;
-      b.title = `${r.name}: ${r.desc}\n${r.cost} gold (as much as ${swordsmen(r.cost)} Swordsmen) · ${r.time} seconds\nRight-click to call it off for a full refund.`;
-      const who = b.querySelector('.tech-for');
+      b.querySelector('.tech-brief').textContent = capFirst(r.brief);
+      // Details: the exact numbers, the forge time and who it is for.
+      const units = (r.for ?? []).filter((t) => team.allowed.has(t)).map((t) => UNITS[t].name);
       const scope = forgeScope(r, team);
-      const units = (r.for ?? []).filter((t) => team.allowed.has(t));
-      if (scope) who.append(Object.assign(el('span', 'tech-scope'), { textContent: scope }));
-      else if (units.length > 4) who.append(Object.assign(el('span', 'tech-scope'), { textContent: 'Every soldier' }));
-      else {
-        for (const t of units.slice(0, units.length > 3 ? 2 : 3)) {
-          const c = el('canvas');
-          c.title = UNITS[t].name;
-          who.append(c);
-          requestAnimationFrame(() => portrait(c, t, { w: 24, h: 24 }));
-        }
-        if (units.length > 3) who.append(Object.assign(el('span', 'tech-scope more'), { textContent: `+${units.length - 2}`, title: units.slice(2).map((t) => UNITS[t].name).join(', ') }));
-      }
+      b.querySelector('.tech-more').textContent = [r.desc, `${r.time} s to forge.`, r.pairName ? `${r.pairName} pair: the other is closed once one is chosen.` : '', units.length && units.length <= 4 ? `For ${units.join(', ')}.` : '', scope ? `(${scope})` : ''].filter(Boolean).join(' ');
       b.addEventListener('click', (e) => {
         if (e.target.closest('.tech-x')) forgeCancel(r.id);
         else forgeAct(r);
@@ -3403,55 +3457,55 @@ function buildForge(g) {
   }
 }
 
+// The price says what to do: the gold it costs, how much is still needed, or that it is owned.
+function forgePrice(g, r, st) {
+  const team = g.teams[localTeam()];
+  const R = team.research;
+  if (st.cls === 'done') return 'Owned';
+  if (st.cls === 'working') return `Forging ${Math.ceil(R.active.time - R.active.t)}s`;
+  if (st.cls === 'queued') return 'Next';
+  if (st.cls === 'poor') return `Need ${Math.ceil(r.cost - team.gold)} more`;
+  if (st.cls === 'ready queue') return `${r.cost} · next`;
+  if (st.cls === 'locked') return st.text;
+  return String(r.cost);
+}
+
 function renderForge() {
   const g = S.game;
   if (!g) return;
-  const team = g.teams.player;
+  const team = g.teams[localTeam()];
   const body = $('forge-list');
   if (body._game !== g) buildForge(g);
+  const R = team.research;
+  // The suggestion holds still while the Forge is open, and moves on once it is taken.
+  const sKey = `${[...R.done].join(',')}|${R.active?.id ?? ''}|${R.queued?.id ?? ''}|${S.forgeOpenedAt ?? 0}`;
+  if (S.forgeSuggestKey !== sKey) {
+    S.forgeSuggestKey = sKey;
+    S.forgeSuggest = forgeSuggest(g);
+  }
   for (const b of body.querySelectorAll('.tech')) {
     const r = forgeRes(b.dataset.id);
     const st = forgeState(g, r);
-    if (b.dataset.state !== st.cls) {
-      b.dataset.state = st.cls;
-      b.className = `tech${r.group === 'capstone' ? ' capstone' : ''} ${st.cls}`;
+    const suggested = S.forgeSuggest?.id === r.id;
+    const cls = `tech ${st.cls}${suggested ? ' suggested' : ''}`;
+    if (b.className !== cls) {
+      b.className = cls;
       b.querySelector('.tech-x').hidden = st.cls !== 'working' && st.cls !== 'queued';
       b.setAttribute('aria-disabled', st.cls === 'done' || st.cls === 'locked' || st.cls === 'busy' ? 'true' : 'false');
+      const why = b.querySelector('.tech-why');
+      why.hidden = !suggested;
+      why.textContent = suggested ? `Suggested: ${S.forgeSuggest.why}` : '';
     }
-    setText(b.querySelector('.tech-state'), st.text);
-    const scope = forgeScope(r, team);
-    if (scope) setText(b.querySelector('.tech-scope'), scope);
-    const R = team.research;
+    setText(b.querySelector('.tech-state'), forgePrice(g, r, st));
     setWidth(b.querySelector('.tech-bar'), R.active?.id === r.id ? R.active.t / R.active.time : st.cls === 'done' ? 1 : 0);
   }
-  // The smiths' bench: what is being forged and what waits.
-  const work = $('forge-work');
-  const R = team.research;
-  const key = `${R.active?.id ?? ''}|${R.queued?.id ?? ''}`;
-  if (work._key !== key) {
-    work._key = key;
-    work.innerHTML = '';
-    const slot = (job, kind) => {
-      const d = el('div', `fslot ${kind}${job ? '' : ' empty'}`);
-      if (job) {
-        const r = forgeRes(job.id);
-        const icon = `<img alt="" src="${FORGE_ICON(r.id)}">`;
-        d.innerHTML = `${icon}<span class="fslot-body"><small>${kind === 'working' ? 'Forging' : 'Next'}</small><b></b>${kind === 'working' ? '<span class="fslot-bar"><i></i></span>' : ''}</span><em></em><button type="button" class="fslot-x" title="Call off: every coin back" aria-label="Call off ${r.name}"><svg class="x-mark" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>`;
-        d.querySelector('b').textContent = r.name;
-        d.querySelector('.fslot-x').addEventListener('click', () => forgeCancel(r.id));
-      } else {
-        d.innerHTML = `<span class="fslot-body"><small>${kind === 'working' ? 'Forging' : 'Next'}</small><span>${kind === 'working' ? 'The smiths are idle: pick a project' : 'Pick another to line it up'}</span></span>`;
-      }
-      return d;
-    };
-    work.append(slot(R.active, 'working'));
-    if (R.active) work.append(slot(R.queued, 'next'));
-  }
-  if (R.active) {
-    setWidth(work.querySelector('.fslot-bar i'), R.active.t / R.active.time);
-    setText(work.querySelector('.fslot.working em'), `${Math.ceil(R.active.time - R.active.t)}s`);
-  }
 }
+$('forge-details').addEventListener('click', () => {
+  audio.ui('click');
+  const on = !$('forge').classList.contains('details');
+  $('forge').classList.toggle('details', on);
+  $('forge-details').setAttribute('aria-pressed', String(on));
+});
 
 // Badges on the unit cards: the finished upgrades each kind of soldier carries, and the one being
 // forged for it. A badge opens the Forge on that project.
@@ -3459,6 +3513,23 @@ function renderCardForge() {
   const g = S.game;
   if (!g) return;
   const R = g.teams.player.research;
+  // The anvil: on the cards of the soldiers the Forge's suggestion helps, while it can be bought.
+  const forgeOn = ctlOn('forge') && !g.teams.player.noForge && !S.replay && !S.forgeOpen;
+  const now = performance.now();
+  if (now - (S.cardSuggestAt ?? 0) > 1000) {
+    S.cardSuggestAt = now;
+    S.cardSuggest = forgeOn ? forgeSuggest(g) : null;
+  }
+  const sr = forgeOn && S.cardSuggest ? forgeRes(S.cardSuggest.id) : null;
+  const offer = sr && forgeState(g, sr).cls === 'ready' ? sr : null;
+  for (const [type, c] of Object.entries(cardEls)) {
+    const r = offer && (offer.for ?? []).includes(type) ? offer : null;
+    if (c.anvil.dataset.id !== (r?.id ?? '')) {
+      c.anvil.dataset.id = r?.id ?? '';
+      c.anvil.hidden = !r;
+      c.anvil.title = r ? `${r.name}: ${r.brief}. Tap to see it at the Forge.` : '';
+    }
+  }
   const key = `${[...R.done].join(',')}|${R.active?.id ?? ''}|${R.queued?.id ?? ''}`;
   if (renderCardForge.key === key && renderCardForge.game === g) return;
   const fresh = renderCardForge.game === g ? new Set([...R.done].filter((id) => !renderCardForge.done?.has(id))) : new Set();
@@ -5389,7 +5460,7 @@ function battleFrame(dt) {
     }
     // A commander's speech slows the field for a breath; Tactical Focus runs at 0.25× speed.
     const breath = S.speech?.slowUntil > performance.now() ? 0.5 : 1;
-    const focus = !S.net && (S.focusToggle || S.gpFocus || S.keys.has(keyOf('focus'))) && g.status === 'playing' ? 0.25 : 1;
+    const focus = !S.net && (S.focusToggle || S.gpFocus || S.forgeOpen || S.keys.has(keyOf('focus'))) && g.status === 'playing' ? 0.25 : 1;
     const simScale = S.timeScale * breath * focus;
     if (S.replay) {
       S.replay.advance(dt);
