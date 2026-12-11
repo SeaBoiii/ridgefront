@@ -66,8 +66,8 @@ const PROFILES = {
 
 // Screens, and the steps that reach each state. `tabs` visits every tab of the screen.
 const SCREENS = ['campaign', 'council', 'battles', 'skirmish', 'daily', 'survival', 'muster', 'collection', 'history', 'armoury', 'multi', 'settings', 'howto', 'credits'];
-// A new save meets the campaign and the collection; the other modes open later.
-const FRESH_SCREENS = ['campaign', 'council', 'battles', 'collection', 'armoury', 'multi', 'settings', 'howto'];
+// A new save meets the campaign and the collection; the other modes and the War Council open later.
+const FRESH_SCREENS = ['campaign', 'battles', 'collection', 'armoury', 'multi', 'settings', 'howto'];
 
 // ------------------------------------------------------------------ the in-page audit
 function audit({ touch }) {
@@ -286,7 +286,7 @@ for (const vp of VIEWPORTS) {
         });
       }
       if (profile !== 'veteran') {
-        test('a new save: the other modes open as the campaign goes', async () => {
+        test('a new save: the other modes open as the campaign goes, and the War Council after it', async () => {
           await goTo(page, 'battles');
           for (const mode of ['skirmish', 'daily', 'survival', 'muster']) {
             await page.evaluate((m) => document.querySelector(`#screen-battles [data-go="${m}"]`).click(), mode);
@@ -294,6 +294,11 @@ for (const vp of VIEWPORTS) {
             assert.ok(await page.locator('#screen-battles.active').count(), `${vp.name}: a locked ${mode} does not open`);
             assert.ok(await page.locator(`#screen-battles [data-go="${mode}"].locked`).count(), `${vp.name}: the ${mode} tile shows its lock`);
           }
+          await goTo(page, 'campaign');
+          assert.equal(await page.locator('#war-council .council-edit').count(), 0, `${vp.name}: no War Council before New Game+`);
+          assert.equal(await page.locator('#war-council .diff-pill').count(), 3, `${vp.name}: the campaign's one choice is the difficulty`);
+          await page.evaluate(() => document.querySelector('[data-go="council"]')?.click());
+          assert.equal(await page.locator('#screen-council.active').count(), 0, `${vp.name}: the council screen stays shut`);
         });
         return;
       }

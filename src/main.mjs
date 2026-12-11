@@ -334,6 +334,7 @@ let activeKeyListener = null;
 
 function showMenu(name) {
   if (MODE_LOCKS[name] && !modeOpen(name)) name = 'battles';
+  if (name === 'council' && !councilOpen()) name = 'campaign';
   if (activeKeyListener && name !== 'settings') {
     window.removeEventListener('keydown', activeKeyListener, true);
     activeKeyListener = null;
@@ -491,16 +492,22 @@ function activeCampaignLineup() {
   const chosen = (progress.campaignLineup ?? []).filter((t) => pool.includes(t)).slice(0, MUSTER_SLOTS);
   return chosen.length ? chosen : null;
 }
+// The War Council is New Game+: it opens once the campaign's last battle is won. A save that
+// already shaped its campaign (a doctrine, a gambit, its own seven, a retinue) keeps it.
+const FINAL_BATTLE = CAMPAIGN[CAMPAIGN.length - 1].id;
+const councilOpen = () => (progress.stars[FINAL_BATTLE] ?? 0) > 0 || (progress.doctrine ?? 'none') !== 'none' || (progress.gambit ?? 'none') !== 'none'
+  || !!progress.campaignCustomLineup || (progress.veterans ?? []).length > 0;
 const launchCampaign = (levelId) => {
-  const lineup = activeCampaignLineup();
+  const ng = councilOpen();
+  const lineup = ng ? activeCampaignLineup() : null;
   startBattle({
     mode: 'campaign',
     level: levelId,
     ...(lineup ? { lineup } : {}),
     campaignDiff: progress.campaignDiff ?? 'normal',
-    doctrine: progress.doctrine ?? 'none',
-    gambit: progress.gambit ?? 'none',
-    veterans: progress.veterans ?? [],
+    doctrine: ng ? progress.doctrine ?? 'none' : 'none',
+    gambit: ng ? progress.gambit ?? 'none' : 'none',
+    veterans: ng ? progress.veterans ?? [] : [],
   });
 };
 
@@ -523,7 +530,29 @@ function councilSummary() {
 function renderWarCouncil() {
   const bar = $('war-council');
   if (!bar) return;
-  bar.innerHTML = '<span class="council-title">War Council</span><span class="council-sum"></span><button type="button" class="council-edit" data-go="council">Change</button>';
+  bar.classList.toggle('diff-only', !councilOpen());
+  if (!councilOpen()) {
+    const cur = progress.campaignDiff ?? 'normal';
+    bar.innerHTML = '<span class="council-title">Difficulty</span><span class="diff-pills" role="radiogroup" aria-label="Difficulty"></span><span class="diff-note"></span>';
+    const pills = bar.querySelector('.diff-pills');
+    for (const d of CAMPAIGN_DIFFS) {
+      const b = el('button', `diff-pill${d.id === cur ? ' on' : ''}`);
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(d.id === cur));
+      b.textContent = d.name;
+      b.addEventListener('click', () => {
+        audio.ui('click');
+        progress.campaignDiff = d.id;
+        saveProgress();
+        renderWarCouncil();
+      });
+      pills.append(b);
+    }
+    bar.querySelector('.diff-note').textContent = CAMPAIGN_DIFFS.find((d) => d.id === cur)?.desc ?? '';
+    return;
+  }
+  bar.innerHTML = '<span class="council-title">War Council<small>New Game+</small></span><span class="council-sum"></span><button type="button" class="council-edit" data-go="council">Change</button>';
   const sum = bar.querySelector('.council-sum');
   for (const [k, v] of councilSummary()) {
     const c = el('span', 'council-chip');
@@ -4471,7 +4500,7 @@ function showResult() {
   }
   $('result-replay').hidden = !S.lastReplay;
   $('result-receipt').hidden = !S.lastReplay;
-  if (recorded && ((cfg.mode === 'campaign' && !cfg.trial) || cfg.expedition)) {
+  if (recorded && ((cfg.mode === 'campaign' && !cfg.trial && councilOpen()) || cfg.expedition)) {
     const vetRes = updateVeteransAfterBattle(g, progress, victory);
     if (vetRes.promoted.length) note += `${note ? ' ' : ''}Joined Veteran Retinue: ${vetRes.promoted.map((v) => v.name).join(', ')}.`;
     if (vetRes.fallen.length) note += `${note ? ' ' : ''}Fallen veterans: ${vetRes.fallen.map((f) => f.name).join(', ')}.`;
@@ -4523,10 +4552,14 @@ function showResult() {
   if (obj && cfg.mode === 'campaign') stats.push(['Objective', obj.text, 'obj']);
   $('result-stats').innerHTML = stats.map(([k, v, c]) => `<div${c ? ` class="${c}"` : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   $('result-note').textContent = note;
-  // What this victory opens: a mode, and the control the next battle brings.
+  // What this victory opens: New Game+, a mode, and the control the next battle brings.
   const unlockBox = $('result-unlock');
   const news = [];
   if (cfg.mode === 'campaign' && victory && !cfg.trial) {
+    if (cfg.level === FINAL_BATTLE && !progress.seen.councilOpen) {
+      progress.seen.councilOpen = true;
+      news.push(['ui/hud-tactics', 'New Game+', 'The War Council', 'Shape every campaign battle: a doctrine, a gambit, your own seven units, and a retinue of veterans who remember. Find it over the campaign.']);
+    }
     for (const id of Object.keys(MODE_LOCKS)) {
       if (!modeOpen(id) || progress.seen[`mode-${id}`]) continue;
       progress.seen[`mode-${id}`] = true;
