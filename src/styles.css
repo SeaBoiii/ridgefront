@@ -2148,7 +2148,8 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
 .reduce-motion .coach-ring { animation: none; }
 
 /* After a victory: the control the next battle brings. */
-.result-unlock { display: flex; align-items: center; gap: 12px; margin: 10px 0 4px; padding: 10px 12px; border: 1px solid var(--gold-line); border-radius: 10px; background: rgba(240, 193, 75, 0.08); text-align: left; }
+.result-unlock { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 4px; text-align: left; }
+.unlock-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--gold-line); border-radius: 10px; background: rgba(240, 193, 75, 0.08); }
 .result-unlock[hidden] { display: none; }
 .result-unlock img { width: 46px; height: 46px; flex: none; object-fit: contain; }
 .result-unlock small { display: block; font: 700 0.75rem/1 var(--display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
@@ -2168,4 +2169,84 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
   .icon-btn { width: 44px; height: 44px; }
   .tip-replay { min-height: 44px; }
 }
+
+/* ------------------------------------------------------------------ the hubs: Other battles and Collection */
+.hub-panel { width: min(760px, 100%); }
+.hub { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; overflow-y: auto; min-height: 0; padding: 4px 2px 6px; }
+.hub .menu-btn { animation: none; }
+.hub .menu-btn span { font-size: 1.1rem; }
+.hub .menu-btn small { font-size: 0.85rem; }
+.hub-note { margin: -6px 0 12px; color: var(--soft); font-size: 0.9rem; }
+.hub-note[hidden] { display: none; }
+@media (max-width: 640px) { .hub { grid-template-columns: 1fr; } }
+@media (max-height: 520px) { .hub { gap: 8px; } .hub .menu-btn { padding-top: 7px; padding-bottom: 7px; } .hub .menu-btn .ico { width: 30px; height: 30px; } }
+
+/* Skirmish and Last Stand, ready to play: one page, the rest under More options. */
+.panel.quick .tabbar { display: none; }
+.panel.quick .adv { display: none; }
+.more-options { margin-right: auto; }
+.more-options[hidden] { display: none; }
+.brief-more { align-self: flex-start; margin: -4px 0 8px; }
+.brief-more[hidden] { display: none; }
+
+/* ------------------------------------------------------------------ the acts as a path */
+@media (min-width: 641px) and (min-height: 521px) {
+  .acts { display: flex; flex-wrap: wrap; }
+  .act-tab { flex: 1 1 128px; }
+  .act-path { flex: 1 1 calc(var(--n, 1) * 38px); min-width: 0; }
+  .acts .act-path .act-tab.locked { flex: 1 1 0; width: auto; min-width: 30px; max-width: 46px; }
+}
+@media (min-width: 641px) and (min-height: 521px) and (pointer: coarse) {
+  .act-path { flex-basis: calc(var(--n, 1) * 50px); }
+  .acts .act-path .act-tab.locked { min-width: 44px; max-width: 52px; }
+}
+.act-path { display: flex; flex: none; gap: 6px; }
+.acts .act-tab.locked {
+  flex: 0 0 46px; width: 46px; min-width: 46px; align-items: center; justify-content: center; padding: 0;
+  background-image: none !important; filter: none; border-style: dashed; background: rgba(12, 9, 14, 0.5);
+}
+.acts .act-tab.locked::before, .acts .act-tab.locked strong, .acts .act-tab.locked .act-stars, .acts .act-tab.locked .act-bar { display: none; }
+.acts .act-tab.locked .act-num { display: block; font: 800 0.9rem/1 var(--display); letter-spacing: 0.04em; color: var(--muted); }
+.acts .act-tab.locked.selected { border-style: solid; }
+
+/* A battle's story, honours and notes fold under "About this battle". */
+.about-battle { margin: 4px 0 8px; }
+.about-battle > summary { cursor: pointer; padding: 6px 0; font: 700 0.85rem/1.2 var(--display); letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); }
+.about-battle > summary::marker { color: var(--gold-dim); }
+.about-battle .brief-text { margin-top: 2px; }
+
+/* The briefing shows its win goal; the honours come with Read more. */
+#brief-honours:not(.all) > li:not(:first-child) { display: none; }
+
+/* ------------------------------------------------------------------ the quick view's tiles */
+.quick-tiles { display: none; }
+.panel.quick .quick-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; flex: 1; min-height: 0; align-content: start; padding: 4px 0; }
+.panel.quick .tab-body { display: none; }
+.panel.tabbed.quick { height: auto; }
+.quick-tile {
+  position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; min-height: 150px; padding: 14px 16px; overflow: hidden; text-align: left;
+  border: 1px solid var(--gold-line); border-radius: 12px; background: linear-gradient(#241e2c, #15111b) center / cover no-repeat; color: var(--text);
+  transition: border-color 0.12s ease, transform 0.12s ease;
+}
+.quick-tile.art::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(8, 6, 4, 0.05), rgba(8, 6, 4, 0.88)); }
+.quick-tile > * { position: relative; }
+.quick-tile small { font: 700 0.75rem/1 var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
+.quick-tile strong { font: 800 1.2rem/1.15 var(--display); }
+.quick-tile span { font-size: 0.85rem; color: var(--soft); }
+.quick-tile:hover, .quick-tile:focus-visible { border-color: var(--gold); transform: translateY(-2px); outline: none; }
+@media (max-width: 640px) { .panel.quick .quick-tiles { grid-template-columns: 1fr; } .quick-tile { min-height: 84px; } }
+@media (max-height: 520px) { .quick-tile { min-height: 110px; padding: 10px 12px; } .quick-tile strong { font-size: 1.05rem; } }
+
+/* ------------------------------------------------------------------ How to play as cards */
+.howto-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.howto-card { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border: 1px solid var(--line-2); border-radius: 12px; background: linear-gradient(#221c2b, #18141f); }
+.howto-card img { width: 52px; height: 52px; flex: none; object-fit: contain; }
+.howto-card h4 { margin: 2px 0 4px; font: 700 1rem/1.2 var(--display); color: #f6e6c0; }
+.howto-card p { margin: 0; font-size: 0.9rem; line-height: 1.4; color: var(--soft); }
+.howto-card small { display: block; margin-top: 6px; font: 700 0.75rem/1.2 var(--display); letter-spacing: 0.04em; color: var(--gold-dim); }
+.howto-card small[hidden] { display: none; }
+.howto-card.later { opacity: 0.6; }
+.howto-card.later small { color: var(--muted); }
+@media (pointer: coarse) { .howto-card small:not(:empty) { display: none; } .howto-card.later small { display: block; } }
+.howto-more > summary { cursor: pointer; margin: 4px 0 12px; font: 700 0.9rem/1.2 var(--display); letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); }
 

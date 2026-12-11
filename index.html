@@ -172,20 +172,10 @@
         <div class="logo-wrap"><img class="logo" src="./assets/art/logo.webp" alt="Ridgefront" width="1056" height="456"><div class="logo-shine"></div></div>
         <p class="tagline">Sand · Steel · Legend</p>
         <nav class="menu" aria-label="Main menu">
-          <button type="button" class="menu-btn primary" data-go="campaign"><i class="ico"><svg viewBox="0 0 40 40"><path d="M7 33 29 11l1-5-5 1L3 29"/><path d="M33 33 11 11l-1-5 5 1 22 22"/><path d="M5 27l8 8M35 27l-8 8"/></svg></i><span>Campaign</span><small id="campaign-progress">8 battles</small><b class="chev">›</b></button>
-          <div class="menu-tiles menu-pair">
-            <button type="button" class="menu-btn half" data-go="skirmish"><i class="ico"><svg viewBox="0 0 40 40"><path d="M11 36V5"/><circle cx="11" cy="4" r="1.6"/><path d="M11 7h20l-5 6 5 6H11"/><path d="M20 10.5l2.4 2.5-2.4 2.5-2.4-2.5z"/></svg></i><span>Skirmish</span><small>Custom battle</small><b class="chev">›</b></button>
-            <button type="button" class="menu-btn half" data-go="daily"><i class="ico"><svg viewBox="0 0 40 40"><rect x="7" y="9" width="26" height="25" rx="3"/><path d="M7 16h26M14 5v7M26 5v7"/><path d="M20 21l1.8 3.6 4 .6-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.6z"/></svg></i><span>Daily</span><small id="daily-note">Today's challenge</small></button>
-          </div>
-          <button type="button" class="menu-btn" data-go="survival"><i class="ico"><svg viewBox="0 0 40 40"><path d="M11 35V15h18v20"/><path d="M9 15v-5h3v3h3.5v-3h3v3h3v-3h3v3H28v-3h3v5"/><path d="M17 35v-7a3 3 0 0 1 6 0v7"/><path d="M18.5 19.5h3M6 35h28"/></svg></i><span>Last Stand</span><small id="survival-best">Endless waves</small><b class="chev">›</b></button>
-          <button type="button" class="menu-btn muster locked" data-go="muster" id="muster-btn"><i class="ico"><svg viewBox="0 0 40 40"><path d="M9 36V6M31 36V6"/><path d="M9 8h12l-3 4 3 4H9M31 8H19l3 4-3 4h12"/><path d="M14 30h12M20 24v12"/></svg></i><span>Grand Muster</span><small id="muster-note">Win the campaign to unlock</small><b class="chev">›</b></button>
-          <div class="menu-tiles menu-collect" role="group" aria-label="Collections">
-            <button type="button" class="menu-btn half" data-go="history"><i class="ico"><svg viewBox="0 0 40 40"><path d="M20 11c-4-3-9.5-3.4-15-2v23c5.5-1.4 11-1 15 2 4-3 9.5-3.4 15-2V9c-5.5-1.4-11-1-15 2z"/><path d="M20 11v23"/><path d="M9.5 15.5h6M9.5 20.5h6M9.5 25.5h4M24.5 15.5h6M24.5 20.5h6M24.5 25.5h4"/></svg></i><span>Chronicle</span><small id="chronicle-note">Armies and commanders</small></button>
-            <button type="button" class="menu-btn half" data-go="armoury"><i class="ico"><svg viewBox="0 0 40 40"><path d="M20 4.5l12.5 4.5v9.5c0 8.3-5.3 14.4-12.5 17.5C12.8 32.9 7.5 26.8 7.5 18.5V9z"/><path d="M8.2 17.5h23.6"/><path d="M20 22.5l2.6 2.6-2.6 2.6-2.6-2.6z"/><path d="M14 9.5l6-2.2 6 2.2"/></svg></i><span>Armoury</span><small id="armoury-note">Achievements and colours</small></button>
-          </div>
+          <button type="button" class="menu-btn primary" data-go="campaign"><i class="ico"><svg viewBox="0 0 40 40"><path d="M7 33 29 11l1-5-5 1L3 29"/><path d="M33 33 11 11l-1-5 5 1 22 22"/><path d="M5 27l8 8M35 27l-8 8"/></svg></i><span id="play-label">Campaign</span><small id="campaign-progress">8 battles</small><b class="chev">›</b></button>
+          <button type="button" class="menu-btn" data-go="battles" id="battles-btn"><i class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 8l20 20M8 10l2-2M27 31l4-4 6 6-4 4z"/><path d="M38 8L18 28M40 10l-2-2M21 31l-4-4-6 6 4 4z"/></svg></i><span>Other battles</span><small id="battles-note">Skirmish, Daily, Last Stand</small><b class="chev">›</b></button>
+          <button type="button" class="menu-btn" data-go="collection" id="collection-btn"><i class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 10c6-2 11-1 16 2v28c-5-3-10-4-16-2z"/><path d="M40 10c-6-2-11-1-16 2v28c5-3 10-4 16-2z"/></svg></i><span>Collection</span><small id="collection-note">Chronicle and Armoury</small><b class="chev">›</b></button>
           <div class="menu-minor">
-            <button type="button" class="link-btn" data-go="multi">Multiplayer</button>
-            <button type="button" class="link-btn" id="open-replays">Replays</button>
             <button type="button" class="link-btn" data-go="howto">How to play</button>
             <button type="button" class="link-btn" data-go="settings">Settings</button>
             <button type="button" class="link-btn" data-go="credits">Credits</button>
@@ -200,6 +190,31 @@
         <button type="button" class="link-btn" id="home-tip-close">Got it</button>
       </aside>
       <p class="title-foot"><span class="lore">Arabia, early in the seventh century: between two empires, and a fire in the black lava fields.</span><span class="hint">Click anywhere to enable sound · Best with keyboard and mouse</span></p>
+    </section>
+
+    <section class="screen panel-screen" id="screen-battles" aria-label="Other battles">
+      <div class="panel hub-panel">
+        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Other battles</h2></header>
+        <p class="hub-note" id="battles-hint"></p>
+        <nav class="hub" aria-label="Other battles">
+          <button type="button" class="menu-btn" data-go="skirmish"><i class="ico"><svg viewBox="0 0 40 40"><path d="M11 36V5"/><circle cx="11" cy="4" r="1.6"/><path d="M11 7h20l-5 6 5 6H11"/><path d="M20 10.5l2.4 2.5-2.4 2.5-2.4-2.5z"/></svg></i><span>Skirmish</span><small>Custom battle</small><b class="chev">›</b></button>
+          <button type="button" class="menu-btn" data-go="daily"><i class="ico"><svg viewBox="0 0 40 40"><rect x="7" y="9" width="26" height="25" rx="3"/><path d="M7 16h26M14 5v7M26 5v7"/><path d="M20 21l1.8 3.6 4 .6-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.6z"/></svg></i><span>Daily</span><small id="daily-note">Today's challenge</small><b class="chev">›</b></button>
+          <button type="button" class="menu-btn" data-go="survival"><i class="ico"><svg viewBox="0 0 40 40"><path d="M11 35V15h18v20"/><path d="M9 15v-5h3v3h3.5v-3h3v3h3v-3h3v3H28v-3h3v5"/><path d="M17 35v-7a3 3 0 0 1 6 0v7"/><path d="M18.5 19.5h3M6 35h28"/></svg></i><span>Last Stand</span><small id="survival-best">Endless waves</small><b class="chev">›</b></button>
+          <button type="button" class="menu-btn muster locked" data-go="muster" id="muster-btn"><i class="ico"><svg viewBox="0 0 40 40"><path d="M9 36V6M31 36V6"/><path d="M9 8h12l-3 4 3 4H9M31 8H19l3 4-3 4h12"/><path d="M14 30h12M20 24v12"/></svg></i><span>Grand Muster</span><small id="muster-note">Win the campaign to unlock</small><b class="chev">›</b></button>
+          <button type="button" class="menu-btn" data-go="multi"><i class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="16" cy="15" r="6"/><circle cx="32" cy="15" r="6"/><path d="M5 38c1-7 5-11 11-11s10 4 11 11"/><path d="M21 38c1-7 5-11 11-11s10 4 11 11"/></svg></i><span>Multiplayer</span><small>Two players, one link</small><b class="chev">›</b></button>
+        </nav>
+      </div>
+    </section>
+
+    <section class="screen panel-screen" id="screen-collection" aria-label="Collection">
+      <div class="panel hub-panel">
+        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Collection</h2></header>
+        <nav class="hub" aria-label="Collection">
+          <button type="button" class="menu-btn" data-go="history"><i class="ico"><svg viewBox="0 0 40 40"><path d="M20 11c-4-3-9.5-3.4-15-2v23c5.5-1.4 11-1 15 2 4-3 9.5-3.4 15-2V9c-5.5-1.4-11-1-15 2z"/><path d="M20 11v23"/><path d="M9.5 15.5h6M9.5 20.5h6M9.5 25.5h4M24.5 15.5h6M24.5 20.5h6M24.5 25.5h4"/></svg></i><span>Chronicle</span><small id="chronicle-note">Armies and commanders</small><b class="chev">›</b></button>
+          <button type="button" class="menu-btn" data-go="armoury"><i class="ico"><svg viewBox="0 0 40 40"><path d="M20 4.5l12.5 4.5v9.5c0 8.3-5.3 14.4-12.5 17.5C12.8 32.9 7.5 26.8 7.5 18.5V9z"/><path d="M8.2 17.5h23.6"/><path d="M20 22.5l2.6 2.6-2.6 2.6-2.6-2.6z"/><path d="M14 9.5l6-2.2 6 2.2"/></svg></i><span>Armoury</span><small id="armoury-note">Achievements and colours</small><b class="chev">›</b></button>
+          <button type="button" class="menu-btn" id="open-replays"><i class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="11" width="34" height="26" rx="3"/><path d="M21 18l9 6-9 6z"/><path d="M7 17h34M7 31h34"/></svg></i><span>Replays</span><small>Watch your battles again</small><b class="chev">›</b></button>
+        </nav>
+      </div>
     </section>
 
     <section class="screen panel-screen" id="screen-campaign" aria-label="Campaign">
@@ -257,7 +272,7 @@
 
     <section class="screen panel-screen" id="screen-skirmish" aria-label="Skirmish setup">
       <div class="panel wide tabbed">
-        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Skirmish</h2><span class="head-note">Your field, your rules</span></header>
+        <header class="panel-head"><button type="button" class="back" data-go="battles">‹ Back</button><h2>Skirmish</h2><span class="head-note">Your field, your rules</span></header>
         <div class="tabbar" role="tablist" aria-label="Skirmish setup">
           <button type="button" class="tab-btn" role="tab" data-sk="field">Battlefield</button>
           <button type="button" class="tab-btn" role="tab" data-sk="armies">Armies</button>
@@ -265,6 +280,7 @@
           <button type="button" class="tab-btn" role="tab" data-sk="commander">Commander</button>
           <button type="button" class="tab-btn" role="tab" data-sk="rules">Rules</button>
         </div>
+        <div class="quick-tiles" id="sk-quick"></div>
         <div class="tab-body">
           <div class="tab-pane" data-skpane="field">
             <h4 class="label">Battlefield</h4>
@@ -294,13 +310,13 @@
             <div class="diffs rules" id="sk-gambits" role="radiogroup" aria-label="Gambit"></div>
           </div>
         </div>
-        <footer class="panel-foot"><span class="record" id="skirmish-record"></span><button type="button" class="cta" id="skirmish-start">To battle</button></footer>
+        <footer class="panel-foot"><button type="button" class="ghost more-options" aria-expanded="false">More options</button><span class="record" id="skirmish-record"></span><button type="button" class="cta" id="skirmish-start">To battle</button></footer>
       </div>
     </section>
 
     <section class="screen panel-screen" id="screen-daily" aria-label="Daily challenge">
       <div class="panel wide">
-        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Daily challenge</h2><span class="head-note">The same battle for everyone today</span></header>
+        <header class="panel-head"><button type="button" class="back" data-go="battles">‹ Back</button><h2>Daily challenge</h2><span class="head-note">The same battle for everyone today</span></header>
         <div class="tab-body"><div id="sk-daily" class="sk-daily"></div></div>
         <footer class="panel-foot"><span class="record" id="daily-record">Same battlefield, enemy, rules and seed for everyone today (UTC)</span><button type="button" class="cta" id="daily-start">Take the challenge</button></footer>
       </div>
@@ -308,12 +324,13 @@
 
     <section class="screen panel-screen" id="screen-survival" aria-label="Last Stand">
       <div class="panel wide tabbed">
-        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Last Stand</h2><span class="head-note">Endless waves, rising odds</span></header>
+        <header class="panel-head"><button type="button" class="back" data-go="battles">‹ Back</button><h2>Last Stand</h2><span class="head-note">Endless waves, rising odds</span></header>
         <div class="tabbar" role="tablist" aria-label="Last Stand setup">
           <button type="button" class="tab-btn" role="tab" data-ls="field">Battlefield</button>
           <button type="button" class="tab-btn" role="tab" data-ls="foe">Besiegers</button>
           <button type="button" class="tab-btn" role="tab" data-ls="army">Your army</button>
         </div>
+        <div class="quick-tiles" id="ls-quick"></div>
         <div class="tab-body">
           <div class="tab-pane stand" data-lspane="field">
             <div class="stand-main">
@@ -341,13 +358,15 @@
             <div class="diffs doctrines" id="survival-doctrines" role="radiogroup" aria-label="Your doctrine"></div>
           </div>
         </div>
-        <footer class="panel-foot"><span class="record" id="survival-record"></span><button type="button" class="cta" id="survival-start">Hold the line</button></footer>
+        <footer class="panel-foot"><button type="button" class="ghost more-options" aria-expanded="false">More options</button><span class="record" id="survival-record"></span><button type="button" class="cta" id="survival-start">Hold the line</button></footer>
       </div>
     </section>
 
     <section class="screen panel-screen" id="screen-howto" aria-label="How to play">
       <div class="panel wide scroll">
         <header class="panel-head"><button type="button" class="back" data-go="back">‹ Back</button><h2>How to play</h2></header>
+        <div class="howto-cards" id="howto-cards"></div>
+        <details class="howto-more"><summary>Every control, rule and drill</summary>
         <div class="howto">
           <div class="howto-col">
             <h4 class="label">The war in one minute</h4>
@@ -401,6 +420,7 @@
             <p class="howto-note">Your units, the enemy's troops and every commander you meet are in the <b>Chronicle</b> on the title screen. Until you unlock or meet them, they wait there as black silhouettes.</p>
           </div>
         </div>
+        </details>
       </div>
     </section>
 
@@ -480,7 +500,7 @@
 
     <section class="screen panel-screen" id="screen-muster" aria-label="Grand Muster">
       <div class="panel wide muster-panel">
-        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Grand Muster</h2><span class="head-note">Any unit from any side, in the lineup you choose</span></header>
+        <header class="panel-head"><button type="button" class="back" data-go="battles">‹ Back</button><h2>Grand Muster</h2><span class="head-note">Any unit from any side, in the lineup you choose</span></header>
         <div class="muster-grid">
           <div class="muster-army">
             <div class="lineup" id="muster-lineup"></div>
@@ -504,7 +524,7 @@
 
     <section class="screen panel-screen" id="screen-history" aria-label="Chronicle">
       <div class="panel wide history-panel">
-        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Chronicle</h2><span class="head-note">The armies and commanders you have met. The rest wait in shadow.</span></header>
+        <header class="panel-head"><button type="button" class="back" data-go="collection">‹ Back</button><h2>Chronicle</h2><span class="head-note">The armies and commanders you have met. The rest wait in shadow.</span></header>
         <div class="history-tabs" id="history-tabs" role="tablist"></div>
         <div class="war" id="war" hidden>
           <div class="war-left">
@@ -533,7 +553,7 @@
 
     <section class="screen panel-screen" id="screen-armoury" aria-label="Armoury">
       <div class="panel wide">
-        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Armoury</h2><span class="head-note">Earn achievements to unlock colours, emblems and banners</span></header>
+        <header class="panel-head"><button type="button" class="back" data-go="collection">‹ Back</button><h2>Armoury</h2><span class="head-note">Earn achievements to unlock colours, emblems and banners</span></header>
         <div class="armoury">
           <div class="armoury-dress">
             <div class="armoury-previews"><canvas class="armoury-preview" id="armoury-preview"></canvas><canvas class="armoury-preview standard" id="armoury-standard"></canvas><canvas class="armoury-preview small" id="armoury-preview-2"></canvas></div>
@@ -558,7 +578,7 @@
 
     <section class="screen panel-screen" id="screen-multi" aria-label="Multiplayer">
       <div class="panel wide scroll">
-        <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Multiplayer</h2><span class="head-note">Zero-server P2P WebRTC lockstep · 1v1 Skirmish or 2P Co-op</span></header>
+        <header class="panel-head"><button type="button" class="back" data-go="battles">‹ Back</button><h2>Multiplayer</h2><span class="head-note">Zero-server P2P WebRTC lockstep · 1v1 Skirmish or 2P Co-op</span></header>
         <div class="multi-grid">
           <div class="multi-col">
             <h4 class="label">Host a match</h4>
@@ -755,6 +775,7 @@
         <p class="result-kicker" id="brief-kicker">Battle 1</p>
         <h2 id="brief-title">The Caravan Road</h2>
         <p id="brief-text"></p>
+        <button type="button" class="link-btn brief-more" id="brief-more" hidden>Read more</button>
         <p class="brief-objective" id="brief-objective" hidden></p>
         <ul class="honours" id="brief-honours" aria-label="Honours: one star each"></ul>
         <p class="brief-relief" id="brief-relief"></p>

@@ -333,6 +333,7 @@ const RESERVED_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'
 let activeKeyListener = null;
 
 function showMenu(name) {
+  if (MODE_LOCKS[name] && !modeOpen(name)) name = 'battles';
   if (activeKeyListener && name !== 'settings') {
     window.removeEventListener('keydown', activeKeyListener, true);
     activeKeyListener = null;
@@ -340,6 +341,7 @@ function showMenu(name) {
   S.menu = name;
   for (const sec of document.querySelectorAll('.screen')) sec.classList.toggle('active', sec.id === `screen-${name}`);
   if (name === 'title') renderTitle();
+  if (name === 'battles' || name === 'collection') renderTitle();
   if (name === 'council') renderCouncil();
   if (name === 'campaign') {
     campView = 'list';
@@ -378,7 +380,7 @@ document.addEventListener('click', (e) => {
     // Shake on the separate `translate` property: a CSS animation class here would replace
     // the button's entrance animation, so it would stop rising in with the rest of the menu.
     btn.animate?.([{ translate: '0' }, { translate: '-5px' }, { translate: '5px' }, { translate: '-5px' }, { translate: '5px' }, { translate: '0' }], { duration: 400, easing: 'ease-out' });
-    toast(`Win the ${CORE_LEVELS.length} battles of the first four acts to open the Grand Muster`, 'warn');
+    toast(btn.dataset.lock || `Win the ${CORE_LEVELS.length} battles of the first four acts to open the Grand Muster`, 'warn');
     return;
   }
   audio.ui('click');
@@ -402,25 +404,61 @@ document.addEventListener('pointerover', (e) => {
   }
 });
 
+// Modes join as the campaign reaches them, so a new player meets one road at a time.
+const wonBattle = (n) => (progress.stars[CAMPAIGN[n - 1]?.id] ?? 0) > 0;
+const MODE_LOCKS = {
+  skirmish: { open: () => wonBattle(1), why: 'Win the first campaign battle to open Skirmish' },
+  daily: { open: () => wonBattle(10), why: 'Win campaign battle 10 to open the Daily challenge' },
+  survival: { open: () => ACTS[0].levels.every((id) => (progress.stars[id] ?? 0) > 0), why: `Win Act I, ${ACTS[0].name}, to open Last Stand` },
+  muster: { open: () => campaignDone(), why: `Win the ${CORE_LEVELS.length} battles of the first four acts to open the Grand Muster` },
+};
+const modeOpen = (id) => !MODE_LOCKS[id] || MODE_LOCKS[id].open();
+const MODE_NEWS = {
+  skirmish: ['Skirmish', 'Any battlefield, any enemy, your own rules. Find it under Other battles.', 'ui/hud-attack'],
+  daily: ['The Daily challenge', 'One battle a day, the same for everyone. Find it under Other battles.', 'ui/hud-tactics'],
+  survival: ['Last Stand', 'Endless waves, each larger than the last. Find it under Other battles.', 'ui/hud-defend'],
+  muster: ['The Grand Muster', 'Any unit from any side, in your own lineup. Find it under Other battles.', 'ui/hud-formation'],
+};
+function renderHubs() {
+  for (const [id, lock] of Object.entries(MODE_LOCKS)) {
+    const b = document.querySelector(`#screen-battles [data-go="${id}"]`);
+    if (!b) continue;
+    const open = lock.open();
+    b.classList.toggle('locked', !open);
+    b.dataset.lock = open ? '' : lock.why;
+  }
+  const shut = Object.keys(MODE_LOCKS).filter((id) => !modeOpen(id));
+  $('battles-hint').textContent = shut.length ? 'More battles open as you win the campaign.' : '';
+  $('battles-hint').hidden = !shut.length;
+}
+
 function renderTitle() {
+  renderHubs();
   $('home-tip').hidden = !(IS_IOS && !STANDALONE() && !progress.seen.homeTip);
   const total = Object.values(progress.stars).reduce((a, b) => a + b, 0);
   const done = Object.keys(progress.stars).length;
   const next = CAMPAIGN.find((l) => unlocked(l) && !progress.stars[l.id]);
+  $('play-label').textContent = !done ? 'Start' : next ? 'Continue' : 'Campaign';
   $('campaign-progress').textContent = !done
-    ? `${CAMPAIGN.length} battles, from Arabia to Carthage & the Oxus`
-    : next ? `Continue: ${next.name} · ${total}★` : `All ${CAMPAIGN.length} battles won · ${total}★`;
+    ? `Battle 1 · ${CAMPAIGN[0].name}`
+    : next ? `Battle ${levelNo(next.id)} · ${next.name}` : `All ${CAMPAIGN.length} battles won · ${total}★`;
+  const openModes = ['skirmish', 'daily', 'survival', 'muster'].filter(modeOpen).length;
+  $('battles-note').textContent = openModes ? `${openModes + 2} ways to play` : 'Multiplayer and replays';
   $('survival-best').textContent = progress.survivalBest ? `Best: wave ${progress.survivalBest}` : 'Endless waves, rising odds';
   const open = campaignDone();
   $('muster-btn').classList.toggle('locked', !open);
-  $('muster-note').textContent = open ? 'Any unit from any side, your own lineup' : 'Win the first four acts to unlock';
+  $('muster-note').textContent = open ? 'Any unit from any side, your own lineup' : 'Win the first four acts to open';
+  if (!modeOpen('skirmish')) document.querySelector('#screen-battles [data-go="skirmish"] small').textContent = 'Win battle 1 to open';
+  else document.querySelector('#screen-battles [data-go="skirmish"] small').textContent = 'Custom battle';
+  if (!modeOpen('survival')) $('survival-best').textContent = 'Win Act I to open';
   const feats = Object.keys(progress.achievements ?? {}).length;
   $('armoury-note').textContent = `${feats} of ${ACHIEVEMENTS.length} earned`;
   const chron = CHRONICLE_TABS.flatMap((t) => chronicleEntries(t.id));
   $('chronicle-note').textContent = `${chron.filter((x) => x.known).length} of ${chron.length} found`;
   const today = dailyChallenge(utcDay());
   const todayRec = dailyRecord(progress, today);
-  $('daily-note').textContent = todayRec?.won ? `Won today · ${'★'.repeat(todayRec.stars)}` : MAPS.find((m) => m.id === today.mapId)?.name ?? "Today's challenge";
+  $('collection-note').textContent = `${chron.filter((x) => x.known).length} found · ${feats} earned`;
+  $('daily-note').textContent = !modeOpen('daily') ? 'Win battle 10 to open' : todayRec?.won ? `Won today · ${'★'.repeat(todayRec.stars)}` : MAPS.find((m) => m.id === today.mapId)?.name ?? "Today's challenge";
 }
 
 // A battle opens once the one before it in the campaign is won (or it has been won itself:
@@ -594,6 +632,8 @@ function renderCampaign(focus = false) {
 
   const rail = $('acts');
   rail.innerHTML = '';
+  // Acts not yet open are a numbered path after the open ones.
+  const path = el('div', 'act-path');
   ACTS.forEach((act, i) => {
     const map = MAPS.find((m) => m.id === act.map);
     const won = act.levels.filter((id) => progress.stars[id] > 0).length;
@@ -606,7 +646,11 @@ function renderCampaign(focus = false) {
     b.style.backgroundImage = `url(assets/art/${map.art})`;
     b.innerHTML = `<span class="act-num">Act ${ROMAN[i]}</span><strong></strong><span class="act-stars">${stars}/${act.levels.length * 3} ★</span><span class="act-bar"><i style="width:${(won / act.levels.length) * 100}%"></i></span>`;
     b.querySelector('strong').textContent = act.name;
-    b.title = open ? act.blurb : `${act.blurb} Win the battle before it to open this act.`;
+    if (!open) {
+      b.querySelector('.act-num').textContent = ROMAN[i];
+      b.setAttribute('aria-label', `Act ${ROMAN[i]}, ${act.name}: not yet open`);
+    }
+    b.title = open ? act.blurb : `${act.name}. ${act.blurb} Win the battle before it to open this act.`;
     b.addEventListener('click', () => {
       audio.ui('click');
       selectedAct = i;
@@ -614,8 +658,10 @@ function renderCampaign(focus = false) {
       selectedLevel = pick.id;
       renderCampaign();
     });
-    rail.append(b);
+    (open ? rail : path).append(b);
   });
+  path.style.setProperty('--n', path.children.length);
+  if (path.children.length) rail.append(path);
 
   const act = ACTS[selectedAct];
   // The act card fills the foot of the list: the act's art, its story line, and how far you are.
@@ -710,9 +756,9 @@ function renderCampaign(focus = false) {
     <h3></h3>
     <div class="meta"><span class="chip">${map.name}</span><span class="chip">${FACTIONS[lvl.enemy.faction].name}</span><span class="chip gold">${stars ? `Won · ${stars} ★` : 'Not yet won'}</span>${hardWon ? '<span class="iron-badge">Iron Medal</span>' : ''}</div>
     <p class="detail-objective"><span class="obj-badge obj-${kind}">${OBJECTIVE_NAME[kind]}</span> <span></span></p>
-    <p class="brief-text"></p>
     <div class="unit-strip"></div>
-    <ul class="honours goals"></ul>${lvl.note ? `<p class="level-note">${lvl.note}</p>` : ''}
+    <details class="about-battle"${stars ? '' : ' open'}><summary>About this battle</summary><p class="brief-text"></p>
+    <ul class="honours goals"></ul>${lvl.note ? `<p class="level-note">${lvl.note}</p>` : ''}</details>
     <div class="detail-foot"><button type="button" class="cta">${stars ? 'Fight again' : 'March out'}</button></div>`;
   d.querySelector('h3').textContent = lvl.name;
   d.querySelector('.detail-objective span:last-child').textContent = objectiveSummary(lvl) ?? `Break the ${FACTIONS[lvl.enemy.faction].fort}.`;
@@ -742,7 +788,7 @@ function renderCampaign(focus = false) {
   }
   const cta = d.querySelector('.cta');
   // What really happened, once the battle is won.
-  if (stars && lvl.epilogue) d.querySelector('.detail-foot').before(Object.assign(el('p', 'level-epilogue'), { textContent: lvl.epilogue }));
+  if (stars && lvl.epilogue) d.querySelector('.about-battle').append(Object.assign(el('p', 'level-epilogue'), { textContent: lvl.epilogue }));
   cta.disabled = !unlocked(lvl);
   cta.addEventListener('click', () => launchCampaign(lvl.id));
 }
@@ -1071,6 +1117,12 @@ function renderSkirmish() {
     rules: `${presetOf(progress.lastPreset).name}${progress.skirmishGambit !== 'none' ? ` · ${nameOf(GAMBITS, progress.skirmishGambit)}` : ''}`,
   };
   setTabs('[data-sk]', 'sk', '[data-skpane]', 'skpane', skPane, picked);
+  quickTiles('skirmish', $('sk-quick'), [
+    { label: 'Battlefield', value: MAPS.find((m) => m.id === progress.lastMap)?.name ?? '', art: MAPS.find((m) => m.id === progress.lastMap)?.art, tab: 'field' },
+    { label: 'Enemy', value: FACTIONS[progress.lastFaction]?.name ?? '', tab: 'armies' },
+    { label: 'Enemy commander', value: DIFFICULTIES.find((d) => d.id === progress.lastDiff)?.name ?? '', tab: 'commander' },
+  ]);
+  applyQuick('skirmish', (progress.skirmishDoctrine ?? 'none') !== 'none' || (progress.skirmishGambit ?? 'none') !== 'none' || (progress.lastFeature ?? 'none') !== 'none' || (progress.lastPreset ?? 'standard') !== 'standard');
   const total = Object.values(progress.skirmish).reduce((a, b) => a + b, 0);
   $('skirmish-record').textContent = total ? `Skirmish victories: ${total}` : 'Tip: finish the first campaign battles to learn every unit.';
 }
@@ -1120,6 +1172,56 @@ wireTabs('[data-sk]', 'sk', (id) => {
   skPane = id;
   renderSkirmish();
 });
+
+// Skirmish and Last Stand open ready to play: the first page, with the rest under More options.
+// They open fully for a player who has already changed something there.
+const quickOpen = { skirmish: false, survival: false };
+// The quick view: what is chosen, as three large tiles; each opens its page to change it.
+function quickTiles(screen, box, tiles) {
+  box.innerHTML = '';
+  for (const t of tiles) {
+    const b = el('button', `quick-tile${t.art ? ' art' : ''}`);
+    b.type = 'button';
+    if (t.art) b.style.backgroundImage = `url(assets/art/${t.art})`;
+    b.innerHTML = '<small></small><strong></strong><span>Change ›</span>';
+    b.querySelector('small').textContent = t.label;
+    b.querySelector('strong').textContent = t.value;
+    b.addEventListener('click', () => {
+      audio.ui('click');
+      quickOpen[screen] = true;
+      if (screen === 'skirmish') {
+        skPane = t.tab;
+        renderSkirmish();
+      } else {
+        lsPane = t.tab;
+        renderSurvival();
+      }
+    });
+    box.append(b);
+  }
+}
+function applyQuick(screen, advanced) {
+  const panel = document.querySelector(`#screen-${screen} .panel`);
+  const more = quickOpen[screen] || advanced;
+  panel.classList.toggle('quick', !more);
+  const b = panel.querySelector('.more-options');
+  b.textContent = more ? 'Fewer options' : 'More options';
+  b.setAttribute('aria-expanded', String(more));
+  b.hidden = advanced && !quickOpen[screen];
+}
+for (const screen of ['skirmish', 'survival']) {
+  document.querySelector(`#screen-${screen} .more-options`).addEventListener('click', () => {
+    audio.ui('click');
+    quickOpen[screen] = !quickOpen[screen];
+    if (screen === 'skirmish') {
+      skPane = 'field';
+      renderSkirmish();
+    } else {
+      lsPane = 'field';
+      renderSurvival();
+    }
+  });
+}
 
 // ------------------------------------------------------------------ daily challenge (§3.3)
 let dailyPick = null;
@@ -1308,6 +1410,12 @@ function renderSurvival() {
     foe: LAST_STAND_FOES.find((f) => f.id === foeId)?.name ?? '',
     army: `${progress.survivalLineup.length} of ${MUSTER_SLOTS} · ${nameOf(DOCTRINES, progress.survivalDoctrine)}`,
   });
+  quickTiles('survival', $('ls-quick'), [
+    { label: 'Battlefield', value: map.name, art: map.art, tab: 'field' },
+    { label: 'Besiegers', value: LAST_STAND_FOES.find((f) => f.id === foeId)?.name ?? '', tab: 'foe' },
+    { label: 'Your army', value: `${progress.survivalLineup.length} units · ${nameOf(DOCTRINES, progress.survivalDoctrine)}`, tab: 'army' },
+  ]);
+  applyQuick('survival', false);
 }
 let lsPane = 'field';
 wireTabs('[data-ls]', 'ls', (id) => {
@@ -1320,7 +1428,40 @@ $('survival-start').addEventListener('click', () => startBattle({
 }));
 
 // ------------------------------------------------------------------ practice drills
+// How to play: one card for each thing to learn, in the order the campaign teaches it. Cards for
+// what is still to come say when it arrives.
+const HOWTO = [
+  { icon: 'forge/picks', title: 'Mine gold', text: 'Miners dig the gold and carry it home. More miners, more army.' },
+  { icon: 'ui/hud-command', title: 'Train an army', text: 'Tap a unit card at the bottom to train that soldier. It costs the gold on the card.', keys: 'Keys 1 to 8' },
+  { icon: 'ui/hud-defend', title: 'Defend, then Attack', text: 'Defend gathers your army at your walls. Attack sends it at the enemy stronghold: break it to win.', keys: 'Q and E' },
+  { id: 'hold', icon: 'ui/hud-hold', title: 'Hold a line', text: 'Plant a banner where your army should stand. Drag the banner to move the line.', keys: 'W, or right-click the field' },
+  { id: 'shelter', icon: 'ui/hud-shelter', title: 'Shelter your miners', text: 'When raiders come, send the miners inside your walls. They man the tower and keep earning.', keys: 'R' },
+  { id: 'forge', icon: 'ui/hud-forge', title: 'The Forge', text: 'Upgrades for this battle. The battle slows while it is open, and one upgrade is suggested.', keys: 'G' },
+  { id: 'command', icon: 'ui/hud-attack', title: 'Fight as one soldier', text: 'Take one of your soldiers and fight in the front rank. Commanded soldiers hit harder.', keys: 'C, then A and D to move, Space to strike' },
+  { id: 'flank', icon: 'ui/hud-tactics', title: 'Tactics', text: 'Close or spread your ranks, and send riders round the side to hunt archers and engines.', keys: 'X and V' },
+  { id: 'rally', icon: 'ui/order-rally', title: 'The war horn', text: "Your army's Resolve grows as it fights. Spend it on a Rally, a Barrage of arrows, or a fresh Vanguard.", keys: 'H, J and K' },
+];
+function renderHowtoCards() {
+  const box = $('howto-cards');
+  if (!box) return;
+  box.innerHTML = '';
+  const reached = reachedBattle(progress.stars, CAMPAIGN);
+  for (const c of HOWTO) {
+    const fs = c.id ? fieldItem(c.id) : null;
+    const later = fs && !settings.allControls && fs.at > reached;
+    const card = el('article', `howto-card${later ? ' later' : ''}`);
+    card.innerHTML = '<img alt=""><div><h4></h4><p></p><small></small></div>';
+    card.querySelector('img').src = `assets/art/${c.icon}.webp`;
+    card.querySelector('h4').textContent = c.title;
+    card.querySelector('p').textContent = c.text;
+    card.querySelector('small').textContent = later ? `Joins in battle ${fs.at}` : c.keys ?? '';
+    card.querySelector('small').hidden = !card.querySelector('small').textContent;
+    box.append(card);
+  }
+}
+
 function renderDrills() {
+  renderHowtoCards();
   const box = $('drills');
   const head = box.previousElementSibling?.previousElementSibling;
   // Not from the pause menu: a drill would end the battle in progress.
@@ -2445,6 +2586,18 @@ function startAttract(mapId) {
 }
 
 // ------------------------------------------------------------------ battle lifecycle
+// A briefing reads in a breath: whole sentences, up to about forty words.
+function shortBrief(text) {
+  const sentences = text.match(/[^.!?]+[.!?]+(\s|$)/g) ?? [text];
+  let out = '';
+  for (const s of sentences) {
+    const next = out + s;
+    if (out && next.trim().split(/\s+/).length > 40) break;
+    out = next;
+  }
+  return out.trim() || text;
+}
+
 function startBattle(cfg) {
   goFullscreen();
   audio.unlock();
@@ -2569,7 +2722,16 @@ function startBattle(cfg) {
     const trial = game.trial;
     $('brief-kicker').textContent = drill ? `Practice drill · ${level.lesson}` : trial ? `${trial.kind === 'heroic' ? 'Heroic battle' : 'Challenge'} · ${trial.rule}` : `Battle ${levelNo(level.id)} · ${mapName}`;
     $('brief-title').textContent = level.name;
-    $('brief-text').textContent = level.brief;
+    const short = shortBrief(level.brief);
+    $('brief-text').textContent = short;
+    $('brief-honours').classList.remove('all');
+    $('brief-more').hidden = short === level.brief && !(level.honours?.length);
+    $('brief-more').onclick = () => {
+      audio.ui('click');
+      $('brief-text').textContent = level.brief;
+      $('brief-honours').classList.add('all');
+      $('brief-more').hidden = true;
+    };
     // Mission honours: the second and third stars, and what is already earned.
     const hon = $('brief-honours');
     hon.innerHTML = '';
@@ -4361,20 +4523,34 @@ function showResult() {
   if (obj && cfg.mode === 'campaign') stats.push(['Objective', obj.text, 'obj']);
   $('result-stats').innerHTML = stats.map(([k, v, c]) => `<div${c ? ` class="${c}"` : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   $('result-note').textContent = note;
+  // What this victory opens: a mode, and the control the next battle brings.
   const unlockBox = $('result-unlock');
-  unlockBox.hidden = true;
-  if (cfg.mode === 'campaign' && victory && !cfg.trial && !settings.allControls) {
-    const nextNo = CAMPAIGN.findIndex((l) => l.id === cfg.level) + 2;
-    const fresh = introducedAt(nextNo).filter((f) => !progress.seen[`fs-${f.id}`]);
-    if (fresh.length) {
-      const f = fresh[0];
-      unlockBox.innerHTML = '<img alt=""><div><small>Next battle brings</small><strong></strong><span></span></div>';
-      unlockBox.querySelector('img').src = `assets/art/${f.icon}.webp`;
-      unlockBox.querySelector('strong').textContent = f.name;
-      unlockBox.querySelector('span').textContent = f.line;
-      unlockBox.hidden = false;
+  const news = [];
+  if (cfg.mode === 'campaign' && victory && !cfg.trial) {
+    for (const id of Object.keys(MODE_LOCKS)) {
+      if (!modeOpen(id) || progress.seen[`mode-${id}`]) continue;
+      progress.seen[`mode-${id}`] = true;
+      const [name, line, icon] = MODE_NEWS[id];
+      news.push([icon, 'Now open', name, line]);
     }
+    if (!settings.allControls) {
+      const nextNo = CAMPAIGN.findIndex((l) => l.id === cfg.level) + 2;
+      const f = introducedAt(nextNo).find((x) => !progress.seen[`fs-${x.id}`]);
+      if (f) news.push([f.icon, 'Next battle brings', f.name, f.line]);
+    }
+    if (news.length) saveProgress();
   }
+  unlockBox.innerHTML = '';
+  for (const [icon, kicker, name, line] of news) {
+    const row = el('div', 'unlock-row');
+    row.innerHTML = '<img alt=""><div><small></small><strong></strong><span></span></div>';
+    row.querySelector('img').src = `assets/art/${icon}.webp`;
+    row.querySelector('small').textContent = kicker;
+    row.querySelector('strong').textContent = name;
+    row.querySelector('span').textContent = line;
+    unlockBox.append(row);
+  }
+  unlockBox.hidden = !news.length;
   $('modal-result').hidden = false;
   (next.hidden ? $('modal-result').querySelector('[data-act="restart"]') : next).focus();
   renderReport(g, victory);
@@ -4979,7 +5155,11 @@ window.addEventListener('keydown', (e) => {
   const g = S.game;
 
   if (!g) {
-    if (code === 'Escape' && S.menu && S.menu !== 'title') showMenu('title');
+    if (code === 'Escape' && S.menu && S.menu !== 'title') {
+      const back = document.querySelector('.screen.active .panel-head .back');
+      if (back) back.click();
+      else showMenu('title');
+    }
     else campaignKey(e);
     return;
   }
@@ -5760,6 +5940,7 @@ $('install-pwa').addEventListener('click', async () => {
 // ------------------------------------------------------------------ boot
 async function boot() {
   applySettings();
+  for (const id of Object.keys(MODE_LOCKS)) if (modeOpen(id)) progress.seen[`mode-${id}`] = true;
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }

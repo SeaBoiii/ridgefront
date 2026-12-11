@@ -65,8 +65,9 @@ const PROFILES = {
 };
 
 // Screens, and the steps that reach each state. `tabs` visits every tab of the screen.
-const SCREENS = ['campaign', 'council', 'skirmish', 'daily', 'survival', 'muster', 'history', 'armoury', 'multi', 'settings', 'howto', 'credits'];
-const FRESH_SCREENS = ['campaign', 'council', 'skirmish', 'daily', 'survival', 'armoury', 'settings'];
+const SCREENS = ['campaign', 'council', 'battles', 'skirmish', 'daily', 'survival', 'muster', 'collection', 'history', 'armoury', 'multi', 'settings', 'howto', 'credits'];
+// A new save meets the campaign and the collection; the other modes open later.
+const FRESH_SCREENS = ['campaign', 'council', 'battles', 'collection', 'armoury', 'multi', 'settings', 'howto'];
 
 // ------------------------------------------------------------------ the in-page audit
 function audit({ touch }) {
@@ -248,6 +249,8 @@ async function goTo(page, screen) {
 }
 // Visit every tab of the screen (Skirmish, Settings, Chronicle), checking each.
 async function eachTab(page, vp, screen) {
+  // Skirmish and Last Stand open on their first page: More options shows the rest.
+  if (await page.locator(`#screen-${screen} .panel.quick .more-options:not([hidden])`).count()) await press(page, vp, `#screen-${screen} .more-options`);
   const tabs = page.locator(`#screen-${screen} .tabbar .tab-btn, #screen-${screen} .history-tabs .tab`);
   const n = await tabs.count();
   for (let i = 0; i < n; i++) {
@@ -283,12 +286,14 @@ for (const vp of VIEWPORTS) {
         });
       }
       if (profile !== 'veteran') {
-        test('Grand Muster stays locked on a new save', async () => {
-          await goTo(page, 'title');
-          await page.evaluate(() => document.querySelector('#muster-btn').click());
-          await settle(page);
-          assert.ok(await page.locator('#screen-title.active').count(), `${vp.name}: a locked Grand Muster does not open`);
-          assert.ok(await page.locator('#muster-btn.locked').count(), `${vp.name}: the Grand Muster tile shows its lock`);
+        test('a new save: the other modes open as the campaign goes', async () => {
+          await goTo(page, 'battles');
+          for (const mode of ['skirmish', 'daily', 'survival', 'muster']) {
+            await page.evaluate((m) => document.querySelector(`#screen-battles [data-go="${m}"]`).click(), mode);
+            await settle(page);
+            assert.ok(await page.locator('#screen-battles.active').count(), `${vp.name}: a locked ${mode} does not open`);
+            assert.ok(await page.locator(`#screen-battles [data-go="${mode}"].locked`).count(), `${vp.name}: the ${mode} tile shows its lock`);
+          }
         });
         return;
       }
@@ -324,6 +329,7 @@ for (const vp of VIEWPORTS) {
 
       test('lineup picker: take a unit out, put one in, and the keys follow the slots', async () => {
         await goTo(page, 'skirmish');
+        if (await page.locator('#screen-skirmish .panel.quick .more-options:not([hidden])').count()) await press(page, vp, '#screen-skirmish .more-options');
         await press(page, vp, '[data-sk="lineup"]');
         const count = () => page.locator('#sk-lineup .slot:not(.empty):not(.fixed)').count();
         const before = await count();
