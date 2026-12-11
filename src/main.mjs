@@ -18,6 +18,7 @@ import { drawStandard } from './render/banner.mjs';
 import { SPEAKERS, speechesFor, speechWords, speechTiming } from './speeches.mjs';
 import { TIMELINE, mapPoint } from './timeline.mjs';
 import { TRIALS, trialOf } from './trials.mjs';
+import { FIELD_SCHOOL, fieldItem, reachedBattle, controlsFor, introducedAt } from './fieldschool.mjs';
 import { DOCTRINES, GAMBITS, RESOLVE_ORDERS, VETERAN_TRAITS, CAMPAIGN_DIFFS, PLAYER_FACTIONS, LAST_STAND_FOES, veteranRank, updateVeteransAfterBattle } from './council.mjs';
 import { VOICED } from './voice-manifest.mjs';
 import { AudioEngine } from './audio.mjs';
@@ -54,8 +55,10 @@ const store = {
 };
 // The save's layout version; backups carry it so an old file can be read by a newer game.
 const SAVE_VERSION = 2;
-const settings = { master: 80, music: 55, sfx: 85, amb: 70, voice: 90, mono: false, shake: 100, gore: true, bars: false, status: true, markers: true, postFx: true, quality: 'auto', edge: false, tips: true, speeches: true, follow: true, textScale: 100, fullscreen: true, spokenLine: true, calmFlash: false, reduceMotion: false, keys: {}, muted: false, weather: true, tags: true, speed: 1, cheats: false, cheatFlags: {}, ...store.get('settings', {}) };
+const settings = { master: 80, music: 55, sfx: 85, amb: 70, voice: 90, mono: false, shake: 100, gore: true, bars: false, status: true, markers: true, postFx: true, quality: 'auto', edge: false, tips: true, speeches: true, follow: true, textScale: 100, fullscreen: true, spokenLine: true, allControls: false, calmFlash: false, reduceMotion: false, keys: {}, muted: false, weather: true, tags: true, speed: 1, cheats: false, cheatFlags: {}, ...store.get('settings', {}) };
 if (store.get('settings', {}).reduceMotion === undefined && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) settings.reduceMotion = true;
+// Saves already well into the campaign start with every control on screen.
+if (store.get('settings', {}).allControls === undefined && reachedBattle(store.get('progress', {}).stars ?? {}, CAMPAIGN) > 10) settings.allControls = true;
 // On a phone the commander's own-language line makes the speech too tall: English only, unless asked.
 if (store.get('settings', {}).spokenLine === undefined && window.matchMedia?.('(pointer: coarse)').matches) settings.spokenLine = false;
 const progress = {
@@ -213,6 +216,10 @@ function applySettings() {
   renderer.settings.weather = settings.weather;
   renderer.settings.tags = settings.tags;
   document.documentElement.classList.toggle('no-spoken', !settings.spokenLine);
+  if (S.game && S.controls && S.cfg) {
+    S.controls = controlsFor({ battle: S.battleNo ?? 0, reached: reachedBattle(progress.stars, CAMPAIGN), all: !!settings.allControls || !!S.net || S.cfg.mode === 'drill' });
+    applyControls();
+  }
   if (settings.quality === 'low') {
     renderer.settings.lowFx = true;
     renderer.setDprCap(1.25);
@@ -2483,6 +2490,13 @@ function startBattle(cfg) {
   S.incomeLog = [];
   S.hud = {};
   S.taught = new Set(); // one-off teaching prompts already shown this battle
+  const battleNo = cfg.mode === 'campaign' ? CAMPAIGN.findIndex((l) => l.id === cfg.level) + 1 : 0;
+  S.battleNo = battleNo;
+  S.controls = controlsFor({ battle: battleNo, reached: reachedBattle(progress.stars, CAMPAIGN), all: !!settings.allControls || !!S.net || cfg.mode === 'drill' });
+  S.coachQueue = battleNo && !cfg.trial && !cfg._replay ? introducedAt(battleNo).filter((f) => !progress.seen[`fs-${f.id}`]) : [];
+  S.coach = null;
+  $('coach').hidden = true;
+  applyControls();
   // The battle report's timeline: army strength every few seconds, and the moments that mattered.
   S.timeline = [];
   S.moments = [];
@@ -2613,6 +2627,7 @@ function beginAnnounce() {
 
 function leaveBattle() {
   cancelPlacing();
+  endCoach();
   endSpeech(true, false);
   if (S.net) {
     S.net.close();
@@ -2666,6 +2681,9 @@ function pause(on) {
   }
   if (on) {
     S.keys.clear();
+    endCoach();
+    $('pause-slowmo').textContent = `Slow motion: ${S.focusToggle ? 'on' : 'off'}`;
+    $('pause-slowmo').hidden = !!S.net;
     $('modal-pause').querySelector('.cta').focus();
   }
 }
@@ -2676,6 +2694,10 @@ document.addEventListener('click', (e) => {
   audio.ui('click');
   const act = btn.dataset.act;
   if (act === 'resume') pause(false);
+  if (act === 'slowmo') {
+    toggleFocus();
+    pause(false);
+  }
   if (act === 'restart') startBattle(S.cfg);
   if (act === 'quit') leaveBattle();
   if (act === 'howto' || act === 'settings') {
@@ -2904,6 +2926,114 @@ function showInspect(type, card) {
 function hideInspect() {
   $('inspect').hidden = true;
 }
+
+// ------------------------------------------------------------------ Field School
+const ctlOn = (id) => !S.controls || S.controls.has(id);
+// The tips that are about one control, and the control each needs on screen.
+const TIP_CONTROL = { control: 'command', hold: 'hold', holdArchers: 'hold', forge: 'forge', shelter: 'shelter', vein: 'shelter', resolve: 'rally' };
+const tipReady = (id) => !TIP_CONTROL[id] || ctlOn(TIP_CONTROL[id]);
+const CONTROL_EL = {
+  hold: '[data-stance="hold"]', shelter: '#miners-btn', forge: '#forge-btn', formation: '#formation-btn',
+  command: '#control-btn', flank: '#raid-btn', rally: '[data-order="rally"]', barrage: '[data-order="barrage"]', vanguard: '[data-order="vanguard"]',
+};
+// Controls not yet reached are not on screen at all, so a first battle is short to read.
+function applyControls() {
+  for (const [id, sel] of Object.entries(CONTROL_EL)) document.querySelector(sel)?.classList.toggle('fs-off', !ctlOn(id));
+  const tools = ['formation', 'flank', 'shelter', 'command'].some(ctlOn);
+  $('tactics-btn').classList.toggle('fs-off', !tools);
+  $('tools').classList.toggle('fs-off', !tools);
+  $('horn-wrap').classList.toggle('fs-off', !['rally', 'barrage', 'vanguard'].some(ctlOn));
+  closeTrays();
+}
+function closeTrays() {
+  $('tools').classList.remove('open');
+  $('resolve-strip').classList.remove('open');
+  $('tactics-btn').setAttribute('aria-expanded', 'false');
+  $('horn-btn').setAttribute('aria-expanded', 'false');
+}
+$('tactics-btn').addEventListener('click', () => {
+  audio.ui('click');
+  const open = !$('tools').classList.contains('open');
+  closeTrays();
+  $('tools').classList.toggle('open', open);
+  $('tactics-btn').setAttribute('aria-expanded', String(open));
+});
+$('horn-btn').addEventListener('click', () => {
+  audio.ui('click');
+  const open = !$('resolve-strip').classList.contains('open');
+  closeTrays();
+  $('resolve-strip').classList.toggle('open', open);
+  $('horn-btn').setAttribute('aria-expanded', String(open));
+});
+// A tray closes once one of its orders is given.
+for (const b of document.querySelectorAll('#tools button, #resolve-strip button')) b.addEventListener('click', () => setTimeout(closeTrays, 0));
+
+// The first battle with a new control pauses once to show it: the control is ringed, one line
+// says what it does, and using it (or "Got it") carries on.
+function coachNext() {
+  const g = S.game;
+  if (!g || S.coach || !S.coachQueue?.length || g.status !== 'playing' || S.briefing || S.speech || S.paused) return;
+  const item = S.coachQueue[0];
+  // The war horn is shown when it can first be used, and the Forge's mastery when it opens.
+  const order = ['rally', 'barrage', 'vanguard'].includes(item.id) ? RESOLVE_ORDERS.find((o) => o.id === item.id) : null;
+  if (order && (g.teams[localTeam()].resolve ?? 0) < order.cost) return;
+  if (!order && g.time < 4) return;
+  const target = item.id === 'capstones' ? $('forge-btn') : document.querySelector(CONTROL_EL[item.id]);
+  if (!target || target.classList.contains('fs-off')) {
+    S.coachQueue.shift();
+    return;
+  }
+  S.coachQueue.shift();
+  showCoach(item, target);
+}
+function showCoach(item, target) {
+  // On a phone the tools and the war horn live in trays: open the one holding the target.
+  if (target.closest('#tools') && getComputedStyle($('tactics-btn')).display !== 'none') $('tools').classList.add('open');
+  if (target.closest('#resolve-strip') && getComputedStyle($('horn-btn')).display !== 'none') $('resolve-strip').classList.add('open');
+  S.coach = { item, target };
+  $('tip').classList.add('held');
+  const same = { hold: ['hold'], forge: ['forge'], command: ['control'], rally: ['resolve'] }[item.id] ?? [];
+  same.forEach((id) => S.taught?.add(id));
+  if (S.tips) S.tips.queue = S.tips.queue.filter((q) => !same.includes(q.id));
+  progress.seen[`fs-${item.id}`] = true;
+  saveProgress();
+  $('coach-ico').src = `assets/art/${item.icon}.webp`;
+  $('coach-title').textContent = item.name;
+  $('coach-line').textContent = item.line;
+  $('coach').hidden = false;
+  requestAnimationFrame(placeCoach);
+  audio.ui('hover');
+}
+function placeCoach() {
+  const c = S.coach;
+  if (!c) return;
+  const r = c.target.getBoundingClientRect();
+  const ring = $('coach-ring');
+  ring.style.left = `${r.left - 6}px`;
+  ring.style.top = `${r.top - 6}px`;
+  ring.style.width = `${r.width + 12}px`;
+  ring.style.height = `${r.height + 12}px`;
+  const card = $('coach-card');
+  const w = card.offsetWidth;
+  const h = card.offsetHeight;
+  card.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
+  card.style.top = `${Math.max(8, r.top - h - 18)}px`;
+}
+function endCoach() {
+  if (!S.coach) return;
+  S.coach = null;
+  $('coach').hidden = true;
+  if (!S.speech) $('tip').classList.remove('held');
+}
+$('coach-ok').addEventListener('click', () => {
+  audio.ui('click');
+  endCoach();
+});
+// Using the ringed control carries on too (its own handler does what it does).
+document.addEventListener('click', (e) => {
+  if (S.coach && S.coach.target.contains(e.target)) endCoach();
+}, true);
+window.addEventListener('resize', () => requestAnimationFrame(placeCoach));
 
 // Touch: press and hold a card for a compact peek above it: name, what it costs and does, what it
 // beats and what beats it. It never covers more than a strip of the field, and goes on release.
@@ -3364,7 +3494,7 @@ function renderCardForge() {
 function commandUnit(u) {
   const g = S.game;
   const tid = localTeam();
-  if (!g || !u || S.paused || S.replay || u.team !== tid) return false;
+  if (!g || !u || S.paused || S.replay || u.team !== tid || !ctlOn('command')) return false;
   if (S.net) {
     S.net.queueCommand({ c: 'control', id: u.id });
   } else {
@@ -3481,11 +3611,11 @@ function updateTips() {
   const now = performance.now() / 1000;
   // A tip stays until it is dismissed or done: no racing to read it mid-battle.
   if (T.current) return;
-  // One thing at a time: no new tip while a commander speaks.
-  if (S.speech) return;
+  // One thing at a time: no new tip while a commander speaks or a new control is shown.
+  if (S.speech || S.coach) return;
   const next = T.queue[0];
   if (!next) return;
-  if (next.skip?.()) {
+  if (next.skip?.() || !tipReady(next.id)) {
     T.queue.shift();
     return;
   }
@@ -3523,7 +3653,7 @@ function openTip(id) {
 // once: only ever once per player (it is remembered); otherwise once per battle.
 function teach(id, { once = false } = {}) {
   const T = S.tips;
-  if (!T || !settings.tips || !TIPS[id] || S.taught?.has(id)) return;
+  if (!T || !settings.tips || !TIPS[id] || S.taught?.has(id) || !tipReady(id)) return;
   if (once && progress.seen[id]) return;
   S.taught?.add(id);
   if (once) {
@@ -4160,6 +4290,20 @@ function showResult() {
   if (obj && cfg.mode === 'campaign') stats.push(['Objective', obj.text, 'obj']);
   $('result-stats').innerHTML = stats.map(([k, v, c]) => `<div${c ? ` class="${c}"` : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   $('result-note').textContent = note;
+  const unlockBox = $('result-unlock');
+  unlockBox.hidden = true;
+  if (cfg.mode === 'campaign' && victory && !cfg.trial && !settings.allControls) {
+    const nextNo = CAMPAIGN.findIndex((l) => l.id === cfg.level) + 2;
+    const fresh = introducedAt(nextNo).filter((f) => !progress.seen[`fs-${f.id}`]);
+    if (fresh.length) {
+      const f = fresh[0];
+      unlockBox.innerHTML = '<img alt=""><div><small>Next battle brings</small><strong></strong><span></span></div>';
+      unlockBox.querySelector('img').src = `assets/art/${f.icon}.webp`;
+      unlockBox.querySelector('strong').textContent = f.name;
+      unlockBox.querySelector('span').textContent = f.line;
+      unlockBox.hidden = false;
+    }
+  }
   $('modal-result').hidden = false;
   (next.hidden ? $('modal-result').querySelector('[data-act="restart"]') : next).focus();
   renderReport(g, victory);
@@ -4224,6 +4368,8 @@ const H = {
   stances: [...document.querySelectorAll('[data-stance]')],
   controlBtn: $('control-btn'),
   resolveStrip: $('resolve-strip'),
+  hornBtn: $('horn-btn'),
+  hornVal: $('horn-val'),
   resolveBar: $('resolve-bar'),
   resolveVal: $('resolve-val'),
   resolveBtns: [...document.querySelectorAll('[data-order]')],
@@ -4470,11 +4616,19 @@ function updateHud(dt, running = true) {
   toggle(H.forgeBtn, 'ready', affordable);
   toggle(H.forgeBtn, 'on', S.forgeOpen && !noForge);
   toggle(H.controlBtn, 'on', team.controlled != null);
+  toggle(app, 'commanding', team.controlled != null);
 
   if (H.resolveStrip) {
     const res = team.resolve ?? 0;
     const showRes = g.status === 'playing' && !S.replay;
     if (H.resolveStrip.hidden === showRes) H.resolveStrip.hidden = !showRes;
+    const ring = Math.min(1, res / 100).toFixed(2);
+    if (H.hornBtn._r !== ring) {
+      H.hornBtn._r = ring;
+      H.hornBtn.style.setProperty('--fill', ring);
+    }
+    setText(H.hornVal, String(Math.floor(res)));
+    toggle(H.hornBtn, 'ready', H.resolveBtns.some((b) => b.classList.contains('ready') && !b.classList.contains('fs-off')));
     setWidth(H.resolveBar, res / 100);
     setText(H.resolveVal, String(Math.floor(res)));
     for (const b of H.resolveBtns) {
@@ -4680,7 +4834,7 @@ canvas.addEventListener('pointerleave', () => {
 
 canvas.addEventListener('contextmenu', (e) => {
   e.preventDefault();
-  if (!inBattle() || S.replay) return;
+  if (!inBattle() || S.replay || !ctlOn('hold')) return;
   const p = canvasPoint(e);
   const x = renderer.screenToWorld(p.x, p.y).x;
   sendOrRun({ c: 'holdX', x }, () => S.game.setHoldX(localTeam(), x));
@@ -4721,7 +4875,7 @@ minimap.addEventListener('pointerdown', (e) => {
 });
 minimap.addEventListener('contextmenu', (e) => {
   e.preventDefault();
-  if (!inBattle() || S.replay) return;
+  if (!inBattle() || S.replay || !ctlOn('hold')) return;
   const r = minimap.getBoundingClientRect();
   const wx = clamp((e.clientX - r.left) / r.width, 0, 1) * S.game.width;
   sendOrRun({ c: 'holdX', x: wx }, () => S.game.setHoldX(localTeam(), wx));
@@ -4829,6 +4983,8 @@ window.addEventListener('keydown', (e) => {
     }
     return;
   }
+  const ctlFor = { hold: 'hold', formation: 'formation', raid: 'flank', horn: 'rally', barrage: 'barrage', vanguard: 'vanguard', miners: 'shelter', forge: 'forge', command: 'command' }[act];
+  if (ctlFor && !ctlOn(ctlFor)) return;
   switch (act) {
     case 'defend':
       setStance('defend');
@@ -5222,7 +5378,8 @@ $('speech-skip').addEventListener('click', () => endSpeech(true));
 function battleFrame(dt) {
   const g = S.game;
   // The clock also holds while a phone is upright (the rotate hint covers the field).
-  const running = !S.paused && !S.menu && !S.assetWait && !portraitPhone?.matches;
+  const running = !S.paused && !S.menu && !S.assetWait && !portraitPhone?.matches && !S.coach;
+  if (!S.coach) coachNext();
   if (running) {
     readControls(dt);
     if (S.endReal != null) {

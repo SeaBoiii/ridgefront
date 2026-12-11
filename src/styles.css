@@ -1935,39 +1935,11 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
 .home-tip .link-btn { flex: none; color: var(--gold); }
 .horn-btn.aiming { border-color: #7fd1ff; box-shadow: 0 0 12px rgba(127, 209, 255, 0.55); }
 
-/* ------------------------------------------------------------------ phones on their side: a compact battle HUD */
-/* A phone browser keeps its address bar, so a sideways phone may have only 320-360 px of height.
-   The dock shrinks to two rows of full-size touch targets, and the field keeps the rest. */
+/* ------------------------------------------------------------------ phones on their side: touch sizes in the topbar */
 @media (pointer: coarse) and (max-height: 520px) {
   .topbar { padding: max(4px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left)); }
-  .icon-btn { flex: none; width: 34px; height: 34px; }
-  .hud-stack { top: 42px; }
-  .dock { gap: 6px; padding: 4px max(6px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); }
-  .purse { width: 78px; padding-right: 6px; }
-  .gold strong { font-size: 1.15rem; }
-  .miners-row .src, .income { display: none; }
-  .cards { height: 70px; gap: 4px; }
-  /* When the cards outrun the strip, its edge fades: there are more to swipe to. */
-  .cards.more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
-  .card { flex: 1 0 46px; min-width: 46px; }
-  .card canvas { height: 46px; }
-  .card kbd { display: none; }
-  /* The war horn: a thin gauge over three square buttons with their icons and costs. */
-  .horn { display: grid; grid-template-columns: repeat(3, 38px); grid-template-rows: auto 40px; align-content: center; gap: 3px; width: auto; padding-left: 6px; }
-  .horn-head { grid-column: 1 / -1; height: 10px; }
-  .horn-head b { font-size: 0.62rem; }
-  .horn-btn { height: 40px; grid-template-columns: 1fr; grid-template-rows: 1fr auto; justify-items: center; gap: 0; padding: 3px 1px 2px; }
-  .horn-btn img { width: 22px; height: 22px; }
-  .horn-btn span, .horn-btn kbd { display: none; }
-  .horn-btn small { font-size: 0.58rem; }
-  /* Orders: Defend, Hold and Attack over one row of five tools. */
-  .orders { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: 34px 34px; gap: 4px; width: 276px; padding-left: 6px; }
-  .stance { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-  .order-row { display: contents; }
-  .order { height: 34px; }
-  .orders .tool, .orders .tool.compact, .order-row .tool { height: 34px; padding: 0 2px; font-size: 0.6rem; letter-spacing: 0; gap: 2px; }
-  .tool kbd, .order kbd, .fl-pre { display: none; }
-  .tool .anvil { width: 12px; height: 12px; }
+  .icon-btn { flex: none; width: 40px; height: 40px; }
+  .hud-stack { top: 48px; }
 }
 
 /* A sideways phone in its browser (about 340 px tall): the title menu drops its notes, so the
@@ -2041,5 +2013,146 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
   .war-regions::-webkit-scrollbar { display: none; }
   .war-region { flex: none; }
   .war-detail { grid-template-columns: 96px 1fr; padding: 8px; }
+}
+
+/* ------------------------------------------------------------------ the dock's orders */
+/* Defend / Hold / Attack over one row of tools and the Forge: a painted icon and one word each. */
+.fs-off { display: none !important; }
+.orders { justify-content: center; gap: 6px; min-width: 0; width: 360px; }
+.order { height: 44px; gap: 8px; font-size: 0.92rem; }
+.order kbd, .tool kbd { position: absolute; top: 2px; right: 4px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 0.75rem; }
+.hud-ico { width: 26px; height: 26px; flex: none; object-fit: contain; pointer-events: none; }
+.order:not(.active) .hud-ico { filter: saturate(0.75) brightness(0.9); }
+.tool-row { gap: 5px; }
+.tools { display: contents; }
+.tool-row .tool, .tools .tool { height: 46px; flex-direction: column; gap: 1px; padding: 3px 2px 2px; font: 700 0.75rem/1.1 var(--display); letter-spacing: 0.01em; }
+.tool-row .tool .hud-ico { width: 24px; height: 24px; }
+.tool .fl-pre { display: none; }
+.tool .forge-eta { position: absolute; top: 3px; left: 4px; font-size: 0.75rem; }
+.tactics-btn { display: none; }
+.horn-wrap { display: flex; flex: none; }
+.horn-wrap:has(> .horn[hidden]) { display: none; }
+.horn-toggle { display: none; }
+.horn-btn small, .horn-head b, .horn-head { font-size: 0.75rem; }
+.horn-btn kbd { font-size: 0.75rem; }
+
+/* ------------------------------------------------------------------ short screens: one band, trays above it */
+@media (max-height: 520px) {
+  .dock { height: auto; gap: 6px; padding: 5px max(8px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+  .purse { width: 82px; min-width: 0; padding-right: 6px; }
+  .gold strong { font-size: 1.2rem; }
+  .purse-row, .miners-row { font-size: 0.8rem; }
+  .miners-row .src, .income { display: none; }
+  .cards { height: 60px; gap: 4px; }
+  .cards.more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
+  .card { flex: 1 0 48px; min-width: 48px; }
+  .card canvas { height: 38px; }
+  .card kbd { display: none; }
+  .card .cost { font-size: 0.75rem; }
+  .card.new::after { font-size: 0.62rem; }
+  /* Defend, Hold, Attack, Tactics and the Forge: five square buttons under the right thumb. */
+  .orders { flex: none; flex-direction: row; align-items: stretch; gap: 4px; width: auto; padding-left: 6px; }
+  .stance { display: flex; gap: 4px; }
+  .order, .tool-row .tool { flex: none; width: 56px; height: auto; min-height: 54px; flex-direction: column; justify-content: center; gap: 2px; padding: 3px 2px; font: 700 0.75rem/1.1 var(--display); letter-spacing: 0; }
+  .order span { display: block; }
+  .order .hud-ico, .tool-row .tool .hud-ico { width: 28px; height: 28px; }
+  .order kbd, .tool kbd, .tool .forge-eta { display: none; }
+  .tool-row { display: flex; gap: 4px; }
+  .tactics-btn { display: flex; }
+  .tactics-btn[aria-expanded="true"] { border-color: var(--gold); color: var(--gold); }
+  /* The Tactics tray: Formation, Flank, Mining and Command, opened from its button. */
+  .tools {
+    position: absolute; right: max(8px, env(safe-area-inset-right)); bottom: calc(100% + 12px); z-index: 10; display: none; gap: 6px; padding: 8px;
+    border: 1px solid var(--gold-line); border-radius: 12px; background: rgba(18, 13, 22, 0.96); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+  }
+  .tools.open { display: flex; }
+  .tools .tool { flex: none; width: 76px; height: 64px; gap: 4px; font-size: 0.8rem; }
+  .tools .tool .hud-ico { width: 30px; height: 30px; }
+  /* The war horn: one round button whose ring fills with Resolve; tapping it opens its orders. */
+  .horn-wrap { position: relative; align-items: center; padding-left: 4px; }
+  .horn-toggle {
+    position: relative; display: grid; place-items: center; width: 54px; height: 54px; padding: 0; border: 0; border-radius: 50%;
+    background: conic-gradient(var(--gold) calc(var(--fill, 0) * 360deg), rgba(255, 255, 255, 0.14) 0);
+  }
+  .horn-toggle::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #2c2436, #16121c); }
+  .horn-toggle img { position: relative; width: 30px; height: 30px; object-fit: contain; filter: grayscale(0.7) brightness(0.8); }
+  .horn-toggle b { position: absolute; right: -4px; bottom: -2px; min-width: 24px; padding: 1px 4px; border: 1px solid var(--gold-line); border-radius: 99px; background: #241c2c; color: var(--gold); font: 800 0.75rem/1.2 var(--display); text-align: center; font-variant-numeric: tabular-nums; }
+  .horn-toggle.ready { box-shadow: 0 0 16px rgba(240, 193, 75, 0.5); }
+  .horn-toggle.ready img { filter: none; }
+  .horn {
+    position: absolute; left: 0; bottom: calc(100% + 12px); z-index: 10; display: none; flex-direction: column; gap: 6px; width: 190px; padding: 8px;
+    border: 1px solid var(--gold-line); border-radius: 12px; background: rgba(18, 13, 22, 0.96); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+  }
+  .horn.open:not([hidden]) { display: flex; }
+  .horn-head { height: 16px; }
+  .horn-head span:first-child { display: inline; }
+  .horn-btn { height: 46px; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; padding: 0 8px; font-size: 0.9rem; }
+  .horn-btn img { width: 30px; height: 30px; }
+  .horn-btn span { display: inline; }
+  .horn-btn small { font-size: 0.8rem; }
+  .horn-btn kbd { display: none; }
+}
+@media (pointer: coarse) and (max-height: 520px) {
+  /* Commanding a soldier swaps the army's orders for the soldier's own controls. */
+  .app.commanding .dock .orders, .app.commanding .dock .horn-wrap { visibility: hidden; }
+  .app.commanding .command-card {
+    position: fixed; top: auto; left: auto; right: max(8px, env(safe-area-inset-right)); bottom: max(5px, env(safe-area-inset-bottom)); z-index: 9;
+    flex-direction: row; align-items: center; gap: 6px; height: 62px; padding: 8px 8px 4px; animation: none;
+  }
+  .app.commanding .command-card .medallion, .app.commanding .command-card .command-title, .app.commanding .command-card .command-ability { display: none; }
+  .app.commanding .command-card .command-body { position: absolute; left: 10px; right: 10px; top: 3px; min-width: 0; }
+  .app.commanding .command-card .meter.small { height: 4px; }
+  .touch-pad { gap: 5px; }
+  .touch-pad button { width: 48px; height: 48px; }
+  .touch-pad .touch-release { width: 78px; font: 700 0.75rem/1.15 var(--display); }
+}
+.touch-release span { display: none; }
+.touch-release::before { content: "✕"; }
+@media (pointer: coarse) and (max-height: 520px) {
+  .touch-release span { display: block; }
+  .touch-release::before { content: none; }
+}
+/* Slow motion lives in the pause menu; its topbar button appears only while it is on, to turn it off. */
+#focus-btn:not(.on) { display: none; }
+
+/* ------------------------------------------------------------------ Field School: a new control, shown once */
+.coach { position: fixed; inset: 0; z-index: 25; pointer-events: none; }
+.coach[hidden] { display: none; }
+.coach-ring { position: fixed; border-radius: 12px; box-shadow: 0 0 0 3px var(--gold), 0 0 0 100vmax rgba(6, 4, 10, 0.55); animation: coach-pulse 1.4s ease-in-out infinite; }
+@keyframes coach-pulse { 50% { box-shadow: 0 0 0 5px #ffe08a, 0 0 0 100vmax rgba(6, 4, 10, 0.55); } }
+.coach-card {
+  position: fixed; display: flex; align-items: center; gap: 12px; width: min(400px, calc(100vw - 16px)); padding: 12px 14px;
+  border: 1px solid var(--gold-line); border-radius: 12px; background: rgba(18, 13, 22, 0.97); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6); pointer-events: auto; animation: rise 0.25s ease;
+}
+.coach-card img { width: 46px; height: 46px; flex: none; object-fit: contain; }
+.coach-card > div { flex: 1; min-width: 0; }
+.coach-card small { display: block; font: 700 0.75rem/1 var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
+.coach-card strong { display: block; margin: 3px 0 2px; font: 700 1.05rem/1.2 var(--display); }
+.coach-card p { margin: 0; font-size: 0.95rem; line-height: 1.35; color: var(--soft); }
+.coach-card .cta { flex: none; min-height: 44px; padding: 8px 16px; font-size: 0.9rem; }
+@media (max-height: 520px) { .coach-card { width: min(480px, calc(100vw - 16px)); padding: 10px 12px; } .coach-card p { font-size: 0.9rem; } }
+@media (prefers-reduced-motion: reduce) { .coach-ring { animation: none; } }
+.reduce-motion .coach-ring { animation: none; }
+
+/* After a victory: the control the next battle brings. */
+.result-unlock { display: flex; align-items: center; gap: 12px; margin: 10px 0 4px; padding: 10px 12px; border: 1px solid var(--gold-line); border-radius: 10px; background: rgba(240, 193, 75, 0.08); text-align: left; }
+.result-unlock[hidden] { display: none; }
+.result-unlock img { width: 46px; height: 46px; flex: none; object-fit: contain; }
+.result-unlock small { display: block; font: 700 0.75rem/1 var(--display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
+.result-unlock strong { display: block; margin: 3px 0 2px; font: 700 1rem/1.2 var(--display); }
+.result-unlock span { font-size: 0.9rem; line-height: 1.35; color: var(--soft); }
+
+/* Phones on their side: a smaller tip card at the left, under the walls' health and clear of the
+   minimap; the battle's name gives its room to the clock; every topbar control is a full touch size. */
+@media (max-height: 520px) {
+  .battle-name { display: none; }
+  .tip-card { left: max(10px, env(safe-area-inset-left)); right: auto; top: 86px; width: min(300px, 40vw); padding: 10px 12px 8px; }
+  .tip-card h3 { margin: 4px 0 2px; font-size: 1rem; }
+  .tip-card p { margin-bottom: 4px; font-size: 0.85rem; line-height: 1.35; }
+  .tip-kicker { font-size: 0.75rem; }
+}
+@media (pointer: coarse) and (max-height: 520px) {
+  .icon-btn { width: 44px; height: 44px; }
+  .tip-replay { min-height: 44px; }
 }
 
