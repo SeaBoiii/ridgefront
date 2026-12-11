@@ -5990,6 +5990,6 @@ async function boot() {
 }
 
 // Handy for poking at a battle from the dev console.
-window.ridgefront = { S, renderer, audio };
+window.ridgefront = { S, renderer, audio, laneY };
 
 boot();
