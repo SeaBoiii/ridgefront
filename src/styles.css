@@ -1988,3 +1988,58 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
   .acts .act-tab { min-height: 40px; }
   .act-num { display: none; }
 }
+
+/* ------------------------------------------------------------------ one thing at a time */
+/* A tip steps aside while a commander speaks, and comes back after. */
+.tip-card.held { visibility: hidden; }
+.no-spoken .speech-native { display: none; }
+#stage.dragging-banner { cursor: grabbing; }
+
+/* A briefing's Begin is always on screen: the button row stays pinned while the text scrolls. */
+.modal-card.pinned-actions .modal-actions { position: sticky; bottom: -16px; z-index: 1; margin: 6px -18px -16px; padding: 10px 18px 14px; background: linear-gradient(rgba(23, 19, 30, 0), var(--panel-solid) 30%); }
+
+/* Phones and short screens: a commander's speech is one compact strip under the walls' health. */
+@media (max-height: 560px), (max-width: 640px) {
+  .speech-bar.top, .speech-band { display: none; }
+  .speech-card {
+    top: max(44px, calc(env(safe-area-inset-top) + 40px)); gap: 10px; width: min(640px, calc(100vw - 24px)); padding: 8px 12px 8px 8px;
+    border: 1px solid var(--gold-line); border-radius: 12px; background: rgba(14, 10, 18, 0.9); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+  }
+  .speech-portrait { width: 44px; height: 52px; border-width: 1.5px; box-shadow: none; }
+  .speech-who { margin-bottom: 2px; gap: 8px; }
+  .speech-who b { font-size: 0.82rem; }
+  .speech-who small { font-size: 0.75rem; }
+  .speech-native { margin-bottom: 2px; font-size: 0.85rem; line-height: 1.35; }
+  .speech-line { font-size: 1rem; line-height: 1.35; }
+  .speech-skip { top: auto; bottom: 96px; right: 12px; }
+}
+
+/* ------------------------------------------------------------------ the Chronicle on phones */
+.chron-back { display: none; }
+@media (max-width: 640px) {
+  #screen-history .history { display: flex; flex-direction: column; min-height: 0; }
+  #screen-history .history[data-view="list"] .history-detail { display: none; }
+  #screen-history .history[data-view="detail"] .history-list { display: none; }
+  #screen-history .history-list, #screen-history .history-detail { flex: 1 1 auto; min-height: 0; }
+  .chron-back { display: inline-flex; position: static; margin: 0 0 10px; }
+  .chron-hero { flex-wrap: nowrap; }
+  .chron-hero .history-portrait { flex: 1 1 0; width: auto; min-width: 0; height: auto; aspect-ratio: 1; }
+  .chron-stage { flex: 1 1 0; width: auto; min-width: 0; height: auto; aspect-ratio: 6 / 5; }
+  .chron-hero.unit .chron-stage { height: 180px; aspect-ratio: auto; }
+}
+/* Sideways phones: the list and the entry side by side; the war map beside its timeline. */
+@media (max-height: 560px) and (min-width: 641px) {
+  #screen-history .history { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr); }
+  #screen-history .history-detail { padding: 10px 12px; }
+  .chron-hero .history-portrait { width: 130px; height: 130px; }
+  .chron-stage { width: 150px; height: 130px; }
+  .chron-hero.unit .chron-stage { height: 140px; }
+  .war { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); overflow: hidden; }
+  .war-left { overflow-y: auto; }
+  .war-time { overflow-y: auto; }
+  .war-regions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; flex: none; }
+  .war-regions::-webkit-scrollbar { display: none; }
+  .war-region { flex: none; }
+  .war-detail { grid-template-columns: 96px 1fr; padding: 8px; }
+}
+

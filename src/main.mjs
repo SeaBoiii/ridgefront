@@ -54,8 +54,10 @@ const store = {
 };
 // The save's layout version; backups carry it so an old file can be read by a newer game.
 const SAVE_VERSION = 2;
-const settings = { master: 80, music: 55, sfx: 85, amb: 70, voice: 90, mono: false, shake: 100, gore: true, bars: false, status: true, markers: true, postFx: true, quality: 'auto', edge: false, tips: true, speeches: true, follow: true, textScale: 100, fullscreen: true, calmFlash: false, reduceMotion: false, keys: {}, muted: false, weather: true, tags: true, speed: 1, cheats: false, cheatFlags: {}, ...store.get('settings', {}) };
+const settings = { master: 80, music: 55, sfx: 85, amb: 70, voice: 90, mono: false, shake: 100, gore: true, bars: false, status: true, markers: true, postFx: true, quality: 'auto', edge: false, tips: true, speeches: true, follow: true, textScale: 100, fullscreen: true, spokenLine: true, calmFlash: false, reduceMotion: false, keys: {}, muted: false, weather: true, tags: true, speed: 1, cheats: false, cheatFlags: {}, ...store.get('settings', {}) };
 if (store.get('settings', {}).reduceMotion === undefined && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) settings.reduceMotion = true;
+// On a phone the commander's own-language line makes the speech too tall: English only, unless asked.
+if (store.get('settings', {}).spokenLine === undefined && window.matchMedia?.('(pointer: coarse)').matches) settings.spokenLine = false;
 const progress = {
   stars: {}, skirmish: {}, survivalBest: 0, seen: {}, lastMap: 'sunscar', lastDiff: 'soldier', lastSurvivalMap: 'sunscar', lastFaction: 'ember', lastFeature: 'none',
   lastPlayerFaction: 'arab', lastSurvivalFoe: 'ember', campaignDiff: 'normal', doctrine: 'none', gambit: 'none', hardWins: {}, veterans: [], fallen: [],
@@ -210,6 +212,7 @@ function applySettings() {
   renderer.settings.gore = settings.gore;
   renderer.settings.weather = settings.weather;
   renderer.settings.tags = settings.tags;
+  document.documentElement.classList.toggle('no-spoken', !settings.spokenLine);
   if (settings.quality === 'low') {
     renderer.settings.lowFx = true;
     renderer.setDprCap(1.25);
@@ -300,6 +303,10 @@ const article = (word) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
 
 let announceTimer = null;
 function announce(title, sub = '', kind = '') {
+  if (S.speech) {
+    (S.announceLater ??= []).push([title, sub, kind]);
+    return;
+  }
   const a = $('announce');
   a.className = `announce ${kind}`;
   a.innerHTML = '';
@@ -369,6 +376,11 @@ document.addEventListener('click', (e) => {
   }
   audio.ui('click');
   const to = btn.dataset.go;
+  if (S.menu === 'history' && to === 'title' && chronView === 'detail' && chronTab !== 'war' && PHONE.matches) {
+    chronView = 'list';
+    renderHistory();
+    return;
+  }
   if (S.menu === 'campaign' && to === 'title' && campView === 'detail' && PHONE.matches) {
     campView = 'list';
     renderCampaign();
@@ -1717,6 +1729,8 @@ progress.foes ??= {}; // troops met in battle, as "faction:type" ("player:guard"
 let chronTab = 'war';
 let warPick = null;
 let chronPick = null;
+// On an upright phone the Chronicle shows the list or one entry, never both squeezed.
+let chronView = 'list';
 let stageRaf = 0;
 
 const scriptHas = (l, t) => (l.enemy.script ?? []).some((sc) => sc.spawn.includes(t));
@@ -1817,6 +1831,7 @@ function renderHistory() {
       audio.ui('click');
       chronTab = t.id;
       chronPick = null;
+      chronView = 'list';
       renderHistory();
     });
     tabs.append(b);
@@ -1846,7 +1861,9 @@ function renderHistory() {
     b.addEventListener('click', () => {
       audio.ui('click');
       chronPick = e.key;
+      chronView = 'detail';
       renderHistory();
+      if (PHONE.matches) $('history-detail').scrollTop = 0;
     });
     list.append(b);
     const cvs = b.querySelector('canvas');
@@ -1861,7 +1878,17 @@ function renderHistory() {
       if (e.unit) cvs.classList.add('badge-figure');
     }
   }
+  document.querySelector('#screen-history .history').dataset.view = chronView;
   renderChronicleDetail(entries.find((x) => x.key === chronPick));
+  const back = el('button', 'detail-back chron-back');
+  back.type = 'button';
+  back.textContent = '‹ All entries';
+  back.addEventListener('click', () => {
+    audio.ui('click');
+    chronView = 'list';
+    renderHistory();
+  });
+  $('history-detail').prepend(back);
 }
 
 // The war: every battle on the painted map and in time, filling in as you win them. The route
@@ -2557,6 +2584,7 @@ function startBattle(cfg) {
     }
     $('modal-brief').hidden = false;
     $('modal-brief').querySelector('.modal-card').scrollTop = 0;
+    $('modal-brief').querySelector('.modal-card').classList.add('pinned-actions');
     $('modal-brief').querySelector('.cta').focus({ preventScroll: true });
   } else {
     S.briefing = false;
@@ -2934,7 +2962,6 @@ function trainUnit(type) {
   const g = S.game;
   if (!g || g.status !== 'playing' || S.briefing || S.replay) return;
   const tid = localTeam();
-  cancelPlacing();
   audio.unlock();
   if (S.net) {
     S.net.queueCommand({ c: 'train', u: type });
@@ -3078,7 +3105,7 @@ for (const btn of document.querySelectorAll('[data-stance]')) {
     if (btn.dataset.stance === 'hold' && btn._touch && S.game) {
       S.placing = 'hold';
       canvas.classList.add('placing');
-      toast('Tap the field to plant the banner', 'gold');
+      toast('Tap the field to plant the banner. Drag the banner to move it later.', 'gold');
     }
   });
 }
@@ -3454,6 +3481,8 @@ function updateTips() {
   const now = performance.now() / 1000;
   // A tip stays until it is dismissed or done: no racing to read it mid-battle.
   if (T.current) return;
+  // One thing at a time: no new tip while a commander speaks.
+  if (S.speech) return;
   const next = T.queue[0];
   if (!next) return;
   if (next.skip?.()) {
@@ -4536,6 +4565,17 @@ canvas.addEventListener('pointerdown', (e) => {
   S.mouse.startX = p.x;
   S.mouse.startCam = renderer.cam.target;
   const g = S.game;
+  // Grab the Hold banner by its pole to move the line it marks.
+  const team = g.teams[localTeam()];
+  if (!S.replay && team.stance === 'hold' && team.holdX != null && team.controlled == null) {
+    const b = renderer.worldToScreen(team.holdX, laneY(0.05));
+    const reach = e.pointerType === 'mouse' ? 18 : 34;
+    if (Math.abs(p.x - b.x) < reach && p.y > b.y - 100 * renderer.view.scale - 12 && p.y < b.y + 24) {
+      S.bannerDrag = { x: team.holdX };
+      renderer.bannerPreview = team.holdX;
+      canvas.classList.add('dragging-banner');
+    }
+  }
   if (!S.replay && g.teams[localTeam()].controlled != null && e.button === 0 && e.pointerType === 'mouse') {
     S.mouse.attack = true;
     S.atkHoldAt = performance.now();
@@ -4550,6 +4590,11 @@ canvas.addEventListener('pointermove', (e) => {
   S.mouse.pointerType = e.pointerType;
   if (!S.game) return;
   const commanding = !S.replay && S.game.teams[localTeam()].controlled != null;
+  if (S.bannerDrag) {
+    S.bannerDrag.x = Math.max(60, Math.min(S.game.width - 60, renderer.screenToWorld(p.x, p.y).x));
+    renderer.bannerPreview = S.bannerDrag.x;
+    return;
+  }
   if (S.mouse.down && !commanding) {
     const dx = p.x - S.mouse.startX;
     if (Math.abs(dx) > 6) S.mouse.dragging = true;
@@ -4562,6 +4607,20 @@ canvas.addEventListener('pointermove', (e) => {
 
 canvas.addEventListener('pointerup', (e) => {
   const g = S.game;
+  if (S.bannerDrag) {
+    const wx = S.bannerDrag.x;
+    S.bannerDrag = null;
+    renderer.bannerPreview = null;
+    canvas.classList.remove('dragging-banner');
+    S.mouse.down = false;
+    S.mouse.dragging = false;
+    if (S.game) {
+      sendOrRun({ c: 'holdX', x: wx }, () => S.game.setHoldX(localTeam(), wx));
+      audio.ui('click');
+      S.tips?.flag('stance-hold');
+    }
+    return;
+  }
   const wasDrag = S.mouse.dragging;
   const wasMouseAtk = S.mouse.attack;
   S.mouse.down = false;
@@ -5103,6 +5162,7 @@ function speak(sp) {
     return span;
   });
   SP.el.hidden = false;
+  $('tip').classList.add('held');
   requestAnimationFrame(() => SP.el.classList.add('on'));
   const moment = sp.on !== 'start' && !who.foe;
   S.speech = { sp, who, spans, timing, t0: performance.now() / 1000, voice: null, shown: 0, slowUntil: moment && !settings.reduceMotion ? performance.now() + 2000 : 0 };
@@ -5132,6 +5192,10 @@ function endSpeech(skipped, rally = true) {
   const sh = S.speech;
   if (!sh) return;
   S.speech = null;
+  $('tip').classList.remove('held');
+  const later = S.announceLater ?? [];
+  S.announceLater = [];
+  later.forEach((a, i) => setTimeout(() => S.game && announce(...a), 300 + i * 3500));
   sh.voice?.stop();
   SP.el.classList.remove('on');
   setTimeout(() => {

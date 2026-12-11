@@ -2153,7 +2153,8 @@ export class Renderer {
       const team = game.teams[teamId];
       if (team.stance !== 'hold' || team.holdX == null) continue;
       if (this.attract && teamId === 'enemy') continue;
-      const x = team.holdX;
+      const dragging = teamId === 'player' && this.bannerPreview != null;
+      const x = dragging ? this.bannerPreview : team.holdX;
       const y = laneY(0.05);
       const col = teamColors(this.game, teamId);
       const mine = teamId === 'player';
@@ -2167,6 +2168,29 @@ export class Renderer {
       ctx.fillStyle = col.accent;
       ctx.fillRect(x - 1, laneY(0) - 4, 2, LANE_DEPTH + 8);
       ctx.globalAlpha = 1;
+      // Your banner has a handle at its foot: it can be dragged to move the line.
+      if (teamId === 'player' && !this.attract) {
+        const hy = y + 10;
+        ctx.save();
+        ctx.globalAlpha = dragging ? 0.95 : 0.7;
+        ctx.fillStyle = 'rgba(14, 10, 18, 0.75)';
+        ctx.strokeStyle = col.light;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(x, hy, 15, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = col.light;
+        for (const s of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(x + s * 11, hy);
+          ctx.lineTo(x + s * 5, hy - 4);
+          ctx.lineTo(x + s * 5, hy + 4);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
     }
   }
 
