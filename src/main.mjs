@@ -3712,7 +3712,8 @@ function renderCardForge() {
     S.cardSuggest = forgeOn ? forgeSuggest(g) : null;
   }
   const sr = forgeOn && S.cardSuggest ? forgeRes(S.cardSuggest.id) : null;
-  const offer = sr && forgeState(g, sr).cls === 'ready' ? sr : null;
+  // An upgrade for the whole army marks no single card: the Forge button's glow says it.
+  const offer = sr && forgeState(g, sr).cls === 'ready' && (sr.for ?? []).filter((t) => cardEls[t]).length <= 2 ? sr : null;
   for (const [type, c] of Object.entries(cardEls)) {
     const r = offer && (offer.for ?? []).includes(type) ? offer : null;
     if (c.anvil.dataset.id !== (r?.id ?? '')) {
