@@ -280,7 +280,7 @@ kbd {
 .tool.ready:not(.on) { box-shadow: 0 0 0 1px rgba(240, 193, 75, 0.25), 0 0 12px rgba(240, 193, 75, 0.12); }
 .forge-panel {
   position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: calc(100% + 10px); z-index: 9; display: flex; flex-direction: column;
-  width: min(460px, calc(100vw - 24px)); max-height: calc(100vh - 128px - 86px); max-height: calc(100dvh - 128px - 86px); overflow: hidden;
+  width: min(460px, 52vw); max-height: calc(100vh - 128px - 86px); max-height: calc(100dvh - 128px - 86px); overflow: hidden;
   background: var(--panel-solid); border: 1px solid var(--gold-line); border-radius: 14px; box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
   animation: rise 0.2s ease;
 }
@@ -2051,8 +2051,11 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
 .horn-btn small, .horn-head b, .horn-head { font-size: 0.75rem; }
 .horn-btn kbd { font-size: 0.75rem; }
 
-/* ------------------------------------------------------------------ short screens: one band, trays above it */
-@media (max-height: 520px) {
+/* ------------------------------------------------------------------ short or narrow screens, and touch tablets: one band, trays above it */
+@media (max-height: 520px), (max-width: 1100px) {
+  .dock { flex-wrap: nowrap; }
+  .purse { flex-direction: column; align-items: flex-start; border-right: 1px solid var(--line); }
+  .cards { order: 0; flex: 1 1 0; overflow-x: auto; scrollbar-width: none; }
   .dock { height: auto; gap: 6px; padding: 5px max(8px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
   .purse { width: 82px; min-width: 0; padding-right: 6px; }
   .gold strong { font-size: 1.2rem; }
@@ -2107,7 +2110,7 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
   .horn-btn small { font-size: 0.8rem; }
   .horn-btn kbd { display: none; }
 }
-@media (pointer: coarse) and (max-height: 520px) {
+@media (pointer: coarse) and (max-height: 520px), (pointer: coarse) and (max-width: 1100px) {
   /* Commanding a soldier swaps the army's orders for the soldier's own controls. */
   .app.commanding .dock .orders, .app.commanding .dock .horn-wrap { visibility: hidden; }
   .app.commanding .command-card {
@@ -2123,7 +2126,7 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
 }
 .touch-release span { display: none; }
 .touch-release::before { content: "✕"; }
-@media (pointer: coarse) and (max-height: 520px) {
+@media (pointer: coarse) and (max-height: 520px), (pointer: coarse) and (max-width: 1100px) {
   .touch-release span { display: block; }
   .touch-release::before { content: none; }
 }
@@ -2167,8 +2170,8 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
   .tip-card p { margin-bottom: 4px; font-size: 0.85rem; line-height: 1.35; }
   .tip-kicker { font-size: 0.75rem; }
 }
-@media (pointer: coarse) and (max-height: 520px) {
-  .icon-btn { width: 44px; height: 44px; }
+@media (pointer: coarse) {
+  .icon-btn { flex: none; width: 44px; height: 44px; }
   .tip-replay { min-height: 44px; }
 }
 
@@ -2271,4 +2274,10 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
 }
 /* A sideways phone: announcements sit in the open field, clear of the minimap and its chips. */
 @media (max-height: 520px) { .announce { top: 32%; } }
+/* The card row never runs under the orders: when the cards outgrow it, it scrolls. */
+.cards { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.cards::-webkit-scrollbar { display: none; }
+/* A long battle name stays on one line beside the clock. */
+.battle-name { display: block; max-width: min(36vw, 340px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-height: 520px) { .battle-name { display: none; } }
 
