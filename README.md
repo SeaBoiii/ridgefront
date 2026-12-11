@@ -24,6 +24,8 @@ The famous commanders of the conquests ride to your aid, and each battle, once w
 
 > **Depicting people:** soldiers and commanders are faceless ink figures, and the Chronicle's portraits never show a face. No prophet, caliph or member of the Prophet's family appears. Persian and Byzantine commanders are shown with the same respect as their opponents.
 
+New to it? Press **Start**: the first battle needs only two cards and two orders, and every other control joins as the campaign reaches it (see [Learning as you go](#learning-as-you-go)).
+
 [**Play Ridgefront**](https://seaboiii.github.io/ridgefront/) · [Play the archived first version](https://seaboiii.github.io/ridgefront/archived/) · On a phone, see [Playing on a phone](#playing-on-a-phone)
 
 <table>
@@ -47,11 +49,14 @@ The famous commanders of the conquests ride to your aid, and each battle, once w
 
 ## Modes
 
+The title screen offers three ways in: **Start** (or **Continue**, with your next battle), **Other battles** and the **Collection** (the Chronicle, the Armoury and your replays). The other modes open as the campaign goes, each announced on the victory that opens it. A save already past those points has them all.
+
 - **Campaign:** forty battles in eight acts: the Wells, the Persian Front, the Byzantine Front, the Ifrit, the Road to Nahavand, the Nile, the Western Frontier and Beyond the Oxus.
   - Each battle introduces a unit, a commander, a hero or a new kind of mission, and not every battle is won by breaking the stronghold (see [Mission objectives](#mission-objectives)).
   - A victory earns a star, and each battle has two **honours** worth a star each, built around what that battle is about.
   - Once an act is won, it opens a **Heroic** battle and a **Challenge** with a rule of their own.
-- **Skirmish:** your field and your rules, set up in five tabs:
+  - The only choice over the campaign is the difficulty: Story, Normal or Hard. Iron Medals are won only on Hard.
+- **Skirmish** (opens after the first battle): it opens ready to fight, with three large tiles for the battlefield, the enemy and its commander. **More options** opens five tabs:
   - the battlefield and its condition;
   - the armies: play any of six sides against any of six;
   - your lineup;
@@ -59,18 +64,39 @@ The famous commanders of the conquests ride to your aid, and each battle, once w
   - the rules and your gambit.
 
   The AI uses the same commands as you do.
-- **Daily challenge:** one battlefield, enemy, commander, rule and seed for everyone each UTC day. The last seven days can be replayed, and your best result for each day is kept. Rewards are cosmetic only.
-- **Last Stand:** no enemy stronghold and no end. Choose who besieges you (the Sa'alik, Persia, Rome, Makuria, Carthage, the Sogdians, or all of them at once), your lineup and your doctrine, then hold as the waves grow. Every third cleared wave brings a supply relic to choose.
+- **Daily challenge** (opens with the war horn, after battle 10): one battlefield, enemy, commander, rule and seed for everyone each UTC day. The last seven days can be replayed, and your best result for each day is kept. Rewards are cosmetic only.
+- **Last Stand** (opens after Act I): no enemy stronghold and no end. It too opens ready, with tiles for the battlefield, who besieges you (the Sa'alik, Persia, Rome, Makuria, Carthage, the Sogdians, or all of them at once) and your army. Hold as the waves grow; every third cleared wave brings a supply relic to choose.
 - **Grand Muster** (opens once the first four acts are won): up to seven units from any side, including the Persian war elephant, the Roman cataphract and the Ghul of outlaw legend. Take them into a single battle or a three-battle expedition.
 - **Multiplayer:** a 1v1 skirmish or a two-player Last Stand, connected peer to peer with an invite code. Battles can also be saved and watched as **replays**.
 
-## Before the battle: the War Council
+## Learning as you go
+
+Like the units, the battle controls join as the campaign reaches them. The first battle has the unit cards, Defend and Attack (eight controls on screen), and each new control arrives in the battle that needs it:
+
+| Battle | What joins |
+| --- | --- |
+| 2 | **Hold**: plant a banner where the army should stand, and drag it to move the line |
+| 3 | **Shelter miners** inside the walls when raiders come |
+| 4 | **The Forge** |
+| 5 | **Formation**: tight ranks or loose |
+| 6 | **Command a soldier** and fight in the front rank |
+| 7 | **Flank**: riders round the side |
+| 10, 12, 14 | **The war horn**, one order at a time: Rally, then Barrage, then Vanguard |
+| 19 | **Forge mastery** |
+
+- The victory before says what the next battle brings.
+- The first time a control is there, the battle pauses once: the control is ringed and one line says what it does. Using it (or **Got it**) carries on.
+- Commanders' speeches, tips and announcements take turns: one thing on screen at a time.
+- **How to play** is a set of cards in the same order, and a card for a control still to come says which battle brings it.
+- **Settings, Play: Show every control** brings everything back at once. It starts on for saves already past battle 10.
+
+## New Game+: the War Council
 
 <p align="center"><img src="docs/readme/ui-council.webp" alt="The War Council's Retinue tab: three veterans with their ranks, records and traits" width="80%"></p>
 
-A one-line summary above the campaign shows your choices. **Change** opens the War Council; its choices apply to every campaign battle until you change them. Skirmish, Last Stand and the Grand Muster each keep their own doctrine, chosen on their own screens, and Skirmish its own gambit.
+Winning the last battle, at Balkh, opens the **War Council** as New Game+. A summary over the campaign then shows its choices; **Change** opens it, and its choices apply to every campaign battle until you change them. Saves that had already shaped their campaign (a doctrine, a gambit, their own seven units or a retinue) keep it. Skirmish, Last Stand and the Grand Muster each keep their own doctrine, chosen on their own screens, and Skirmish its own gambit.
 
-- **Difficulty:** Story, Normal or Hard. Iron Medals are won only on Hard.
+- **Difficulty:** Story, Normal or Hard, as before.
 - **Doctrine:** how your army is drilled:
   - Mobile Guard: cheaper, faster cavalry and richer spoils;
   - Shield of the Oasis: tougher spearmen, a faster tower and a richer inner vein;
@@ -85,7 +111,7 @@ A one-line summary above the campaign shows your choices. **Change** opens the W
 - **Lineup:** each battle's own army or, once you have unlocked more than seven units, your own seven.
   - The same lineup picker serves Skirmish, Last Stand and the Grand Muster.
   - Miners are always on key 1, then come seven numbered slots in the order of their keys.
-- **Retinue:** soldiers who survive a campaign victory with three or more kills march beside your gate in later battles. They rise in rank and earn a trait: Ironclad, Giant-Slayer, Marksman or Banner-Guard. The roll of the fallen remembers the rest.
+- **Retinue:** in New Game+, soldiers who survive a campaign victory with three or more kills march beside your gate in later battles. They rise in rank and earn a trait: Ironclad, Giant-Slayer, Marksman or Banner-Guard. The roll of the fallen remembers the rest.
 
 ## Your army and its heroes
 
@@ -135,14 +161,17 @@ Your army's **Resolve** grows as it kills, parries and holds its ground. It pays
 | `J` | Arrow Storm | 75 | Your tower and every archer loose one volley together. The key aims where you point, the button at the enemy front |
 | `K` | Vanguard | 100 | A fresh band suited to your doctrine marches out of your gate |
 
-Each button fills toward its own cost and glows once it is affordable.
+Each button fills toward its own cost and glows once it is affordable. On a phone or tablet, the war horn is one round button whose ring fills with Resolve; tapping it opens the three orders.
 
 ## The Forge
 
-Press `G` (or the Forge button) for upgrades that last the whole battle. It is a short list rather than a tree, so it can be read and used in a few seconds mid-battle:
+Press `G` (or the Forge button) for upgrades that last the whole battle. It opens as a side panel that leaves the field beside it in view, and a solo battle runs at quarter speed while it's open, so choosing isn't a race.
 
-- **Every project names the soldiers it improves.** Their portraits sit on its tile. Once it is done, a badge on their unit cards shows it. Only projects for soldiers you can train in this battle appear.
-- **One project at a time, and one more can wait.** The dock button counts down even when the Forge is closed. `×`, a right-click or `Delete` calls a project off for every coin back.
+- **One line each:** the upgrade's icon, its name, its effect in a few words ("Melee hits 20% harder"), and one price. The price is a gold button when you can buy it, "Need 80 more" when you can't yet, "Forging 22s", "Next", or "Owned".
+- **Grouped by what it improves:** Miners and camp, Soldiers, Archers and fire, Riders, Engines, Walls and tower. Only upgrades for soldiers you can train in this battle appear.
+- **One suggestion,** with its reason ("Helps 6 of your 8 soldiers", "Your camp is nearly full"). A first-timer can just press it. An anvil on a unit card marks the soldiers it helps; tapping the anvil opens the Forge there.
+- **Details** shows the exact numbers, forge times and who each upgrade is for.
+- **One upgrade at a time, and one more can wait.** The dock button counts down even when the Forge is closed. `×`, a right-click or `Delete` calls an upgrade off for every coin back.
 - **A few purchases a battle.** Each costs two or three soldiers' worth of gold, so a battle affords three to five. The choice is which soldiers to invest in, and when.
 - **You see it on the field:**
   - Crucible Steel broadens blades and spear heads, and Mail Coats put the army in mail.
@@ -150,7 +179,7 @@ Press `G` (or the Forge button) for upgrades that last the whole battle. It is a
   - Camel Barding sews iron plates on the camels, and Fire Pots set the Mangonel's stones alight.
   - Mud-Brick Ramparts add a stone apron to your walls, and the War Camp pitches tents behind the line.
 
-| For | Projects |
+| For | Upgrades |
 |---|---|
 | Swordsmen, Spearmen, Camel Riders, Mubarizun | Crucible Steel (melee +20%) |
 | Every soldier | Mail Coats (+20% health) |
@@ -161,7 +190,7 @@ Press `G` (or the Forge button) for upgrades that last the whole battle. It is a
 | Mangonels | Fire Pots (burning stones, +25% splash) |
 | Mubarizun | Champions' Oath (+35% health, Challenge 40% sooner) |
 | Miners, camp and citadel | Prospector Picks, War Camp (+12 army), Watchmen (tower faster and further), Mud-Brick Ramparts (+40% walls, 30% repaired) |
-| Mastery capstones, one of each pair | Arms: Damascus Temper or Towering Shields · Siege: Counterweight Arm or Heavy Iron Bolts · Saddle: Parthian Drills or Iron Stirrups |
+| Mastery, folded until opened (from battle 19), one of each pair | Arms: Damascus Temper or Towering Shields · Siege: Counterweight Arm or Heavy Iron Bolts · Saddle: Parthian Drills or Iron Stirrups |
 
 The enemy commander uses the same Forge. Why the Forge took this shape is written up in [research/forge.md](research/forge.md).
 
@@ -268,33 +297,41 @@ The Chronicle collects your army, the enemy's troops and the commanders of the c
 
 ## Armoury, settings and cheats
 
-<p align="center"><img src="docs/readme/ui-title.webp" alt="The title screen over the orchards of Damascus" width="70%"></p>
+<p align="center"><img src="docs/readme/ui-title.webp" alt="The title screen over the Red Wadi, with three ways in: Continue, Other battles and Collection" width="70%"></p>
 
 - **Armoury:** twenty-one achievements unlock army colours, banner emblems, banner styles, head-cloth colours and mount coats. Your choices show on your soldiers, mounts, the Hold banner and the citadel's banners.
 - **Settings**, in six tabs:
   - Sound: levels, mono and mute;
   - Display: shake, ink splatter, weather, name tags, health bars, status symbols, team markers, bloom and quality;
-  - Play: battle speed, camera, edge scrolling, tips, speeches, and full screen for battles;
-  - Comfort: text size, calm flashes and reduce motion;
+  - Play: battle speed, camera, edge scrolling, tips, speeches, every control at once, the commanders' own-language line, and full screen for battles;
+  - Comfort: text size, calm flashes and reduce motion (no text in the game is smaller than 12 px at the default size);
   - Keys: every battle key can be remapped, and the on-screen hints follow;
   - Data: export and restore your progress.
 - **Cheats:** a hidden menu, for testing and for fun. Click the logo on the title screen five times quickly, then type `ridge`; `` ` `` opens it during a battle. Any cheat marks the battle "Cheats used", and it then records nothing.
 
 ## Playing on a phone
 
-<p align="center"><img src="docs/readme/ui-phone.webp" alt="A battle on a phone held sideways: the compact dock with the unit cards, the war horn and two rows of orders" width="80%"></p>
+<p align="center"><img src="docs/readme/ui-phone.webp" alt="A battle on a phone held sideways: one band of controls under the field, with the unit cards, the round war-horn button, and Defend, Hold, Attack, Tactics and Forge" width="80%"></p>
 
 Every screen works by touch, and the menus fit a phone held either way. Battles need the phone on its side.
 
 - **Full screen:** a phone browser keeps its address bar, which takes a slice of the battlefield.
   - On Android, battles go full screen by themselves and the screen stays on its side (Settings, Play: Full screen for battles). **Install app** on the title screen gives the same.
   - An iPhone or iPad can't do that for a web page. Add Ridgefront to the Home Screen instead (Share, then **Add to Home Screen**), and it opens full screen, like an app.
-- **The dock** fits two rows of full-size buttons: Defend, Hold and Attack over Formation, Flank, Mining, Forge and Command. The war horn and the unit cards sit beside them; swipe the cards when there are more than fit.
+- **The dock is one band** under the field, about 70 px tall, so the field keeps about 320 px of a 390 px screen. Tablets and narrow windows use the same band.
+  - The unit cards are on the left; swipe them when there are more than fit.
+  - The war horn is one round button whose ring fills with Resolve; tap it for its orders.
+  - Defend, Hold, Attack, **Tactics** and the Forge are five large buttons under the right thumb. Tactics opens a tray with Formation, Flank, Mining and Command.
+- **Commanding a soldier** swaps the army's orders for the soldier's own: move, strike, parry and ability, and **Back to the army**.
+- **The Forge** takes the right half of the field, above the dock.
+- **Speeches** are one strip under the walls' health, in English. The commanders' own-language line is off on phones; turn it on in Settings, Play.
 - **Touch:**
   - tap a card to train; press and hold it to read about the unit;
-  - tap Hold, then the field, to plant the banner there;
+  - tap Hold, then the field, to plant the banner there; drag the banner by its foot to move the line;
   - tap Barrage, then the field, to aim the Arrow Storm;
   - drag to look around, and tap a soldier to take command of him.
+- **Every battle control is at least 44 px**, and nothing on screen is smaller than 12 px.
+- **The Chronicle** shows its list, then one entry full screen with "‹ All entries"; held sideways, the list and the entry sit side by side.
 
 ## Controls
 
@@ -302,16 +339,16 @@ Every screen works by touch, and the menus fit a phone held either way. Battles 
 | --- | --- |
 | `1`–`8` or the cards | Train a unit (the keys follow the order of the unit bar); `Shift` + number or right-click cancels one |
 | `Q` / `W` / `E` | Defend / Hold at the banner / Attack |
-| Right-click the field | Plant the Hold banner there |
+| Right-click the field, or drag the banner | Plant or move the Hold banner |
 | `X` / `V` | Cycle the formation / send the cavalry on a flank raid |
 | `H` / `J` / `K` | War horn: Rally / Arrow Storm at the cursor / Vanguard |
 | `R` | Shelter miners in the citadel: they man the tower and work the inner vein |
-| `G` | Open the Forge |
+| `G` | Open the Forge (a solo battle slows while it's open) |
 | Click a soldier, or `C` | Take command of it (`Tab` cycles soldiers) |
 | `A` / `D` | Move the commanded soldier |
 | `Space` or click | Strike |
 | `F` | Use its ability |
-| `Alt` | Tactical slow motion while you plan |
+| `Alt` (or the pause menu) | Slow motion while you plan |
 | `Esc` | Release command, close the Forge, or pause |
 | Scroll, drag, arrow keys or the minimap | Look around (`Space` jumps to the front) |
 | `P` / `M` | Pause / mute |
@@ -357,8 +394,14 @@ The menus and the battle HUD are checked in two ways, so a new feature can't qui
   - nothing may stick out past the screen, except in strips made to scroll;
   - no title, tab or button may be cut off;
   - Back and the main action must be on screen and uncovered;
-  - on touch screens, everything must be at least 32 px to tap, the battle HUD included;
+  - no text may be smaller than 12 px;
+  - on touch screens, everything must be at least 32 px to tap, and every battle control 44 px;
   - tapping a unit card must open nothing over the field.
+- **In battle:**
+  - a first battle (speeches and tips on) shows at most eight controls, and its speech, tips, guide and announcements never overlap;
+  - the Forge leaves the left half of the field in view, the field keeps at least 230 px of height, and a solo battle slows while the Forge is open;
+  - dragging the Hold banner moves the line;
+  - on a new save, the locked modes and the War Council stay shut.
 
 The first run needs `npx playwright install chromium`.
 
@@ -377,9 +420,10 @@ The battle simulation in `src/sim/` is headless and deterministic for a given se
 | `src/render/` | Stick-figure rigs, the renderer, scenery, fortress damage, effects and banners |
 | `src/audio.mjs` | Recorded and synthesised sound effects, ambience and adaptive music |
 | `src/main.mjs` | Menus, the Chronicle, HUD, input and the frame loop |
+| `src/fieldschool.mjs` | Which battle brings each battle control |
 | `test/`, `ui-tests/` | The unit and structure tests, and the browser checks |
 | `docs/readme/` | Images for this page, composed from the game's own art and rigs |
-| `research/` | Design research and plans, including the [history notes](research/heroes.md) and the [UI plan](research/ui-polish-plan.md) |
+| `research/` | Design research and plans, including the [history notes](research/heroes.md), the [UI plan](research/ui-polish-plan.md) and the [beginner plan](research/ui-beginner-plan.md) with [its research](research/ux-research.md) |
 | `archived/` | The first version of the game, served at `/ridgefront/archived/` |
 
 ## Artwork

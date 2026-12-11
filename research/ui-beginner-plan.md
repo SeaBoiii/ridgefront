@@ -1,6 +1,12 @@
 # A calmer, beginner-friendly Ridgefront: plan
 
-Written on 11 Dec 2026. **Nothing here is built yet: this plan is for your approval.**
+Written and approved on 11 Dec 2026, with all five recommended decisions, and built on the `beginner-ui` branch.
+
+**As built, where it differs from the plan:**
+- On a sideways phone the Forge is a side panel over the right half of the field, not a bottom sheet: a phone held sideways has width to spare but not height.
+- Skirmish's quick view shows three tiles (battlefield, enemy, enemy commander); each opens its page.
+- The war horn's second order is called Barrage on its button, so the Field School uses that name.
+- Tablets and windows narrower than 1100 px also get the one-band dock.
 
 It's based on:
 - a first-time playthrough of `main` (commit cdce1d4) with a fresh save, on a desktop (1440×900) and on a phone held sideways, both installed (844×390) and in the browser (844×340);
