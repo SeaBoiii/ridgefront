@@ -44,7 +44,6 @@
         </div>
       </header>
       <div class="battle-veil" id="battle-veil" hidden><span>Preparing the battlefield…</span></div>
-      <div class="rotate-hint" role="alert"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="6" width="20" height="36" rx="3"/><path d="M22 37h4"/></svg>Turn your phone sideways<small>The battle needs the width. The game pauses until you do.</small></div>
       <div class="hud-stack hud-only">
         <canvas class="minimap" id="minimap" width="300" height="44" aria-label="Minimap. Click to move camera; right-click to plant Hold banner."></canvas>
         <div class="hud-chips">
@@ -83,7 +82,8 @@
         <p id="tip-text"></p>
         <div class="tip-actions"><button class="link-btn" id="tip-prev" type="button" hidden>‹ Earlier orders</button><button class="link-btn" id="tip-close" type="button">Got it</button></div>
       </aside>
-      <button class="tip-replay hud-only" id="tip-replay" type="button" hidden title="Field orders: reopen the tips from this battle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V7"/><path d="M6 3a2 2 0 0 0-2 2v2h3M9 9h7M9 13h7M9 17h4"/></svg><span>Orders</span></button>
+      <button type="button" class="front-cue hud-only" id="front-cue" hidden><span>See the front</span><kbd data-key="strike">Space</kbd></button>
+      <button class="tip-replay hud-only" id="tip-replay" type="button" hidden title="Tips: reopen the tips from this battle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V7"/><path d="M6 3a2 2 0 0 0-2 2v2h3M9 9h7M9 13h7M9 17h4"/></svg><span>Tips</span></button>
       <div class="inspect" id="inspect" hidden role="tooltip"></div>
       <div class="coach" id="coach" hidden>
         <div class="coach-ring" id="coach-ring"></div>
@@ -189,7 +189,7 @@
         <p><b>Play without the browser bar.</b> Tap <i>Share</i>, then <i>Add to Home Screen</i>: Ridgefront then opens full screen, like an app.</p>
         <button type="button" class="link-btn" id="home-tip-close">Got it</button>
       </aside>
-      <p class="title-foot"><span class="lore">Arabia, early in the seventh century: between two empires, and a fire in the black lava fields.</span><span class="hint">Click anywhere to enable sound · Best with keyboard and mouse</span></p>
+      <p class="title-foot"><span class="lore">Arabia, early in the seventh century: between two empires, and a fire in the black lava fields.</span><span class="hint">Raise an army. Then lead the charge yourself.</span></p>
     </section>
 
     <section class="screen panel-screen" id="screen-battles" aria-label="Other battles">
@@ -780,7 +780,9 @@
         <ul class="honours" id="brief-honours" aria-label="Honours: one star each"></ul>
         <p class="brief-relief" id="brief-relief"></p>
         <div class="brief-unlock" id="brief-unlock"></div>
+        <div class="brief-diff" id="brief-diff" hidden><span>Difficulty</span><span class="diff-pills" role="radiogroup" aria-label="Difficulty"></span></div>
         <div class="modal-actions">
+          <button type="button" class="ghost" id="brief-campaign" hidden>View campaign</button>
           <button type="button" class="cta" data-act="begin">Begin</button>
         </div>
       </div>
@@ -809,6 +811,8 @@
       </div>
     </div>
 
+    <!-- Outside the battle layers, so it stays usable while a dialog makes them inert. -->
+    <div class="rotate-hint" role="alert"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="6" width="20" height="36" rx="3"/><path d="M22 37h4"/></svg>Turn your phone sideways<small>The battle needs the width. The game pauses until you do.</small><button type="button" class="ghost rotate-leave" data-act="quit">Leave the battle</button></div>
     <div class="loading" id="loading"><div class="spinner"></div><p>Preparing the battlefield…</p></div>
   </div>
   <script type="module" src="./src/main.mjs"></script>

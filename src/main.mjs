@@ -18,7 +18,7 @@ import { drawStandard } from './render/banner.mjs';
 import { SPEAKERS, speechesFor, speechWords, speechTiming } from './speeches.mjs';
 import { TIMELINE, mapPoint } from './timeline.mjs';
 import { TRIALS, trialOf } from './trials.mjs';
-import { FIELD_SCHOOL, fieldItem, reachedBattle, controlsFor, introducedAt } from './fieldschool.mjs';
+import { FIELD_SCHOOL, fieldItem, reachedBattle, learnedLevel, controlsFor, introducedAt } from './fieldschool.mjs';
 import { DOCTRINES, GAMBITS, RESOLVE_ORDERS, VETERAN_TRAITS, CAMPAIGN_DIFFS, PLAYER_FACTIONS, LAST_STAND_FOES, veteranRank, updateVeteransAfterBattle } from './council.mjs';
 import { VOICED } from './voice-manifest.mjs';
 import { AudioEngine } from './audio.mjs';
@@ -222,7 +222,7 @@ function applySettings() {
   renderer.settings.tags = settings.tags;
   document.documentElement.classList.toggle('no-spoken', !settings.spokenLine);
   if (S.game && S.controls && S.cfg) {
-    S.controls = controlsFor({ battle: S.battleNo ?? 0, reached: reachedBattle(progress.stars, CAMPAIGN), all: !!settings.allControls || !!S.net || S.cfg.mode === 'drill' });
+    S.controls = controlsFor({ reached: learnedLevel(progress.stars, CAMPAIGN), all: allControlsFor(S.cfg) });
     applyControls();
   }
   if (settings.quality === 'low') {
@@ -391,6 +391,12 @@ document.addEventListener('click', (e) => {
   }
   audio.ui('click');
   const to = btn.dataset.go;
+  // A new save's Start goes straight to the first battle's briefing (difficulty and "View
+  // campaign" are on it): the campaign screen is for choosing, and there is nothing to choose yet.
+  if (to === 'campaign' && btn.closest('#screen-title') && !Object.keys(progress.stars).length) {
+    launchCampaign(CAMPAIGN[0].id, { fromTitle: true });
+    return;
+  }
   if (S.menu === 'history' && to === 'collection' && chronView === 'detail' && chronTab !== 'war' && PHONE.matches) {
     chronView = 'list';
     renderHistory();
@@ -411,10 +417,10 @@ document.addEventListener('pointerover', (e) => {
 });
 
 // Modes join as the campaign reaches them, so a new player meets one road at a time.
-const wonBattle = (n) => (progress.stars[CAMPAIGN[n - 1]?.id] ?? 0) > 0;
+const battlesWon = () => CAMPAIGN.filter((l) => (progress.stars[l.id] ?? 0) > 0).length;
 const MODE_LOCKS = {
-  skirmish: { open: () => wonBattle(1), why: 'Win the first campaign battle to open Skirmish' },
-  daily: { open: () => wonBattle(10), why: 'Win campaign battle 10 to open the Daily challenge' },
+  skirmish: { open: () => battlesWon() >= 1, why: 'Win a campaign battle to open Skirmish' },
+  daily: { open: () => battlesWon() >= 10, why: 'Win ten campaign battles to open the Daily challenge' },
   survival: { open: () => ACTS[0].levels.every((id) => (progress.stars[id] ?? 0) > 0), why: `Win Act I, ${ACTS[0].name}, to open Last Stand` },
   muster: { open: () => campaignDone(), why: `Win the ${CORE_LEVELS.length} battles of the first four acts to open the Grand Muster` },
 };
@@ -449,12 +455,13 @@ function renderTitle() {
     ? `Battle 1 · ${CAMPAIGN[0].name}`
     : next ? `Battle ${levelNo(next.id)} · ${next.name}` : `All ${CAMPAIGN.length} battles won · ${total}★`;
   const openModes = ['skirmish', 'daily', 'survival', 'muster'].filter(modeOpen).length;
-  $('battles-note').textContent = openModes ? `${openModes + 2} ways to play` : 'Multiplayer and replays';
+  // Count what the hub really holds: the open modes and Multiplayer (replays live in the Collection).
+  $('battles-note').textContent = openModes ? `${openModes + 1} ways to play` : 'Multiplayer, and more as you win';
   $('survival-best').textContent = progress.survivalBest ? `Best: wave ${progress.survivalBest}` : 'Endless waves, rising odds';
   const open = campaignDone();
   $('muster-btn').classList.toggle('locked', !open);
   $('muster-note').textContent = open ? 'Any unit from any side, your own lineup' : 'Win the first four acts to open';
-  if (!modeOpen('skirmish')) document.querySelector('#screen-battles [data-go="skirmish"] small').textContent = 'Win battle 1 to open';
+  if (!modeOpen('skirmish')) document.querySelector('#screen-battles [data-go="skirmish"] small').textContent = 'Win a campaign battle to open';
   else document.querySelector('#screen-battles [data-go="skirmish"] small').textContent = 'Custom battle';
   if (!modeOpen('survival')) $('survival-best').textContent = 'Win Act I to open';
   const feats = Object.keys(progress.achievements ?? {}).length;
@@ -463,8 +470,9 @@ function renderTitle() {
   $('chronicle-note').textContent = `${chron.filter((x) => x.known).length} of ${chron.length} found`;
   const today = dailyChallenge(utcDay());
   const todayRec = dailyRecord(progress, today);
-  $('collection-note').textContent = `${chron.filter((x) => x.known).length} found · ${feats} earned`;
-  $('daily-note').textContent = !modeOpen('daily') ? 'Win battle 10 to open' : todayRec?.won ? `Won today · ${'★'.repeat(todayRec.stars)}` : MAPS.find((m) => m.id === today.mapId)?.name ?? "Today's challenge";
+  const found = chron.filter((x) => x.known).length;
+  $('collection-note').textContent = feats || found > 3 ? `${found} Chronicle entries · ${feats} achievements` : 'Chronicle, Armoury and replays';
+  $('daily-note').textContent = !modeOpen('daily') ? 'Win ten campaign battles to open' : todayRec?.won ? `Won today · ${'★'.repeat(todayRec.stars)}` : MAPS.find((m) => m.id === today.mapId)?.name ?? "Today's challenge";
 }
 
 // A battle opens once the one before it in the campaign is won (or it has been won itself:
@@ -497,15 +505,20 @@ function activeCampaignLineup() {
   const chosen = (progress.campaignLineup ?? []).filter((t) => pool.includes(t)).slice(0, MUSTER_SLOTS);
   return chosen.length ? chosen : null;
 }
+// Every control at once: for players who asked (Settings), in multiplayer and practice drills, and in
+// the Daily, where everyone competes with the same tools.
+const allControlsFor = (cfg) => !!settings.allControls || !!S.net || cfg?.mode === 'drill' || !!cfg?.daily;
+
 // The War Council is New Game+: it opens once the campaign's last battle is won. A save that
 // already shaped its campaign (a doctrine, a gambit, its own seven, a retinue) keeps it.
 const FINAL_BATTLE = CAMPAIGN[CAMPAIGN.length - 1].id;
 const councilOpen = () => (progress.stars[FINAL_BATTLE] ?? 0) > 0 || (progress.doctrine ?? 'none') !== 'none' || (progress.gambit ?? 'none') !== 'none'
   || !!progress.campaignCustomLineup || (progress.veterans ?? []).length > 0;
-const launchCampaign = (levelId) => {
+const launchCampaign = (levelId, more = {}) => {
   const ng = councilOpen();
   const lineup = ng ? activeCampaignLineup() : null;
   startBattle({
+    ...more,
     mode: 'campaign',
     level: levelId,
     ...(lineup ? { lineup } : {}),
@@ -1483,22 +1496,28 @@ $('survival-start').addEventListener('click', () => startBattle({
 // ------------------------------------------------------------------ practice drills
 // How to play: one card for each thing to learn, in the order the campaign teaches it. Cards for
 // what is still to come say when it arrives.
+// Keys are read from your bindings each time the cards are drawn, so a remapped key is shown as
+// it is. `boundKeys(...)` names the bound keys of some actions.
+const boundKeys = (...acts) => acts.map((x) => keyLabel(keyOf(x))).join(' / ');
 const HOWTO = [
   { icon: 'forge/picks', title: 'Mine gold', text: 'Miners dig the gold and carry it home. More miners, more army.' },
-  { icon: 'ui/hud-command', title: 'Train an army', text: 'Tap a unit card at the bottom to train that soldier. It costs the gold on the card.', keys: 'Keys 1 to 8' },
-  { icon: 'ui/hud-defend', title: 'Defend, then Attack', text: 'Defend gathers your army at your walls. Attack sends it at the enemy stronghold: break it to win.', keys: 'Q and E' },
-  { id: 'hold', icon: 'ui/hud-hold', title: 'Hold a line', text: 'Plant a banner where your army should stand. Drag the banner to move the line.', keys: 'W, or right-click the field' },
-  { id: 'shelter', icon: 'ui/hud-shelter', title: 'Shelter your miners', text: 'When raiders come, send the miners inside your walls. They man the tower and keep earning.', keys: 'R' },
-  { id: 'forge', icon: 'ui/hud-forge', title: 'The Forge', text: 'Upgrades for this battle. The battle slows while it is open, and one upgrade is suggested.', keys: 'G' },
-  { id: 'command', icon: 'ui/hud-attack', title: 'Fight as one soldier', text: 'Take one of your soldiers and fight in the front rank. Commanded soldiers hit harder.', keys: 'C, then A and D to move, Space to strike' },
-  { id: 'flank', icon: 'ui/hud-tactics', title: 'Tactics', text: 'Close or spread your ranks, and send riders round the side to hunt archers and engines.', keys: 'X and V' },
-  { id: 'rally', icon: 'ui/order-rally', title: 'The war horn', text: "Your army's Resolve grows as it fights. Spend it on a Rally, a Barrage of arrows, or a fresh Vanguard.", keys: 'H, J and K' },
+  { icon: 'ui/hud-command', title: 'Train an army', text: 'Tap a unit card at the bottom to train that soldier. It costs the gold on the card.', keys: () => `Keys ${boundKeys('train1')} to ${boundKeys('train8')}` },
+  { icon: 'ui/hud-defend', title: 'Defend, then Attack', text: 'Defend gathers your army at your walls. Attack sends it at the enemy stronghold: break it to win.', keys: () => boundKeys('defend', 'attack') },
+  { id: 'hold', icon: 'ui/hud-hold', title: 'Hold a line', text: 'Plant a banner where your army should stand. Drag the banner to move the line.', keys: () => `${boundKeys('hold')}, or right-click the field` },
+  { id: 'shelter', icon: 'ui/hud-shelter', title: 'Shelter your miners', text: 'When raiders come, send the miners inside your walls. They man the tower and keep earning.', keys: () => boundKeys('miners') },
+  { id: 'forge', icon: 'ui/hud-forge', title: 'The Forge', text: 'Upgrades for this battle. The battle slows while it is open, and one upgrade is suggested.', keys: () => boundKeys('forge') },
+  { id: 'formation', icon: 'ui/hud-formation', title: 'Formation', text: 'Close your ranks into a tight shield wall, or spread them loose against arrows and fire.', keys: () => boundKeys('formation') },
+  { id: 'command', icon: 'ui/hud-attack', title: 'Fight as one soldier', text: 'Take one of your soldiers and fight in the front rank. Commanded soldiers hit harder. Hold strike to charge a heavy blow or a drawn shot.', keys: () => `${boundKeys('command')}, then ${boundKeys('left', 'right')} to move, ${boundKeys('strike')} to strike` },
+  { id: 'command', icon: 'ui/hud-defend', title: 'Parry and dodge', text: 'Commanding a soldier: standing still, parry a blow and strike back harder; moving, dodge out of the way.', keys: () => boundKeys('dodge') },
+  { id: 'flank', icon: 'ui/hud-flank', title: 'Flank', text: 'Send your riders round the side to hunt archers, engines and miners.', keys: () => boundKeys('raid') },
+  { id: 'rally', icon: 'ui/order-rally', title: 'The war horn', text: "Your army's Resolve grows as it fights. Spend it on a Rally, a Barrage of arrows, or a fresh Vanguard.", keys: () => boundKeys('horn', 'barrage', 'vanguard') },
+  { icon: 'ui/hud-tactics', title: 'Slow motion', text: 'Time to think: the pause menu runs the battle at quarter speed, and so does the Forge in a solo battle.', keys: () => `Hold ${boundKeys('focus')}` },
 ];
 function renderHowtoCards() {
   const box = $('howto-cards');
   if (!box) return;
   box.innerHTML = '';
-  const reached = reachedBattle(progress.stars, CAMPAIGN);
+  const reached = learnedLevel(progress.stars, CAMPAIGN);
   for (const c of HOWTO) {
     const fs = c.id ? fieldItem(c.id) : null;
     const later = fs && !settings.allControls && fs.at > reached;
@@ -1507,7 +1526,8 @@ function renderHowtoCards() {
     card.querySelector('img').src = `assets/art/${c.icon}.webp`;
     card.querySelector('h4').textContent = c.title;
     card.querySelector('p').textContent = c.text;
-    card.querySelector('small').textContent = later ? `Joins in battle ${fs.at}` : c.keys ?? '';
+    const wins = fs ? fs.at - 1 : 0;
+    card.querySelector('small').textContent = later ? `Joins after ${wins} campaign victor${wins === 1 ? 'y' : 'ies'}` : c.keys?.() ?? '';
     card.querySelector('small').hidden = !card.querySelector('small').textContent;
     box.append(card);
   }
@@ -2716,10 +2736,16 @@ function startBattle(cfg) {
   S.hud = {};
   S.taught = new Set(); // one-off teaching prompts already shown this battle
   S.announceLater = [];
+  S.contact = null;
   const battleNo = cfg.mode === 'campaign' ? CAMPAIGN.findIndex((l) => l.id === cfg.level) + 1 : 0;
   S.battleNo = battleNo;
-  S.controls = controlsFor({ battle: battleNo, reached: reachedBattle(progress.stars, CAMPAIGN), all: !!settings.allControls || !!S.net || cfg.mode === 'drill' });
-  S.coachQueue = battleNo && !cfg.trial && !cfg._replay ? introducedAt(battleNo).filter((f) => !progress.seen[`fs-${f.id}`]) : [];
+  // What this player has learned (victories, in any order), not which battle this is: after Act I
+  // either front teaches the same way. A control not yet shown is guided once, at most two a battle.
+  const learned = learnedLevel(progress.stars, CAMPAIGN);
+  S.controls = controlsFor({ reached: learned, all: allControlsFor(cfg) });
+  S.coachQueue = battleNo && !cfg.trial && !cfg._replay
+    ? FIELD_SCHOOL.filter((f) => f.at <= learned && S.controls.has(f.id) && !progress.seen[`fs-${f.id}`]).slice(0, 2)
+    : [];
   S.coach = null;
   $('coach').hidden = true;
   applyControls();
@@ -2797,7 +2823,33 @@ function startBattle(cfg) {
     const short = shortBrief(level.brief);
     $('brief-text').textContent = short;
     $('brief-honours').classList.remove('all');
-    $('brief-more').hidden = short === level.brief && !(level.honours?.length);
+    const bonus = level.honours?.length ?? 0;
+    $('brief-more').hidden = short === level.brief && !bonus;
+    $('brief-more').textContent = short === level.brief ? `Show ${bonus} bonus goal${bonus === 1 ? '' : 's'}` : 'Read more';
+    const fromTitle = !!cfg.fromTitle && cfg.mode === 'campaign';
+    $('brief-campaign').hidden = !fromTitle;
+    $('brief-diff').hidden = !fromTitle;
+    if (fromTitle) {
+      const pills = $('brief-diff').querySelector('.diff-pills');
+      pills.innerHTML = '';
+      const cur = progress.campaignDiff ?? 'normal';
+      for (const d of CAMPAIGN_DIFFS) {
+        const b = el('button', `diff-pill${d.id === cur ? ' on' : ''}`);
+        b.type = 'button';
+        b.setAttribute('role', 'radio');
+        b.setAttribute('aria-checked', String(d.id === cur));
+        b.textContent = d.name;
+        b.title = d.desc;
+        b.addEventListener('click', () => {
+          if (d.id === (progress.campaignDiff ?? 'normal')) return;
+          audio.ui('click');
+          progress.campaignDiff = d.id;
+          saveProgress();
+          launchCampaign(cfg.level, { fromTitle: true });
+        });
+        pills.append(b);
+      }
+    }
     $('brief-more').onclick = () => {
       audio.ui('click');
       $('brief-text').textContent = level.brief;
@@ -3540,6 +3592,13 @@ function toggleForge(force, focusId = null) {
   audio.ui('click');
 }
 $('forge-close').addEventListener('click', () => toggleForge(false));
+$('brief-campaign').addEventListener('click', () => {
+  audio.ui('click');
+  S.briefing = false;
+  $('modal-brief').hidden = true;
+  leaveBattle();
+  showMenu('campaign');
+});
 
 // ------------------------------------------------------------------ the Forge
 // A short list of projects, each tied to the soldiers it improves (their portraits sit on the
@@ -3926,6 +3985,7 @@ function setupTips() {
       // Doing what the tip asks dismisses it.
       if (this.current?.doneOn === f) setTimeout(closeTip, 900);
     },
+    done: (f) => flags.has(f),
   };
 }
 
@@ -3940,7 +4000,8 @@ function updateTips() {
   if (S.speech || S.coach) return;
   const next = T.queue[0];
   if (!next) return;
-  if (next.skip?.() || !tipReady(next.id)) {
+  // A lesson already done (a Miner bought during the opening speech) is skipped, not shown late.
+  if (next.skip?.() || !tipReady(next.id) || (next.doneOn && T.done?.(next.doneOn))) {
     T.queue.shift();
     return;
   }
@@ -4019,11 +4080,61 @@ $('tip-prev').addEventListener('click', () => {
   replayTip(-1);
 });
 
+// When the fighting is off screen (the camera left at home, the army marched on), a small button at
+// that edge says so: one tap (or Space) frames the front. The camera never moves on its own here.
+function frontCue(g) {
+  const now = performance.now();
+  if (now - (frontCue.at ?? 0) < 250) return;
+  frontCue.at = now;
+  const b = $('front-cue');
+  const c = S.contact;
+  let side = null;
+  if (c && g.status === 'playing' && !S.replay && g.time - c.t < 2.5 && g.teams[localTeam()].controlled == null && !S.placing) {
+    const canvasW = renderer.view.cssW ?? canvas.clientWidth;
+    const left = renderer.screenToWorld(0, 0).x;
+    const right = renderer.screenToWorld(canvasW, 0).x;
+    if (c.x < left + 30) side = 'left';
+    else if (c.x > right - 30) side = 'right';
+  }
+  if (!side) {
+    if (!b.hidden) b.hidden = true;
+    return;
+  }
+  b.dataset.side = side;
+  if (b.hidden) {
+    b.hidden = false;
+    restartAnim(b, 'cue-in');
+  }
+}
+$('front-cue').addEventListener('click', () => {
+  audio.ui('click');
+  if (S.contact) S.input.jump = S.contact.x;
+  $('front-cue').hidden = true;
+});
+
+// The status column under the minimap (chips, objective, water, trap) grows and shrinks with the
+// battle. Speeches, tips and announcements are placed below it, so it is never covered.
+function layoutStack() {
+  const now = performance.now();
+  if (now - (layoutStack.at ?? 0) < 200) return;
+  layoutStack.at = now;
+  const stack = document.querySelector('.hud-stack');
+  const wrap = $('stage-wrap');
+  if (!stack || !wrap) return;
+  const bottom = Math.round(stack.getBoundingClientRect().bottom - wrap.getBoundingClientRect().top);
+  if (bottom !== layoutStack.last) {
+    layoutStack.last = bottom;
+    wrap.style.setProperty('--stack-bottom', `${bottom}px`);
+  }
+}
+
 // ------------------------------------------------------------------ game events → UI
 function handleUiEvents(events) {
   const g = S.game;
   for (const e of events) {
     if (S.speechSaid) speechEvent(e);
+    // Where the fighting is, for "See the front".
+    if (e.type === 'hit' && e.x != null && (e.team === 'player' || e.team === 'enemy')) S.contact = { x: e.x, t: g.time };
     switch (e.type) {
       case 'spawn':
         noteEncounter(g, e);
@@ -4408,7 +4519,9 @@ function renderReport(g, victory) {
     const st = g.teams.player.stats;
     const foe = g.teams.enemy.stats;
     const pick = st.minersLost >= 6 ? 'shelter' : foe.chargeKills >= 4 && g.teams.player.allowed.has('shield') ? 'brace' : 'hold';
-    const d = DRILLS.find((x) => x.id === pick);
+    // Only a drill for something this player has been taught: no Hold drill before Hold has joined.
+    const taught = { shelter: 'shelter', hold: 'hold' }[pick];
+    const d = !taught || ctlOn(taught) ? DRILLS.find((x) => x.id === pick) : null;
     if (d) {
       drillEl.hidden = false;
       drillEl.innerHTML = `${pick === 'shelter' ? `You lost ${st.minersLost} miners.` : pick === 'brace' ? 'Charging riders broke your line.' : 'Your line broke before theirs.'} <button type="button" class="link-btn">Practise: ${d.name}</button>`;
@@ -4599,12 +4712,12 @@ function showResult() {
   honBox.innerHTML = '';
   honBox.hidden = !(cfg.mode === 'campaign' && level?.honours && !g.cheated);
   if (!honBox.hidden) {
-    honBox.append(honourItem(g.objective ? `${OBJECTIVE_NAME[g.objective.kind]}: ${g.objective.def.label}` : 'Victory', victory));
+    honBox.append(honourItem(g.objective ? `${OBJECTIVE_NAME[g.objective.kind]}: ${g.objective.def.label}` : `Win: break the ${FACTIONS[g.faction]?.fort ?? 'stronghold'}`, victory));
     for (const h of level.honours) {
       const pr = honourProgress(h, g);
       const met = victory && pr.met;
       const detail = h.kind === 'relief' ? (g.relief ? `relief came ${{ time: 'on time', crisis: 'early, as your walls failed', assault: 'early, as their walls broke' }[g.relief.by]}` : 'no relief came')
-        : pr.have != null ? `${pr.have}${pr.unit ?? ''} of ${pr.at === 'most' ? 'at most ' : ''}${pr.need}${pr.unit ?? ''}` : '';
+        : pr.have != null ? honourDetail(pr) : '';
       honBox.append(honourItem(h.text, met, detail));
     }
   }
@@ -4636,8 +4749,7 @@ function showResult() {
       news.push([icon, 'Now open', name, line]);
     }
     if (!settings.allControls) {
-      const nextNo = CAMPAIGN.findIndex((l) => l.id === cfg.level) + 2;
-      const f = introducedAt(nextNo).find((x) => !progress.seen[`fs-${x.id}`]);
+      const f = introducedAt(learnedLevel(progress.stars, CAMPAIGN)).find((x) => !progress.seen[`fs-${x.id}`]);
       if (f) news.push([f.icon, 'Next battle brings', f.name, f.line]);
     }
     if (news.length) saveProgress();
@@ -4654,8 +4766,18 @@ function showResult() {
   }
   unlockBox.hidden = !news.length;
   $('modal-result').hidden = false;
-  (next.hidden ? $('modal-result').querySelector('[data-act="restart"]') : next).focus();
+  const resultCard = $('modal-result').querySelector('.modal-card');
+  resultCard.classList.add('pinned-actions');
+  resultCard.scrollTop = 0;
+  (next.hidden ? $('modal-result').querySelector('[data-act="restart"]') : next).focus({ preventScroll: true });
   renderReport(g, victory);
+}
+
+// How close an honour came, in words: "3 lost · goal: none", "5:12 · goal: under 7:00", "12 of 15".
+function honourDetail(pr) {
+  const u = pr.unit ?? '';
+  if (pr.at === 'most') return `${pr.have}${u} · goal: ${pr.need === 0 ? 'none' : `at most ${pr.need}${u}`}`;
+  return `${pr.have}${u} of ${pr.need}${u}`;
 }
 
 // Why an objective battle was lost, when it was the objective (not the citadel) that failed.
@@ -4670,7 +4792,8 @@ function defeatHint(g) {
   const p = g.teams.player;
   if (p.stats.mined < g.time * 4) return 'Tip: more miners early on means a bigger army later. Aim for 6–8.';
   if (p.stats.trained < 12) return 'Tip: keep every training queue busy. Gold in the bank does not fight.';
-  return keyText('Tip: hold near your walls until your army is bigger than theirs, then press [attack] to attack together. Mangonels crack walls from beyond the reach of the tower.');
+  const siege = p.allowed?.has('catapult') ? ' Mangonels crack walls from beyond the reach of the tower.' : p.allowed?.has('ballista') ? ' Heavy Ballistae outrange the tower.' : '';
+  return keyText(`Tip: hold near your walls until your army is bigger than theirs, then press [attack] to attack together.${siege}`);
 }
 
 // ------------------------------------------------------------------ HUD refresh
@@ -4787,6 +4910,8 @@ function resetTrainTray() {
 
 function updateHud(dt, running = true) {
   const g = S.game;
+  layoutStack();
+  frontCue(g);
   const tid = localTeam();
   const team = g.teams[tid];
   const gold = Math.floor(team.gold);
@@ -5635,7 +5760,10 @@ function speechReset() {
   S.speechSaid = new Set();
   S.speechCount = {};
   S.speechQueue = [];
+  // A retry of the same battle skips the opening speech it has just heard.
+  if (S.cfg?.level && S.startHeard === speechKey()) for (const sp of speechesFor(S.cfg.level)) if (sp.on === 'start') S.speechSaid.add(sp.id);
 }
+const speechKey = () => `${S.cfg?.mode}|${S.cfg?.level}|${S.cfg?.trial ?? ''}`;
 function speechAllowed() {
   return settings.speeches !== false && S.cfg?.mode === 'campaign' && S.game?.status === 'playing';
 }
@@ -5669,6 +5797,7 @@ function speechTick(g) {
 }
 function queueSpeech(sp) {
   S.speechSaid.add(sp.id);
+  if (sp.on === 'start') S.startHeard = speechKey();
   if (S.speech) {
     if (S.speechQueue.length < 1) S.speechQueue.push(sp);
   } else speak(sp);

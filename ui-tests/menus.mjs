@@ -245,6 +245,10 @@ async function goTo(page, screen) {
     await page.waitForSelector('#screen-campaign.active');
     await page.evaluate(() => document.querySelector('#war-council .council-edit').click());
   } else await page.evaluate((s) => document.querySelector(`#screen-title [data-go="${s}"], [data-go="${s}"]`).click(), screen);
+  // A new save's Start opens the first battle's briefing; its "View campaign" leads to the map.
+  if (screen === 'campaign' && await page.locator('#brief-campaign:not([hidden])').count()) {
+    await page.evaluate(() => document.querySelector('#brief-campaign').click());
+  }
   await page.waitForSelector(`#screen-${screen}.active`);
   await settle(page);
 }
@@ -310,9 +314,16 @@ for (const vp of VIEWPORTS) {
             });
             await page.reload();
             await page.waitForSelector('#screen-title.active', { timeout: 30000 });
-            await goTo(page, 'campaign');
-            await page.evaluate(() => document.querySelector('#level-detail .cta').click());
-            await page.waitForFunction(() => document.querySelector('.app').dataset.screen === 'battle', null, { timeout: 30000 });
+            // Start, on a new save, opens battle 1's briefing directly.
+            await page.evaluate(() => document.querySelector('#screen-title [data-go="campaign"]').click());
+            await page.waitForSelector('#modal-brief:not([hidden])');
+            assert.ok(await page.locator('#brief-campaign:not([hidden])').count(), `${vp.name}: the first briefing offers the campaign map`);
+            assert.equal(await page.locator('#brief-diff .diff-pill').count(), 3, `${vp.name}: and the difficulty`);
+            // A focused "bonus goals" button answers Enter itself: it never starts the battle.
+            await page.locator('#brief-more').focus();
+            await page.keyboard.press('Enter');
+            await settle(page);
+            assert.ok(await page.locator('#modal-brief:not([hidden])').count(), `${vp.name}: Enter on a focused button inside the briefing does not start the battle`);
             await page.evaluate(() => document.querySelector('#modal-brief:not([hidden]) .cta')?.click());
             const overlaps = [];
             for (let i = 0; i < 8; i++) {
@@ -323,7 +334,7 @@ for (const vp of VIEWPORTS) {
                   const cs = getComputedStyle(e);
                   return r.width && r.height && !e.closest('[hidden]') && cs.visibility !== 'hidden' && Number(cs.opacity) > 0.05;
                 }).map((e) => [e.id || e.className, e.getBoundingClientRect()]);
-                const boxes = vis('#speech .speech-card, #tip, #coach-card, #announce, .tutorial-card');
+                const boxes = vis('#speech .speech-card, #tip, #coach-card, #announce, .tutorial-card, #objective, #water, .hud-chips');
                 const out = [];
                 for (let a = 0; a < boxes.length; a++) for (let b = a + 1; b < boxes.length; b++) {
                   const [n1, r1] = boxes[a];
@@ -339,11 +350,34 @@ for (const vp of VIEWPORTS) {
               return r.width && !b.closest('[hidden]') && getComputedStyle(b).visibility !== 'hidden';
             }).length);
             assert.ok(controls <= 8, `${vp.name}: battle 1 shows at most 8 controls (shows ${controls})`);
+            // Paused, a training key spends nothing and queues nothing.
             await page.evaluate(() => document.querySelector('#pause-btn').click());
+            await page.waitForSelector('#modal-pause:not([hidden])');
+            const before = await page.evaluate(() => ({ gold: Math.floor(window.ridgefront.S.game.teams.player.gold), q: Object.values(window.ridgefront.S.game.teams.player.queues).reduce((a, x) => a + x.count, 0) }));
+            await page.keyboard.press('Digit1');
+            await page.keyboard.press('Digit2');
+            await settle(page);
+            const after = await page.evaluate(() => ({ gold: Math.floor(window.ridgefront.S.game.teams.player.gold), q: Object.values(window.ridgefront.S.game.teams.player.queues).reduce((a, x) => a + x.count, 0) }));
+            assert.deepEqual(after, before, `${vp.name}: keys behind the pause menu do nothing`);
             await page.evaluate(() => document.querySelector('#modal-pause [data-act="quit"]').click());
           });
         }
         return;
+      }
+
+      if (vp.width <= 640) {
+        test('Chronicle on a phone: Back steps from an entry to its list, then out', async () => {
+          await goTo(page, 'history');
+          await press(page, vp, '#history-tabs .tab >> nth=1');
+          await press(page, vp, '#history-list .history-card >> nth=0');
+          assert.ok(await page.locator('#history-detail').isVisible(), `${vp.name}: an entry opens full screen`);
+          await page.evaluate(() => document.querySelector('#screen-history .panel-head .back').click());
+          await settle(page);
+          assert.ok(await page.locator('#screen-history.active #history-list').isVisible(), `${vp.name}: Back returns to the list`);
+          await page.evaluate(() => document.querySelector('#screen-history .panel-head .back').click());
+          await settle(page);
+          assert.ok(await page.locator('#screen-collection.active').count(), `${vp.name}: Back again returns to the Collection`);
+        });
       }
 
       test('campaign: pick a battle, read it, and come back', async () => {
@@ -508,3 +542,26 @@ for (const vp of VIEWPORTS) {
     });
   }
 }
+
+// Installed once, the game must start with no connection: every module and the art of the first
+// screens come from the service worker's shell.
+describe('offline start', () => {
+  test('after one visit, the game starts offline', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, serviceWorkers: 'allow', reducedMotion: 'reduce' });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
+    await page.goto(base);
+    await page.waitForSelector('#screen-title.active', { timeout: 30000 });
+    await page.evaluate(async () => {
+      const reg = await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller) await new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }));
+      return !!reg.active;
+    });
+    await ctx.setOffline(true);
+    await page.reload();
+    await page.waitForSelector('#screen-title.active', { timeout: 20000 });
+    assert.deepEqual(errors, [], 'no script errors offline');
+    await ctx.close();
+  });
+});

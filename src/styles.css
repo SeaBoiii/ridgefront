@@ -1985,7 +1985,7 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
 #stage.dragging-banner { cursor: grabbing; }
 
 /* A briefing's Begin is always on screen: the button row stays pinned while the text scrolls. */
-.modal-card.pinned-actions .modal-actions { position: sticky; bottom: -16px; z-index: 1; margin: 6px -18px -16px; padding: 10px 18px 14px; background: linear-gradient(rgba(23, 19, 30, 0), var(--panel-solid) 30%); }
+.modal-card.pinned-actions .modal-actions { position: sticky; bottom: -16px; z-index: 1; margin: 6px -18px -16px; padding: 10px 18px 14px; background: var(--panel-solid); box-shadow: 0 -16px 14px -4px var(--panel-solid); }
 
 /* Phones and short screens: a commander's speech is one compact strip under the walls' health. */
 @media (max-height: 560px), (max-width: 640px) {
@@ -2283,3 +2283,43 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
 .battle-name { display: block; max-width: min(36vw, 340px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-height: 520px) { .battle-name { display: none; } }
 
+/* ------------------------------------------------------------------ one layout for what floats over the field */
+/* The status column under the minimap (objective, water, relief, phase) is never covered: speech,
+   tips and announcements are placed below its measured bottom (--stack-bottom, set by the HUD). */
+.announce { top: max(28%, calc(var(--stack-bottom, 120px) + 18px)); }
+.speech-card { top: max(calc(7vh + 200px), calc(var(--stack-bottom, 120px) + 24px)); }
+@media (max-height: 520px), (max-width: 640px) {
+  .announce { top: max(30%, calc(var(--stack-bottom, 90px) + 10px)); }
+  .speech-card { top: calc(var(--stack-bottom, 80px) + 6px); }
+  .tip-card { top: calc(var(--stack-bottom, 80px) + 8px); }
+}
+.speech-band { top: max(calc(7vh + 170px), calc(var(--stack-bottom, 120px) - 6px)); }
+
+/* "See the front": a pill at the edge where the fighting is, when it is off screen. */
+.front-cue {
+  position: absolute; top: 46%; z-index: 6; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
+  border: 1px solid var(--gold); border-radius: 999px; background: rgba(18, 13, 22, 0.9); color: #f6e6c0;
+  font: 700 0.9rem/1 var(--display); letter-spacing: 0.04em; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+}
+.front-cue[hidden] { display: none; }
+.front-cue[data-side="right"] { right: max(12px, env(safe-area-inset-right)); }
+.front-cue[data-side="left"] { left: max(12px, env(safe-area-inset-left)); }
+.front-cue[data-side="right"]::after { content: "›"; font-size: 1.3rem; color: var(--gold); }
+.front-cue[data-side="left"]::before { content: "‹"; font-size: 1.3rem; color: var(--gold); }
+.front-cue kbd { font-size: 0.75rem; }
+.front-cue:hover { background: rgba(48, 36, 18, 0.95); }
+.front-cue.cue-in { animation: rise 0.25s ease; }
+@media (pointer: coarse) { .front-cue kbd { display: none; } }
+
+/* An upright phone in battle can leave instead of being stuck behind the turn-sideways screen. */
+.rotate-leave { margin-top: 10px; pointer-events: auto; }
+/* On phones, the small links under the title menu sit on a quiet strip, legible over bright art. */
+@media (max-width: 640px), (max-height: 520px) {
+  .menu-minor { align-self: center; padding: 4px 14px; border-radius: 999px; background: rgba(14, 10, 18, 0.72); box-shadow: 0 0 0 1px var(--line); }
+}
+/* A new player's first briefing (from Start): the difficulty, and the way to the campaign map. */
+.brief-diff { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 6px; }
+.brief-diff[hidden] { display: none; }
+.brief-diff > span:first-child { font: 700 0.75rem/1 var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
+/* On a short screen the result keeps one row of actions: the receipt is for sharing, later. */
+@media (max-height: 520px) { #result-receipt { display: none; } }

@@ -30,6 +30,13 @@ export function reachedBattle(stars, campaign) {
   return Math.min(campaign.length, last + 1);
 }
 
+// The Field School follows what has been learned: each campaign victory (in any order, so a player
+// who takes Syria before Persia after Act I is taught the same way) brings the next control.
+// `learned` is the lesson number this battle teaches: one more than the battles won.
+export function learnedLevel(stars, campaign) {
+  return 1 + campaign.filter((l) => (stars[l.id] ?? 0) > 0).length;
+}
+
 // The controls on screen in a battle. `battle` is this campaign battle's place (0 outside the
 // campaign); `reached` is the furthest battle reached; `all` shows every control.
 export function controlsFor({ battle = 0, reached = 1, all = false }) {
