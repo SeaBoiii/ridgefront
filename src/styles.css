@@ -2269,7 +2269,7 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
 
 /* Unit cards: a name too long for a narrow card gives way to the portrait (as on phones) rather
    than shrinking below 12 px; laptops give the cards a little more room. */
-@container (max-width: 76px) { .card .name { display: none; } }
+
 @media (max-width: 1320px) and (min-height: 521px) {
   .orders { width: 316px; }
   .purse { min-width: 112px; }
@@ -2323,3 +2323,51 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
 .brief-diff > span:first-child { font: 700 0.75rem/1 var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
 /* On a short screen the result keeps one row of actions: the receipt is for sharing, later. */
 @media (max-height: 520px) { #result-receipt { display: none; } }
+
+/* ------------------------------------------------------------------ unit cards: a name and a price, always */
+/* A wide card shows the full name; a narrow one (a phone, eight cards on a laptop) one short word,
+   at 12 px. The price has its own row; the wait for gold sits beside it only on a wide card, and
+   never on top of it. */
+.card .short { display: none; max-width: 100%; padding: 1px 0; font: 700 0.75rem/1.2 var(--display); letter-spacing: 0; text-align: center; white-space: nowrap; color: var(--text); }
+.card .cost-row { display: flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; }
+.card .eta { position: static; font: 700 0.75rem/1.2 var(--display); color: #ffcf7a; letter-spacing: 0; white-space: nowrap; }
+@container (max-width: 76px) {
+  .card .name { display: none; }
+  .card .short { display: block; }
+}
+@container (max-width: 92px) { .card .eta { display: none; } }
+/* Short of gold: the price says so and the soldier dims a little; the name stays readable. */
+.card.poor, .card.capped { filter: none; }
+.card.poor canvas, .card.capped canvas { opacity: 0.5; filter: saturate(0.3); }
+.card.poor .cost { color: #ffb39f; }
+.card.poor .cost::before { background: #ffb39f; }
+@media (max-height: 520px), (max-width: 1100px) {
+  /* Compact docks always show the short name, so a card sizes to fit it (no container sizing). */
+  .card { container-type: normal; flex: 1 0 auto; min-width: 48px; padding: 2px 4px 3px; }
+  .card .name, .card .eta { display: none; }
+  .card .short { display: block; }
+  .card canvas { flex: none; width: 40px; height: 30px; align-self: center; }
+}
+
+/* Key badges sit in their own corner, on a backing, clear of the icon and the word. */
+.order kbd, .tool kbd { padding: 0 4px; border-radius: 4px; background: rgba(12, 9, 18, 0.85); line-height: 1.35; }
+@media (min-height: 521px) and (min-width: 1101px) { .order { padding: 0 24px 0 10px; } }
+
+/* The Last Stand's wave line always shows, even where citadel names give way to the bars. */
+.app.survival #fort-enemy .fort-name { display: block; }
+
+/* Mastery, the first time it appears in the Forge. */
+.mastery-note { margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; background: rgba(240, 193, 75, 0.1); border: 1px solid var(--gold-line); font-size: 0.85rem; color: var(--soft); }
+
+/* Commanding on a phone: the soldier's name and ability (with its cooldown) above the pad. */
+@media (pointer: coarse) and (max-height: 520px), (pointer: coarse) and (max-width: 1100px) {
+  .app.commanding .command-card { height: auto; flex-direction: column; align-items: stretch; gap: 4px; padding: 6px 8px 6px; }
+  .app.commanding .command-card .command-body { position: static; display: flex; flex-direction: row; align-items: center; gap: 10px; min-width: 0; }
+  .app.commanding .command-card .command-title { display: flex; flex: none; gap: 6px; align-items: baseline; }
+  .app.commanding .command-card .command-title strong { font-size: 0.85rem; }
+  .app.commanding .command-card .command-title span { display: none; }
+  .app.commanding .command-card .command-ability { display: flex; flex: 1; min-width: 0; font-size: 0.8rem; }
+  .app.commanding .command-card .command-ability kbd { display: none; }
+  .app.commanding .command-card .meter.small { width: 60px; flex: none; height: 5px; }
+}
+

@@ -2812,6 +2812,7 @@ function startBattle(cfg) {
   $('battle-name').textContent = expTag ?? (level ? `${level.name}${diffTag}` : cfg.mode === 'survival' ? `Last Stand · ${mapName}${foeTag}`
     : cfg.daily ? `Daily · ${cfg.daily.day} · ${presetOf(cfg.preset).name}` : `${mapName} · ${game.difficulty.name}${game.preset ? ` · ${presetOf(game.preset).name}` : ''}`);
   $('fort-enemy').querySelector('.fort-name').textContent = cfg.mode === 'survival' ? 'Next wave' : FACTIONS[game.faction].fort;
+  app.classList.toggle('survival', cfg.mode === 'survival');
 
   if (level) {
     S.paused = true;
@@ -3077,7 +3078,9 @@ function buildCards() {
     const cost = S.game.costOf(tid, type);
     const uname = unitName(type, S.game, tid);
     b.title = `${uname} (${key}): ${def.role}\n${def.desc}\n${cost} gold · ${def.pop} army · ${def.hp} health\nRight-click to cancel one from the queue.`;
-    b.innerHTML = `<canvas></canvas><kbd data-key="train${key}">${keyLabel(keyOf(`train${key}`))}</kbd><span class="forge-pips"></span><span class="card-anvil" role="button" aria-label="An upgrade is ready at the Forge" hidden><img alt="" src="./assets/art/ui/hud-forge.webp"></span><span class="name">${uname}</span><span class="cost">${cost}</span><span class="eta"></span><span class="queue" hidden></span><i class="progress"></i>`;
+    b.innerHTML = `<canvas></canvas><kbd data-key="train${key}">${keyLabel(keyOf(`train${key}`))}</kbd><span class="forge-pips"></span><span class="card-anvil" role="button" aria-label="An upgrade is ready at the Forge" hidden><img alt="" src="./assets/art/ui/hud-forge.webp"></span><span class="name">${uname}</span><span class="short" aria-hidden="true">${SHORT_NAME[type] ?? uname}</span><span class="cost-row"><span class="cost">${cost}</span><span class="eta"></span></span><span class="queue" hidden></span><i class="progress"></i>`;
+    // Its accessible name is the whole sentence: the short name and the numbers are for the eye.
+    b.setAttribute('aria-label', `Train ${uname}, ${cost} gold`);
     b.title = '';
     // The full details follow the mouse (and keyboard focus). A tap is a tap: it trains, and shows
     // nothing that would cover the field.
@@ -3288,6 +3291,11 @@ function coachNext() {
   if (!g || S.coach || !S.coachQueue?.length || g.status !== 'playing' || S.briefing || S.speech || S.paused || S.forgeOpen || S.placing) return;
   const item = S.coachQueue[0];
   // The war horn is shown when it can first be used, and the Forge's mastery when it opens.
+  // Forge mastery is introduced inside the Forge, when it is first opened with mastery in it.
+  if (item.id === 'capstones') {
+    S.coachQueue.shift();
+    return;
+  }
   const order = ['rally', 'barrage', 'vanguard'].includes(item.id) ? RESOLVE_ORDERS.find((o) => o.id === item.id) : null;
   if (order && (g.teams[localTeam()].resolve ?? 0) < order.cost) return;
   if (!order && g.time < 4) return;
@@ -3408,6 +3416,14 @@ function cancelPlacing() {
   document.querySelector('[data-order="barrage"]')?.classList.remove('aiming');
 }
 
+// The name a narrow unit card shows (a phone, a laptop with eight cards): one short word that fits
+// at 12 px, never shrunk below it. The full name is on wide cards, in the tooltip and the
+// accessible name.
+const SHORT_NAME = {
+  miner: 'Miner', blade: 'Sword', archer: 'Archer', shield: 'Spear', lancer: 'Rider', storm: 'Naffat', catapult: 'Mangonel',
+  mubariz: 'Mubariz', sapper: 'Sapper', banner: 'Banner', horsearcher: 'Horse bow', ballista: 'Ballista', cataphract: 'Armoured', elephant: 'Elephant',
+};
+
 function trainUnit(type) {
   const g = S.game;
   if (!g || g.status !== 'playing' || S.briefing || S.replay) return;
@@ -3423,6 +3439,7 @@ function trainUnit(type) {
     recordCmd({ c: 'train', u: type });
     audio.ui('buy');
     S.tips?.flag(`train-${type}`);
+    cardEls[type]?.b.classList.remove('new');
     return;
   }
   audio.ui('error');
@@ -3581,6 +3598,16 @@ function toggleForge(force, focusId = null) {
     setText($('forge-sub'), S.net ? 'For this battle' : 'For this battle · slowed while open');
     renderForge();
     S.tips?.flag('forge');
+    // The first time mastery is in it: open that group and say what it is.
+    const mastery = $('forge-list').querySelector('.forge-group.mastery');
+    if (mastery && !progress.seen['fs-capstones']) {
+      progress.seen['fs-capstones'] = true;
+      saveProgress();
+      mastery.open = true;
+      const note = el('p', 'mastery-note');
+      note.textContent = 'New: mastery upgrades. Pick one of each pair; the other closes for this battle.';
+      mastery.querySelector('summary').after(note);
+    }
     if (focusId) {
       const tile = $('forge-list').querySelector(`.tech[data-id="${focusId}"]`);
       if (tile) {
@@ -3776,7 +3803,7 @@ function forgePrice(g, r, st) {
   if (st.cls === 'done') return 'Owned';
   if (st.cls === 'working') return `Forging ${Math.ceil(R.active.time - R.active.t)}s`;
   if (st.cls === 'queued') return 'Next';
-  if (st.cls === 'poor') return `Need ${Math.ceil(r.cost - team.gold)} more`;
+  if (st.cls === 'poor') return `${r.cost} · need ${Math.ceil(r.cost - team.gold)}`;
   if (st.cls === 'ready queue') return `${r.cost} · next`;
   if (st.cls === 'locked') return st.text;
   return String(r.cost);
@@ -5041,26 +5068,28 @@ function updateHud(dt, running = true) {
     setWidth(H.fortELag, ef.hp / ef.maxHp);
   } else if (g.wave) {
     const left = Math.max(0, g.wave.next - g.time);
-    setText(H.fortEName, g.wave.n ? `Wave ${g.wave.n} · next in ${Math.ceil(left)}s` : `First wave in ${Math.ceil(left)}s`);
+    const alive = g.wave.n ? g.units.filter((u) => !u.dead && u.team === 'enemy' && u.wave === g.wave.n).length : 0;
+    setText(H.fortEName, !g.wave.n ? `First wave in ${Math.ceil(left)}s`
+      : alive ? `Wave ${g.wave.n} · ${alive} left · next in ${Math.ceil(left)}s` : `Wave ${g.wave.n} held · next in ${Math.ceil(left)}s`);
     setWidth(H.fortE, 1 - left / 60);
     setWidth(H.fortELag, 1 - left / 60);
   }
 
   updateTrainTray(team);
   for (const [type, c] of Object.entries(cardEls)) {
-    const def = g.defOf('player', type);
+    const def = g.defOf(tid, type);
     const q = team.queues[type];
     const hideQ = q.count === 0;
     if (c.queue.hidden !== hideQ) c.queue.hidden = hideQ;
     setText(c.queue, String(q.count));
     setWidth(c.progress, q.count ? q.t / def.train : 0);
-    const cost = g.costOf('player', type);
+    const cost = g.costOf(tid, type);
     toggle(c.b, 'poor', team.gold < cost);
-    toggle(c.b, 'capped', team.gold >= cost && !g.popRoom('player', type));
+    toggle(c.b, 'capped', team.gold >= cost && !g.popRoom(tid, type));
     // Short of gold: when it will be affordable, from steady income (spoils are not counted on).
     const steady = ((S.rate?.mined ?? 0) + (S.rate?.vein ?? 0) + (S.rate?.stipend ?? 0)) / 60;
     const wait = team.gold < cost && steady > 0.05 ? Math.ceil((cost - team.gold) / steady) : 0;
-    setText(c.eta, wait && wait < 600 ? `${wait}s` : '');
+    setText(c.eta, wait && wait < 600 ? `in ${wait}s` : '');
   }
   for (const b of H.stances) {
     const on = b.dataset.stance === team.stance;
@@ -5187,6 +5216,11 @@ canvas.addEventListener('pointerdown', (e) => {
   if (!inBattle()) return;
   if (e.button === 1) e.preventDefault();
   if (e.button === 2) return;
+  // A tap on the field while the Forge is open closes it (and does nothing else).
+  if (S.forgeOpen) {
+    toggleForge(false);
+    return;
+  }
   canvas.setPointerCapture(e.pointerId);
   S.mouse.down = true;
   S.mouse.dragging = false;

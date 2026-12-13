@@ -489,6 +489,33 @@ for (const vp of VIEWPORTS) {
           }
         }
         if (!upright) {
+          // Every unit card shows a name and a price, at low gold too, with the wait for gold never
+          // on top of the price, and a full accessible name.
+          await page.evaluate(() => { window.ridgefront.S.game.teams.player.gold = 30; });
+          await page.waitForTimeout(400);
+          const cardIssues = await page.evaluate(() => {
+            const out = [];
+            const box = (el) => el.getBoundingClientRect();
+            const shown = (el) => el && box(el).width > 0 && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden';
+            for (const c of document.querySelectorAll('.cards .card')) {
+              const label = c.getAttribute('aria-label') ?? '';
+              if (!/^Train .+, \d+ gold$/.test(label)) out.push(`card accessible name: "${label}"`);
+              const name = [...c.querySelectorAll('.name, .short')].find(shown);
+              if (!name) out.push(`no name on the card: ${label}`);
+              else if (name.scrollWidth > name.clientWidth + 1) out.push(`card name cut off: ${name.textContent}`);
+              const cost = c.querySelector('.cost');
+              if (!shown(cost)) out.push(`no price on the card: ${label}`);
+              const eta = c.querySelector('.eta');
+              if (shown(eta) && shown(cost)) {
+                const a = box(eta);
+                const b = box(cost);
+                if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push(`the wait sits on the price: ${label}`);
+              }
+            }
+            return out;
+          });
+          assert.deepEqual(cardIssues, [], `${vp.name}: every unit card shows a name and a price`);
+          await page.evaluate(() => { window.ridgefront.S.game.teams.player.gold = 900; });
           // The Forge is a side panel: the field beside it stays clear, and a solo battle slows.
           // (A daily whose rules close the Forge has nothing to open.)
           const forgeOpen = await page.evaluate(() => !window.ridgefront.S.game.teams.player.noForge);
