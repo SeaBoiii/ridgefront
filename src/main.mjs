@@ -58,7 +58,12 @@ const SAVE_VERSION = 2;
 const settings = { master: 80, music: 55, sfx: 85, amb: 70, voice: 90, mono: false, shake: 100, gore: true, bars: false, status: true, markers: true, postFx: true, quality: 'auto', edge: false, tips: true, speeches: true, follow: true, textScale: 100, fullscreen: true, spokenLine: true, allControls: false, calmFlash: false, reduceMotion: false, keys: {}, muted: false, weather: true, tags: true, speed: 1, cheats: false, cheatFlags: {}, ...store.get('settings', {}) };
 if (store.get('settings', {}).reduceMotion === undefined && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) settings.reduceMotion = true;
 // Saves already well into the campaign start with every control on screen.
-if (store.get('settings', {}).allControls === undefined && reachedBattle(store.get('progress', {}).stars ?? {}, CAMPAIGN) > 10) settings.allControls = true;
+// Only saves from before the Field School: a save that has met it is marked, so a new player
+// crossing battle 10 never has every control switched on behind their back.
+{
+  const prog = store.get('progress', {});
+  if (!prog.fieldSchool && store.get('settings', {}).allControls === undefined && reachedBattle(prog.stars ?? {}, CAMPAIGN) > 10) settings.allControls = true;
+}
 // On a phone the commander's own-language line makes the speech too tall: English only, unless asked.
 if (store.get('settings', {}).spokenLine === undefined && window.matchMedia?.('(pointer: coarse)').matches) settings.spokenLine = false;
 const progress = {
@@ -329,7 +334,7 @@ function announce(title, sub = '', kind = '') {
 }
 
 // ------------------------------------------------------------------ menus
-const RESERVED_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'ShiftLeft', 'ShiftRight', 'Backquote']);
+const RESERVED_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Backquote']);
 let activeKeyListener = null;
 
 function showMenu(name) {
@@ -386,7 +391,7 @@ document.addEventListener('click', (e) => {
   }
   audio.ui('click');
   const to = btn.dataset.go;
-  if (S.menu === 'history' && to === 'title' && chronView === 'detail' && chronTab !== 'war' && PHONE.matches) {
+  if (S.menu === 'history' && to === 'collection' && chronView === 'detail' && chronTab !== 'war' && PHONE.matches) {
     chronView = 'list';
     renderHistory();
     return;
@@ -1346,11 +1351,30 @@ function standWavesFor(foeId) {
       ['3+', 'Caravan Supply relic choice every 3 cleared waves'],
     ];
   }
+  if (foeId === 'carthage') {
+    return [
+      ['1', `${many(outlaw('blade', 'carthage'))} & ${many(outlaw('archer', 'carthage'))}`],
+      ['4', `${many(outlaw('shield', 'carthage'))} shield walls`],
+      ['5', 'Armoured Cataphracts every fifth wave', 'ghul'],
+      ['8', 'Mangonels join the siege'],
+      ['10', 'Exarch Gregory, every tenth wave', 'ifrit'],
+      ['3+', 'Caravan Supply relic choice every 3 cleared waves'],
+    ];
+  }
+  if (foeId === 'khorasan') {
+    return [
+      ['1', `${many(outlaw('blade', 'khorasan'))} & ${many(outlaw('archer', 'khorasan'))}`],
+      ['5', 'Horse Archers ride in, and Ballistae every fifth wave', 'ghul'],
+      ['8', 'Ballistae join the line'],
+      ['10', 'Mahoe Suri, every tenth wave', 'ifrit'],
+      ['3+', 'Caravan Supply relic choice every 3 cleared waves'],
+    ];
+  }
   if (foeId === 'coalition') {
     return [
-      ['1+', 'Rotating waves: Outlaws → Persia → Rome → Makuria'],
+      ['1+', 'Rotating waves: Outlaws → Persia → Rome → Makuria → Carthage → the Sogdians'],
       ['5', 'Ghuls, War Elephants & Cataphracts on milestone waves', 'ghul'],
-      ['6+', 'Enemy Forge upgrades and wave mutators (Swift / Ironclad)'],
+      ['6+', 'Enemy Forge upgrades and wave mutators (Swift, Ironclad, Fiery)'],
       ['10', 'Boss waves every tenth wave', 'ifrit'],
       ['3+', 'Caravan Supply relic choice every 3 cleared waves'],
     ];
@@ -2241,7 +2265,7 @@ function renderWar(animate = true) {
       const go = el('button', 'cta small');
       go.type = 'button';
       go.textContent = won(sel) ? 'Fight it again' : 'To battle';
-      go.addEventListener('click', () => startBattle({ mode: 'campaign', level: sel.level }));
+      go.addEventListener('click', () => launchCampaign(sel.level));
       d.querySelector('div').append(go);
     }
   }
@@ -2534,8 +2558,20 @@ $('import-save').addEventListener('change', async (e) => {
     return;
   }
   if (!window.confirm('Replace your campaign, records, achievements, Armoury and settings with this backup?')) return;
-  store.set('progress', { ...data.progress, v: SAVE_VERSION });
-  if (data.settings) store.set('settings', data.settings);
+  // Both writes must land. If either fails (a full disk, private mode), the old save is put
+  // back exactly as it was, so a failed restore never loses anything.
+  const before = { progress: localStorage.getItem('ridgefront.progress'), settings: localStorage.getItem('ridgefront.settings') };
+  const ok = store.set('progress', { ...data.progress, v: SAVE_VERSION }) && (!data.settings || store.set('settings', data.settings));
+  if (!ok) {
+    try {
+      for (const [k, v] of Object.entries(before)) {
+        if (v == null) localStorage.removeItem(`ridgefront.${k}`);
+        else localStorage.setItem(`ridgefront.${k}`, v);
+      }
+    } catch { /* nothing more can be done: the game still holds the old save in memory */ }
+    toast('The backup could not be saved on this device. Your current save is unchanged.', 'warn');
+    return;
+  }
   toast('Backup restored: reloading', 'gold');
   setTimeout(() => location.reload(), 600);
 });
@@ -2548,6 +2584,9 @@ function validateBackup(d) {
   if (!isMap(p.stars) || Object.values(p.stars ?? {}).some((n) => typeof n !== 'number' || n < 0 || n > 3)) return 'its campaign stars look damaged';
   if (!isMap(p.achievements) || !isMap(p.honours) || !isMap(p.counters) || !isMap(p.skirmish)) return 'its records look damaged';
   if (d.settings != null && !isMap(d.settings)) return 'its settings look damaged';
+  for (const k of ['seen', 'fronts', 'hardWins', 'trials', 'dailies', 'cosmetics']) if (!isMap(p[k])) return 'its records look damaged';
+  for (const k of ['veterans', 'fallen', 'skirmishLineup', 'campaignLineup']) if (p[k] != null && !Array.isArray(p[k])) return 'its army records look damaged';
+  if ((p.veterans ?? []).some((v) => !v || typeof v.name !== 'string' || typeof v.type !== 'string')) return 'its veterans look damaged';
   return null;
 }
 $('settings').addEventListener('input', (e) => {
@@ -2563,7 +2602,7 @@ $('settings').addEventListener('input', (e) => {
   saveSettings();
 });
 $('reset-armoury').addEventListener('click', () => {
-  if (!window.confirm('Reset all achievements, tallies and Armoury choices?')) return;
+  if (!window.confirm('Reset your Armoury choices, tallies and achievements? Achievements your campaign record still earns (winning an act, for example) come straight back.')) return;
   progress.achievements = {};
   progress.counters = {};
   progress.fronts = {};
@@ -2576,7 +2615,7 @@ $('reset-armoury').addEventListener('click', () => {
   toast('Achievements and Armoury reset');
 });
 $('reset-progress').addEventListener('click', () => {
-  if (!window.confirm('Reset campaign stars and honours, skirmish records, your Last Stand best and the tips you have seen? Achievements and the Armoury are kept.')) return;
+  if (!window.confirm('Reset campaign stars and honours, trials, Daily records, skirmish records, your Last Stand best, your veterans, the War Council and the tips you have seen? Achievements and the Armoury are kept. Export a backup first if you might want this save back.')) return;
   progress.stars = {};
   // Honours go too, or a reset battle would hand its stars straight back on the next win.
   progress.honours = {};
@@ -2592,6 +2631,8 @@ $('reset-progress').addEventListener('click', () => {
   progress.veterans = [];
   progress.fallen = [];
   progress.campaignCustomLineup = false;
+  progress.doctrine = 'none';
+  progress.gambit = 'none';
   progress.seen = {};
   selectedLevel = null;
   selectedTrial = null;
@@ -2674,6 +2715,7 @@ function startBattle(cfg) {
   S.incomeLog = [];
   S.hud = {};
   S.taught = new Set(); // one-off teaching prompts already shown this battle
+  S.announceLater = [];
   const battleNo = cfg.mode === 'campaign' ? CAMPAIGN.findIndex((l) => l.id === cfg.level) + 1 : 0;
   S.battleNo = battleNo;
   S.controls = controlsFor({ battle: battleNo, reached: reachedBattle(progress.stars, CAMPAIGN), all: !!settings.allControls || !!S.net || cfg.mode === 'drill' });
@@ -2727,6 +2769,7 @@ function startBattle(cfg) {
   buildCards();
   setupTips();
   audio.faction = game.faction;
+  audio.playerFaction = game.playerFaction ?? 'arab';
   audio.playMusic('battle');
   audio.setIntensity(0.05);
   audio.setAmbience(game.weather, game.map.id);
@@ -2891,7 +2934,10 @@ document.addEventListener('click', (e) => {
     toggleFocus();
     pause(false);
   }
-  if (act === 'restart') startBattle(S.cfg);
+  if (act === 'restart') {
+    if (S.cfg?._replay) startReplay(S.cfg._replay.data);
+    else startBattle(S.cfg);
+  }
   if (act === 'quit') leaveBattle();
   if (act === 'howto' || act === 'settings') {
     $('modal-pause').hidden = true;
@@ -3124,6 +3170,22 @@ function showInspect(type, card) {
 }
 function hideInspect() {
   $('inspect').hidden = true;
+}
+
+// ------------------------------------------------------------------ dialogs own the keyboard
+// While a dialog is open, the battlefield, the dock and the menus behind it are inert (no Tab, no
+// clicks, no screen-reader focus), and focus returns to where it was when the dialog closes.
+const dialogState = { open: false, before: null };
+function syncDialogs() {
+  const open = [...document.querySelectorAll('.modal')].some((m) => !m.hidden);
+  for (const el of [$('stage-wrap'), $('dock'), ...document.querySelectorAll('.screen')]) el.inert = open;
+  if (open && !dialogState.open) dialogState.before = document.activeElement;
+  if (!open && dialogState.open && dialogState.before?.isConnected) dialogState.before.focus({ preventScroll: true });
+  dialogState.open = open;
+}
+{
+  const watch = new MutationObserver(syncDialogs);
+  for (const m of document.querySelectorAll('.modal')) watch.observe(m, { attributes: true, attributeFilter: ['hidden'] });
 }
 
 // ------------------------------------------------------------------ Field School
@@ -4131,8 +4193,9 @@ function handleUiEvents(events) {
         S.moments?.push({ t: g.time, label: 'The city yields', ally: true });
         break;
       case 'script':
-        if (e.msg) announce(e.msg, '', 'warn');
-        if (e.raid) teach('shelter');
+        if (e.msg) announce(e.msg, e.sub ?? '', 'warn');
+        // A raid teaches Shelter once it has joined; before that (battle 1), Defend.
+        if (e.raid) teach(ctlOn('shelter') ? 'shelter' : 'raidDefend');
         break;
       case 'boss':
         if (e.utype === 'warlord') announce('The Ifrit', 'The fire djinn itself has taken the field', 'warn');
@@ -4404,10 +4467,15 @@ function showResult() {
   let note = '';
   const next = $('result-next');
   next.hidden = false;
+  $('modal-result').querySelector('[data-act="restart"]').textContent = S.replay ? 'Watch again' : 'Retry';
   if (S.replay) {
     $('result-kicker').textContent = 'Replay complete';
     next.hidden = true;
-    note = `Final state checksum: ${g.checksum().toString(16).padStart(8, '0')}`;
+    const rec = S.replay.data?.endHash;
+    const got = g.decidedHash ?? g.checksum();
+    note = !rec ? 'This replay has no recorded result to compare.'
+      : got === rec ? 'The replay matches the recorded battle.'
+        : 'This replay did not match the recorded battle. It may come from an older version of the game.';
   } else if (S.net) {
     $('result-kicker').textContent = S.net.mode === '1v1' ? `1v1 P2P Skirmish · ${g.map.name}` : `2P Co-op Last Stand · ${g.map.name}`;
     next.hidden = true;
@@ -4556,7 +4624,7 @@ function showResult() {
   // What this victory opens: New Game+, a mode, and the control the next battle brings.
   const unlockBox = $('result-unlock');
   const news = [];
-  if (cfg.mode === 'campaign' && victory && !cfg.trial) {
+  if (cfg.mode === 'campaign' && victory && !cfg.trial && !S.replay && !S.net && !g.cheated) {
     if (cfg.level === FINAL_BATTLE && !progress.seen.councilOpen) {
       progress.seen.councilOpen = true;
       news.push(['ui/hud-tactics', 'New Game+', 'The War Council', 'Shape every campaign battle: a doctrine, a gambit, your own seven units, and a retinue of veterans who remember. Find it over the campaign.']);
@@ -4673,7 +4741,7 @@ function updateTrainTray(team) {
       elc.innerHTML = '<span class="ring"><canvas></canvas></span><b class="count"></b><small class="eta"></small>';
       elc.addEventListener('contextmenu', (e) => {
         e.preventDefault();
-        if (S.game?.cancel('player', type)) audio.ui('click');
+        if (sendOrRun({ c: 'cancel', u: type }, () => S.game?.cancel(localTeam(), type))) audio.ui('click');
       });
       chip = { el: elc, ring: elc.querySelector('.ring'), count: elc.querySelector('.count'), eta: elc.querySelector('.eta'), order: trayOrder++, leaving: false };
       trayChips.set(type, chip);
@@ -5168,6 +5236,16 @@ for (const b of document.querySelectorAll('[data-touch]')) {
   const k = b.dataset.touch;
   const set = (on) => {
     if (k === 'left' || k === 'right' || k === 'attack') S.touch[k] = on;
+    // The strike button works like the mouse: a tap strikes, holding it charges (a heavy blow,
+    // or a drawn, armour-piercing shot), and letting go releases.
+    if (k === 'attack' && on) S.atkHoldAt = performance.now();
+    if (k === 'attack' && !on && S.atkHoldAt) {
+      const held = performance.now() - S.atkHoldAt;
+      S.atkHoldAt = 0;
+      const g = S.game;
+      if (g && held >= 140) sendOrRun({ c: 'input', i: { charging: false, releaseCharge: true } }, () => g.setInput(localTeam(), { charging: false, releaseCharge: true }));
+      else S.tapAttack = true;
+    }
   };
   b.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -5189,6 +5267,10 @@ window.addEventListener('keydown', (e) => {
   const g = S.game;
 
   if (!g) {
+    if (code === 'Escape' && !$('modal-replays').hidden) {
+      $('modal-replays').hidden = true;
+      return;
+    }
     if (code === 'Escape' && S.menu && S.menu !== 'title') {
       const back = document.querySelector('.screen.active .panel-head .back');
       if (back) back.click();
@@ -5198,13 +5280,23 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (S.briefing) {
-    if (code === 'Enter' || code === 'Space' || code === 'Escape') {
+    // A focused button (Read more, Begin) answers Enter and Space itself; with nothing focused,
+    // Enter begins. Escape never starts the battle.
+    const onButton = e.target.closest?.('#modal-brief button');
+    if ((code === 'Enter' || code === 'Space') && !onButton) {
       e.preventDefault();
       $('modal-brief').querySelector('.cta').click();
     }
     return;
   }
   if (S.resultShown) return;
+  if (S.coach) {
+    if (code === 'Enter' || code === 'Space' || code === 'Escape') {
+      e.preventDefault();
+      endCoach();
+    }
+    return;
+  }
   // Enter skips a commander's speech (the rest of the controls stay live while one plays).
   if (S.speech && code === 'Enter') {
     e.preventDefault();
@@ -5258,6 +5350,8 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (g.status !== 'playing' || S.replay) return;
+  // Nothing behind the pause menu or a relic choice can be ordered, trained or spent.
+  if (S.paused || S.relicOpen) return;
   const tid = localTeam();
   const commanding = g.teams[tid].controlled != null;
   if (act?.startsWith('train')) {
@@ -5442,14 +5536,14 @@ function readControls(dt) {
       if (held >= 140) releaseCharge = true;
       else S.tapAttack = true;
     }
-    const holdingAtk = k.has(keyOf('strike')) || S.mouse.attack || gp.attackHeld;
-    const chargeable = cu && (cu.type === 'archer' || (!cu.def.ranged && cu.type !== 'miner' && cu.type !== 'catapult'));
+    const holdingAtk = k.has(keyOf('strike')) || S.mouse.attack || gp.attackHeld || S.touch.attack;
+    const chargeable = cu && (cu.type === 'archer' || cu.type === 'horsearcher' || (!cu.def.ranged && cu.type !== 'miner' && cu.type !== 'catapult' && cu.type !== 'ballista'));
     const charging = !!(holdingAtk && chargeable && S.atkHoldAt && performance.now() - S.atkHoldAt >= 140);
     const tap = S.tapAttack || performance.now() < (S.tapAttackUntil ?? 0);
     S.tapAttack = false;
     const inp = {
       move: (right ? 1 : 0) - (left ? 1 : 0),
-      attack: (!chargeable && holdingAtk) || S.touch.attack || tap,
+      attack: (!chargeable && holdingAtk) || tap,
       charging,
       releaseCharge,
       aimX,
@@ -5636,7 +5730,9 @@ function endSpeech(skipped, rally = true) {
   $('tip').classList.remove('held');
   const later = S.announceLater ?? [];
   S.announceLater = [];
-  later.forEach((a, i) => setTimeout(() => S.game && announce(...a), 300 + i * 3500));
+  // Held announcements belong to this battle: a retry or a new battle never hears them.
+  const g0 = S.game;
+  later.forEach((a, i) => setTimeout(() => S.game === g0 && g0?.status === 'playing' && announce(...a), 300 + i * 3500));
   sh.voice?.stop();
   SP.el.classList.remove('on');
   setTimeout(() => {
@@ -5974,6 +6070,13 @@ $('install-pwa').addEventListener('click', async () => {
 // ------------------------------------------------------------------ boot
 async function boot() {
   applySettings();
+  // Mark the save as one that knows the Field School, and keep whatever the old-save migration
+  // decided, so it never runs again.
+  if (!progress.fieldSchool) {
+    progress.fieldSchool = 1;
+    saveProgress();
+    saveSettings();
+  }
   for (const id of Object.keys(MODE_LOCKS)) if (modeOpen(id)) progress.seen[`mode-${id}`] = true;
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
