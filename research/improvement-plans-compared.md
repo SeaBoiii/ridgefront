@@ -185,4 +185,29 @@ Ordered by what a player loses if it's wrong. Each pass ends with the tests pass
 
 ## Battles that win themselves
 
-*(Filled in from the no-input probe: every campaign battle, Normal difficulty, seeds 1–3, no orders and no purchases, capped at ten minutes.)*
+The no-input probe ran every campaign battle on Normal, seeds 1–3, with no orders and no purchases, capped at ten minutes. Most battles were lost or stalled, as they should be. Two won:
+
+| Battle | No input, before | Why | After the change |
+|---|---|---|---|
+| 6 · The Sword Arrives | Won at 1:40 in every seed, faster than active play (autoplayer median 2:30) | The walls falling below 45% brought Khalid early, and his arrival routed the Persians at once: losing ground was the quickest win. | Early relief is Khalid and half the Mobile Guard. It saves the walls, but the line breaks only when the column arrives at 5:30. Idle runs end at about 6:20, with no relief honour. |
+| 32 · The Archers of Dongola | Won at 5:00 in 4 of 5 seeds | The early relief (walls below 35%) held the camp for the rest of the five minutes. | The same half-band rule: idle runs now lose (5 of 5), and the autoplayer still wins (5 of 5). |
+
+The campaign sweep (`scripts/balance.mjs campaign 3 900`, autoplayer) gave 115 of 120 wins before and after. Only durations moved:
+- The Sword Arrives: 2:30 → 6:14;
+- Day of the Elephants: 4:44 → 8:21, since its early relief is now half the band;
+- Balkh: a five-to-seven-minute finale, now that its last reserve comes when the walls crack.
+
+## As built (13 December 2026)
+
+Built on the `improvement-round` branch, one commit per pass:
+
+| Pass | Done | Moved to later |
+|---|---|---|
+| A · Trust | Offline shell from the module graph; asset changes reach players; a start-up failure says so. Keys blocked behind dialogs, which are now inert. The speech clock, the three PR #9 leaks, replays, restore and reset all fixed. The content check is in `npm test`. | Gamepad navigation in menus |
+| B · Defects | Every content defect the check found. Last Stand technologies, the fiery mutator and the wave preview. Lighting, the ballista wreck, mirrored foreign citadels, the ramparts gate. Horse voices, ambience, Khorasan's mode. Horse Archers' charged shot. Heavy strikes from cleaving giants. | |
+| C · First hour | Floating messages placed below the status column. See the front. A tutorial that skips what's done. The Field School counts victories. Start opens battle 1's briefing. Bonus goals named. Retry skips the speech. Honest title copy. Tips pill. How to play from bindings. An upright phone can leave. Results that read as sentences. | A full message scheduler with coalescing and expiry (the layout rule covers the overlaps found) |
+| D · Busy battle | Cards with a name and a price always, the wait apart, full accessible names. Key badges. The phone command card. The Forge's price. Mastery introduced in the Forge. The Last Stand meter. | Card portraits repainted for small sizes (Codex's art brief) |
+| E · Choices | Waystation income. Vanguard and the army limit. Early relief. Balkh's reserve. | Barqa's long stalls (the autoplayer's readiness first, as Codex advises) |
+| F · Modes and craft | The guest's HUD reads its own side. Achievements for the expansion. The Captain's portrait. Painted beacons and cairns. | Multiplayer links, compression and reconnects; a new music section; new voice lines; repainting the expansion portraits and backdrops |
+
+The browser checks went from 193 to 196 (plus new assertions inside existing ones). The unit and content tests went from 156 to 164.
