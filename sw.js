@@ -2,46 +2,14 @@
 // Build pipeline stamps __BUILD_ID__ on production builds to cleanly bust stale caches.
 const CACHE_NAME = 'ridgefront-__BUILD_ID__';
 
+// The shell a first visit caches so the game can start offline. The build replaces the marker
+// below with every module main.mjs reaches and the art the first screens and the battle HUD
+// need; unbuilt, the list is just the page itself.
 const CORE_SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './assets/icons/icon-192.png',
-  './assets/icons/favicon-32.png',
-  './assets/art/logo.webp',
-  './assets/fonts/reem-kufi-latin.woff2',
-  './src/styles.css',
-  './src/main.mjs',
-  './src/data.mjs',
-  './src/council.mjs',
-  './src/meta.mjs',
-  './src/honours.mjs',
-  './src/challenges.mjs',
-  './src/history.mjs',
-  './src/speeches.mjs',
-  './src/timeline.mjs',
-  './src/trials.mjs',
-  './src/voice-manifest.mjs',
-  './src/audio.mjs',
-  './src/sim/game.mjs',
-  './src/sim/ai.mjs',
-  './src/sim/rng.mjs',
-  './src/sim/features.mjs',
-  './src/sim/objectives.mjs',
-  './src/sim/replay.mjs',
-  './src/net/lockstep.mjs',
-  './src/net/rtc.mjs',
-  './src/input/gamepad.mjs',
-  './src/render/art.mjs',
-  './src/render/banner.mjs',
-  './src/render/effects.mjs',
-  './src/render/features.mjs',
-  './src/render/fortdamage.mjs',
-  './src/render/objectives.mjs',
-  './src/render/postfx.mjs',
-  './src/render/props.mjs',
-  './src/render/renderer.mjs',
-  './src/render/rig.mjs',
+  /* __CORE_SHELL__ */
 ];
 
 self.addEventListener('install', (event) => {

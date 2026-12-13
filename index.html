@@ -812,5 +812,25 @@
     <div class="loading" id="loading"><div class="spinner"></div><p>Preparing the battlefield…</p></div>
   </div>
   <script type="module" src="./src/main.mjs"></script>
+  <script>
+    // If the game never starts (no connection on a first visit, or a file that failed to load),
+    // say so and offer a retry, instead of a spinner that never ends.
+    (function () {
+      var fail = function () {
+        var l = document.getElementById('loading');
+        if (!l || l.classList.contains('done') || l.querySelector('button')) return;
+        l.classList.add('stuck');
+        l.querySelector('p').textContent = 'Ridgefront did not finish loading. Check your connection, then try again.';
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'cta';
+        b.textContent = 'Try again';
+        b.onclick = function () { location.reload(); };
+        l.appendChild(b);
+      };
+      window.addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') fail(); }, true);
+      setTimeout(fail, 20000);
+    })();
+  </script>
 </body>
 </html>
