@@ -1652,28 +1652,6 @@ export const VOICED = {
     "engine": "fish:s3-pro-free",
     "voice": "Youssef"
   },
-  "30-foe": {
-    "starts": [
-      0.15,
-      0.484,
-      0.818,
-      1.151,
-      1.485,
-      1.819,
-      2.153,
-      2.486,
-      2.82,
-      3.31,
-      3.799,
-      4.289,
-      4.778,
-      5.268
-    ],
-    "dur": 6.008,
-    "lang": "fa",
-    "engine": "fish:s3-pro-free",
-    "voice": "Arash"
-  },
   "30-turn": {
     "starts": [
       0.15,

@@ -186,7 +186,6 @@ export const SPEECHES = {
   ],
   30: [
     S('30-start', 'start', 'hashim', 'Two lines of trenches and chained immortals guard the last mountain road. Bring up the *Sappers* and tear both lines apart!', 'خطّانِ من الخنادقِ ومقيّدون يحرسون آخرَ طريقٍ جبليّ. قدّموا النقّابين ومزّقوا الخطّينِ معًا!', 'determined'),
-    S('30-foe', 'boss', 'mardanshah', 'Here the road ends in blood and iron. Not one rider crosses the *Elburz*!', 'اینجا راه به خون و آهن می‌رسد. حتی یک سوار از البرز نخواهد گذشت!', 'shout', { utype: 'mardanshah' }),
     S('30-turn', 'enemyHalf', 'hashim', 'Both earthworks are fallen and the plateau lies open! Finish the *campaign*!', 'سقطَ المتراسانِ وانفتحتِ الهضبة! أتمّوا الحملة!', 'shout'),
   ],
   31: [

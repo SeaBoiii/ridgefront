@@ -13,6 +13,10 @@ import { trialOf, trialLevel } from '../trials.mjs';
 import { CAMPAIGN_DIFFS, PLAYER_FACTIONS, GAMBITS, RESOLVE_ORDERS, pickRelics, veteranRank, traitForUnit } from '../council.mjs';
 
 export const STEP = 1 / 60;
+// The Last Stand's escalation: every third wave from the sixth, the besiegers forge one of these
+// (real Forge ids, checked by test/content.test.mjs), and from the seventh some waves carry a mutator.
+export const SURVIVAL_TECH = ['steel', 'armor', 'bodkin', 'fire', 'barding', 'spears'];
+export const SURVIVAL_MUTATORS = ['swift', 'ironclad', 'fiery'];
 export const GRAVITY = 620;
 export const FORT = { front: 175, back: 190, height: 300, door: 118, offset: 210 };
 const DEFEND_LINE = 285;
@@ -1005,6 +1009,8 @@ export class Game {
 
   damage(target, amount, dtype, src, opt = {}) {
     if (!target || amount <= 0) return 0;
+    // A fiery Last Stand wave sets whatever it hits alight.
+    if (src?.fiery && !opt.burn && !target.isFort && !target.isTrench) opt = { ...opt, burn: 2 };
     if (target.isFort) {
       if (!target.alive) return 0;
       if (target.team === 'player' && this.cheats.citadel) return 0;
@@ -1297,6 +1303,12 @@ export class Game {
         return !u.dead;
       });
     }
+    // The step that decided the battle: a replay ends here, and its checksum is taken here, not
+    // seconds later when the result screen opens (the field keeps moving under the ending).
+    if (this.status !== 'playing' && this.decidedTick == null) {
+      this.decidedTick = this.tickCount;
+      this.decidedHash = this.checksum();
+    }
   }
 
   economy(team, dt) {
@@ -1413,10 +1425,10 @@ export class Game {
         if (s.advance) for (const u of group) u.order = { kind: 'raid', until: this.time + (s.raidFor ?? 45) };
         if (s.douse) this.objective?.douse?.(this, group);
         if (s.rear) for (const u of group) u.order = { kind: 'raid', until: this.time + (s.raidFor ?? 60) };
-        // A scripted raid rides straight for the miners (it teaches sheltering them).
+        // A scripted raid rides straight for the miners (it teaches Defend, then Shelter).
         if (s.raid) for (const u of group) u.order = { kind: 'raid', until: this.time + (s.raidFor ?? 40) };
         if (s.stance) this.setStance('enemy', s.stance);
-        this.emit({ type: 'script', msg: s.msg, boss: !!s.boss, raid: !!s.raid });
+        this.emit({ type: 'script', msg: s.msg, sub: s.sub, boss: !!s.boss, raid: !!s.raid });
       });
     }
     for (const [i, s] of (lvl?.allies ?? []).entries()) {
@@ -1445,21 +1457,21 @@ export class Game {
       if (FACTIONS[waveFac]) this.faction = waveFac;
       // Scale enemy strength beyond wave 10 with periodic Forge tech & wave mutators.
       const foe = this.teams.enemy;
-      const techOrder = ['blades', 'armor', 'fletching', 'fire', 'steeds', 'pikes'];
       if (wn >= 6 && wn % 3 === 0) {
-        const tech = techOrder[Math.floor((wn - 6) / 3) % techOrder.length];
+        const tech = SURVIVAL_TECH[Math.floor((wn - 6) / 3) % SURVIVAL_TECH.length];
         if (!foe.research.done.has(tech)) {
           foe.research.done.add(tech);
           this.applyResearch(foe, tech);
         }
       }
-      const mutator = wn >= 7 && wn % 4 === 3 ? this.rng.pick(['swift', 'ironclad', 'fiery']) : null;
+      const mutator = wn >= 7 && wn % 4 === 3 ? this.rng.pick(SURVIVAL_MUTATORS) : null;
       this.wave.mutator = mutator;
       const group = this.waveGroup(wn, waveFac);
       for (const u of this.spawnGroup('enemy', group, wn % 10 === 0, true)) {
         u.wave = wn;
         if (mutator === 'swift') u.buffT = 18;
         else if (mutator === 'ironclad') { u.maxHp *= 1.25; u.hp = u.maxHp; }
+        else if (mutator === 'fiery') u.fiery = true; // their blows and arrows set what they hit alight
       }
       this.teams.enemy.stance = 'attack';
       this.emit({ type: 'wave', n: wn, size: group.length, faction: waveFac, mutator });
@@ -2501,10 +2513,19 @@ export class Game {
     // Melee.
     if (def.atk.cleave) {
       let hit = 0;
+      // A charged (heavy) strike from a cleaving giant (an elephant, a Ghul) hits harder, throws
+      // further and breaks a braced shield wall, as a heavy strike does for anyone else.
+      const heavyStrike = kind === 'heavyStrike';
+      const cm = heavyStrike ? 1.55 : 1;
       for (const e of this.enemiesNear(u, def.atk.range + 14, true)) {
-        this.damage(e, def.atk.dmg * mult, def.atk.type, u, { knock: u.facing * (def.atk.knock ?? 0), stun: 0.35, heavy: true });
+        if (heavyStrike && e.braced) {
+          e.braced = false;
+          e.braceT = 0;
+        }
+        this.damage(e, def.atk.dmg * mult * cm, def.atk.type, u, { knock: u.facing * (def.atk.knock ?? 0) * (heavyStrike ? 1.4 : 1), stun: heavyStrike ? 0.45 : 0.35, heavy: true, pierceBrace: heavyStrike });
         hit++;
       }
+      if (heavyStrike && hit) this.emit({ type: 'heavyStrike', id: u.id, x: u.x + u.facing * def.atk.range * 0.8, z: u.z, team: u.team });
       const fort = this.teams[this.teams[u.team].foe].fortress;
       if (fort?.alive && this.distTo(u, fort) <= def.atk.range + 10) {
         this.damage(fort, def.atk.dmg * mult, def.atk.type, u, { x: this.frontX(fort), y: 40 });
