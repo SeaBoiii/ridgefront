@@ -64,6 +64,7 @@ export const ACHIEVEMENTS = [
   { id: 'tenwaves', name: 'Hold the Wells', desc: 'Survive 10 waves in Last Stand.' },
   { id: 'conqueror', name: 'Conqueror', desc: 'Win a skirmish on Conqueror difficulty.' },
   { id: 'fronts', name: 'Three Fronts', desc: "Win skirmishes against the Sa'alik, the Persians and the Romans." },
+  { id: 'empires', name: 'Every Empire', desc: 'Win skirmishes against all six sides.' },
   { id: 'flawless', name: 'Not One Lost', desc: 'Win a battle without losing a single soldier.' },
   { id: 'muster', name: 'The Grand Muster', desc: 'Win a Grand Muster battle.' },
   { id: 'daily', name: 'Daily Drill', desc: 'Win a daily challenge.' },
@@ -71,6 +72,8 @@ export const ACHIEVEMENTS = [
   { id: 'rules', name: 'By Every Rule', desc: 'Win a skirmish under each of the four challenge rules.' },
   { id: 'campaign', name: 'The Long Road', desc: `Win the ${CORE_LEVELS.length} battles from the Wells to the Ifrit.` },
   { id: 'farroads', name: 'Beyond the Rivers', desc: 'Win every battle on the Road to Nahavand and on the Nile.' },
+  { id: 'edge', name: 'The Edge of the World', desc: 'Win every battle of the Western Frontier and Beyond the Oxus.' },
+  { id: 'forty', name: 'Forty Banners', desc: `Win all ${CAMPAIGN.length} campaign battles.` },
   { id: 'trials', name: 'Tested in Fire', desc: 'Win any Heroic battle or Act Challenge.' },
   { id: 'iron', name: 'Iron Will', desc: 'Win a campaign battle on Hard difficulty.' },
   { id: 'perfect', name: 'Without Equal', desc: `Earn all ${CAMPAIGN.length * 3} campaign stars.` },
@@ -140,7 +143,11 @@ export function checkAchievements(progress, summary) {
   grant('leader', (c.blows ?? 0) >= 100);
   grant('duel', (c.commanders ?? 0) >= 1);
   grant('campaign', CORE_LEVELS.every((id) => (progress.stars?.[id] ?? 0) > 0));
-  grant('farroads', ACTS.filter((a) => !a.core).every((a) => a.levels.every((id) => (progress.stars?.[id] ?? 0) > 0)));
+  const actWon = (name) => ACTS.find((a) => a.name === name)?.levels.every((id) => (progress.stars?.[id] ?? 0) > 0) ?? false;
+  grant('farroads', actWon('The Road to Nahavand') && actWon('The Nile'));
+  grant('edge', actWon('The Western Frontier') && actWon('Beyond the Oxus'));
+  grant('forty', CAMPAIGN.every((l) => (progress.stars?.[l.id] ?? 0) > 0));
+  grant('empires', ['ember', 'persian', 'byzantine', 'nubian', 'carthage', 'khorasan'].every((f) => progress.fronts?.[f]));
   grant('trials', Object.values(progress.trials ?? {}).some(Boolean));
   grant('iron', Object.values(progress.hardWins ?? {}).some(Boolean));
   grant('perfect', CAMPAIGN.every((l) => (progress.stars?.[l.id] ?? 0) >= 3));

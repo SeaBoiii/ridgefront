@@ -44,7 +44,6 @@
         </div>
       </header>
       <div class="battle-veil" id="battle-veil" hidden><span>Preparing the battlefield…</span></div>
-      <div class="rotate-hint" role="alert"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="6" width="20" height="36" rx="3"/><path d="M22 37h4"/></svg>Turn your phone sideways<small>The battle needs the width. The game pauses until you do.</small></div>
       <div class="hud-stack hud-only">
         <canvas class="minimap" id="minimap" width="300" height="44" aria-label="Minimap. Click to move camera; right-click to plant Hold banner."></canvas>
         <div class="hud-chips">
@@ -83,7 +82,8 @@
         <p id="tip-text"></p>
         <div class="tip-actions"><button class="link-btn" id="tip-prev" type="button" hidden>‹ Earlier orders</button><button class="link-btn" id="tip-close" type="button">Got it</button></div>
       </aside>
-      <button class="tip-replay hud-only" id="tip-replay" type="button" hidden title="Field orders: reopen the tips from this battle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V7"/><path d="M6 3a2 2 0 0 0-2 2v2h3M9 9h7M9 13h7M9 17h4"/></svg><span>Orders</span></button>
+      <button type="button" class="front-cue hud-only" id="front-cue" hidden><span>See the front</span><kbd data-key="strike">Space</kbd></button>
+      <button class="tip-replay hud-only" id="tip-replay" type="button" hidden title="Tips: reopen the tips from this battle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V7"/><path d="M6 3a2 2 0 0 0-2 2v2h3M9 9h7M9 13h7M9 17h4"/></svg><span>Tips</span></button>
       <div class="inspect" id="inspect" hidden role="tooltip"></div>
       <div class="coach" id="coach" hidden>
         <div class="coach-ring" id="coach-ring"></div>
@@ -189,7 +189,7 @@
         <p><b>Play without the browser bar.</b> Tap <i>Share</i>, then <i>Add to Home Screen</i>: Ridgefront then opens full screen, like an app.</p>
         <button type="button" class="link-btn" id="home-tip-close">Got it</button>
       </aside>
-      <p class="title-foot"><span class="lore">Arabia, early in the seventh century: between two empires, and a fire in the black lava fields.</span><span class="hint">Click anywhere to enable sound · Best with keyboard and mouse</span></p>
+      <p class="title-foot"><span class="lore">Arabia, early in the seventh century: between two empires, and a fire in the black lava fields.</span><span class="hint">Raise an army. Then lead the charge yourself.</span></p>
     </section>
 
     <section class="screen panel-screen" id="screen-battles" aria-label="Other battles">
@@ -201,7 +201,7 @@
           <button type="button" class="menu-btn" data-go="daily"><i class="ico"><svg viewBox="0 0 40 40"><rect x="7" y="9" width="26" height="25" rx="3"/><path d="M7 16h26M14 5v7M26 5v7"/><path d="M20 21l1.8 3.6 4 .6-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.6z"/></svg></i><span>Daily</span><small id="daily-note">Today's challenge</small><b class="chev">›</b></button>
           <button type="button" class="menu-btn" data-go="survival"><i class="ico"><svg viewBox="0 0 40 40"><path d="M11 35V15h18v20"/><path d="M9 15v-5h3v3h3.5v-3h3v3h3v-3h3v3H28v-3h3v5"/><path d="M17 35v-7a3 3 0 0 1 6 0v7"/><path d="M18.5 19.5h3M6 35h28"/></svg></i><span>Last Stand</span><small id="survival-best">Endless waves</small><b class="chev">›</b></button>
           <button type="button" class="menu-btn muster locked" data-go="muster" id="muster-btn"><i class="ico"><svg viewBox="0 0 40 40"><path d="M9 36V6M31 36V6"/><path d="M9 8h12l-3 4 3 4H9M31 8H19l3 4-3 4h12"/><path d="M14 30h12M20 24v12"/></svg></i><span>Grand Muster</span><small id="muster-note">Win the campaign to unlock</small><b class="chev">›</b></button>
-          <button type="button" class="menu-btn" data-go="multi"><i class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="16" cy="15" r="6"/><circle cx="32" cy="15" r="6"/><path d="M5 38c1-7 5-11 11-11s10 4 11 11"/><path d="M21 38c1-7 5-11 11-11s10 4 11 11"/></svg></i><span>Multiplayer</span><small>Two players, one link</small><b class="chev">›</b></button>
+          <button type="button" class="menu-btn" data-go="multi"><i class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="16" cy="15" r="6"/><circle cx="32" cy="15" r="6"/><path d="M5 38c1-7 5-11 11-11s10 4 11 11"/><path d="M21 38c1-7 5-11 11-11s10 4 11 11"/></svg></i><span>Multiplayer</span><small>Two players, by invite code</small><b class="chev">›</b></button>
         </nav>
       </div>
     </section>
@@ -780,7 +780,9 @@
         <ul class="honours" id="brief-honours" aria-label="Honours: one star each"></ul>
         <p class="brief-relief" id="brief-relief"></p>
         <div class="brief-unlock" id="brief-unlock"></div>
+        <div class="brief-diff" id="brief-diff" hidden><span>Difficulty</span><span class="diff-pills" role="radiogroup" aria-label="Difficulty"></span></div>
         <div class="modal-actions">
+          <button type="button" class="ghost" id="brief-campaign" hidden>View campaign</button>
           <button type="button" class="cta" data-act="begin">Begin</button>
         </div>
       </div>
@@ -809,8 +811,30 @@
       </div>
     </div>
 
+    <!-- Outside the battle layers, so it stays usable while a dialog makes them inert. -->
+    <div class="rotate-hint" role="alert"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="6" width="20" height="36" rx="3"/><path d="M22 37h4"/></svg>Turn your phone sideways<small>The battle needs the width. The game pauses until you do.</small><button type="button" class="ghost rotate-leave" data-act="quit">Leave the battle</button></div>
     <div class="loading" id="loading"><div class="spinner"></div><p>Preparing the battlefield…</p></div>
   </div>
   <script type="module" src="./src/main.mjs"></script>
+  <script>
+    // If the game never starts (no connection on a first visit, or a file that failed to load),
+    // say so and offer a retry, instead of a spinner that never ends.
+    (function () {
+      var fail = function () {
+        var l = document.getElementById('loading');
+        if (!l || l.classList.contains('done') || l.querySelector('button')) return;
+        l.classList.add('stuck');
+        l.querySelector('p').textContent = 'Ridgefront did not finish loading. Check your connection, then try again.';
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'cta';
+        b.textContent = 'Try again';
+        b.onclick = function () { location.reload(); };
+        l.appendChild(b);
+      };
+      window.addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') fail(); }, true);
+      setTimeout(fail, 20000);
+    })();
+  </script>
 </body>
 </html>

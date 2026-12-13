@@ -126,13 +126,21 @@ test('Contested Center Waystation captures, enables forward drop-off and archer 
   run(g, 4.5);
   assert.equal(g.waystation.owner, 'player', 'uncontested guard should capture the Waystation in ~4s');
 
-  // Miner carrying gold next to the center mine drops off directly at the Waystation.
+  // A miner carrying gold from the center vein drops it at the Waystation's drop-off, a short
+  // carry back toward home (not at the vein itself, which paid far too much, and not at home).
+  const drop = g.wayDrop(g.teams.player);
+  assert.ok(drop < g.waystation.x && drop > g.door('player') + 600, 'the drop-off sits on our side of the post, far from home');
   const miner = g.spawn('player', 'miner', g.waystation.x + 25);
   miner.carry = 24;
   miner.state = 'carry';
   const goldBefore = g.teams.player.gold;
-  run(g, 0.8);
-  assert.equal(miner.carry, 0, 'miner should deposit at the captured Waystation instead of walking home');
+  let depositX = null;
+  for (let i = 0; i < 60 * 4 && depositX == null; i++) {
+    g.step(STEP);
+    if (miner.carry === 0) depositX = miner.x;
+  }
+  assert.ok(depositX != null, 'miner should deposit at the Waystation drop-off instead of walking home');
+  assert.ok(Math.abs(depositX - drop) < 60, 'the deposit happens at the drop-off');
   assert.ok(g.teams.player.gold >= goldBefore + 24, 'Waystation deposit should credit team gold');
   void guard;
 });

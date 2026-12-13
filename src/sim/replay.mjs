@@ -79,11 +79,11 @@ export class ReplayRecorder {
   }
 
   finish(game) {
-    this.endTick = game.tickCount;
-    this.endHash = game.checksum();
+    this.endTick = game.decidedTick ?? game.tickCount;
+    this.endHash = game.decidedHash ?? game.checksum();
     this.outcome = {
       status: game.status,
-      time: Math.round(game.time),
+      time: Math.round(game.endTime ?? game.time),
       kills: game.teams.player.stats.kills,
       lost: game.teams.player.stats.lost,
       wave: game.wave?.cleared ?? 0,
@@ -187,8 +187,8 @@ export class ReplayPlayer {
     }
     return {
       tickCount: this.game.tickCount,
-      hash: this.game.checksum(),
-      matches: this.data.endHash ? this.game.checksum() === this.data.endHash : true,
+      hash: this.game.decidedHash ?? this.game.checksum(),
+      matches: this.data.endHash ? (this.game.decidedHash ?? this.game.checksum()) === this.data.endHash : true,
       status: this.game.status,
     };
   }

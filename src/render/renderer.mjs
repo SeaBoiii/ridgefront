@@ -313,11 +313,33 @@ export class Renderer {
     const pArt = game.playerFaction && game.playerFaction !== 'arab'
       ? (PLAYER_FACTIONS.find((f) => f.id === game.playerFaction)?.fort ?? 'fort-player.webp')
       : 'fort-player.webp';
-    const img = this.images[teamId === 'player' ? pArt : FACTIONS[game.faction]?.art ?? 'fort-enemy.webp'];
+    let img = this.images[teamId === 'player' ? pArt : FACTIONS[game.faction]?.art ?? 'fort-enemy.webp'];
+    // Every other side's citadel is painted facing left, toward the player. Played as your own
+    // (a skirmish as Persia or Rome), it stands on the left, so it is mirrored to face the field.
+    const own = teamId === 'player' && pArt === 'fort-player.webp';
+    if (teamId === 'player' && !own) img = this.mirrored(img);
     const aspect = img ? img.width / img.height : 340 / FORT_H;
     const w = Math.min(FORT_H * aspect, 430);
     const h = w / aspect;
-    return { img, w, h, x: fort.x - w / 2, y: FORT_BASE - h };
+    return { img, w, h, x: fort.x - w / 2, y: FORT_BASE - h, own };
+  }
+
+  mirrored(img) {
+    if (!img) return img;
+    this._mirror ??= new Map();
+    let c = this._mirror.get(img);
+    if (!c) {
+      c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const g = c.getContext('2d');
+      g.translate(c.width, 0);
+      g.scale(-1, 1);
+      g.drawImage(img, 0, 0);
+      c.src = `${img.src}#mirrored`;
+      this._mirror.set(img, c);
+    }
+    return c;
   }
 
   // ---------------------------------------------------------------- static layers
@@ -1169,7 +1191,7 @@ export class Renderer {
       }
     }
     if (e.utype === 'catapult' || e.utype === 'ballista' || e.utype === 'wagon' || e.utype === 'ram') {
-      fx.body(new Corpse(e.x, ground, e.facing, 'catapult', col.accent, e.z));
+      fx.body(new Corpse(e.x, ground, e.facing, e.utype === 'ballista' ? 'ballista' : 'catapult', col.accent, e.z));
       fx.emit('debris', e.x, ground - 20, 18, { color: '#6e4b2c', speed: [80, 260], life: [0.8, 1.5], size: [2, 5], g: 700, ground, angle: -Math.PI / 2, spread: 1.4 });
       fx.emit('dust', e.x, ground, 8, { color: this.game.map.haze, speed: [20, 90], life: [0.7, 1.2], size: [6, 12], grow: 16 });
     }
@@ -1607,6 +1629,7 @@ export class Renderer {
       const heats = [];
       for (const h of game.hazards ?? []) {
         if (heats.length >= 8) break;
+        if (h.kind === 'stakes') continue;
         const su = (h.x - camX) / v.w;
         if (su < -0.15 || su > 1.15) continue;
         heats.push([su, (laneY(0.5) - top) / v.h, h.r / v.w, clamp(h.t, 0, 1)]);
@@ -1961,7 +1984,7 @@ export class Renderer {
       }
       const flash = this.now - ff.hitAt < 0.09 ? 0.22 : 0;
       dmg.draw(ctx, x, y, stage, flash);
-      if (teamId === 'player') this.drawCitadelBanners(ctx, x, y, w, h, stage);
+      if (teamId === 'player' && box.own) this.drawCitadelBanners(ctx, x, y, w, h, stage);
       if (game.teams[teamId].research.done.has('walls')) this.drawRamparts(ctx, x, w, teamId, game);
       if (teamId === 'enemy' && this.surrendered) drawSurrender(ctx, { x, y, w, h }, this.now);
       for (const f of dmg.firesAt(stage, false)) drawFire(ctx, x + f.u * w, y + f.v * h, this.now, f.size * (0.7 + (stage - f.stage) * 0.25), f.seed);
@@ -2025,12 +2048,28 @@ export class Renderer {
     const bx = x + w * 0.05;
     const bw = w * 0.9;
     const top = FORT_BASE - 32;
+    // A gap where the soldiers come and go.
+    const door = game.door(teamId);
+    const gap = door > bx + 30 && door < bx + bw - 30 ? [door - 24, door + 24] : null;
     ctx.beginPath();
-    ctx.moveTo(bx, FORT_BASE + 2);
-    ctx.lineTo(bx + 16, top);
-    ctx.lineTo(bx + bw - 16, top);
-    ctx.lineTo(bx + bw, FORT_BASE + 2);
-    ctx.closePath();
+    if (gap) {
+      ctx.moveTo(bx, FORT_BASE + 2);
+      ctx.lineTo(bx + 16, top);
+      ctx.lineTo(gap[0] - 8, top);
+      ctx.lineTo(gap[0], FORT_BASE + 2);
+      ctx.closePath();
+      ctx.moveTo(gap[1], FORT_BASE + 2);
+      ctx.lineTo(gap[1] + 8, top);
+      ctx.lineTo(bx + bw - 16, top);
+      ctx.lineTo(bx + bw, FORT_BASE + 2);
+      ctx.closePath();
+    } else {
+      ctx.moveTo(bx, FORT_BASE + 2);
+      ctx.lineTo(bx + 16, top);
+      ctx.lineTo(bx + bw - 16, top);
+      ctx.lineTo(bx + bw, FORT_BASE + 2);
+      ctx.closePath();
+    }
     ctx.fillStyle = stone[0];
     ctx.fill();
     ctx.lineWidth = 1.6;
@@ -2055,9 +2094,11 @@ export class Renderer {
     }
     ctx.restore();
     ctx.fillStyle = '#5b3c22';
-    ctx.fillRect(bx + 14, top - 5, bw - 28, 6);
+    const runs = gap ? [[bx + 14, gap[0] - 10], [gap[1] + 10, bx + bw - 14]] : [[bx + 14, bx + bw - 14]];
+    for (const [a, b] of runs) ctx.fillRect(a, top - 5, Math.max(0, b - a), 6);
     ctx.fillStyle = '#c9973f';
     for (let k = bx + 22; k < bx + bw - 18; k += 18) {
+      if (gap && k > gap[0] - 12 && k < gap[1] + 12) continue;
       ctx.beginPath();
       ctx.arc(k, top - 2, 1.6, 0, TAU);
       ctx.fill();
@@ -2739,7 +2780,35 @@ export class Renderer {
     ctx.globalAlpha = 0.85;
     ctx.font = `600 ${tpx(10)}px "Reem Kufi", "Segoe UI", sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillText(w.owner === 'player' ? 'Waystation · Drop-off' : w.owner === 'enemy' ? 'Enemy Waystation' : 'Waystation', w.x, y - 101);
+    ctx.fillText(w.owner === 'player' ? 'Waystation' : w.owner === 'enemy' ? 'Enemy Waystation' : 'Waystation', w.x, y - 101);
+    // The holder's drop-off, a short carry back toward its own side: a cart of water jars and gold.
+    const dx = game.wayDrop?.(game.teams[w.owner] ?? {});
+    if (dx != null) {
+      const cy = laneY(0.5) + 4;
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#6e4b2c';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.rect(dx - 16, cy - 16, 32, 10);
+      ctx.fill();
+      ctx.stroke();
+      for (const wx of [-10, 10]) {
+        ctx.beginPath();
+        ctx.arc(dx + wx, cy - 4, 5, 0, TAU);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#e0b455';
+      for (const jx of [-9, 0, 9]) {
+        ctx.beginPath();
+        ctx.ellipse(dx + jx, cy - 21, 4, 5.5, 0, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.fillStyle = col;
+      ctx.globalAlpha = 0.85;
+      ctx.fillText('Drop-off', dx, cy - 32);
+    }
     ctx.restore();
   }
 
@@ -3125,6 +3194,7 @@ export class Renderer {
     }
     // Ground oil fires.
     for (const h of game.hazards ?? []) {
+      if (h.kind === 'stakes') continue;
       if (h.x + h.r < x0 - 120 || h.x - h.r > x1 + 120) continue;
       const flick = 0.85 + Math.sin(this.now * 12 + h.id) * 0.15;
       const r = h.r * 2.1;
@@ -3141,9 +3211,9 @@ export class Renderer {
     }
     // Active lightning bolts illuminate nearby warriors.
     for (const b of this.fx.bolts ?? []) {
-      const pt = b.pts?.[b.pts.length - 1];
+      const pt = b.path?.[b.path.length - 1];
       if (!pt || pt[0] < x0 - 200 || pt[0] > x1 + 200) continue;
-      const a = clamp(b.life / 0.22, 0, 1);
+      const a = clamp((b.life - b.age) / b.life, 0, 1);
       ctx.globalAlpha = 0.34 * a;
       ctx.drawImage(cool, pt[0] - 130, pt[1] - 130, 260, 260);
     }

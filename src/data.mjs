@@ -427,10 +427,10 @@ export const RESEARCH = [
   // The army.
   { id: 'steel', brief: 'melee hits 20% harder', group: 'army', name: 'Crucible Steel', cost: 320, time: 28, needs: ['blade', 'shield', 'lancer', 'mubariz'], for: ['blade', 'shield', 'lancer', 'mubariz'], desc: 'Swords, spears and lances hit 20% harder.', team: { melee: 1.2 }, looks: lookAll(['blade', 'shield', 'lancer', 'mubariz'], 'steel') },
   { id: 'armor', brief: 'every soldier +20% health', group: 'army', name: 'Mail Coats', cost: 400, time: 32, needs: FORGE_ARMY, for: FORGE_ARMY, desc: 'Every soldier +20% health, those fighting too.', team: { hp: 1.2 }, looks: lookAll(FORGE_ARMY, 'armor') },
-  { id: 'bodkin', brief: 'arrows hit 25% harder', group: 'army', name: 'Bodkin Arrows', cost: 280, time: 24, needs: ['archer'], for: ['archer'], desc: 'Archers and the tower hit 25% harder.', team: { arrow: 1.25, turret: 1.25 }, looks: { archer: ['bodkin'] } },
-  { id: 'fire', brief: 'arrows set foes ablaze', group: 'army', name: 'Naphtha Arrows', cost: 380, time: 30, needs: ['archer'], after: 'bodkin', for: ['archer'], desc: 'Archers and the tower set foes ablaze.', team: { fire: true }, looks: { archer: ['bodkin', 'fire'] } },
+  { id: 'bodkin', brief: 'arrows hit 25% harder', group: 'army', name: 'Bodkin Arrows', cost: 280, time: 24, needs: ['archer', 'horsearcher'], for: ['archer', 'horsearcher'], desc: 'Archers, Horse Archers and the tower hit 25% harder.', team: { arrow: 1.25, turret: 1.25 }, looks: { archer: ['bodkin'] } },
+  { id: 'fire', brief: 'arrows set foes ablaze', group: 'army', name: 'Naphtha Arrows', cost: 380, time: 30, needs: ['archer', 'horsearcher'], after: 'bodkin', for: ['archer', 'horsearcher'], desc: 'Archers, Horse Archers and the tower set foes ablaze.', team: { fire: true }, looks: { archer: ['bodkin', 'fire'] } },
   { id: 'spears', brief: 'Spearmen reach 40% further', group: 'army', name: 'Long Spears', cost: 300, time: 26, needs: ['shield'], for: ['shield'], desc: 'Spearmen reach 40% further and impale riders twice as hard.', unit: { shield: { range: 1.4 } }, team: { impale: 2 }, looks: { shield: ['spears'] } },
-  { id: 'barding', brief: 'Camel Riders +30% health', group: 'army', name: 'Camel Barding', cost: 340, time: 28, needs: ['lancer'], for: ['lancer'], desc: 'Camel Riders +30% health; charges hit 20% harder.', unit: { lancer: { hp: 1.3, charge: 1.2 } }, looks: { lancer: ['barding'] } },
+  { id: 'barding', brief: 'riders +30% health', group: 'army', name: 'Iron Barding', cost: 340, time: 28, needs: ['lancer', 'cataphract'], for: ['lancer', 'cataphract'], desc: 'Camel Riders and Cataphracts +30% health; charges hit 20% harder.', unit: { lancer: { hp: 1.3, charge: 1.2 }, cataphract: { hp: 1.3, charge: 1.2 } }, looks: { lancer: ['barding'] } },
   { id: 'focus', brief: 'naphtha burns hotter and leaps further', group: 'army', name: 'Refined Naphtha', cost: 380, time: 30, needs: ['storm'], for: ['storm'], desc: 'Naffat fire burns 20% hotter and leaps to 2 more.', team: { chain: 2, magic: 1.2 }, looks: { storm: ['focus'] } },
   { id: 'firepots', brief: 'Mangonel stones burst into flame', group: 'army', name: 'Fire Pots', cost: 360, time: 30, needs: ['catapult'], for: ['catapult'], desc: 'Mangonel stones burn and splash 25% wider.', unit: { catapult: { splash: 1.25 } }, team: { boulderFire: true }, looks: { catapult: ['firepots'] } },
   { id: 'oath', brief: 'Mubarizun +35% health', group: 'army', name: "Champions' Oath", cost: 320, time: 28, needs: ['mubariz'], for: ['mubariz'], desc: 'Mubarizun +35% health; Challenge 40% sooner.', unit: { mubariz: { hp: 1.35, abilityCd: 0.6 } }, looks: { mubariz: ['oath'] } },
@@ -588,8 +588,8 @@ export const CAMPAIGN = [
     player: { gold: 300, miners: 2 },
     enemy: {
       faction: 'ember', difficulty: 'recruit', units: ['miner', 'blade'], fortressHp: 1300, gold: 100, miners: 2, maxMiners: 3, incomeMult: 0.65, attackRatio: 2.2, minArmy: 6,
-      style: 'none', // no raids of its own: this battle sends one scripted raid, to teach sheltering
-      script: [{ t: 100, spawn: ['blade', 'blade'], raid: true, raidFor: 35, msg: 'Raiders are going for your miners!' }],
+      style: 'none', // no raids of its own: one scripted raid teaches Defend (Shelter joins in battle 3)
+      script: [{ t: 100, spawn: ['blade', 'blade'], raid: true, raidFor: 35, msg: 'Raiders are going for your miners!', sub: 'Defend: your soldiers fall back to the mines and the walls' }],
     },
     tutorial: true,
   },
@@ -1293,8 +1293,8 @@ export const CAMPAIGN = [
       ridge: { zones: [[0.42, 0.56]], height: 20, ramp: 44 },
       phases: [
         { at: 0, name: 'Morning Skirmish', weather: 'dust', grade: { top: 'rgba(255, 225, 165, 0.08)', bottom: 'rgba(38, 22, 10, 0.24)' } },
-        { at: 120, name: 'High Noon Heat', weather: 'sandstorm', supply: 200, grade: { top: 'rgba(255, 192, 95, 0.16)', bottom: 'rgba(65, 36, 12, 0.36)' }, msg: 'Noon heat sweeps Sufetula. Fresh supplies reach your lines!' },
-        { at: 225, name: 'Evening Breakthrough', weather: 'dust', supply: 220, grade: { top: 'rgba(235, 130, 80, 0.16)', bottom: 'rgba(36, 16, 18, 0.38)' }, msg: 'Dusk falls over the ruins. Launch the final assault!' },
+        { at: 120, name: 'High Noon Heat', sub: 'Noon heat sweeps Sufetula. Fresh supplies reach your lines!', weather: 'sandstorm', storm: true, gold: 200, grade: { top: 'rgba(255, 192, 95, 0.16)', bottom: 'rgba(65, 36, 12, 0.36)' } },
+        { at: 225, name: 'Evening Breakthrough', sub: 'Dusk falls over the ruins. Launch the final assault!', weather: 'dust', gold: 220, grade: { top: 'rgba(235, 130, 80, 0.16)', bottom: 'rgba(36, 16, 18, 0.38)' } },
       ],
     },
     units: ['miner', 'blade', 'shield', 'lancer', 'banner', 'horsearcher', 'ballista', 'mubariz'],
@@ -1427,8 +1427,8 @@ export const CAMPAIGN = [
       trench: [{ x: 0.65, hp: 640, team: 'enemy', label: 'Balkh Wall-Ditch' }],
       phases: [
         { at: 0, name: 'Dawn of the Steppe', weather: 'dust', grade: { top: 'rgba(165, 215, 220, 0.08)', bottom: 'rgba(34, 24, 14, 0.24)' } },
-        { at: 130, name: 'High Sun Coalition', weather: 'sandstorm', supply: 240, grade: { top: 'rgba(255, 198, 105, 0.16)', bottom: 'rgba(58, 34, 14, 0.36)' }, msg: 'Dust storms sweep the Silk Road. Fresh supplies reach your lines!' },
-        { at: 255, name: 'Dusk of Khorasan', weather: 'dust', supply: 260, grade: { top: 'rgba(240, 128, 86, 0.18)', bottom: 'rgba(26, 16, 26, 0.42)' }, msg: 'Dusk settles over Balkh. Break the last citadel!' },
+        { at: 130, name: 'High Sun Coalition', sub: 'Dust storms sweep the Silk Road. Fresh supplies reach your lines!', weather: 'sandstorm', storm: true, gold: 240, grade: { top: 'rgba(255, 198, 105, 0.16)', bottom: 'rgba(58, 34, 14, 0.36)' } },
+        { at: 255, name: 'Dusk of Khorasan', sub: 'Dusk settles over Balkh. Break the last citadel!', weather: 'dust', gold: 260, grade: { top: 'rgba(240, 128, 86, 0.18)', bottom: 'rgba(26, 16, 26, 0.42)' } },
       ],
     },
     units: ['miner', 'blade', 'shield', 'sapper', 'banner', 'horsearcher', 'ballista', 'mubariz'],
@@ -1441,7 +1441,7 @@ export const CAMPAIGN = [
       script: [
         { t: 85, spawn: ['horsearcher', 'horsearcher', 'lancer', 'lancer', 'shield', 'shield'], msg: 'The Sogdian vanguard sweeps forward across the plateau!' },
         { t: 185, spawn: ['mahoe', 'elephant', 'lancer', 'lancer', 'horsearcher', 'horsearcher', 'banner'], boss: true, msg: 'Mahoe Suri unleashes an eastern war elephant and steppe cavalry!' },
-        { t: 315, spawn: ['elephant', 'lancer', 'lancer', 'horsearcher', 'horsearcher', 'shield', 'shield', 'ballista'], msg: 'The last reserve of Balkh marches out at dusk!' },
+        { t: 315, hp: 0.45, spawn: ['elephant', 'lancer', 'lancer', 'horsearcher', 'horsearcher', 'shield', 'shield', 'ballista'], msg: 'The last reserve of Balkh marches out to save its walls!' },
       ],
     },
     allies: [{
@@ -1494,6 +1494,7 @@ export const TIPS = {
   catapult: { title: 'Siege', text: 'Mangonels out-range the enemy tower and shell the walls whenever nothing else is in range. Keep riders away from them.' },
   siegeNudge: { title: 'Bring up a Mangonel', text: 'Their walls have not been touched. A Mangonel throws further than their tower reaches and hits walls hardest of all: keep a line in front of it and riders away from it.' },
   forge: { title: 'The Forge', text: 'Spare gold? Open the Forge ([forge]). Each upgrade shows the soldiers it improves, costs as much as two or three of them and lasts the whole battle: worth it once your line is safe, not while it is breaking. Pick a second and it waits its turn.', touch: 'Spare gold? Tap Forge. Each upgrade shows the soldiers it improves, costs as much as two or three of them and lasts the whole battle: worth it once your line is safe, not while it is breaking. Pick a second and it waits its turn.' },
+  raidDefend: { title: 'Raiders at the veins!', text: 'Press [defend]: your soldiers fall back to the walls and the mines, and meet the raiders there. Attack again once they are beaten.', touch: 'Tap Defend: your soldiers fall back to the walls and the mines, and meet the raiders there. Attack again once they are beaten.' },
   shelter: { title: 'Raiders at the veins!', text: 'Press [miners] to shelter your miners. Inside the walls they are safe, add an arrow to the tower for every three, and keep earning from the inner vein. Press [miners] again once the raiders are gone.', touch: 'Tap Mining to shelter your miners. Inside the walls they are safe, add an arrow to the tower for every three, and keep earning from the inner vein. Tap it again once the raiders are gone.' },
   vein: { title: 'Safe income', text: 'Sheltered miners still earn: see "vein" under your gold. Enemies who fall in your own third of the field leave spoils too, so holding the gate pays for your counter-attack.' },
   holdArchers: { title: 'Out of their reach', text: 'Their archers outrange your swordsmen. Right-click the field (or press [hold]) to plant a Hold banner where your line gathers safely, then push through together, or let your own archers answer.', touch: 'Their archers outrange your swordsmen. Tap Hold (the flag), then tap the field to plant a banner where your line gathers safely, then push through together, or let your own archers answer.' },

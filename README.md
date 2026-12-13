@@ -71,23 +71,25 @@ The title screen offers three ways in: **Start** (or **Continue**, with your nex
 
 ## Learning as you go
 
-Like the units, the battle controls join as the campaign reaches them. The first battle has the unit cards, Defend and Attack (eight controls on screen), and each new control arrives in the battle that needs it:
+Like the units, the battle controls join as the campaign goes. The first battle has the unit cards, Defend and Attack (eight controls on screen), and each victory brings the next control. Victories are counted in any order, so after Act I either front teaches the same way:
 
-| Battle | What joins |
+| Campaign victories | What joins |
 | --- | --- |
-| 2 | **Hold**: plant a banner where the army should stand, and drag it to move the line |
-| 3 | **Shelter miners** inside the walls when raiders come |
-| 4 | **The Forge** |
-| 5 | **Formation**: tight ranks or loose |
-| 6 | **Command a soldier** and fight in the front rank |
-| 7 | **Flank**: riders round the side |
-| 10, 12, 14 | **The war horn**, one order at a time: Rally, then Barrage, then Vanguard |
-| 19 | **Forge mastery** |
+| 1 | **Hold**: plant a banner where the army should stand, and drag it to move the line |
+| 2 | **Shelter miners** inside the walls when raiders come (before then, a raid teaches Defend) |
+| 3 | **The Forge** |
+| 4 | **Formation**: tight ranks or loose |
+| 5 | **Command a soldier** and fight in the front rank |
+| 6 | **Flank**: riders round the side |
+| 9, 11, 13 | **The war horn**, one order at a time: Rally, then Barrage, then Vanguard |
+| 18 | **Forge mastery**, introduced inside the Forge the first time it holds it |
 
 - The victory before says what the next battle brings.
 - The first time a control is there, the battle pauses once: the control is ringed and one line says what it does. Using it (or **Got it**) carries on.
-- Commanders' speeches, tips and announcements take turns: one thing on screen at a time.
-- **How to play** is a set of cards in the same order, and a card for a control still to come says which battle brings it.
+- Commanders' speeches, tips and announcements take turns, and all of them sit below the objective and status column under the minimap: one thing on screen at a time, and the objective always in view.
+- A lesson already done is skipped. Buying a Miner during the opening speech moves the tutorial on.
+- When the fighting starts off screen, **See the front** appears at that edge; one tap (or Space) frames it.
+- **How to play** is a set of cards in the same order, with your own key bindings, and a card for a control still to come says how many victories bring it. The Daily gives every entrant every control.
 - **Settings, Play: Show every control** brings everything back at once. It starts on for saves already past battle 10.
 
 ## New Game+: the War Council
@@ -176,16 +178,16 @@ Press `G` (or the Forge button) for upgrades that last the whole battle. It open
 - **You see it on the field:**
   - Crucible Steel broadens blades and spear heads, and Mail Coats put the army in mail.
   - Bodkin and Naphtha Arrows change the arrows, and Long Spears lengthen the spears.
-  - Camel Barding sews iron plates on the camels, and Fire Pots set the Mangonel's stones alight.
+  - Iron Barding sews iron plates on the camels and horses, and Fire Pots set the Mangonel's stones alight.
   - Mud-Brick Ramparts add a stone apron to your walls, and the War Camp pitches tents behind the line.
 
 | For | Upgrades |
 |---|---|
 | Swordsmen, Spearmen, Camel Riders, Mubarizun | Crucible Steel (melee +20%) |
 | Every soldier | Mail Coats (+20% health) |
-| Archers and the tower | Bodkin Arrows (+25%), then Naphtha Arrows (set foes ablaze) |
+| Archers, Horse Archers and the tower | Bodkin Arrows (+25%), then Naphtha Arrows (set foes ablaze) |
 | Spearmen | Long Spears (+40% reach, impale riders twice as hard) |
-| Camel Riders | Camel Barding (+30% health, charge +20%) |
+| Camel Riders and Cataphracts | Iron Barding (+30% health, charge +20%) |
 | Naffatun | Refined Naphtha (+20% heat, fire leaps to two more) |
 | Mangonels | Fire Pots (burning stones, +25% splash) |
 | Mubarizun | Champions' Oath (+35% health, Challenge 40% sooner) |
@@ -299,7 +301,7 @@ The Chronicle collects your army, the enemy's troops and the commanders of the c
 
 <p align="center"><img src="docs/readme/ui-title.webp" alt="The title screen over the Red Wadi, with three ways in: Continue, Other battles and Collection" width="70%"></p>
 
-- **Armoury:** twenty-one achievements unlock army colours, banner emblems, banner styles, head-cloth colours and mount coats. Your choices show on your soldiers, mounts, the Hold banner and the citadel's banners.
+- **Armoury:** twenty-four achievements unlock army colours, banner emblems, banner styles, head-cloth colours and mount coats. Your choices show on your soldiers, mounts, the Hold banner and the citadel's banners.
 - **Settings**, in six tabs:
   - Sound: levels, mono and mute;
   - Display: shake, ink splatter, weather, name tags, health bars, status symbols, team markers, bloom and quality;
@@ -379,7 +381,16 @@ Open the URL printed by the preview server. `npm run build` stages the static si
 
 The menus and the battle HUD are checked in two ways, so a new feature can't quietly break them.
 
-`npm test` includes `test/ui.test.mjs`, which reads `index.html`, the scripts and the stylesheet without a browser. It checks that:
+`npm test` includes `test/content.test.mjs`, which checks the game's data against the code that reads it:
+- every Forge upgrade a battle (or a playable side) offers can be bought there;
+- battle phases use only the keys the phase code reads;
+- every spawned, trained or unlocked unit, map and ally exists;
+- trial rules name units the battle has;
+- the Last Stand forges real technologies, and every wave mutator does something;
+- every commander a speech waits for takes the field;
+- every Field School target is on the page.
+
+It also includes `test/ui.test.mjs`, which reads `index.html`, the scripts and the stylesheet without a browser. It checks that:
 - every menu screen has the same frame: Back, title, body, and one main action in a pinned footer;
 - every link leads to a screen, and every tab to its page;
 - no code looks up, and no style targets, an element that is gone;
@@ -401,7 +412,10 @@ The menus and the battle HUD are checked in two ways, so a new feature can't qui
   - a first battle (speeches and tips on) shows at most eight controls, and its speech, tips, guide and announcements never overlap;
   - the Forge leaves the left half of the field in view, the field keeps at least 230 px of height, and a solo battle slows while the Forge is open;
   - dragging the Hold banner moves the line;
-  - on a new save, the locked modes and the War Council stay shut.
+  - at low gold, every unit card shows a name and a price, the wait never sits on the price, and its accessible name is a full sentence;
+  - keys behind the pause menu do nothing, and a focused button in the briefing never starts the battle;
+  - on a new save, Start opens the first briefing, and the locked modes and the War Council stay shut.
+- **Elsewhere:** the phone Chronicle steps back to its list; and after one visit, the game starts offline.
 
 The first run needs `npx playwright install chromium`.
 

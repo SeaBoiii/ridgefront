@@ -1,6 +1,7 @@
 // Phase 5 verification: deterministic tick/checksum/applyCommand, command-log Replays &
 // Battle Receipts, zero-server Lockstep Multiplayer (1v1 Skirmish & 2P Co-op Last Stand),
 // Gamepad API input mapping, and PWA manifest / Service Worker integrity.
+import { offlineShell } from '../scripts/shell.mjs';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -249,7 +250,7 @@ describe('Phase 5: Gamepad API controller', () => {
 });
 
 describe('Phase 5: Offline PWA manifest & Service Worker integrity', () => {
-  it('ships a valid web app manifest and every precached SW asset exists on disk', () => {
+  it('ships a valid web app manifest and every precached SW asset exists on disk', async () => {
     const manifest = JSON.parse(readFileSync(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
     assert.equal(manifest.name, 'Ridgefront');
     assert.equal(manifest.display, 'standalone');
@@ -258,14 +259,12 @@ describe('Phase 5: Offline PWA manifest & Service Worker integrity', () => {
       assert.ok(existsSync(new URL(`../${icon.src}`, import.meta.url)), `manifest icon missing: ${icon.src}`);
     }
 
+    // The service worker's shell is written by the build from the module graph (scripts/shell.mjs):
+    // every module the game imports must be in it, and every file in it must exist.
     const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-    const block = sw.match(/CORE_SHELL\s*=\s*\[([\s\S]*?)\];/);
-    assert.ok(block, 'sw.js must define CORE_SHELL');
-    const paths = [...block[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
-    assert.ok(paths.length >= 25, 'CORE_SHELL should precache app shell and modules');
-    for (const p of paths) {
-      if (p === './') continue;
-      assert.ok(existsSync(new URL(`../${p}`, import.meta.url)), `sw.js precache file missing: ${p}`);
-    }
+    assert.ok(sw.includes('/* __CORE_SHELL__ */'), 'sw.js keeps the marker the build fills');
+    const paths = await offlineShell(new URL('../', import.meta.url));
+    for (const mod of ['src/main.mjs', 'src/fieldschool.mjs', 'src/render/text.mjs', 'src/sim/game.mjs', 'src/styles.css']) assert.ok(paths.includes(mod), `the offline shell holds ${mod}`);
+    for (const p of paths) assert.ok(existsSync(new URL(`../${p}`, import.meta.url)), `offline shell file missing: ${p}`);
   });
 });

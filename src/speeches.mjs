@@ -15,7 +15,7 @@
 // The lines are the game's own, written for it; none is a quotation.
 
 export const SPEAKERS = {
-  captain: { name: 'Your captain', title: 'Commander of the caravan guard', portrait: null, lang: 'ar', tts: 'ar-JO-TaimNeural' },
+  captain: { name: 'Your captain', title: 'Commander of the caravan guard', portrait: 'captain', lang: 'ar', tts: 'ar-JO-TaimNeural' },
   khalid: { name: 'Khalid ibn al-Walid', title: 'The Sword of God', portrait: 'khalid', lang: 'ar', tts: 'ar-SA-HamedNeural' },
   muthanna: { name: 'al-Muthanna ibn Haritha', title: 'Chief of the Banu Shayban', portrait: 'muthanna', lang: 'ar', tts: 'ar-IQ-BasselNeural' },
   qaqa: { name: "al-Qa'qa ibn Amr", title: 'Champion of the Banu Tamim', portrait: 'qaqa', lang: 'ar', tts: 'ar-KW-FahedNeural' },
@@ -186,7 +186,6 @@ export const SPEECHES = {
   ],
   30: [
     S('30-start', 'start', 'hashim', 'Two lines of trenches and chained immortals guard the last mountain road. Bring up the *Sappers* and tear both lines apart!', 'خطّانِ من الخنادقِ ومقيّدون يحرسون آخرَ طريقٍ جبليّ. قدّموا النقّابين ومزّقوا الخطّينِ معًا!', 'determined'),
-    S('30-foe', 'boss', 'mardanshah', 'Here the road ends in blood and iron. Not one rider crosses the *Elburz*!', 'اینجا راه به خون و آهن می‌رسد. حتی یک سوار از البرز نخواهد گذشت!', 'shout', { utype: 'mardanshah' }),
     S('30-turn', 'enemyHalf', 'hashim', 'Both earthworks are fallen and the plateau lies open! Finish the *campaign*!', 'سقطَ المتراسانِ وانفتحتِ الهضبة! أتمّوا الحملة!', 'shout'),
   ],
   31: [

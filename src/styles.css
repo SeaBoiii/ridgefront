@@ -720,6 +720,8 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 
 .loading { position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: var(--ink); color: var(--muted); transition: opacity 0.5s ease; }
 .loading.done { opacity: 0; pointer-events: none; }
+.loading.stuck .spinner { display: none; }
+.loading.stuck p { max-width: 28em; padding: 0 20px; text-align: center; color: var(--soft); }
 .spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(240, 193, 75, 0.15); border-top-color: var(--gold); animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -1983,7 +1985,7 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
 #stage.dragging-banner { cursor: grabbing; }
 
 /* A briefing's Begin is always on screen: the button row stays pinned while the text scrolls. */
-.modal-card.pinned-actions .modal-actions { position: sticky; bottom: -16px; z-index: 1; margin: 6px -18px -16px; padding: 10px 18px 14px; background: linear-gradient(rgba(23, 19, 30, 0), var(--panel-solid) 30%); }
+.modal-card.pinned-actions .modal-actions { position: sticky; bottom: -16px; z-index: 1; margin: 6px -18px -16px; padding: 10px 18px 14px; background: var(--panel-solid); box-shadow: 0 -16px 14px -4px var(--panel-solid); }
 
 /* Phones and short screens: a commander's speech is one compact strip under the walls' health. */
 @media (max-height: 560px), (max-width: 640px) {
@@ -2267,7 +2269,7 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
 
 /* Unit cards: a name too long for a narrow card gives way to the portrait (as on phones) rather
    than shrinking below 12 px; laptops give the cards a little more room. */
-@container (max-width: 76px) { .card .name { display: none; } }
+
 @media (max-width: 1320px) and (min-height: 521px) {
   .orders { width: 316px; }
   .purse { min-width: 112px; }
@@ -2280,4 +2282,92 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
 /* A long battle name stays on one line beside the clock. */
 .battle-name { display: block; max-width: min(36vw, 340px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-height: 520px) { .battle-name { display: none; } }
+
+/* ------------------------------------------------------------------ one layout for what floats over the field */
+/* The status column under the minimap (objective, water, relief, phase) is never covered: speech,
+   tips and announcements are placed below its measured bottom (--stack-bottom, set by the HUD). */
+.announce { top: max(28%, calc(var(--stack-bottom, 120px) + 18px)); }
+.speech-card { top: max(calc(7vh + 200px), calc(var(--stack-bottom, 120px) + 24px)); }
+@media (max-height: 520px), (max-width: 640px) {
+  .announce { top: max(30%, calc(var(--stack-bottom, 90px) + 10px)); }
+  .speech-card { top: calc(var(--stack-bottom, 80px) + 6px); }
+  .tip-card { top: calc(var(--stack-bottom, 80px) + 8px); }
+}
+.speech-band { top: max(calc(7vh + 170px), calc(var(--stack-bottom, 120px) - 6px)); }
+
+/* "See the front": a pill at the edge where the fighting is, when it is off screen. */
+.front-cue {
+  position: absolute; top: 46%; z-index: 6; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
+  border: 1px solid var(--gold); border-radius: 999px; background: rgba(18, 13, 22, 0.9); color: #f6e6c0;
+  font: 700 0.9rem/1 var(--display); letter-spacing: 0.04em; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+}
+.front-cue[hidden] { display: none; }
+.front-cue[data-side="right"] { right: max(12px, env(safe-area-inset-right)); }
+.front-cue[data-side="left"] { left: max(12px, env(safe-area-inset-left)); }
+.front-cue[data-side="right"]::after { content: "›"; font-size: 1.3rem; color: var(--gold); }
+.front-cue[data-side="left"]::before { content: "‹"; font-size: 1.3rem; color: var(--gold); }
+.front-cue kbd { font-size: 0.75rem; }
+.front-cue:hover { background: rgba(48, 36, 18, 0.95); }
+.front-cue.cue-in { animation: rise 0.25s ease; }
+@media (pointer: coarse) { .front-cue kbd { display: none; } }
+
+/* An upright phone in battle can leave instead of being stuck behind the turn-sideways screen. */
+.rotate-leave { margin-top: 10px; pointer-events: auto; }
+/* On phones, the small links under the title menu sit on a quiet strip, legible over bright art. */
+@media (max-width: 640px), (max-height: 520px) {
+  .menu-minor { align-self: center; padding: 4px 14px; border-radius: 999px; background: rgba(14, 10, 18, 0.72); box-shadow: 0 0 0 1px var(--line); }
+}
+/* A new player's first briefing (from Start): the difficulty, and the way to the campaign map. */
+.brief-diff { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 6px; }
+.brief-diff[hidden] { display: none; }
+.brief-diff > span:first-child { font: 700 0.75rem/1 var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
+/* On a short screen the result keeps one row of actions: the receipt is for sharing, later. */
+@media (max-height: 520px) { #result-receipt { display: none; } }
+
+/* ------------------------------------------------------------------ unit cards: a name and a price, always */
+/* A wide card shows the full name; a narrow one (a phone, eight cards on a laptop) one short word,
+   at 12 px. The price has its own row; the wait for gold sits beside it only on a wide card, and
+   never on top of it. */
+.card .short { display: none; max-width: 100%; padding: 1px 0; font: 700 0.75rem/1.2 var(--display); letter-spacing: 0; text-align: center; white-space: nowrap; color: var(--text); }
+.card .cost-row { display: flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; }
+.card .eta { position: static; font: 700 0.75rem/1.2 var(--display); color: #ffcf7a; letter-spacing: 0; white-space: nowrap; }
+@container (max-width: 76px) {
+  .card .name { display: none; }
+  .card .short { display: block; }
+}
+@container (max-width: 92px) { .card .eta { display: none; } }
+/* Short of gold: the price says so and the soldier dims a little; the name stays readable. */
+.card.poor, .card.capped { filter: none; }
+.card.poor canvas, .card.capped canvas { opacity: 0.5; filter: saturate(0.3); }
+.card.poor .cost { color: #ffb39f; }
+.card.poor .cost::before { background: #ffb39f; }
+@media (max-height: 520px), (max-width: 1100px) {
+  /* Compact docks always show the short name, so a card sizes to fit it (no container sizing). */
+  .card { container-type: normal; flex: 1 0 auto; min-width: 48px; padding: 2px 4px 3px; }
+  .card .name, .card .eta { display: none; }
+  .card .short { display: block; }
+  .card canvas { flex: none; width: 40px; height: 30px; align-self: center; }
+}
+
+/* Key badges sit in their own corner, on a backing, clear of the icon and the word. */
+.order kbd, .tool kbd { padding: 0 4px; border-radius: 4px; background: rgba(12, 9, 18, 0.85); line-height: 1.35; }
+@media (min-height: 521px) and (min-width: 1101px) { .order { padding: 0 24px 0 10px; } }
+
+/* The Last Stand's wave line always shows, even where citadel names give way to the bars. */
+.app.survival #fort-enemy .fort-name { display: block; }
+
+/* Mastery, the first time it appears in the Forge. */
+.mastery-note { margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; background: rgba(240, 193, 75, 0.1); border: 1px solid var(--gold-line); font-size: 0.85rem; color: var(--soft); }
+
+/* Commanding on a phone: the soldier's name and ability (with its cooldown) above the pad. */
+@media (pointer: coarse) and (max-height: 520px), (pointer: coarse) and (max-width: 1100px) {
+  .app.commanding .command-card { height: auto; flex-direction: column; align-items: stretch; gap: 4px; padding: 6px 8px 6px; }
+  .app.commanding .command-card .command-body { position: static; display: flex; flex-direction: row; align-items: center; gap: 10px; min-width: 0; }
+  .app.commanding .command-card .command-title { display: flex; flex: none; gap: 6px; align-items: baseline; }
+  .app.commanding .command-card .command-title strong { font-size: 0.85rem; }
+  .app.commanding .command-card .command-title span { display: none; }
+  .app.commanding .command-card .command-ability { display: flex; flex: 1; min-width: 0; font-size: 0.8rem; }
+  .app.commanding .command-card .command-ability kbd { display: none; }
+  .app.commanding .command-card .meter.small { width: 60px; flex: none; height: 5px; }
+}
 

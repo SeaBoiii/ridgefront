@@ -101,27 +101,16 @@ function flame(ctx, x, y, size, now, seed = 0) {
   ctx.restore();
 }
 
-function brazier(ctx, b, y, now, fx, dt, drawOverDark) {
+function brazier(ctx, b, y, now, fx, dt, drawOverDark, map) {
   const x = b.x;
   ctx.save();
   ctx.lineCap = 'round';
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2.6;
-  // A tall iron tripod with a bowl.
-  ctx.beginPath();
-  ctx.moveTo(x - 9, y);
-  ctx.lineTo(x, y - 46);
-  ctx.lineTo(x + 9, y);
-  ctx.moveTo(x, y);
-  ctx.lineTo(x, y - 46);
-  ctx.stroke();
-  ctx.fillStyle = '#2a2622';
-  ctx.beginPath();
-  ctx.moveTo(x - 13, y - 50);
-  ctx.quadraticCurveTo(x, y - 38, x + 13, y - 50);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+  // The painted iron brazier the scenery already uses (a tripod and bowl drawn by hand while it loads).
+  ctx.save();
+  drawProp(ctx, { kind: 'brazier', x, y: y - 2, s: 1.35, flip: 1 }, now, map);
+  ctx.restore();
   if (b.lit) {
     if (!drawOverDark) flame(ctx, x, y - 49, 18, now, b.n * 3.1);
     if (prob(0.35, dt)) fx.emit('flame', x + (Math.random() - 0.5) * 10, y - 60, 1, { additive: true, color: 'rgba(255,170,60,0.8)', speed: [8, 30], vy: -60, life: [0.4, 0.9], size: [1.2, 2.4] });
@@ -180,7 +169,7 @@ export function drawMissionField(ctx, game, now, laneY, teamColors, fx, dt = 1 /
   const mine = teamColors(game, 'player').accent;
   const theirs = teamColors(game, 'enemy').accent;
   const drawOverDark = (game.feat?.dark ?? 0) >= 0.3;
-  if (st.beacons) for (const b of st.beacons) if (b.x >= x0 - 420 && b.x <= x1 + 420) brazier(ctx, b, top - 2, now, fx, dt, drawOverDark);
+  if (st.beacons) for (const b of st.beacons) if (b.x >= x0 - 420 && b.x <= x1 + 420) brazier(ctx, b, top - 2, now, fx, dt, drawOverDark, game.map);
   if (st.wells) {
     st.wells.forEach((w, i) => {
       if (w.x < x0 - 120 || w.x > x1 + 120) return;
@@ -594,19 +583,11 @@ export function drawRidges(ctx, game, now, laneY, x0 = -Infinity, x1 = Infinity)
     ctx.globalAlpha = 1;
 
     // 5. Carved stone cairns marking the High Ground edges; label offset left so it clears center mines.
+    // The painted cairn the scenery already uses, one at each edge of the rise.
     for (const cx of [r.a + 16, r.b - 16]) {
-      const cy = yTop - h + 3;
-      ctx.fillStyle = shiftHex(midHex, -10);
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.moveTo(cx - 9, cy);
-      ctx.lineTo(cx - 5, cy - 12);
-      ctx.lineTo(cx + 2, cy - 14);
-      ctx.lineTo(cx + 8, cy);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      ctx.save();
+      drawProp(ctx, { kind: 'cairn', x: cx, y: yTop - h + 3, s: 0.62, flip: cx < (r.a + r.b) / 2 ? 1 : -1 }, now, game.map);
+      ctx.restore();
     }
     const minMineDist = (x) => Math.min(Infinity, ...(game.mines ?? []).map((m) => Math.abs(m.x - x)));
     const lxLeft = r.a + 52;

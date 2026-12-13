@@ -107,7 +107,8 @@ export function loadSprites(base, kinds = Object.keys(SPRITES)) {
 }
 // The sprites a map's scenery set and the camps beside the citadels can use.
 export function propKindsFor(set) {
-  return [...new Set([...(SETS[set] ?? SETS.desert), ...(CAMP[set] ?? CAMP.default), 'brazier', 'tent', 'palm'])];
+  // The brazier (night beacons) and the cairn (high-ground markers) can appear on any field.
+  return [...new Set([...(SETS[set] ?? SETS.desert), ...(CAMP[set] ?? CAMP.default), 'brazier', 'cairn', 'tent', 'palm'])];
 }
 
 // Width of the patch of shade under each kind of prop, as a fraction of its scale.
