@@ -296,6 +296,43 @@ export class Corpse {
       ctx.arc(-22, -6, 9, 0, TAU);
       ctx.lineWidth = 2.4;
       ctx.stroke();
+    } else if (this.kind === 'ballista') {
+      // A broken ballista: its stock tipped on a cracked wheel, the bow snapped, a bolt in the sand.
+      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = INK;
+      for (const wx of [-18, 14]) {
+        ctx.beginPath();
+        ctx.arc(wx, -7, 7, 0, TAU);
+        ctx.stroke();
+      }
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(-30, -4);
+      ctx.lineTo(26, -14 + tip * 4);
+      ctx.stroke();
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = '#6e4b2c';
+      ctx.stroke();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = INK;
+      ctx.beginPath();
+      ctx.moveTo(18, -12 + tip * 4);
+      ctx.quadraticCurveTo(26, -30, 12, -38);
+      ctx.moveTo(22, -10 + tip * 4);
+      ctx.quadraticCurveTo(34, -4, 38, 2);
+      ctx.stroke();
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-40, 1);
+      ctx.lineTo(-12, 3);
+      ctx.stroke();
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.moveTo(-12, 3);
+      ctx.lineTo(-17, 0);
+      ctx.lineTo(-17, 6);
+      ctx.closePath();
+      ctx.fill();
     }
     ctx.restore();
   }

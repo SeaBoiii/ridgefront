@@ -17,9 +17,9 @@ const AMBIENCE = {
   sunscar: 'desert_wind', fogfen: 'marsh', 'iron-ridge': 'mountain_wind', cinder: 'lava', frostmere: 'snow_wind',
   euphrates: 'river', ctesiphon: 'desert_wind', damascus: 'orchard',
   nile: 'river', dongola: 'river', nahavand: 'mountain_wind', nightwadi: 'desert_wind',
-  walaja: 'desert_wind', samawa: 'desert_wind', jerusalem: 'orchard',
+  walaja: 'desert_wind', samawa: 'desert_wind', jerusalem: 'mountain_wind',
   isfahan: 'mountain_wind', alexandria: 'river',
-  carthage: 'orchard', khorasan: 'desert_wind',
+  carthage: 'desert_wind', khorasan: 'desert_wind',
 };
 export const BIOME_REVERB = {
   sunscar: 0.85, walaja: 0.9, samawa: 0.8, nightwadi: 1.05,
@@ -46,13 +46,16 @@ const HIJAZ = [62, 63, 66, 67, 69, 70, 72, 74, 75, 78, 79];
 // Each front has its own colour of the battle score: the same phrases moved to another key and
 // pace, and against Makuria the qanun ripples on a pentatonic line rather than Hijaz.
 const PENTA = [62, 64, 66, 69, 71, 74, 76, 78, 81, 83, 86];
+// Beyond the Oxus the qanun ripples in a Shur-like mode (the Persian dastgah heard across Khorasan),
+// without its quarter tone: the Sogdian front shares Persia's phrases but not its sound.
+const SHUR = [62, 63, 65, 67, 69, 70, 72, 74, 75, 77, 79];
 export const VOICES = {
   ember: { id: 'ember', tr: 0, tempo: 112, scale: HIJAZ },
   persian: { id: 'persian', tr: -2, tempo: 104, scale: HIJAZ },
   byzantine: { id: 'byzantine', tr: 3, tempo: 118, scale: HIJAZ },
   nubian: { id: 'nubian', tr: 5, tempo: 110, scale: PENTA },
   carthage: { id: 'carthage', tr: 2, tempo: 116, scale: HIJAZ },
-  khorasan: { id: 'khorasan', tr: -1, tempo: 114, scale: PENTA },
+  khorasan: { id: 'khorasan', tr: -1, tempo: 114, scale: SHUR },
 };
 
 const MELODY_A = [
@@ -179,6 +182,7 @@ export class AudioEngine {
     this.buffers = {};
     this.ambBuffers = {};
     this.faction = null; // the enemy side, so riders get the right mount's voice
+    this.playerFaction = 'arab'; // the side you play (a skirmish as Persia rides horses)
     this.duckState = { paused: false, speech: false };
     this.crowdGain = null;
   }
@@ -488,8 +492,11 @@ export class AudioEngine {
 
   // Riders: check the unit's actual mount (Mobile Guard & Cataphracts ride horses; raiders & player Lancers camels).
   mountVoice(team, pan, vol, utype = null) {
-    const horse = utype === 'cataphract' || utype === 'guard';
-    const camel = !horse && (utype === 'rider' || team === 'player' || this.faction === 'ember');
+    // Camels for the Arab side's riders (and the outlaws'); horses for everyone else's, and
+    // always for Cataphracts, the Mobile Guard and Horse Archers.
+    const side = team === 'player' ? (this.playerFaction ?? 'arab') : this.faction;
+    const horse = utype === 'cataphract' || utype === 'guard' || utype === 'horsearcher';
+    const camel = !horse && (utype === 'rider' || side === 'arab' || side === 'ember');
     if (camel) return this.gate('camel', 3) && this.sample('camel_grunt', pan, vol * 0.5, { rate: 1.05 });
     return this.gate('neigh', 3.5) && this.sample('horse_neigh', pan, vol * 0.45);
   }
@@ -1164,11 +1171,11 @@ export class AudioEngine {
         case 'charge':
           this.gate('hooves', 0.2) && this.hooves(pan, vol, 5);
           this.gate('charge', 0.15) && (this.sample('sword_hit_flesh', pan, vol * 0.8, { rate: 0.8 }) || this.thwack(pan, vol, true));
-          if (Math.random() < 0.35) this.mountVoice(e.team, pan, vol);
+          if (Math.random() < 0.35) this.mountVoice(e.team, pan, vol, e.utype);
           break;
         case 'gallop':
           this.hooves(pan, vol, 6);
-          this.mountVoice(e.team, pan, vol * 1.2);
+          this.mountVoice(e.team, pan, vol * 1.2, e.utype);
           break;
         case 'impale':
           this.sample('spear_thrust', pan, vol * 0.75, { rate: 0.85 });
@@ -1713,16 +1720,19 @@ export class AudioEngine {
         if (paused) return;
         paused = true;
         elapsed = Math.max(0, (this.ctx?.currentTime ?? 0) - cur.t0 + elapsed);
-        try { cur.s.stop(); } catch { /* already over */ }
+        try { cur.s?.stop(); } catch { /* already over */ }
       },
       resume: () => {
-        if (!paused || !this.ctx || elapsed >= buf.duration) return;
+        if (!paused || !this.ctx) return;
         paused = false;
-        cur = startAt(elapsed);
+        // Paused after the last word, during the subtitle's tail: the sound is over, but the
+        // clock must keep running so the caption can finish and the speech can end.
+        if (elapsed >= buf.duration) cur = { s: null, t0: this.ctx.currentTime };
+        else cur = startAt(elapsed);
       },
       stop: () => {
         paused = true;
-        try { cur.s.stop(); } catch { /* already over */ }
+        try { cur.s?.stop(); } catch { /* already over */ }
       },
     };
   }
@@ -1866,7 +1876,7 @@ export class AudioEngine {
     }
     if (on('lead')) {
       const mel = penta ? (sectionB ? MELODY_PENTA_B : MELODY_PENTA_A)
-        : fac === 'persian' ? (sectionB ? MELODY_PERSIAN_B : MELODY_PERSIAN_A)
+        : (fac === 'persian' || fac === 'khorasan') ? (sectionB ? MELODY_PERSIAN_B : MELODY_PERSIAN_A)
         : (fac === 'byzantine' || fac === 'carthage') ? (sectionB ? MELODY_BYZ_B : MELODY_BYZ_A)
         : (sectionB ? MELODY_B : MELODY_A);
       for (const [s, n, len] of mel[bar % 8]) {
