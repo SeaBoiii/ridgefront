@@ -3180,7 +3180,7 @@ function showInspect(type, card) {
   box.innerHTML = '<header><strong></strong><span></span></header><dl class="inspect-stats"></dl><p class="inspect-desc"></p><div class="inspect-row good"><b>Strong against</b><div class="mini"></div></div><div class="inspect-row bad"><b>Countered by</b><div class="mini"></div></div><ul class="inspect-notes"></ul>';
   box.querySelector('strong').textContent = def.name;
   box.querySelector('header span').textContent = def.role;
-  const hp = Math.round(def.hp * (def.combat && S.game ? S.game.teams.player.mods.hp : 1));
+  const hp = Math.round(def.hp * (def.combat && S.game ? S.game.teams[localTeam()].mods.hp : 1));
   const reach = def.ranged || (def.atk?.range ?? 0) > 120 ? Math.round(def.atk.range) : def.atk && def.atk.range > UNITS[type].atk.range + 1 ? `long (${Math.round(def.atk.range)})` : 'melee';
   const stats = [['Cost', `${cost}`], ['Army', def.pop], ['Health', hp], ['Reach', reach], ['Armour', ARMOUR_NAME[def.armor] ?? def.armor]];
   box.querySelector('.inspect-stats').innerHTML = stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
@@ -3201,9 +3201,9 @@ function showInspect(type, card) {
   for (const n of unitNotes(type, def)) box.querySelector('.inspect-notes').append(Object.assign(el('li'), { textContent: n }));
   // What the Forge can do for this soldier in this battle, and what is already done.
   const g = S.game;
-  const projects = g ? forgeProjects(g.teams.player).filter((r) => (r.for ?? []).includes(type)) : [];
+  const projects = g ? forgeProjects(g.teams[localTeam()]).filter((r) => (r.for ?? []).includes(type)) : [];
   if (projects.length) {
-    const R = g.teams.player.research;
+    const R = g.teams[localTeam()].research;
     const row = el('div', 'inspect-forge');
     row.append(Object.assign(el('b'), { textContent: 'Forge' }));
     const chips = el('div', 'fchips');
@@ -3586,7 +3586,7 @@ $('control-btn').addEventListener('click', () => commandLead());
 function toggleForge(force, focusId = null) {
   if (!S.game) return;
   cancelPlacing();
-  if (S.game.teams.player.noForge && force !== false) {
+  if (S.game.teams[localTeam()].noForge && force !== false) {
     audio.ui('error');
     toast('The Forge is closed in this trial', 'warn');
     return;
@@ -3851,9 +3851,9 @@ $('forge-details').addEventListener('click', () => {
 function renderCardForge() {
   const g = S.game;
   if (!g) return;
-  const R = g.teams.player.research;
+  const R = g.teams[localTeam()].research;
   // The anvil: on the cards of the soldiers the Forge's suggestion helps, while it can be bought.
-  const forgeOn = ctlOn('forge') && !g.teams.player.noForge && !S.replay && !S.forgeOpen;
+  const forgeOn = ctlOn('forge') && !g.teams[localTeam()].noForge && !S.replay && !S.forgeOpen;
   const now = performance.now();
   if (now - (S.cardSuggestAt ?? 0) > 1000) {
     S.cardSuggestAt = now;
@@ -3879,7 +3879,7 @@ function renderCardForge() {
   for (const [type, c] of Object.entries(cardEls)) {
     const box = c.pips;
     box.innerHTML = '';
-    for (const r of forgeProjects(g.teams.player)) {
+    for (const r of forgeProjects(g.teams[localTeam()])) {
       if (!(r.for ?? []).includes(type)) continue;
       const state = R.done.has(r.id) ? 'done' : R.active?.id === r.id ? 'working' : R.queued?.id === r.id ? 'queued' : null;
       if (!state) continue;
@@ -4388,7 +4388,7 @@ function handleUiEvents(events) {
         if (e.stage === 3) S.moments?.push({ t: g.time, label: e.team === 'player' ? 'Your walls breached' : 'Their walls breached', bad: e.team === 'player' });
         if (e.team === 'player') {
           const msg = ['', 'The walls are cracking', 'Fire on the walls!', 'The walls are breached!', 'The citadel is about to fall!'][e.stage];
-          toast(e.stage >= 3 && S.game?.teams.player.minerMode === 'work' ? `${msg} Shelter the miners to work the inner vein.` : msg, 'warn');
+          toast(e.stage >= 3 && S.game?.teams[localTeam()].minerMode === 'work' ? `${msg} Shelter the miners to work the inner vein.` : msg, 'warn');
           restartAnim($('fort-player'), 'flash');
         } else if (e.stage >= 3) {
           toast(e.stage === 3 ? 'The enemy walls are breached!' : 'The enemy stronghold is about to fall!', 'gold');
@@ -4532,7 +4532,7 @@ function renderReport(g, victory) {
     const moments = (S.moments ?? []).slice(0, 6).map((m) => `${fmtTime(m.t)} ${m.label}`);
     fig.querySelector('figcaption').innerHTML = `<b class="you">Your army</b> · <b class="foe">theirs</b>${moments.length ? ` · ${moments.join(' · ')}` : ''}`;
   }
-  const ace = g.teams.player.stats.ace;
+  const ace = g.teams[localTeam()].stats.ace;
   const aceEl = $('result-ace');
   aceEl.hidden = !ace || ace.kills < 3;
   if (ace && ace.kills >= 3) {
@@ -4543,9 +4543,9 @@ function renderReport(g, victory) {
   const drillEl = $('result-drill');
   drillEl.hidden = true;
   if (!victory && S.cfg.mode !== 'drill') {
-    const st = g.teams.player.stats;
+    const st = g.teams[localTeam()].stats;
     const foe = g.teams.enemy.stats;
-    const pick = st.minersLost >= 6 ? 'shelter' : foe.chargeKills >= 4 && g.teams.player.allowed.has('shield') ? 'brace' : 'hold';
+    const pick = st.minersLost >= 6 ? 'shelter' : foe.chargeKills >= 4 && g.teams[localTeam()].allowed.has('shield') ? 'brace' : 'hold';
     // Only a drill for something this player has been taught: no Hold drill before Hold has joined.
     const taught = { shelter: 'shelter', hold: 'hold' }[pick];
     const d = !taught || ctlOn(taught) ? DRILLS.find((x) => x.id === pick) : null;
@@ -4597,7 +4597,7 @@ function showResult() {
   S.resultShown = true;
   const tid = localTeam();
   const victory = tid === 'enemy' ? g.status === 'defeat' : g.status === 'victory';
-  const score = g.snapshotScore();
+  const score = g.snapshotScore(tid);
   const card = $('modal-result').querySelector('.result');
   card.classList.toggle('victory', victory);
   card.classList.toggle('defeat', !victory);
@@ -4717,7 +4717,7 @@ function showResult() {
   if (recorded && team.stats.blows) progress.counters.blows = (progress.counters.blows ?? 0) + team.stats.blows;
   const earned = !recorded ? [] : announceAchievements(checkAchievements(progress, {
     mode: cfg.mode, levelId: level?.id, victory, fortFrac: score.fortress, mined: score.mined,
-    researched: team.research.done.size, available: researchAvailable(team.allowed),
+    researched: [...team.research.done].filter((id) => RESEARCH.some((r) => r.id === id)).length, available: researchAvailable(team.allowed),
     faction: g.faction, difficulty: g.difficulty.id, wave: score.cleared ?? Math.max(0, score.wave - 1), lost: team.stats.lost, muster: !!cfg.muster,
     preset: g.preset, daily: cfg.daily?.day ?? null, trial: cfg.trial ?? null, campaignDiff: cfg.campaignDiff ?? 'normal',
   }));
@@ -5183,9 +5183,9 @@ function updateIntensity(dt) {
   let fighting = 0;
   for (const u of g.units) if (u.def.combat && u.atk && !u.dead) fighting++;
   let I = Math.min(1, fighting / 12);
-  if (g.time - g.teams.player.underAttackT < 8) I = Math.max(I, 0.75);
+  if (g.time - g.teams[localTeam()].underAttackT < 8) I = Math.max(I, 0.75);
   if (g.bossId && g.unitMap.has(g.bossId)) I = Math.max(I, 0.9);
-  if (g.teams.player.stance === 'attack') I = Math.max(I, 0.4);
+  if (g.teams[localTeam()].stance === 'attack') I = Math.max(I, 0.4);
   if (g.time < 25) I = Math.min(I, 0.2);
   audio.setIntensity(I);
   audio.setBattleContext({
@@ -5329,10 +5329,10 @@ canvas.addEventListener('pointerup', (e) => {
 
 canvas.addEventListener('dblclick', (e) => {
   const g = S.game;
-  if (!inBattle() || g.teams.player.controlled == null) return;
+  if (!inBattle() || g.teams[localTeam()].controlled == null) return;
   const p = canvasPoint(e);
   const u = renderer.pick(p.x, p.y);
-  if (u && u.id !== g.teams.player.controlled) commandUnit(u);
+  if (u && u.id !== g.teams[localTeam()].controlled) commandUnit(u);
 });
 
 canvas.addEventListener('pointerleave', () => {
@@ -5357,7 +5357,7 @@ canvas.addEventListener('wheel', (e) => {
     renderer.nudgeZoom(e.deltaY < 0 ? 0.06 : -0.06);
     return;
   }
-  if (S.game.teams.player.controlled != null) return;
+  if (S.game.teams[localTeam()].controlled != null) return;
   const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
   renderer.cam.target += d * 1.1;
 }, { passive: false });
@@ -5962,7 +5962,7 @@ function battleFrame(dt) {
   const events = g.drainEvents();
   if (events.length) {
     renderer.handleEvents(events);
-    audio.handleEvents(events, listener(), { controlled: S.game?.teams.player.controlled });
+    audio.handleEvents(events, listener(), { controlled: S.game?.teams[localTeam()].controlled });
     handleUiEvents(events);
   }
   S.input.placing = S.placing;
