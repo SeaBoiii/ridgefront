@@ -13,6 +13,9 @@ import { trialOf, trialLevel } from '../trials.mjs';
 import { CAMPAIGN_DIFFS, PLAYER_FACTIONS, GAMBITS, RESOLVE_ORDERS, pickRelics, veteranRank, traitForUnit } from '../council.mjs';
 
 export const STEP = 1 / 60;
+// The Waystation drop-off's distance from the centre vein (see wayDrop).
+const WAY_DROP = 150;
+
 // The Last Stand's escalation: every third wave from the sixth, the besiegers forge one of these
 // (real Forge ids, checked by test/content.test.mjs), and from the seventh some waves carry a mutator.
 export const SURVIVAL_TECH = ['steel', 'armor', 'bodkin', 'fire', 'barding', 'spears'];
@@ -314,7 +317,7 @@ export class Game {
     // Strategic Contested Center Waystation in Skirmish & Attract: holding the center mine
     // turns it into a forward drop-off (~3 g/s instead of 0.69 g/s), steady toll, and watch-post.
     this.waystation = (mode === 'skirmish' || mode === 'attract') && !this.objective
-      ? { x: W / 2, owner: null, cap: 0, r: 140, trickle: 2.5, bank: 0 }
+      ? { x: W / 2, owner: null, cap: 0, r: 140, trickle: 1.6, bank: 0 }
       : null;
     // A challenge preset (skirmish only): No cavalry, Small vanguard, Costly siege, Depleted veins.
     this.preset = !lvl && opts.preset && opts.preset !== 'standard' ? opts.preset : null;
@@ -660,9 +663,11 @@ export class Game {
         : doc === 'siege' ? ['storm', 'storm']
         : doc === 'ridge' ? ['archer', 'archer', 'archer']
         : ['mubariz', 'blade', 'blade'];
+      // The band may take the army past its limit, but it counts toward it: no more are trained
+      // until there is room again. (Uncounted, repeated Vanguards stacked an army without limit.)
       band.forEach((type, i) => {
         const u = this.spawn(teamId, type, door + team.dir * (36 + i * 24));
-        u.scripted = true;
+        u.vanguard = true;
         u.buffT = 8;
         u.rallyT = 8;
       });
@@ -1444,7 +1449,24 @@ export class Game {
       if (!by) continue;
       this.scriptDone.add(key);
       this.relief ??= { by, t: this.time, hero: s.hero };
-      this.reinforce(s);
+      // A relief that breaks the enemy (Khalid at the Sword Arrives) breaks it on its own hour. If
+      // the walls fail first, the vanguard rides in early to save them, but the line breaks only
+      // when the whole column arrives: losing ground is never the quicker way to win.
+      // Early relief (the walls failing) is the hero and half the band: enough to save the walls
+      // with your help, not to win without you. The rest, and any rout, come on the hour.
+      if (by === 'crisis' && s.t != null && this.time < s.t) {
+        const [lead, ...band] = s.spawn;
+        const now = [lead, ...band.slice(0, Math.ceil(band.length / 2))];
+        const later = band.slice(now.length - 1);
+        this.reinforce({ ...s, spawn: now, rout: false, sub: s.rout ? 'His vanguard rides in to save the walls. Hold on: the rest of the column is coming.' : s.sub });
+        if (later.length || s.rout) this.pendingRelief = { at: s.t, spawn: later, rout: !!s.rout, hero: s.hero };
+      } else this.reinforce(s);
+    }
+    if (this.pendingRelief && this.time >= this.pendingRelief.at) {
+      const pr = this.pendingRelief;
+      this.pendingRelief = null;
+      if (pr.rout) for (const u of this.units) if (u.ally && !u.dead) u.leash = false;
+      this.reinforce({ spawn: pr.spawn.length ? pr.spawn : ['guard'], hero: null, rout: pr.rout, msg: pr.rout ? 'The rest of the column!' : 'More help arrives', sub: pr.rout ? 'The line breaks!' : 'The rest of the relief rides in' });
     }
     if (this.wave && this.time >= this.wave.next) {
       this.wave.n++;
@@ -1701,6 +1723,15 @@ export class Game {
     this.hazards.length = write;
   }
 
+  // Where a team that holds the Waystation drops its gold: on its own side of the post, a short
+  // carry from the centre vein. Dropping at the vein itself paid a miner about 7.6 gold a second,
+  // against 3.1 at home: whoever won the first clash in the middle ran away with the battle.
+  wayDrop(team) {
+    const w = this.waystation;
+    if (!w || w.owner !== team.id) return null;
+    return w.x - team.dir * WAY_DROP;
+  }
+
   updateWaystation(dt) {
     const w = this.waystation;
     if (!w) return;
@@ -1725,7 +1756,7 @@ export class Game {
       const g = w.trickle * team.incomeMult * dt;
       team.gold += g;
       team.stats.mined += g;
-      this.addResolve(w.owner, 0.9 * dt);
+      this.addResolve(w.owner, 0.5 * dt);
       w.bank += g;
       if (w.bank >= 25) {
         this.emit({ type: 'deposit', team: w.owner, x: w.x, amount: Math.round(w.bank), waystation: true });
@@ -3290,7 +3321,8 @@ export class Game {
       if (def.ranged && inp.aimX != null && Math.abs(inp.aimX - u.x) > 8) u.facing = sign(inp.aimX - u.x);
     }
     if (u.type === 'miner' && u.carry > 0) {
-      const drop = this.waystation?.owner === team.id && Math.abs(u.x - this.waystation.x) < 42 ? this.waystation.x : this.door(team.id);
+      const wd = this.wayDrop(team);
+      const drop = wd != null && Math.abs(u.x - wd) < 42 ? wd : this.door(team.id);
       if (Math.abs(u.x - drop) < 38) this.deposit(u, team);
     }
     if (inp.attack) u.atkBuf = 0.15;
@@ -3433,9 +3465,8 @@ export class Game {
     }
     if (u.carry > 0 && u.state !== 'mining') {
       u.state = 'carry';
-      const drop = this.waystation?.owner === team.id && Math.abs(u.x - this.waystation.x) < Math.abs(u.x - door)
-        ? this.waystation.x
-        : door;
+      const wd = this.wayDrop(team);
+      const drop = wd != null && Math.abs(u.x - wd) < Math.abs(u.x - door) ? wd : door;
       if (this.moveToward(u, drop, dt, 0.92) || Math.abs(u.x - drop) < 6) this.deposit(u, team);
       return;
     }
@@ -3696,8 +3727,8 @@ export class Game {
 
   // ---------------------------------------------------------------- queries for UI
 
-  snapshotScore() {
-    const p = this.teams.player;
+  snapshotScore(teamId = 'player') {
+    const p = this.teams[teamId];
     const fort = p.fortress;
     return {
       time: this.endTime || this.time,

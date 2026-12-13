@@ -1441,7 +1441,7 @@ export const CAMPAIGN = [
       script: [
         { t: 85, spawn: ['horsearcher', 'horsearcher', 'lancer', 'lancer', 'shield', 'shield'], msg: 'The Sogdian vanguard sweeps forward across the plateau!' },
         { t: 185, spawn: ['mahoe', 'elephant', 'lancer', 'lancer', 'horsearcher', 'horsearcher', 'banner'], boss: true, msg: 'Mahoe Suri unleashes an eastern war elephant and steppe cavalry!' },
-        { t: 315, spawn: ['elephant', 'lancer', 'lancer', 'horsearcher', 'horsearcher', 'shield', 'shield', 'ballista'], msg: 'The last reserve of Balkh marches out at dusk!' },
+        { t: 315, hp: 0.45, spawn: ['elephant', 'lancer', 'lancer', 'horsearcher', 'horsearcher', 'shield', 'shield', 'ballista'], msg: 'The last reserve of Balkh marches out to save its walls!' },
       ],
     },
     allies: [{

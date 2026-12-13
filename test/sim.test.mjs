@@ -254,7 +254,7 @@ test('scripted campaign reinforcements arrive on time', () => {
   assert.ok(g.drainEvents().some((e) => e.type === 'script'));
 });
 
-test('the hopeless battle turns when Khalid rides in, and his men cannot be commanded', () => {
+test('the hopeless battle turns when Khalid rides in (the line breaks on the hour), and his men cannot be commanded', () => {
   const g = new Game({ mode: 'campaign', level: 4, seed: 3 });
   assert.equal(g.faction, 'persian');
   assert.ok(g.units.filter((u) => u.team === 'enemy' && u.def.combat).length >= 10, 'the Persian army starts in the field');
@@ -270,7 +270,12 @@ test('the hopeless battle turns when Khalid rides in, and his men cannot be comm
   const khalid = g.unitMap.get(arrived.id);
   assert.ok(khalid && khalid.def.hero && khalid.ally);
   assert.equal(g.control('player', khalid.id), false);
-  assert.equal(g.teams.enemy.routed, true);
+  // Called in early by the failing walls, his vanguard saves them, but the Persian line breaks
+  // only when the rest of the column arrives on the hour: losing ground is never the quick win.
+  assert.equal(g.relief.by, 'crisis');
+  assert.equal(g.teams.enemy.routed, false, 'an early relief does not break the enemy by itself');
+  while (g.time < 331 && g.status === 'playing') g.tick(0.25);
+  assert.equal(g.teams.enemy.routed, true, 'the line breaks when the column arrives');
   run(g, 400);
   assert.equal(g.status, 'victory', 'the Mobile Guard should sweep the field');
   assert.ok(g.unitMap.get(khalid.id), 'Khalid never falls');

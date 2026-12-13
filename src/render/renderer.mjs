@@ -2780,7 +2780,35 @@ export class Renderer {
     ctx.globalAlpha = 0.85;
     ctx.font = `600 ${tpx(10)}px "Reem Kufi", "Segoe UI", sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillText(w.owner === 'player' ? 'Waystation · Drop-off' : w.owner === 'enemy' ? 'Enemy Waystation' : 'Waystation', w.x, y - 101);
+    ctx.fillText(w.owner === 'player' ? 'Waystation' : w.owner === 'enemy' ? 'Enemy Waystation' : 'Waystation', w.x, y - 101);
+    // The holder's drop-off, a short carry back toward its own side: a cart of water jars and gold.
+    const dx = game.wayDrop?.(game.teams[w.owner] ?? {});
+    if (dx != null) {
+      const cy = laneY(0.5) + 4;
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#6e4b2c';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.rect(dx - 16, cy - 16, 32, 10);
+      ctx.fill();
+      ctx.stroke();
+      for (const wx of [-10, 10]) {
+        ctx.beginPath();
+        ctx.arc(dx + wx, cy - 4, 5, 0, TAU);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#e0b455';
+      for (const jx of [-9, 0, 9]) {
+        ctx.beginPath();
+        ctx.ellipse(dx + jx, cy - 21, 4, 5.5, 0, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.fillStyle = col;
+      ctx.globalAlpha = 0.85;
+      ctx.fillText('Drop-off', dx, cy - 32);
+    }
     ctx.restore();
   }
 

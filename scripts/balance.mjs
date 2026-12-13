@@ -30,7 +30,12 @@ const median = (xs) => {
   const s = xs.filter((x) => x != null).sort((a, b) => a - b);
   return s.length ? s[Math.floor(s.length / 2)] : null;
 };
-const mmss = (s) => (s == null ? '  -  ' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`);
+// Round first, so 299.6 s reads 5:00, not 4:60.
+const mmss = (s) => {
+  if (s == null) return '  -  ';
+  const r = Math.round(s);
+  return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`;
+};
 
 if (campaign) {
   for (const lvl of CAMPAIGN) {
