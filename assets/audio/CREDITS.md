@@ -10,7 +10,6 @@ CC0 recordings need no attribution; they are listed so their sources stay tracea
 | `amb-lava.mp3` | [S35-09 Volcano and lava flow.wav](https://freesound.org/people/craigsmith/sounds/675730/) | craigsmith | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `amb-marsh.mp3` | [frogs lake night spot 1.wav](https://freesound.org/people/KrystianPawlowski/sounds/586936/) | KrystianPawlowski | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `amb-mountain_wind.mp3` | [Blustery Wind](https://freesound.org/people/iainmccurdy/sounds/644384/) | iainmccurdy | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| `amb-orchard.mp3` | [Bees in our paradise bush.wav](https://freesound.org/people/straget/sounds/432250/) | straget | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `amb-river.mp3` | [riviere-river.ogg](https://freesound.org/people/Glaneur%20de%20sons/sounds/24511/) | Glaneur de sons | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `amb-snow_wind.mp3` | [011 - Winter Wind C](https://freesound.org/people/Trashcan_Studios/sounds/783602/) | Trashcan_Studios | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `arrow_flyby_1.mp3` | [Arrow Flyby](https://freesound.org/people/modusmogulus/sounds/789389/) | modusmogulus | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |

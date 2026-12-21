@@ -15,7 +15,7 @@ const SAMPLES = {
 // A recorded ambience bed for each battlefield, under the synthesised wind.
 const AMBIENCE = {
   sunscar: 'desert_wind', fogfen: 'marsh', 'iron-ridge': 'mountain_wind', cinder: 'lava', frostmere: 'snow_wind',
-  euphrates: 'river', ctesiphon: 'desert_wind', damascus: 'orchard',
+  euphrates: 'river', ctesiphon: 'desert_wind', damascus: 'river',
   nile: 'river', dongola: 'river', nahavand: 'mountain_wind', nightwadi: 'desert_wind',
   walaja: 'desert_wind', samawa: 'desert_wind', jerusalem: 'mountain_wind',
   isfahan: 'mountain_wind', alexandria: 'river',
@@ -49,13 +49,15 @@ const PENTA = [62, 64, 66, 69, 71, 74, 76, 78, 81, 83, 86];
 // Beyond the Oxus the qanun ripples in a Shur-like mode (the Persian dastgah heard across Khorasan),
 // without its quarter tone: the Sogdian front shares Persia's phrases but not its sound.
 const SHUR = [62, 63, 65, 67, 69, 70, 72, 74, 75, 77, 79];
+// Carthage is Dorian: the old Roman Africa of the exarchs, with the Amazigh ghaita over it.
+const DORIAN = [62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79];
 export const VOICES = {
   ember: { id: 'ember', tr: 0, tempo: 112, scale: HIJAZ },
   persian: { id: 'persian', tr: -2, tempo: 104, scale: HIJAZ },
   byzantine: { id: 'byzantine', tr: 3, tempo: 118, scale: HIJAZ },
   nubian: { id: 'nubian', tr: 5, tempo: 110, scale: PENTA },
-  carthage: { id: 'carthage', tr: 2, tempo: 116, scale: HIJAZ },
-  khorasan: { id: 'khorasan', tr: -1, tempo: 114, scale: SHUR },
+  carthage: { id: 'carthage', tr: 0, tempo: 120, scale: DORIAN },
+  khorasan: { id: 'khorasan', tr: -1, tempo: 112, scale: SHUR },
 };
 
 const MELODY_A = [
@@ -146,6 +148,53 @@ const MELODY_BYZ_B = [
   [[0, 67, 4], [4, 63, 4], [8, 62, 8]],
   [[0, 62, 16]],
 ];
+// Carthage: a ghaita line that walks in threes (3+3+2) over a bendir, Dorian, with the Roman
+// cornu answering every fourth bar.
+const MELODY_CARTHAGE_A = [
+  [[0, 69, 3], [3, 71, 3], [6, 72, 2], [8, 71, 3], [11, 69, 3], [14, 67, 2]],
+  [[0, 65, 3], [3, 67, 3], [6, 69, 10]],
+  [[0, 74, 3], [3, 72, 3], [6, 71, 2], [8, 72, 3], [11, 71, 3], [14, 69, 2]],
+  [[0, 67, 6], [6, 65, 2], [8, 64, 8]],
+  [[0, 62, 3], [3, 65, 3], [6, 67, 2], [8, 69, 4], [12, 72, 4]],
+  [[0, 71, 3], [3, 69, 3], [6, 67, 2], [8, 69, 8]],
+  [[0, 74, 3], [3, 72, 3], [6, 71, 2], [8, 69, 3], [11, 67, 3], [14, 65, 2]],
+  [[0, 64, 4], [4, 65, 2], [6, 64, 2], [8, 62, 8]],
+];
+const MELODY_CARTHAGE_B = [
+  [[0, 74, 6], [6, 76, 2], [8, 77, 4], [12, 76, 4]],
+  [[0, 74, 3], [3, 72, 3], [6, 74, 10]],
+  [[0, 79, 3], [3, 77, 3], [6, 76, 2], [8, 74, 4], [12, 72, 4]],
+  [[0, 71, 8], [8, 72, 4], [12, 74, 4]],
+  [[0, 76, 3], [3, 74, 3], [6, 72, 2], [8, 71, 3], [11, 69, 3], [14, 67, 2]],
+  [[0, 69, 6], [6, 71, 2], [8, 72, 8]],
+  [[0, 71, 3], [3, 69, 3], [6, 67, 2], [8, 65, 3], [11, 64, 3], [14, 65, 2]],
+  [[0, 62, 16]],
+];
+const OUD_CARTHAGE_A = [[0, 0], [3, 0], [6, 7], [8, 3], [11, 5], [14, 7]];
+const OUD_CARTHAGE_B = [[0, 0], [2, 3], [3, 5], [6, 7], [8, 10], [11, 7], [14, 5]];
+// Khorasan: a surnay line of repeated, ornamented notes in Shur, a Silk Road song rather than
+// Persia's stately march, over the doira.
+const MELODY_KHORASAN_A = [
+  [[0, 67, 2], [2, 67, 2], [4, 69, 2], [6, 70, 2], [8, 69, 4], [12, 67, 4]],
+  [[0, 65, 2], [2, 67, 2], [4, 65, 2], [6, 63, 2], [8, 62, 8]],
+  [[0, 62, 2], [2, 65, 2], [4, 67, 4], [8, 69, 2], [10, 70, 2], [12, 72, 4]],
+  [[0, 70, 2], [2, 69, 2], [4, 70, 4], [8, 67, 8]],
+  [[0, 74, 4], [4, 72, 2], [6, 70, 2], [8, 72, 2], [10, 70, 2], [12, 69, 4]],
+  [[0, 67, 2], [2, 69, 2], [4, 67, 2], [6, 65, 2], [8, 67, 8]],
+  [[0, 65, 4], [4, 63, 2], [6, 65, 2], [8, 67, 4], [12, 63, 4]],
+  [[0, 62, 12], [12, 63, 2], [14, 65, 2]],
+];
+const MELODY_KHORASAN_B = [
+  [[0, 74, 2], [2, 74, 2], [4, 75, 2], [6, 77, 2], [8, 75, 4], [12, 74, 4]],
+  [[0, 72, 2], [2, 74, 2], [4, 72, 2], [6, 70, 2], [8, 69, 8]],
+  [[0, 69, 2], [2, 72, 2], [4, 74, 4], [8, 75, 2], [10, 77, 2], [12, 79, 4]],
+  [[0, 77, 2], [2, 75, 2], [4, 77, 4], [8, 74, 8]],
+  [[0, 72, 4], [4, 70, 2], [6, 69, 2], [8, 70, 2], [10, 69, 2], [12, 67, 4]],
+  [[0, 65, 2], [2, 67, 2], [4, 69, 2], [6, 70, 2], [8, 69, 8]],
+  [[0, 67, 4], [4, 65, 2], [6, 63, 2], [8, 65, 4], [12, 63, 4]],
+  [[0, 62, 16]],
+];
+const OUD_KHORASAN = [[0, 0], [1, 0], [2, 0], [4, 3], [6, 5], [7, 3], [8, 7], [10, 5], [12, 3], [14, 1]];
 // Darbuka & faction percussion rhythms: D = doum (low), T = tek (rim), k = ka (soft rim).
 const MAQSUM = { 0: 'D', 2: 'T', 6: 'T', 8: 'D', 12: 'T', 14: 'k' };
 const SAIDI = { 0: 'D', 2: 'T', 6: 'D', 8: 'D', 12: 'T', 14: 'k', 15: 'k' };
@@ -153,6 +202,8 @@ const AYOUB = { 0: 'D', 3: 'k', 4: 'D', 6: 'T', 8: 'D', 11: 'k', 12: 'D', 14: 'T
 const PERSIAN_MARCH = { 0: 'D', 4: 'T', 6: 'k', 8: 'D', 10: 'D', 12: 'T', 15: 'k' };
 const ROMAN_MARCH = { 0: 'D', 2: 'k', 4: 'T', 6: 'k', 8: 'D', 10: 'k', 12: 'T', 14: 'T' };
 const NUBIAN_PERC = { 0: 'D', 3: 'T', 6: 'D', 8: 'k', 10: 'T', 12: 'D', 14: 'k' };
+const CARTHAGE_PERC = { 0: 'D', 3: 'T', 6: 'D', 8: 'k', 10: 'T', 11: 'k', 12: 'D', 14: 'T' };
+const KHORASAN_PERC = { 0: 'D', 3: 'k', 4: 'T', 6: 'D', 8: 'D', 10: 'T', 11: 'k', 12: 'D', 14: 'T', 15: 'k' };
 
 const BAYATI = [62, 63.5, 65, 67, 69, 70, 72, 74];
 const MENU_DRONE = ['D', 'D', 'D', 'D', 'F', 'F', 'G', 'D'];
@@ -166,6 +217,19 @@ const MENU_MELODY = [
   [[0, 65, 4], [4, 63.5, 4], [8, 65, 4], [12, 63.5, 4]],
   [[0, 62, 16]],
 ];
+// The road between the acts: the ney over a caravan's walking oud, in Bayati like the title. The
+// epilogue at Balkh slows it and brings back the title theme.
+const ROAD_MELODY = [
+  [[0, 69, 6], [6, 70, 2], [8, 69, 4], [12, 67, 4]],
+  [[0, 65, 4], [4, 67, 2], [6, 65, 2], [8, 63.5, 8]],
+  [[0, 62, 4], [4, 65, 4], [8, 67, 4], [12, 69, 4]],
+  [[0, 70, 8], [8, 72, 4], [12, 70, 4]],
+  [[0, 69, 6], [6, 67, 2], [8, 65, 4], [12, 67, 4]],
+  [[0, 69, 4], [4, 67, 4], [8, 65, 4], [12, 63.5, 4]],
+  [[0, 65, 8], [8, 63.5, 4], [12, 62, 4]],
+  [[0, 62, 16]],
+];
+const QUIET_MODES = new Set(['menu', 'road', 'epilogue']);
 
 export class AudioEngine {
   constructor() {
@@ -1638,9 +1702,9 @@ export class AudioEngine {
     }
     m.mode = mode;
     const t = this.now;
-    if (mode === 'menu' || mode === 'battle') {
+    if (QUIET_MODES.has(mode) || mode === 'battle') {
       m.voice = mode === 'battle' ? VOICES[this.faction] ?? VOICES.ember : null;
-      m.tempo = mode === 'menu' ? 84 : m.voice.tempo;
+      m.tempo = mode === 'menu' ? 84 : mode === 'road' ? 76 : mode === 'epilogue' ? 64 : m.voice.tempo;
       m.step = 0;
       m.bar = 0;
       m.section = 0;
@@ -1740,6 +1804,12 @@ export class AudioEngine {
     };
   }
 
+  // The captain telling the road between the acts: the music steps back, with no drum stop.
+  voiceDuck(on) {
+    this.duckState.speech = !!on;
+    this.applyVolumes(on ? 0.2 : 0.6);
+  }
+
   speechDuck(on) {
     this.duckState.speech = !!on;
     this.applyVolumes(on ? 0.08 : 0.4);
@@ -1775,7 +1845,14 @@ export class AudioEngine {
       const name = Object.keys(L).find((k) => L[k] === g);
       this.levels[name] = Math.max(v, g.gain.value);
     };
-    if (m.mode === 'menu') {
+    if (m.mode === 'road' || m.mode === 'epilogue') {
+      set(L.pad, 0.7);
+      set(L.harp, m.mode === 'road' ? 0.5 : 0.7);
+      set(L.lead, 0.75);
+      set(L.taiko, m.mode === 'road' ? 0.4 : 0.25);
+      set(L.pulse, m.mode === 'road' ? 0.65 : 0.4);
+      set(L.perc, 0);
+    } else if (m.mode === 'menu') {
       set(L.pad, 0.75);
       set(L.harp, 0.8);
       set(L.lead, 0.7);
@@ -1794,7 +1871,7 @@ export class AudioEngine {
 
   schedule() {
     const m = this.music;
-    if (!this.ctx || this.ctx.state !== 'running' || (m.mode !== 'menu' && m.mode !== 'battle')) return;
+    if (!this.ctx || this.ctx.state !== 'running' || (!QUIET_MODES.has(m.mode) && m.mode !== 'battle')) return;
     if (this.now - m.next > 0.25) m.next = this.now + 0.05;
     const ahead = this.now + 0.12;
     while (m.next < ahead) {
@@ -1816,6 +1893,23 @@ export class AudioEngine {
     const on = (name) => (this.levels?.[name] ?? 1) > 0.01;
     const stepDur = 60 / m.tempo / 4;
     const phraseEnd = bar % 8 === 7;
+    if (m.mode === 'road' || m.mode === 'epilogue') {
+      const road = m.mode === 'road';
+      const root = DRONE[MENU_DRONE[bar % 8]];
+      if (step === 0) this.drone(root, t, stepDur * 16, L.pad, road ? 640 : 520);
+      // The caravan walks: low oud steps on the beat, the fifth between.
+      if (road && step % 4 === 0) this.oud(midi(root[0] + 12), t, L.pulse, step === 0 ? 0.24 : 0.15, 0.7);
+      if (road && (step === 6 || step === 14)) this.oud(midi(root[1] + 12), t, L.pulse, 0.11, 0.5);
+      if (!road && step === 0) this.oud(midi(root[0] + 12), t, L.pulse, 0.16, 1.2);
+      // A qanun ripple at the end of each bar, and a bell for the camels on the road.
+      if (step >= 12 && step % 2 === 0) this.qanun(midi(BAYATI[(bar * 2 + step / 2) % 8] + 12), t, L.harp, 0.2, 1.1);
+      if (step === 0) this.daf(t, road ? 0.45 : 0.3, L.taiko);
+      if (road && step === 8 && bar % 2 === 1) this.darbuka('k', t, 0.35, L.taiko);
+      // The ney: the road's own song, and at the end the title theme again.
+      const mel = road ? ROAD_MELODY : (m.section % 2 === 0 ? MENU_MELODY : ROAD_MELODY);
+      for (const [s, n, len] of mel[bar % 8]) if (s === step) this.ney(midi(n), t, len * stepDur, L.lead, road ? 0.55 : 0.62);
+      return;
+    }
     if (m.mode === 'menu') {
       const root = DRONE[MENU_DRONE[bar % 8]];
       if (step === 0) this.drone(root, t, stepDur * 16, L.pad, 700);
@@ -1852,7 +1946,7 @@ export class AudioEngine {
       return;
     }
     if (step === 0) {
-      const droneNotes = (fac === 'byzantine' || fac === 'carthage') ? [root[0], root[0] + 7, root[0] + 12] : root;
+      const droneNotes = fac === 'byzantine' || fac === 'carthage' || fac === 'khorasan' ? [root[0], root[0] + 7, root[0] + 12] : root;
       this.drone(droneNotes, t, stepDur * 16, L.pad, 900 + m.intensity * 700);
       if (phraseEnd) this.cymbal(t + stepDur * 8, stepDur * 8, L.perc);
     }
@@ -1863,28 +1957,33 @@ export class AudioEngine {
     }
     const penta = scale === PENTA;
     if (on('pulse')) {
-      const oudPat = penta ? (sectionB ? OUD_PENTA_B : OUD_PENTA_A) : (sectionB ? OUD_B : OUD_A);
+      const oudPat = penta ? (sectionB ? OUD_PENTA_B : OUD_PENTA_A)
+        : fac === 'carthage' ? (sectionB ? OUD_CARTHAGE_B : OUD_CARTHAGE_A)
+          : fac === 'khorasan' ? OUD_KHORASAN : (sectionB ? OUD_B : OUD_A);
       for (const [s, off] of oudPat) if (s === step) this.oud(midi(root[0] + 12 + off), t, L.pulse, s % 4 === 0 ? 0.24 : 0.16, 0.32);
     }
     if (on('taiko')) {
-      const rhythm = (fac === 'byzantine' || fac === 'carthage') ? ROMAN_MARCH : (fac === 'persian' || fac === 'khorasan') ? PERSIAN_MARCH : fac === 'nubian' ? NUBIAN_PERC : (m.intensity > 0.55 ? SAIDI : MAQSUM);
+      const rhythm = fac === 'byzantine' ? ROMAN_MARCH : fac === 'carthage' ? CARTHAGE_PERC : fac === 'persian' ? PERSIAN_MARCH
+        : fac === 'khorasan' ? KHORASAN_PERC : fac === 'nubian' ? NUBIAN_PERC : (m.intensity > 0.55 ? SAIDI : MAQSUM);
       if (rhythm[step]) this.darbuka(rhythm[step], t, step === 0 ? 1 : 0.8, L.taiko);
       if (step === 0 && (bar % 2 === 0 || m.siegeStage > 0)) this.daf(t, 0.82, L.taiko);
       if (m.siegeStage >= 1 && (step === 8 || (m.siegeStage >= 2 && step % 4 === 0))) this.naqqara(t, 0.65, L.taiko, step % 8 === 4);
     }
     if (on('perc')) {
-      if (AYOUB[step] === 'D' || ((fac === 'persian' || fac === 'khorasan') && step === 10)) this.naqqara(t, step === 0 ? 1 : 0.7, L.perc, step % 8 === 4);
+      if (AYOUB[step] === 'D' || (fac === 'persian' && step === 10)) this.naqqara(t, step === 0 ? 1 : 0.7, L.perc, step % 8 === 4);
       if (step % 2 === 1) this.riq(t, step % 4 === 3 ? 1 : 0.6, L.perc);
       if (phraseEnd && step >= 8) this.darbuka(step % 2 ? 'k' : 'T', t, 0.5 + (step - 8) * 0.07, L.perc);
     }
     if (on('lead')) {
       const mel = penta ? (sectionB ? MELODY_PENTA_B : MELODY_PENTA_A)
-        : (fac === 'persian' || fac === 'khorasan') ? (sectionB ? MELODY_PERSIAN_B : MELODY_PERSIAN_A)
-        : (fac === 'byzantine' || fac === 'carthage') ? (sectionB ? MELODY_BYZ_B : MELODY_BYZ_A)
-        : (sectionB ? MELODY_B : MELODY_A);
+        : fac === 'khorasan' ? (sectionB ? MELODY_KHORASAN_B : MELODY_KHORASAN_A)
+          : fac === 'carthage' ? (sectionB ? MELODY_CARTHAGE_B : MELODY_CARTHAGE_A)
+            : fac === 'persian' ? (sectionB ? MELODY_PERSIAN_B : MELODY_PERSIAN_A)
+              : fac === 'byzantine' ? (sectionB ? MELODY_BYZ_B : MELODY_BYZ_A)
+                : (sectionB ? MELODY_B : MELODY_A);
       for (const [s, n, len] of mel[bar % 8]) {
         if (s !== step) continue;
-        if (fac === 'byzantine' || (fac === 'carthage' && bar % 2 === 0) || (fac === 'persian' && bar % 2 === 0)) this.cornu(midi(n + tr - 12), t, len * stepDur, L.lead, 0.58);
+        if (fac === 'byzantine' || (fac === 'carthage' && bar % 4 === 3) || (fac === 'persian' && bar % 2 === 0)) this.cornu(midi(n + tr - 12), t, len * stepDur, L.lead, 0.58);
         else this.zurna(midi(n + tr), t, len * stepDur, L.lead, 0.55);
       }
     }
