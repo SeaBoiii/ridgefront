@@ -770,6 +770,34 @@
       </div>
     </div>
 
+    <div class="modal road" id="road" hidden role="dialog" aria-modal="true" aria-labelledby="road-title">
+      <div class="road-map" id="road-map">
+        <div class="road-zoom" id="road-zoom">
+          <img src="assets/art/ui/warmap.webp" alt="" width="2000" height="1250" loading="lazy">
+          <svg class="road-route" id="road-route" viewBox="0 0 1000 625" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <div class="road-pins" id="road-pins" aria-hidden="true"></div>
+        </div>
+      </div>
+      <div class="road-art" id="road-art" aria-hidden="true"></div>
+      <div class="road-head">
+        <p class="road-kicker" id="road-kicker"></p>
+        <h2 id="road-title"></h2>
+        <p class="road-blurb" id="road-blurb"></p>
+      </div>
+      <div class="road-tally" id="road-tally" hidden></div>
+      <div class="road-foot">
+        <div class="road-speech">
+          <div class="road-portrait" id="road-portrait" role="img" aria-label="Your captain"></div>
+          <div class="road-words">
+            <p class="road-who" id="road-who"></p>
+            <p class="speech-native road-native" id="road-native"></p>
+            <p class="speech-line road-line" id="road-line" aria-live="polite"></p>
+          </div>
+        </div>
+        <div class="road-actions" id="road-actions"></div>
+      </div>
+    </div>
+
     <div class="modal" id="modal-brief" hidden role="dialog" aria-modal="true" aria-label="Battle briefing">
       <div class="modal-card brief">
         <p class="result-kicker" id="brief-kicker">Battle 1</p>

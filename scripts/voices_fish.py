@@ -55,6 +55,7 @@ DIRECTION = {
     'determined': '[determined and resolute, rallying his soldiers]',
     'rousing': '[passionate, rousing the troops]',
     'shout': '[shouting over the noise of battle, fierce battle cry]',
+    'tell': '[quiet and reflective, an old soldier telling the story by the fire]',
 }
 FOE = {
     'calm': '[cold, arrogant, contemptuous]',
@@ -72,7 +73,8 @@ def arg(name, default=None):
 
 
 def load():
-    js = "import('./src/speeches.mjs').then((m) => console.log(JSON.stringify({ speakers: m.SPEAKERS, speeches: m.SPEECHES })))"
+    js = ("import('./src/speeches.mjs').then((m) => console.log(JSON.stringify({ speakers: m.SPEAKERS, "
+          "speeches: { ...m.SPEECHES, road: [...m.INTERLUDES, m.EPILOGUE] } })))")
     return json.loads(subprocess.check_output(['node', '-e', js], cwd=ROOT, text=True, encoding='utf-8'))
 
 

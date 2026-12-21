@@ -57,6 +57,8 @@ const VETERAN = {
   campaignLineup: ['blade', 'archer', 'shield', 'sapper', 'banner', 'horsearcher', 'ballista'],
   skirmishDoctrine: 'siege',
   skirmishGambit: 'ironDiscipline',
+  // The road into the last act has been told, and the road's end seen: the act card replays both.
+  seen: { 'road-7': true, epilogue: true },
   v: 2,
 };
 const PROFILES = {
@@ -288,6 +290,30 @@ for (const vp of VIEWPORTS) {
           await goTo(page, screen);
           await check(page, vp, screen);
           if (['council', 'skirmish', 'survival', 'settings', 'history'].includes(screen)) await eachTab(page, vp, screen);
+        });
+      }
+      if (profile === 'veteran') {
+        test("the road between the acts, and the road's end", async () => {
+          await goTo(page, 'campaign');
+          // The last act's card replays its road, and the road's end.
+          await page.evaluate(() => [...document.querySelectorAll('.act-card-road button')].find((b) => b.textContent === 'The road here').click());
+          await page.waitForSelector('#road:not([hidden])');
+          await page.waitForTimeout(400);
+          await check(page, vp, 'the road into the last act');
+          const go = page.locator('#road-actions .cta');
+          assert.equal((await go.textContent()).trim(), 'March on', `${vp.name}: the road moves on with March on`);
+          await page.keyboard.press('Escape');
+          await settle(page);
+          assert.ok(await page.locator('#road[hidden]').count(), `${vp.name}: Escape leaves the road`);
+          assert.ok(await page.locator('#screen-campaign.active').count(), `${vp.name}: back on the campaign`);
+          await page.evaluate(() => [...document.querySelectorAll('.act-card-road button')].find((b) => b.textContent === "The road's end").click());
+          await page.waitForSelector('#road.epilogue:not([hidden])');
+          await page.waitForTimeout(400);
+          await check(page, vp, "the road's end");
+          const choices = await page.locator('#road-actions button').allTextContents();
+          assert.deepEqual(choices, ['See the Chronicle', 'Open the War Council', 'Finish'], `${vp.name}: the road's end offers the Chronicle, the War Council and the menu`);
+          await press(page, vp, '#road-actions .cta');
+          assert.ok(await page.locator('#screen-title.active').count(), `${vp.name}: Finish goes to the title`);
         });
       }
       if (profile !== 'veteran') {

@@ -242,6 +242,30 @@ export const SPEECHES = {
   ],
 };
 
+// The road between the acts: as you march out into a new act, your captain tells what the last
+// one won and where the road goes now, over the painted map. `act` is the act it opens (its
+// index in ACTS). The epilogue is his last word, at Balkh.
+const T = (id, act, text, native) => ({ id, act, who: 'captain', text, native, tone: 'tell', on: 'interlude', n: null });
+export const INTERLUDES = [
+  T('act-2', 1, 'The wells are ours again, and the caravans move. But word has come from the north: al-Muthanna is raiding the Persian frontier, and he needs riders. We ride for *Iraq*.',
+    'عادتِ الآبارُ لنا، وعادتِ القوافلُ تسير. لكنّ خبرًا جاءَنا من الشمال: المثنّى يُغيرُ على تخومِ فارس، ويحتاجُ إلى فرسان. إلى العراقِ نمضي.'),
+  T('act-3', 2, 'We have seen the white palace of the Persian kings. But the Romans are gathering in Syria, and Khalid is called west across the desert. Where he goes, we *follow*.',
+    'رأينا القصرَ الأبيضَ لملوكِ فارس. لكنّ الرومَ يحتشدون في الشام، ويُدعى خالدٌ غربًا عبرَ الصحراء. وحيثُ يمضي، نمضي معه.'),
+  T('act-4', 3, 'Jerusalem opened its gates, and Syria is ours. Then a rider came from home, half dead from thirst. The wells of the Red Wadi are *burning*.',
+    'فتحتِ القدسُ أبوابَها، وصارتِ الشامُ لنا. ثمّ جاءنا فارسٌ من الديار، يكادُ يهلكُ عطشًا. آبارُ الوادي الأحمرِ تحترق.'),
+  T('act-5', 4, 'The Ifrit is gone, and the wells run clean. But Persia has not surrendered. Its last armies gather in the *mountains*, and the road to them starts at Jalula.',
+    'زالَ العفريت، وصفَتِ الآبار. لكنّ فارسَ لم تستسلم. جيوشُها الأخيرةُ تحتشدُ في الجبال، والطريقُ إليها يبدأُ من جلولاء.'),
+  T('act-6', 5, 'Nahavand has fallen, and the Persian empire with it. Amr ibn al-As has a bolder plan: Egypt, the granary of the Romans. We march for the *Nile*.',
+    'سقطت نهاوند، وسقطت معها إمبراطوريّةُ فارس. ولعمرِو بنِ العاصِ خطّةٌ أجرأ: مصرُ، أهراءُ الروم. إلى النيلِ نسير.'),
+  T('act-7', 6, 'Makuria would not bow, so we made peace, and turned west. Beyond Alexandria the coast road runs a thousand miles through the desert. Every well on it is a *battle*.',
+    'لم تنحنِ المقُرّة، فصالحناها، واتّجهنا غربًا. وراءَ الإسكندريّةِ يمتدُّ طريقُ الساحلِ ألفَ ميلٍ عبرَ الصحراء. وكلُّ بئرٍ عليه معركة.'),
+  T('act-8', 7, "Carthage's army lies broken on the olive plains, and the west is quiet. Now the call comes from the far east, where al-Ahnaf rides for Khorasan. One last road, to the *edge* of the world.",
+    'تحطّمَ جيشُ قرطاجةَ في سهولِ الزيتون، وهدأَ الغرب. والآنَ يأتي النداءُ من أقصى الشرق، حيثُ يمضي الأحنفُ إلى خراسان. طريقٌ أخيرٌ، إلى تخومِ الأرض.'),
+];
+export const EPILOGUE = T('epilogue', null, 'We set out to guard a few wells on a caravan road. Twenty years later, we stand at the edge of the world. Not everyone who rode out with us is here to see it. Remember them, and go *home*.',
+  'خرجنا لنحرسَ بضعَ آبارٍ على طريقِ القوافل. وبعدَ عشرين عامًا، نقفُ على تخومِ الأرض. ليس كلُّ مَن خرجَ معنا هنا ليراها. اذكروهم، وعودوا إلى دياركم.');
+export const interludeFor = (act) => INTERLUDES.find((i) => i.act === act) ?? null;
+
 // The words of a speech for the screen, with the stressed ones marked.
 export function speechWords(text) {
   return text.split(/\s+/).filter(Boolean).map((w) => {

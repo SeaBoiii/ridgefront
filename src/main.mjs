@@ -15,7 +15,8 @@ import { COUNTERS } from './sim/ai.mjs';
 import { Renderer, laneY, depth } from './render/renderer.mjs';
 import { drawPortrait, drawUnit, newVis, stepVis } from './render/rig.mjs';
 import { drawStandard } from './render/banner.mjs';
-import { SPEAKERS, speechesFor, speechWords, speechTiming } from './speeches.mjs';
+import { SPEAKERS, speechesFor, speechWords, speechTiming, interludeFor } from './speeches.mjs';
+import { createRoad } from './road.mjs';
 import { TIMELINE, mapPoint } from './timeline.mjs';
 import { TRIALS, trialOf } from './trials.mjs';
 import { FIELD_SCHOOL, fieldItem, reachedBattle, learnedLevel, controlsFor, introducedAt } from './fieldschool.mjs';
@@ -515,6 +516,15 @@ const FINAL_BATTLE = CAMPAIGN[CAMPAIGN.length - 1].id;
 const councilOpen = () => (progress.stars[FINAL_BATTLE] ?? 0) > 0 || (progress.doctrine ?? 'none') !== 'none' || (progress.gambit ?? 'none') !== 'none'
   || !!progress.campaignCustomLineup || (progress.veterans ?? []).length > 0;
 const launchCampaign = (levelId, more = {}) => {
+  // The first battle of an act: the road there is told first, once (the act card replays it).
+  const ai = actOf(levelId);
+  if (ai > 0 && ACTS[ai].levels[0] === levelId && !more.roadTold && !progress.seen[`road-${ai}`] && interludeFor(ai)) {
+    progress.seen[`road-${ai}`] = true;
+    saveProgress();
+    $('modal-result').hidden = true;
+    road.interlude(ai, () => launchCampaign(levelId, { ...more, roadTold: true }));
+    return;
+  }
   const ng = councilOpen();
   const lineup = ng ? activeCampaignLineup() : null;
   startBattle({
@@ -729,6 +739,23 @@ function renderCampaign(focus = false) {
     card.querySelector('.chip').textContent = `${won} of ${act.levels.length} battles won`;
     const uEl = card.querySelector('.act-unlocks');
     if (uEl) uEl.textContent = `Unlocks: ${unlocks.join(', ')}`;
+    const again = [];
+    if (progress.seen[`road-${selectedAct}`] && interludeFor(selectedAct)) again.push(['The road here', () => road.interlude(selectedAct, () => audio.playMusic('menu'))]);
+    if (selectedAct === ACTS.length - 1 && progress.seen.epilogue) again.push(["The road's end", () => openEpilogue(false)]);
+    if (again.length) {
+      const row = el('div', 'act-card-road');
+      for (const [label, fn] of again) {
+        const b = el('button', 'link-btn');
+        b.type = 'button';
+        b.textContent = label;
+        b.addEventListener('click', () => {
+          audio.ui('click');
+          fn();
+        });
+        row.append(b);
+      }
+      card.append(row);
+    }
   }
   const list = $('levels');
   list.innerHTML = '';
@@ -3023,6 +3050,7 @@ document.addEventListener('click', (e) => {
     } else if (cfg.mode === 'campaign') {
       const next = nextLevel(CAMPAIGN.find((l) => l.id === cfg.level));
       if (next) launchCampaign(next.id);
+      else if (S.epilogueDue) openEpilogue(true);
       else leaveBattle();
     } else if (cfg.mode === 'skirmish') {
       leaveBattle();
@@ -4607,6 +4635,7 @@ function showResult() {
   let note = '';
   const next = $('result-next');
   next.hidden = false;
+  S.epilogueDue = false;
   $('modal-result').querySelector('[data-act="restart"]').textContent = S.replay ? 'Watch again' : 'Retry';
   if (S.replay) {
     $('result-kicker').textContent = 'Replay complete';
@@ -4659,7 +4688,9 @@ function showResult() {
       }
       saveProgress();
       const nextLvl = nextLevel(level);
-      next.textContent = nextLvl ? 'Next battle' : 'Finish';
+      // The campaign's last battle, won for the first time: the road's end comes before the menu.
+      S.epilogueDue = !nextLvl && !cfg.trial && !progress.seen.epilogue;
+      next.textContent = nextLvl ? 'Next battle' : S.epilogueDue ? "The road's end" : 'Finish';
       if (cfg.campaignDiff === 'hard') note = 'Iron Medal earned on Hard difficulty.';
       if (nextLvl?.unlock && nextLvl.unlock !== level.unlock && !prev) note += `${note ? ' ' : ''}Unlocked: ${nextLvl.name}, with the ${UNITS[nextLvl.unlock].name}.`;
       if (level.epilogue) note = `${level.epilogue}${note ? ` ${note}` : ''}`;
@@ -5422,6 +5453,7 @@ for (const b of document.querySelectorAll('[data-touch]')) {
 window.addEventListener('keydown', (e) => {
   audio.unlock();
   if (e.target.closest?.('input, select, textarea')) return;
+  if (road.onKey(e)) return;
   const code = e.code;
   const g = S.game;
 
@@ -5635,7 +5667,7 @@ document.addEventListener('pointerdown', (e) => {
   S.mouse.seen = true;
   S.mouse.pointerType = e.pointerType || S.mouse.pointerType;
   audio.unlock();
-  if (!S.game && audio.music.mode !== 'menu') audio.playMusic('menu');
+  if (!S.game && !road.isOpen() && audio.music.mode !== 'menu') audio.playMusic('menu');
 }, { capture: true });
 
 function readControls(dt) {
@@ -5918,6 +5950,27 @@ function endSpeech(skipped, rally = true) {
   }
 }
 $('speech-skip').addEventListener('click', () => endSpeech(true));
+
+// The road between the acts (src/road.mjs), and its end at Balkh.
+const road = createRoad({ audio, settings, progress });
+function openEpilogue(fromBattle) {
+  S.epilogueDue = false;
+  progress.seen.epilogue = true;
+  saveProgress();
+  const g = fromBattle ? S.game : null;
+  const ace = g?.teams[localTeam()].stats.ace;
+  const line = ace && ace.kills >= 3
+    ? `At Balkh, a ${UNITS[ace.type]?.name ?? 'soldier'} brought down ${ace.kills} foes${g.unitMap.has(ace.id) ? ' and lived to see the walls fall' : ' and did not come home'}.`
+    : '';
+  $('modal-result').hidden = true;
+  const go = (to) => () => {
+    if (S.game) leaveBattle();
+    if (to === 'history') chronTab = 'war';
+    showMenu(to);
+    if (audio.music.mode !== 'menu') audio.playMusic('menu');
+  };
+  road.epilogue({ ace: line, choices: [['See the Chronicle', go('history')], ['Open the War Council', go('council')], ['Finish', go('title'), true]] });
+}
 
 function battleFrame(dt) {
   const g = S.game;
