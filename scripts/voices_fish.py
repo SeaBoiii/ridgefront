@@ -8,6 +8,7 @@ between commanders who never meet in the same battle.
     <python> -m pip install msgpack
     <python> scripts/voices_fish.py --only 22-turn,10-turn --out DIR      a few, to compare
     <python> scripts/voices_fish.py                                        everything, into the game
+    <python> scripts/voices_fish.py --only 19-foe --reuse DIR                keep a take already made, DIR/19-foe.mp3
 
 --model picks the model (default s3-pro-free, free within fair use; s3-pro is paid per byte).
 The English subtitle is spread over each spoken sentence in proportion to its length.
@@ -31,14 +32,21 @@ VOICES = {
     'Karim': '07b797864a1b497b9f5dfed6fbc5fc18', 'Omar': '8522b905c9d047b6b7ecf5f24aa10cb8', 'Noura': '706f61d83985440499ce9c51501153a3',
     'Reza': 'fe5c93fde6f44d65a05aedea38b88837', 'Arash': 'e29dfaf012b9453c9a8d781f8f6696c3', 'Nima': '362d38a091d64b00b68ee8374272ae92',
     'Nikolaos': '0ab9b01e8fe54012bdd03f17961eea97', 'Nikos': '4722c90e8c234a70b36c5a05a15cb5be', 'Giorgos': 'e0236c21db804086b02e0aa74872443e',
+    'Mahmoud': 'a450104dab1d4f148101a6686ecf6f1c', 'Dimitris': 'd5bfa117e7394e68b6a37d23e69f3c86',
+    # Fish's Emirati "Khalid" (not Sultan, who voices Khalid ibn al-Walid), and Musa, an older Kenyan
+    # voice that speaks Qalidurut's Greek with an accent that is not a Roman one.
+    'KhalidAE': '4d4e7fe1c3034ce6a36cf0eaec905ac3', 'Musa': 'e65da2cf15a24a73a3722b0a810729ac',
 }
 CAST = {
     'khalid': 'Sultan', 'captain': 'Omar', 'muthanna': 'Fahad', 'numan': 'Fahad', 'qaqa': 'Karim', 'dirar': 'Karim', 'hudhayfa': 'Karim',
-    'amr': 'Youssef', 'abuubayd': 'Youssef', 'shurahbil': 'Youssef', 'hashim': 'Youssef', 'abdallah': 'Youssef', 'khawlah': 'Noura',
+    'amr': 'Youssef', 'abuubayd': 'Youssef', 'shurahbil': 'Youssef', 'hashim': 'Youssef', 'abdallah': 'Mahmoud', 'khawlah': 'Noura',
     'hormozd': 'Reza', 'rostam': 'Reza', 'bahman': 'Arash', 'mardanshah': 'Arash', 'khurrazad': 'Nima',
     'theodore': 'Nikolaos', 'vahan': 'Nikos', 'george': 'Giorgos',
     # Phases 6-9: never in a battle with anyone sharing their voice.
-    'ahnaf': 'Fahad', 'gregory': 'Nikos', 'mahoe': 'Nima', 'theodoreEgypt': 'Giorgos',
+    'ahnaf': 'Fahad', 'gregory': 'Nikos', 'mahoe': 'Nima', 'theodoreEgypt': 'Dimitris',
+    # Amr and Abdallah speak in back-to-back battles, as do George and the Theodore of Egypt, so each
+    # pair now has two voices. The kings of Ghassan and Makuria speak for the first time.
+    'jabalah': 'KhalidAE', 'qalidurut': 'Musa',
 }
 # Stage directions, in brackets, performed by the model: a commander rallying his own men, or
 # an enemy commander giving orders.
@@ -97,6 +105,7 @@ def main():
     data = load()
     only = set(arg('--only').split(',')) if arg('--only') else None
     model = arg('--model', 's3-pro-free')
+    reuse = Path(arg('--reuse')) if arg('--reuse') else None
     out = Path(arg('--out', ROOT / 'assets' / 'voice'))
     write_manifest = out.resolve() == (ROOT / 'assets' / 'voice').resolve()
     manifest = {}
@@ -111,11 +120,15 @@ def main():
                 continue
             who = data['speakers'][sp['who']]
             voice = CAST[sp['who']]
-            raw = out / f"{sp['id']}.fish.mp3"
-            raw.write_bytes(tts(acted(sp, who.get('foe')), VOICES[voice], model, key))
             mp3 = out / f"{sp['id']}.mp3"
-            subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(raw), '-af', FILTER, '-ar', '44100', '-ac', '1', '-b:a', '96k', str(mp3)], check=True)
-            raw.unlink()
+            if reuse and (reuse / f"{sp['id']}.mp3").exists():
+                # A take already made and listened to (it went through the same filter).
+                mp3.write_bytes((reuse / f"{sp['id']}.mp3").read_bytes())
+            else:
+                raw = out / f"{sp['id']}.fish.mp3"
+                raw.write_bytes(tts(acted(sp, who.get('foe')), VOICES[voice], model, key))
+                subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(raw), '-af', FILTER, '-ar', '44100', '-ac', '1', '-b:a', '96k', str(mp3)], check=True)
+                raw.unlink()
             dur = float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(mp3)], text=True).strip())
             # Subtitle timing: each English sentence over its spoken sentence, by length.
             native = sentences(sp['native'])

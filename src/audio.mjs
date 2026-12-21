@@ -1229,6 +1229,9 @@ export class AudioEngine {
         case 'script':
           this.sample('war_horn', 0.5, 0.5, { rate: 0.95, jitter: 0, wet: 0.45 }) || this.horn([[41, 0.4], [38, 1.3]], 0.5, 0.5, 0.6);
           break;
+        case 'arrive':
+          this.sample('war_horn', 0.4, 0.5, { rate: 0.85, jitter: 0, wet: 0.45 });
+          break;
         case 'boss':
           this.playLeitmotif(e.utype ?? 'warlord', 0.5);
           this.sample('war_horn', 0.5, 0.6, { rate: 0.8, jitter: 0, wet: 0.5 });

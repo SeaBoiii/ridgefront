@@ -41,6 +41,10 @@ export const SPEAKERS = {
   george: { name: 'George', title: 'Roman commander', portrait: 'george-babylon', lang: 'el', tts: 'el-GR-NestorasNeural', foe: true },
   gregory: { name: 'Exarch Gregory', title: 'Patrician of Carthage', portrait: 'gregory', lang: 'el', tts: 'el-GR-NestorasNeural', foe: true },
   mahoe: { name: 'Mahoe Suri', title: 'Marzban of Merv', portrait: 'mahoe', lang: 'fa', tts: 'fa-IR-FaridNeural', foe: true },
+  // An Arab king who fought for Rome, so he speaks Arabic; and the king of Makuria, whose court
+  // wrote and prayed in Greek (Old Nubian has no voice to give him).
+  jabalah: { name: 'Jabalah ibn al-Aiham', title: 'King of Ghassan', portrait: 'jabalah', lang: 'ar', tts: 'ar-SY-LaithNeural', foe: true },
+  qalidurut: { name: 'Qalidurut', title: 'King of Makuria', portrait: 'qalidurut', lang: 'el', tts: 'el-GR-NestorasNeural', foe: true },
 };
 
 const S = (id, on, who, text, native, tone = 'rousing', more = {}) => ({ id, on, who, text, native, tone, n: null, ...more });
@@ -125,6 +129,7 @@ export const SPEECHES = {
   12: [
     S('12-start', 'start', 'shurahbil', "Six days they have pressed us. Today *decides* it. Hold the line, and wait for Khalid's horsemen.", 'ستّةَ أيّامٍ وهم يضغطون علينا. واليومَ يُحسَمُ الأمر. اثبتوا في الصفّ، وانتظروا فرسانَ خالد.', 'determined'),
     S('12-foe', 'boss', 'vahan', "Today the empire's whole strength stands here. Not one step *back*!", 'Σήμερα όλη η δύναμη της αυτοκρατορίας στέκεται εδώ. Ούτε ένα βήμα πίσω!', 'shout', { utype: 'vahan' }),
+    S('12-jabalah', 'arrive', 'jabalah', 'You speak my tongue, but you will not take my *kingdom*. Ghassan, ride!', 'تتكلّمونَ لساني، لكنّكم لن تأخذوا مُلكي. يا آلَ غسّان، اركبوا!', 'shout', { utype: 'jabalah' }),
     S('12-turn', 'heroes', 'khalid', 'Cut between their horse and their foot, and the Roman army is *finished*!', 'افصلوا بينَ خيلِهم ورَجْلِهم، وينتهي جيشُ الروم!', 'shout'),
   ],
   25: [
@@ -166,6 +171,7 @@ export const SPEECHES = {
   ],
   19: [
     S('19-start', 'start', 'captain', 'The archers of Makuria do not miss. Shields up, heads down, and *hold* until help comes.', 'رماةُ المقُرّة لا يُخطئون. ارفعوا التروس، واخفضوا الرؤوس، واصمدوا حتى يأتيَ المدد.', 'determined'),
+    S('19-foe', 'boss', 'qalidurut', 'Dongola has never bowed to any king. Archers, aim for their *eyes*!', 'Η Δογκόλα δεν έσκυψε ποτέ σε κανέναν βασιλιά. Τοξότες, σημαδέψτε στα μάτια!', 'shout', { utype: 'qalidurut' }),
     S('19-turn', 'heroes', 'abdallah', 'We have shown them we will not break. Now let us make an *honourable* peace.', 'أريناهم أنّنا لا ننكسر. فلنعقدِ الآنَ صلحًا كريمًا.', 'calm'),
   ],
   26: [
@@ -178,6 +184,7 @@ export const SPEECHES = {
   ],
   28: [
     S('28-start', 'start', 'qaqa', 'Hulwan is the hinge between Iraq and the mountains of Iran. Raise the *standard* and push them off the ridge!', 'حلوانُ هي المفصلُ بين العراقِ وجبالِ إيران. ارفعوا الرايةَ وادفعوهم عن القمّة!', 'determined'),
+    S('28-foe', 'boss', 'khurrazad', 'These mountains are the walls of Persia. Not one of them leaves this pass *alive*!', 'این کوه‌ها دیوارهای ایران‌اند. هیچ‌یک از آنان از این گردنه زنده بیرون نمی‌رود!', 'shout', { utype: 'khurrazad' }),
     S('28-turn', 'heroes', 'qaqa', 'The vanguard has reached the pass! Follow the banner and *take* the road east!', 'وصلتِ الطليعةُ إلى الممرّ! اتبعوا الرايةَ وافتحوا الطريقَ شرقًا!', 'shout'),
   ],
   29: [
