@@ -1,0 +1,63 @@
+# Artwork
+
+How the pictures in Ridgefront were made. Part of [the Ridgefront Chronicle](../README.md).
+
+Soldiers, horses, camels, elephants, engines, ragdolls and effects are drawn in code. The painted art is in `assets/art/`.
+
+- **Generated with OpenAI image generation through Codex:**
+  - every map's scenery sprites in `props/`, the emblems and the ornaments;
+  - the Reed Marshes, Juniper Heights, Harrat of Embers, Euphrates, Ctesiphon, Damascus, Isfahan, Carthage and Khorasan backdrops;
+  - the Chronicle portraits: every figure is seen from behind, or with the face hidden;
+  - the Persian, Roman, outlaw, Sogdian and Carthaginian fortresses;
+  - the war map, and the captain above Balkh at the road's end;
+  - the gold deposits, the foreground clumps, and the ram shed and supply cart;
+  - the Forge's icons (the capstones included) and workshop, the war-horn icons and the app icon;
+  - the README's banner.
+- **Generated with Higgsfield (GPT Image 2.6):** the desert citadel, the logo, the Red Wadi and the Taurus Snows.
+- **From the campaign expansion:** the Alexandria backdrop. The expansion's other backdrops, fortresses and portraits were repainted with Codex to match the rest of the game.
+
+The display type is [Reem Kufi](https://github.com/aliftype/reem-kufi) by Khaled Hosny and the Reem Kufi Project Authors, under the SIL Open Font License 1.1 (`assets/fonts/OFL.txt`). The copy here is cut down to Latin letters, and its space between words is wider than the original's, because labels ran together at small sizes.
+
+The README's pictures of battles and screens are taken from the game itself.
+
+<details>
+<summary>Art prompts</summary>
+
+Shared direction for the Codex art: an original side-view 2D strategy game set in Arabia, Iraq, Syria and the Roman frontier in the early seventh century; hand-painted layered ink and gouache with crisp dark ink outlines; no people (except the README banner's faceless stick figures), text, logos, frames or religious symbols. Scenery sprites are single isolated objects on a transparent background with no painted ground patch, lit to match their map.
+
+- `reed-marshes.webp`: the Mesopotamian marshes where the Tigris and Euphrates meet, at misty dawn: tall feathery reed beds, channels of still silver water, arched reed houses (mudhif) on islands, slender black reed boats, scattered date palms; a flat damp olive-green foreground plain.
+- `juniper-heights.webp`: the high Sarawat mountains of western Arabia in the evening: steep granite ridges, dark rounded juniper woodland, ancient dry-stone farming terraces, a winding ridge road, distant stone watchtowers, mist in the valleys, a copper and amber sky; a flat stony ochre foreground plain.
+- `harrat-of-embers.webp`: a black basalt lava field at dusk with a fantasy edge: fissured basalt and old lava flows, dark cinder cones, a smouldering crater with a red-orange glow and a thin column of ash, a few dead acacias, a sky of smoke grey and ember orange; a flat ash-grey foreground plain.
+- Scenery: red sandstone hoodoo, red rocks, tamarisk, camel bones, caravan cairn (Red Wadi); Sasanian brick arch and pillar ruins, date-palm grove (Ctesiphon); waterwheel (noria) and well-sweep (shaduf) (Euphrates); cypresses, pomegranate tree, vine terrace, fallen Roman column (Damascus); reeds, reed boat, water buffalo, reed stack (marshes); tall Arabian juniper, granite outcrop, shepherd's fold (Juniper Heights); ember-cracked lava rocks, charred acacia, fumarole vent (Harrat); snow-laden fir, snowy rocks, milestone, timber watch post, frosted dead tree (Taurus).
+- `deposits/`: painted gold deposits that miners dig at, wider than tall, in neutral warm grey-brown rock so they sit on any map: `boulders` (four weathered boulders with gold veins), `seam` (a low shelf of stratified rock with a broad gold seam), `quartz` (milky quartz boulders with gold-bearing crystals) and `rich` (a big lode with thick veins and gold crystals). Each in three stages made by editing the first, so the rocks line up: `full`; `worked` (half the gold chipped out, pale chisel scars, chips at the foot); `spent` (no gold, cracks, rubble, a worn pickaxe leaning on the rock).
+- `foreground/`: low, wide clumps drawn right in front of the camera along the bottom of the field, their bases cut straight as if they continue below the screen: dry desert grass and saltbush, red sandstone, river reeds, green grass with wildflowers, lichened granite stones, black basalt with ash, snow-capped rocks, frosted winter grass, Nile cataract granite, purple thistles, papyrus.
+- `siege/`: drawn without wheels, people or animals (the game draws turning wheels, the pushers and the camel): `ram-shed` (the timber frame of a battering ram under a roof of stitched wet ox hides, open sides) and `cart-bed` (a plank cart loaded with sacks and jars under a canvas awning, with shafts reaching forward).
+- `forge/`: upgrade icons in one set: one object (or two or three related ones) at a slight three-quarter angle on a transparent square, bold enough to read at 48 pixels: a watered-steel blade over a crucible, a riveted mail coat, bundled bodkin arrows, a burning arrow, a leaf-bladed spear before a round shield, quilted lamellar camel barding, a glazed naphtha grenade, a burning pitch-wrapped stone, a champion's helmet with a red band, a pickaxe on a gold vein, a black goat-hair tent with a spear rack, a mud-brick watchtower with a brazier, a mud-brick rampart with a basket of bricks; and `header.webp`, the dim interior of an army forge at night (anvil, glowing hearth, bellows, hanging tongs, racks of blades), darker on the right for text.
+- README banner: a side-view desert battle at golden hour; a sandstone citadel with indigo falcon banners, faceless stick-figure soldiers with round shields, spears, swords and bows, a camel rider and a horse rider; the enemy host with tall oval shields and a war elephant with a tower; arrows over red sandstone arches.
+- `fort-player.webp`: Production game sprite for an original side-view 2D strategy game set in a fantasy ancient Arabian desert. A hand-painted desert citadel seen exactly from the side (orthographic side elevation), facing right: one tall square watchtower on the left built of sun-baked mud brick and pale sandstone, with stepped triangular Arabian crenellations, narrow arched windows, rows of protruding palm-wood beam ends and a shaded wooden lookout platform with a striped awning on top; a lower crenellated curtain wall in the middle; a squat gatehouse on the right with a tall horseshoe-arched wooden gate studded with bronze nails. Two long indigo-blue cloth banners with a simple gold falcon emblem hang from the tower, a few date palm fronds peek over the wall, brass lanterns beside the gate, weathered ochre plaster with cracks and patches of exposed brick. Layered ink and gouache painting with crisp dark ink outlines, warm sand, ochre and terracotta palette with indigo and turquoise accents, soft light from the upper left. The whole structure fully visible, centered, standing on a flat base with a thin strip of sandy ground and a few stones. Isolated on a fully transparent background. No people, no text, no writing, no religious symbols, no domes, no minarets, no frame, no shadow box.
+- `logo.webp`: Title logo wordmark for an original 2D strategy video game set in a fantasy ancient Arabian desert. The single word RIDGEFRONT spelled exactly R-I-D-G-E-F-R-O-N-T in bold, wide, chiseled capital Latin letters with subtle angular serifs inspired by Kufic calligraphy, hammered antique gold and warm brass with a thick dark ink outline and a deep lapis-blue inner bevel, hand-inked with crisp edges. Behind the word: a low silhouette of a rocky desert ridge with two crossed straight double-edged swords rising above the centre, and a thin band of interlaced geometric arabesque ornament under the letters. Clean and readable at small sizes, centered composition, isolated on a fully transparent background. No other text, no tagline, no Arabic script, no religious symbols, no crescent, no stars, no frame, no background scene.
+- `sunscar.webp`: Ultra-wide landscape background for an original side-view 2D strategy game. Paint a vast red sandstone canyon at late golden afternoon in layered ink and gouache: towering layered mesas and natural stone arches, distant buttes fading into dusty heat haze, a few dry junipers and scrub on ledges, warm ochre, terracotta and rust palette under a pale turquoise sky with long thin clouds. The sky and cliffs fill the top two-thirds. The lower quarter is a nearly level, quiet dusty earthen plain running from left to right, uncluttered, for overlaying small animated characters later. Clear atmospheric perspective, fine hand-painted texture, restrained contrast. No characters, buildings, flags, text, logo, borders, or interface.
+- `frostmere.webp`: Ultra-wide landscape background for an original side-view 2D strategy game. Paint a frozen high mountain pass on a clear winter morning in layered ink and gouache: snow-covered jagged peaks, a frozen waterfall on a cliff, dark pine forests dusted with snow, drifting snow haze in the valleys, cold blue, slate and soft violet palette with a pale gold sunrise glow behind the peaks. The sky and mountains fill the top two-thirds. The lower quarter is a nearly level, quiet snowy earthen plain running from left to right, uncluttered, for overlaying small animated characters later. Clear atmospheric perspective, fine hand-painted texture, restrained contrast. No characters, buildings, flags, text, logo, borders, or interface.
+- `isfahan.webp`, `carthage.webp`, `khorasan.webp` (repainted to match the original backdrops): ground-level views in rich hand-painted gouache, with a warm hazy blue sky. The scenery meets a plain band of sandy ground at 74% of the height.
+  - Isfahan, as it was in 642: a green river valley on the Iranian plateau, a short Sasanian stone bridge, patchwork fields, the mud-brick city with rounded bastions, a citadel on its mound and a domed fire temple, snowy Zagros peaks on one side.
+  - Carthage: Roman ruins (a temple front and an arch) on a low rise, a long aqueduct, scattered olive trees on dry golden ground, a blue Mediterranean bay with a headland.
+  - Khorasan, as it was in 651: dry golden steppe and scrub, a long-walled Silk Road city with rounded towers, a citadel mound and a Buddhist stupa beside it, a thin oasis line of poplars and channels, a distant camel caravan, the faint snowy Hindu Kush.
+- `fort-carthage.webp`: the Byzantine fortress of Carthage in the exact style and flat front elevation of `fort-roman.webp`: an arched gatehouse with a portcullis on the left, a crenellated curtain wall, a tall square tower on the right, limestone re-used from the Roman city with bands of brick, crimson-magenta banners with a gold cross, on a transparent background. The stone was then lightened toward African limestone.
+- `ui/warmap.webp`: an antique painted map from Tunisia to Afghanistan and from the Black Sea to the Horn of Africa, painted over a guide plotted from longitude and latitude, so every pin lands where its battle was fought.
+- `ui/epilogue.webp`: the captain, seen from behind on a low ridge at sunset, looking out over the earthen walls of Balkh, his column winding up the road behind him.
+- `fort-khorasan.webp`: the Sogdian citadel in the exact style and proportions of the Persian and Roman fortresses: a gate on the left, crenellated walls and a tall tower on the right, mud-brick and fired brick with turquoise glazed-tile bands and teal banners, on a transparent background.
+- `portraits/ahnaf.webp`: al-Ahnaf ibn Qays, like the other Chronicle portraits: a rider seen from behind and to the side, never the face, in a white turban and dark cloak on a brown horse. He looks over the plains of Khorasan toward a walled city under a warm, cloudy sky.
+- `forge/cap-*.webp`: the six mastery capstones, in the style of the other Forge icons:
+  - a watered-steel blade;
+  - a tall iron-banded pavise with a spear;
+  - a counterweight trebuchet arm;
+  - three bound iron ballista bolts;
+  - a composite horse bow with a quiver;
+  - a pair of iron stirrups.
+- `ui/order-*.webp`: the war-horn orders, in the same style:
+  - Rally: a curved brass war horn with a red tassel;
+  - Arrow Storm: a fan of arrows in flight;
+  - Vanguard: a cavalry lance with a blue pennant, crossed with a round shield.
+- `icons/`: the app icon: the logo's crossed swords rising over a sandstone ridge at dusk, inside a gold eight-pointed star with a blue rim, on a near-black indigo ground.
+
+</details>
