@@ -6,14 +6,14 @@
 // The epilogue is the same scene at the end: the whole road drawn across the map, what it cost
 // and what it won, the captain's last word, and where to go next.
 import { ACTS, CAMPAIGN, levelNo } from './data.mjs';
-import { TIMELINE, mapPoint } from './timeline.mjs';
+import { TIMELINE, mapPoint, spreadPins } from './timeline.mjs';
 import { SPEAKERS, interludeFor, EPILOGUE, speechWords, speechTiming } from './speeches.mjs';
 import { VOICED } from './voice-manifest.mjs';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 const $ = (id) => document.getElementById(id);
-// The closing painting (the captain above Balkh): the map alone until it is painted.
-const EPILOGUE_ART = null;
+// The closing painting: the captain above Balkh, his column coming up the road behind him.
+const EPILOGUE_ART = 'assets/art/ui/epilogue.webp';
 const place = (id) => TIMELINE.find((e) => e.level === id);
 
 // The view that shows a set of map points: a scale that fits them (never smaller than the scale
@@ -72,7 +72,7 @@ export function createRoad({ audio, settings, progress, onEnd }) {
     b.style.top = `${p.y * 100}%`;
     if (!/\bpast\b/.test(cls)) b.textContent = levelNo(e.level);
     R.pins.append(b);
-    return p;
+    return { ...p, el: b, level: e.level };
   };
   const path = (pts, cls, curve) => {
     const NS = 'http://www.w3.org/2000/svg';
@@ -206,14 +206,22 @@ export function createRoad({ audio, settings, progress, onEnd }) {
     for (const e of TIMELINE) if (progress.stars[e.level] > 0 && !before.includes(e.level) && !a.levels.includes(e.level)) pin(e, 'past');
     const fromPts = before.map(place).filter(Boolean).map((e) => pin(e, progress.stars[e.level] > 0 ? 'won' : 'past'));
     const toPts = a.levels.map(place).filter(Boolean).map((e, i) => pin(e, i === 0 ? 'next' : progress.stars[e.level] > 0 ? 'won' : 'ahead'));
-    const from = place(before.at(-1));
-    const to = place(a.levels[0]);
     cur = { said: tell(sp), told: false, raf: 0 };
+    // The view the road ends in: the new act's ground, and the place you set out from.
+    const from = fromPts.find((p) => p.level === before.at(-1));
+    const ahead = [...toPts, from].filter(Boolean);
+    const { box, map } = mapSize();
+    const eased = spreadPins([...fromPts, ...toPts], 27 / (map.w * viewFor(ahead, box, map, 0.62).k));
+    [...fromPts, ...toPts].forEach((p, i) => {
+      Object.assign(p, eased[i]);
+      p.el.style.left = `${p.x * 100}%`;
+      p.el.style.top = `${p.y * 100}%`;
+    });
     setView(fromPts, 0.5, false);
-    if (from && to) draw(path([mapPoint(from), mapPoint(to)], 'march', true), 1300, 2600);
+    if (from && toPts[0]) draw(path([from, toPts[0]], 'march', true), 1300, 2600);
     // Then travel: the old act's ground slides away and the new one comes up.
-    requestAnimationFrame(() => setTimeout(() => cur && setView([...toPts, from && mapPoint(from)].filter(Boolean), 0.62, true), 700));
-    cur.onResize = () => setView([...toPts, from && mapPoint(from)].filter(Boolean), 0.62, false);
+    requestAnimationFrame(() => setTimeout(() => cur && setView(ahead, 0.62, true), 700));
+    cur.onResize = () => setView(ahead, 0.62, false);
     addEventListener('resize', cur.onResize);
     cur.raf = requestAnimationFrame(tick);
   }

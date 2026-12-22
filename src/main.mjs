@@ -17,7 +17,7 @@ import { drawPortrait, drawUnit, newVis, stepVis } from './render/rig.mjs';
 import { drawStandard } from './render/banner.mjs';
 import { SPEAKERS, speechesFor, speechWords, speechTiming, interludeFor } from './speeches.mjs';
 import { createRoad } from './road.mjs';
-import { TIMELINE, mapPoint } from './timeline.mjs';
+import { TIMELINE, mapPoint, spreadPins } from './timeline.mjs';
 import { TRIALS, trialOf } from './trials.mjs';
 import { FIELD_SCHOOL, fieldItem, reachedBattle, learnedLevel, controlsFor, introducedAt } from './fieldschool.mjs';
 import { DOCTRINES, GAMBITS, RESOLVE_ORDERS, VETERAN_TRAITS, CAMPAIGN_DIFFS, PLAYER_FACTIONS, LAST_STAND_FOES, veteranRank, updateVeteransAfterBattle } from './council.mjs';
@@ -2142,8 +2142,8 @@ function renderHistory() {
 // The war: every battle on the painted map and in time, filling in as you win them. The route
 // of your victories is drawn across the map in the order they happened.
 // The regions of the war: the summary names those reached, and each is a chip that brings its
-// battles forward on the map (zooming in where the map shows them; Ifriqiya and Khorasan lie
-// beyond its edges, so their pins wait at the margin).
+// battles forward on the map, zooming in on them. Seen whole, the map is dotted with small pins;
+// in a region they are full size and numbered.
 const WAR_REGIONS = [
   ['Iraq', [3, 4, 21, 22, 5, 6, 7, 15, 28]],
   ['Syria and Palestine', [8, 9, 10, 23, 12, 25]],
@@ -2158,22 +2158,24 @@ function zoomWar() {
   const zoom = $('war-zoom');
   const ids = WAR_REGIONS.find(([n]) => n === warRegion)?.[1];
   const ps = ids ? TIMELINE.filter((e) => ids.includes(e.level)).map((e) => mapPoint(e)).filter((p) => !p.off) : [];
-  if (ps.length < 2) {
+  zoom.classList.toggle('whole', !ps.length);
+  if (!ps.length) {
     zoom.style.transform = '';
     zoom.style.setProperty('--z', '1');
-    return;
+    return 1;
   }
-  const pad = 0.08;
+  const pad = 0.035;
   const x0 = Math.min(...ps.map((p) => p.x)) - pad;
   const x1 = Math.max(...ps.map((p) => p.x)) + pad;
   const y0 = Math.min(...ps.map((p) => p.y)) - pad;
   const y1 = Math.max(...ps.map((p) => p.y)) + pad;
-  const k = Math.min(3, 1 / Math.max(x1 - x0, y1 - y0, 0.3));
+  const k = Math.min(4.5, 1 / Math.max(x1 - x0, y1 - y0, 0.2));
   const clamp01 = (v, lo) => Math.min(0, Math.max(lo, v));
   const tx = clamp01(0.5 - ((x0 + x1) / 2) * k, 1 - k);
   const ty = clamp01(0.5 - ((y0 + y1) / 2) * k, 1 - k);
   zoom.style.transform = `translate(${(tx * 100).toFixed(2)}%, ${(ty * 100).toFixed(2)}%) scale(${k.toFixed(3)})`;
   zoom.style.setProperty('--z', k.toFixed(3));
+  return k;
 }
 
 function renderWar(animate = true) {
@@ -2206,7 +2208,11 @@ function renderWar(animate = true) {
     chips.append(c);
   }
   const inRegion = warRegion ? new Set(regions.find(([n]) => n === warRegion)?.[1] ?? []) : null;
-  zoomWar();
+  const scale = zoomWar();
+  // Syria's six battles were fought within two degrees of each other: ease such pins apart.
+  const across = ($('war-map').clientWidth || 640) * scale;
+  const spread = spreadPins(TIMELINE.map((e) => mapPoint(e)), (inRegion ? 25 : 13) / across);
+  const at = new Map(TIMELINE.map((e, i) => [e.level, spread[i]]));
   const reached = regions.filter(([, ids]) => ids.some((id) => progress.stars[id] > 0)).map(([n]) => n);
   const years = done.map((e) => e.year).filter(Boolean);
   $('war-summary').innerHTML = `<strong></strong><span></span><div class="meter small"><i style="width:${(done.length / TIMELINE.length) * 100}%"></i></div>`;
@@ -2214,9 +2220,8 @@ function renderWar(animate = true) {
   $('war-summary').querySelector('span').textContent = years.length
     ? `Your war has reached ${reached.join(', ') || 'beyond Arabia'}, from ${Math.min(...years)} to ${Math.max(...years)}.`
     : 'Win battles to add them to the map and the chronicle of the war.';
-  // The route of victories, in the order they happened (battles beyond the map's edges wait at
-  // the margin, so the line does not run off to them).
-  const pts = done.filter((e) => !e.tale).map((e) => mapPoint(e)).filter((p) => !p.off);
+  // The route of victories, in the order they happened.
+  const pts = done.filter((e) => !e.tale).map((e) => at.get(e.level));
   const svg = $('war-route');
   svg.innerHTML = '';
   if (pts.length > 1) {
@@ -2241,14 +2246,16 @@ function renderWar(animate = true) {
   const pins = $('war-pins');
   pins.innerHTML = '';
   for (const e of TIMELINE) {
-    const p = mapPoint(e);
+    const p = at.get(e.level);
     const lvl = lvlOf(e);
-    const b = el('button', `war-pin${won(e) ? ' won' : unlocked(lvl) ? '' : ' locked'}${e.tale ? ' tale' : ''}${e.level === warPick ? ' selected' : ''}${p.off ? ` off off-${p.offDir}` : ''}${inRegion && !inRegion.has(e.level) ? ' dim' : ''}`);
+    const b = el('button', `war-pin${won(e) ? ' won' : unlocked(lvl) ? '' : ' locked'}${e.tale ? ' tale' : ''}${e.level === warPick ? ' selected' : ''}${inRegion && !inRegion.has(e.level) ? ' dim' : ''}`);
     b.type = 'button';
     b.style.left = `${p.x * 100}%`;
     b.style.top = `${p.y * 100}%`;
-    b.textContent = levelNo(e.level);
+    // On the whole map only the chosen battle carries its number.
+    if ((inRegion && inRegion.has(e.level)) || e.level === warPick) b.textContent = levelNo(e.level);
     b.title = `${lvl.name} · ${e.place}`;
+    b.setAttribute('aria-label', `Battle ${levelNo(e.level)}, ${lvl.name}, ${e.place}`);
     b.addEventListener('click', () => {
       audio.ui('click');
       warPick = e.level;
@@ -2260,7 +2267,7 @@ function renderWar(animate = true) {
   const sel = TIMELINE.find((e) => e.level === warPick);
   const tag = $('war-tag');
   if (sel) {
-    const p = mapPoint(sel);
+    const p = at.get(sel.level);
     tag.hidden = false;
     tag.style.left = `${Math.min(88, Math.max(12, p.x * 100))}%`;
     tag.style.top = `${p.y * 100}%`;

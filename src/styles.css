@@ -1403,9 +1403,6 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 .war-pin.tale { border-style: dashed; }
 .war-pin.locked { background: #5c5446; color: #2a241b; opacity: 0.75; }
 .war-pin.selected { z-index: 3; transform: translate(-50%, -50%) scale(1.3); box-shadow: 0 0 0 3px rgba(255, 240, 200, 0.85), 0 0 18px rgba(255, 200, 90, 0.9); }
-.war-pin.off::after { content: "↓"; position: absolute; top: 100%; font-size: 0.78rem; color: #2a1e12; font-weight: 800; }
-.war-pin.off-west::after { content: "←"; top: 50%; left: 105%; transform: translateY(-50%); color: #f6e6c0; text-shadow: 0 1px 3px #000; }
-.war-pin.off-east::after { content: "→"; top: 50%; right: 105%; left: auto; transform: translateY(-50%); color: #f6e6c0; text-shadow: 0 1px 3px #000; }
 .war-tag { position: absolute; transform: translate(-50%, calc(-100% - 18px)); padding: 5px 9px; border-radius: 8px; background: rgba(20, 14, 8, 0.9); border: 1px solid var(--gold-line); color: #f6e6c0; font: 700 0.78rem/1.2 var(--display); white-space: nowrap; pointer-events: none; z-index: 4; }
 .war-tag small { display: block; font: 500 0.75rem/1.2 var(--body); color: var(--soft); }
 .war-side { display: flex; flex-direction: column; min-height: 0; }
@@ -2443,3 +2440,6 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
 .road.epilogue .road-foot { flex-direction: column; align-items: stretch; gap: 12px; }
 .road.epilogue .road-actions { justify-content: flex-end; }
 .act-card-road .link-btn { min-height: 32px; padding: 4px 2px; }
+/* The whole war on one map: small pins, and the chosen battle's number. */
+.war-zoom.whole .war-pin:not(.selected) { width: 13px; height: 13px; border-width: 1.5px; }
+.war-zoom.whole .war-pin.selected { transform: translate(-50%, -50%); }
