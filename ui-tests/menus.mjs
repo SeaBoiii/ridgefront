@@ -403,7 +403,9 @@ for (const vp of VIEWPORTS) {
             await settle(page);
             const after = await page.evaluate(() => ({ gold: Math.floor(window.ridgefront.S.game.teams.player.gold), q: Object.values(window.ridgefront.S.game.teams.player.queues).reduce((a, x) => a + x.count, 0) }));
             assert.deepEqual(after, before, `${vp.name}: keys behind the pause menu do nothing`);
+            assert.equal(await page.locator('.taught').count(), 1, `${vp.name}: one control is being taught`);
             await page.evaluate(() => document.querySelector('#modal-pause [data-act="quit"]').click());
+            assert.equal(await page.locator('.taught, #lesson:not([hidden])').count(), 0, `${vp.name}: leaving the battle ends its lesson`);
           });
         }
         return;

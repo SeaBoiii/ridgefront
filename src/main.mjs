@@ -2931,6 +2931,7 @@ function startBattle(cfg) {
   $('command').hidden = true;
   $('tip').hidden = true;
   $('lesson').hidden = true;
+  unmarkLesson();
   $('toasts').innerHTML = '';
   toastLine.length = 0;
   hideMenus();
@@ -3113,6 +3114,7 @@ function leaveBattle() {
   $('modal-relic').hidden = true;
   $('tip').hidden = true;
   $('lesson').hidden = true;
+  unmarkLesson();
   $('command').hidden = true;
   app.dataset.screen = 'menu';
   requestAnimationFrame(() => renderer.resize());
@@ -4257,7 +4259,8 @@ const LESSON_AT = {
   control: '#control-btn', shelter: '#miners-btn', vein: '#miners-btn', forge: '#forge-btn', resolve: '#resolve-strip', trap: '#trap-btn',
 };
 function lessonTarget(id) {
-  const shown = (e) => (e && e.offsetWidth && e.offsetHeight ? e : null);
+  // On screen, that is: a phone hides the orders while you command a soldier.
+  const shown = (e) => (e && e.offsetWidth && e.offsetHeight && getComputedStyle(e).visibility !== 'hidden' ? e : null);
   if (LESSON_CARD[id]) return shown(cardEls[LESSON_CARD[id]]?.b);
   const target = LESSON_AT[id] && document.querySelector(LESSON_AT[id]);
   if (!target) return null;
