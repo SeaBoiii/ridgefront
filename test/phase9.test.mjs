@@ -8,7 +8,7 @@ import test from 'node:test';
 import { CAMPAIGN, ACTS, FACTIONS, MAPS, UNITS, HERO_TYPES, COMMANDER_TYPES, MUSTER_SLOTS } from '../src/data.mjs';
 import { PLAYER_FACTIONS, LAST_STAND_FOES } from '../src/council.mjs';
 import { TRIALS } from '../src/trials.mjs';
-import { TIMELINE, mapPoint } from '../src/timeline.mjs';
+import { TIMELINE, mapPoint, spreadPins } from '../src/timeline.mjs';
 import { HISTORY, BATTLES } from '../src/history.mjs';
 import { VOICES, BIOME_REVERB } from '../src/audio.mjs';
 import { PLANS } from '../src/sim/ai.mjs';
@@ -151,13 +151,14 @@ test('all 8 Phase 9 battles (33..40) instantiate and tick cleanly with bespoke m
   }
 });
 
-test('TIMELINE covers all 40 battles with directional off-map edge pins and HISTORY holds 28 linked figures', () => {
+test('TIMELINE covers all 40 battles, each on the painted map, and HISTORY holds 28 linked figures', () => {
   assert.equal(TIMELINE.length, 40);
   assert.equal(HISTORY.length, 28);
-  const suf = TIMELINE.find((e) => e.level === 35);
-  const balkh = TIMELINE.find((e) => e.level === 40);
-  assert.equal(mapPoint(suf).offDir, 'west');
-  assert.equal(mapPoint(balkh).offDir, 'east');
+  // From Carthage to Balkh and down to Makuria: no battle waits at the map's margin.
+  for (const e of TIMELINE) assert.equal(mapPoint(e).off, false, `${e.place} is on the map`);
+  const at = (level) => mapPoint(TIMELINE.find((e) => e.level === level));
+  assert.ok(at(35).x < at(9).x && at(9).x < at(3).x && at(3).x < at(40).x, 'Sufetula, Palestine, Iraq and Balkh lie west to east');
+  assert.ok(at(19).y > at(18).y, 'Dongola lies south of Babylon in Egypt');
 
   const battleIds = new Set(BATTLES.map((b) => b.id));
   for (const key of ['barqa', 'tripoli', 'sufetula', 'nishapur', 'merv', 'oxus', 'balkh']) {
@@ -166,4 +167,17 @@ test('TIMELINE covers all 40 battles with directional off-map edge pins and HIST
   for (const h of HISTORY) {
     for (const b of h.battles) assert.ok(battleIds.has(b), `${h.id} references missing battle ${b}`);
   }
+});
+
+test('pins too close to tell apart are eased apart, and no further', () => {
+  const pts = TIMELINE.map((e) => mapPoint(e));
+  const gap = 0.02;
+  const out = spreadPins(pts, gap);
+  for (let i = 0; i < out.length; i++) {
+    for (let j = i + 1; j < out.length; j++) {
+      assert.ok(Math.hypot(out[i].x - out[j].x, (out[i].y - out[j].y) * 0.625) > gap * 0.9, `${TIMELINE[i].place} and ${TIMELINE[j].place}`);
+    }
+    assert.ok(Math.hypot(out[i].x - pts[i].x, out[i].y - pts[i].y) < 0.06, `${TIMELINE[i].place} stays near its place`);
+  }
+  assert.deepEqual(spreadPins([{ x: 0.2, y: 0.2 }, { x: 0.8, y: 0.8 }], gap), [{ x: 0.2, y: 0.2 }, { x: 0.8, y: 0.8 }]);
 });

@@ -1014,6 +1014,11 @@ export class Renderer {
           if (bu) this.pushAlert(bu.x, 'Enemy champion arrives!', 'gold');
           break;
         }
+        case 'arrive': {
+          const au = game.unitMap.get(e.id);
+          if (au) this.pushAlert(au.x, 'Enemy commander arrives!', 'warn');
+          break;
+        }
         case 'reliefArrives': {
           this.pushAlert(game.width * 0.25, 'Enemy relief arriving!', 'danger');
           break;

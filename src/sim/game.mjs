@@ -1807,6 +1807,9 @@ export class Game {
       if (type === 'warlord' || (boss && (type === 'brute' || UNITS[type].commander) && !this.bossId)) {
         this.bossId = u.id;
         this.emit({ type: 'boss', id: u.id, utype: type });
+      } else if (UNITS[type].commander && teamId === 'enemy') {
+        // A commander who is not the battle's boss still rides in to be seen (and heard).
+        this.emit({ type: 'arrive', id: u.id, utype: type });
       }
     });
     return made;

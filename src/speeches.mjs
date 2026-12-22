@@ -41,6 +41,10 @@ export const SPEAKERS = {
   george: { name: 'George', title: 'Roman commander', portrait: 'george-babylon', lang: 'el', tts: 'el-GR-NestorasNeural', foe: true },
   gregory: { name: 'Exarch Gregory', title: 'Patrician of Carthage', portrait: 'gregory', lang: 'el', tts: 'el-GR-NestorasNeural', foe: true },
   mahoe: { name: 'Mahoe Suri', title: 'Marzban of Merv', portrait: 'mahoe', lang: 'fa', tts: 'fa-IR-FaridNeural', foe: true },
+  // An Arab king who fought for Rome, so he speaks Arabic; and the king of Makuria, whose court
+  // wrote and prayed in Greek (Old Nubian has no voice to give him).
+  jabalah: { name: 'Jabalah ibn al-Aiham', title: 'King of Ghassan', portrait: 'jabalah', lang: 'ar', tts: 'ar-SY-LaithNeural', foe: true },
+  qalidurut: { name: 'Qalidurut', title: 'King of Makuria', portrait: 'qalidurut', lang: 'el', tts: 'el-GR-NestorasNeural', foe: true },
 };
 
 const S = (id, on, who, text, native, tone = 'rousing', more = {}) => ({ id, on, who, text, native, tone, n: null, ...more });
@@ -125,6 +129,7 @@ export const SPEECHES = {
   12: [
     S('12-start', 'start', 'shurahbil', "Six days they have pressed us. Today *decides* it. Hold the line, and wait for Khalid's horsemen.", 'ستّةَ أيّامٍ وهم يضغطون علينا. واليومَ يُحسَمُ الأمر. اثبتوا في الصفّ، وانتظروا فرسانَ خالد.', 'determined'),
     S('12-foe', 'boss', 'vahan', "Today the empire's whole strength stands here. Not one step *back*!", 'Σήμερα όλη η δύναμη της αυτοκρατορίας στέκεται εδώ. Ούτε ένα βήμα πίσω!', 'shout', { utype: 'vahan' }),
+    S('12-jabalah', 'arrive', 'jabalah', 'You speak my tongue, but you will not take my *kingdom*. Ghassan, ride!', 'تتكلّمونَ لساني، لكنّكم لن تأخذوا مُلكي. يا آلَ غسّان، اركبوا!', 'shout', { utype: 'jabalah' }),
     S('12-turn', 'heroes', 'khalid', 'Cut between their horse and their foot, and the Roman army is *finished*!', 'افصلوا بينَ خيلِهم ورَجْلِهم، وينتهي جيشُ الروم!', 'shout'),
   ],
   25: [
@@ -166,6 +171,7 @@ export const SPEECHES = {
   ],
   19: [
     S('19-start', 'start', 'captain', 'The archers of Makuria do not miss. Shields up, heads down, and *hold* until help comes.', 'رماةُ المقُرّة لا يُخطئون. ارفعوا التروس، واخفضوا الرؤوس، واصمدوا حتى يأتيَ المدد.', 'determined'),
+    S('19-foe', 'boss', 'qalidurut', 'Dongola has never bowed to any king. Archers, aim for their *eyes*!', 'Η Δογκόλα δεν έσκυψε ποτέ σε κανέναν βασιλιά. Τοξότες, σημαδέψτε στα μάτια!', 'shout', { utype: 'qalidurut' }),
     S('19-turn', 'heroes', 'abdallah', 'We have shown them we will not break. Now let us make an *honourable* peace.', 'أريناهم أنّنا لا ننكسر. فلنعقدِ الآنَ صلحًا كريمًا.', 'calm'),
   ],
   26: [
@@ -178,6 +184,7 @@ export const SPEECHES = {
   ],
   28: [
     S('28-start', 'start', 'qaqa', 'Hulwan is the hinge between Iraq and the mountains of Iran. Raise the *standard* and push them off the ridge!', 'حلوانُ هي المفصلُ بين العراقِ وجبالِ إيران. ارفعوا الرايةَ وادفعوهم عن القمّة!', 'determined'),
+    S('28-foe', 'boss', 'khurrazad', 'These mountains are the walls of Persia. Not one of them leaves this pass *alive*!', 'این کوه‌ها دیوارهای ایران‌اند. هیچ‌یک از آنان از این گردنه زنده بیرون نمی‌رود!', 'shout', { utype: 'khurrazad' }),
     S('28-turn', 'heroes', 'qaqa', 'The vanguard has reached the pass! Follow the banner and *take* the road east!', 'وصلتِ الطليعةُ إلى الممرّ! اتبعوا الرايةَ وافتحوا الطريقَ شرقًا!', 'shout'),
   ],
   29: [
@@ -234,6 +241,30 @@ export const SPEECHES = {
     S('40-turn', 'heroes', 'ahnaf', 'From the Red Wadi to the Oxus, every empire has tested us! Raise the *banner* one last time!', 'من الوادي الأحمرِ إلى جيحون، اختبرَتنا كلُّ إمبراطورية! ارفعوا الرايةَ مرّةً أخيرة!', 'shout'),
   ],
 };
+
+// The road between the acts: as you march out into a new act, your captain tells what the last
+// one won and where the road goes now, over the painted map. `act` is the act it opens (its
+// index in ACTS). The epilogue is his last word, at Balkh.
+const T = (id, act, text, native) => ({ id, act, who: 'captain', text, native, tone: 'tell', on: 'interlude', n: null });
+export const INTERLUDES = [
+  T('act-2', 1, 'The wells are ours again, and the caravans move. But word has come from the north: al-Muthanna is raiding the Persian frontier, and he needs riders. We ride for *Iraq*.',
+    'عادتِ الآبارُ لنا، وعادتِ القوافلُ تسير. لكنّ خبرًا جاءَنا من الشمال: المثنّى يُغيرُ على تخومِ فارس، ويحتاجُ إلى فرسان. إلى العراقِ نمضي.'),
+  T('act-3', 2, 'We have seen the white palace of the Persian kings. But the Romans are gathering in Syria, and Khalid is called west across the desert. Where he goes, we *follow*.',
+    'رأينا القصرَ الأبيضَ لملوكِ فارس. لكنّ الرومَ يحتشدون في الشام، ويُدعى خالدٌ غربًا عبرَ الصحراء. وحيثُ يمضي، نمضي معه.'),
+  T('act-4', 3, 'Jerusalem opened its gates, and Syria is ours. Then a rider came from home, half dead from thirst. The wells of the Red Wadi are *burning*.',
+    'فتحتِ القدسُ أبوابَها، وصارتِ الشامُ لنا. ثمّ جاءنا فارسٌ من الديار، يكادُ يهلكُ عطشًا. آبارُ الوادي الأحمرِ تحترق.'),
+  T('act-5', 4, 'The Ifrit is gone, and the wells run clean. But Persia has not surrendered. Its last armies gather in the *mountains*, and the road to them starts at Jalula.',
+    'زالَ العفريت، وصفَتِ الآبار. لكنّ فارسَ لم تستسلم. جيوشُها الأخيرةُ تحتشدُ في الجبال، والطريقُ إليها يبدأُ من جلولاء.'),
+  T('act-6', 5, 'Nahavand has fallen, and the Persian empire with it. Amr ibn al-As has a bolder plan: Egypt, the granary of the Romans. We march for the *Nile*.',
+    'سقطت نهاوند، وسقطت معها إمبراطوريّةُ فارس. ولعمرِو بنِ العاصِ خطّةٌ أجرأ: مصرُ، أهراءُ الروم. إلى النيلِ نسير.'),
+  T('act-7', 6, 'Makuria would not bow, so we made peace, and turned west. Beyond Alexandria the coast road runs a thousand miles through the desert. Every well on it is a *battle*.',
+    'لم تنحنِ المقُرّة، فصالحناها، واتّجهنا غربًا. وراءَ الإسكندريّةِ يمتدُّ طريقُ الساحلِ ألفَ ميلٍ عبرَ الصحراء. وكلُّ بئرٍ عليه معركة.'),
+  T('act-8', 7, "Carthage's army lies broken on the olive plains, and the west is quiet. Now the call comes from the far east, where al-Ahnaf rides for Khorasan. One last road, to the *edge* of the world.",
+    'تحطّمَ جيشُ قرطاجةَ في سهولِ الزيتون، وهدأَ الغرب. والآنَ يأتي النداءُ من أقصى الشرق، حيثُ يمضي الأحنفُ إلى خراسان. طريقٌ أخيرٌ، إلى تخومِ الأرض.'),
+];
+export const EPILOGUE = T('epilogue', null, 'We set out to guard a few wells on a caravan road. Twenty years later, we stand at the edge of the world. Not everyone who rode out with us is here to see it. Remember them, and go *home*.',
+  'خرجنا لنحرسَ بضعَ آبارٍ على طريقِ القوافل. وبعدَ عشرين عامًا، نقفُ على تخومِ الأرض. ليس كلُّ مَن خرجَ معنا هنا ليراها. اذكروهم، وعودوا إلى دياركم.');
+export const interludeFor = (act) => INTERLUDES.find((i) => i.act === act) ?? null;
 
 // The words of a speech for the screen, with the stressed ones marked.
 export function speechWords(text) {

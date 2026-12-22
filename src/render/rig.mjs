@@ -2266,13 +2266,14 @@ const COMMANDER_LOOK = {
   hormozd: { coat: '#2b1f18', coatFar: '#1d1512', mane: INK, barding: '#46195e', cloth: '#b552e6', trim: GOLD, tassels: true, head: 'mailveil', armour: true, cloak: '#5c1d6e', weapon: 'sword' },
   rostam: { coat: '#e4dccb', coatFar: '#bdb4a2', mane: '#8a7f6c', barding: '#b08a3e', cloth: '#7a2a9a', trim: GOLD, tassels: true, head: 'mailveil', armour: true, cloak: '#3a1450', weapon: 'sword' },
   theodore: { coat: '#5b3a22', coatFar: '#43291a', mane: INK, barding: '#8a9099', cloth: '#e8343c', trim: GOLD, head: 'byzGilded', armour: true, cloak: '#7a1418', lining: '#c9973f', weapon: 'sword' },
-  vahan: { coat: INK, mane: '#2a2420', barding: '#a3a9b0', cloth: '#6a1016', trim: GOLD, tassels: true, head: 'byzGilded', armour: true, cloak: '#c9973f', lining: '#7a1418', weapon: 'sword' },
+  // As in his portrait: a bay horse and a crimson cloak lined in gold.
+  vahan: { coat: '#6e4526', coatFar: '#4d2f1a', mane: INK, barding: '#a3a9b0', cloth: '#6a1016', trim: GOLD, tassels: true, head: 'byzGilded', armour: true, cloak: '#8c1a1f', lining: '#c9973f', weapon: 'sword' },
   jabalah: { cloth: '#7a1418', trim: GOLD, head: 'turbanHelmet', cloth2: '#c9973f', band: '#7a1418', armour: true, cloak: '#7a1418', weapon: 'sword' },
   george: { coat: '#6b4a2c', coatFar: '#4e3520', mane: INK, barding: '#8a9099', cloth: '#e8343c', trim: GOLD, head: 'byz', armour: true, cloak: '#a3242a', lining: '#c9973f', weapon: 'sword' },
   qalidurut: { coat: '#f0ebe0', coatFar: '#c9c2b2', mane: '#8a7f6c', cloth: '#2fb36b', trim: GOLD, tassels: true, head: 'turban', cloth2: '#f1ece0', band: GOLD, armour: false, cloak: '#0f5a33', lining: '#c9a14a', weapon: 'sword' },
   khurrazad: { coat: '#3b2a20', coatFar: '#2b1f18', mane: INK, barding: '#46195e', cloth: '#b552e6', trim: GOLD, tassels: true, head: 'mailveil', armour: true, cloak: '#46195e', weapon: 'sword' },
   mardanshah: { coat: '#2b1f18', coatFar: '#1d1512', mane: INK, barding: '#6a2a7a', cloth: '#d07ae8', trim: GOLD, tassels: true, head: 'mailveil', armour: true, cloak: '#2a0f3a', lining: '#c9973f', weapon: 'sword' },
-  gregory: { coat: '#5b3a22', coatFar: '#422818', mane: INK, barding: '#b89448', cloth: '#b8326a', trim: GOLD, tassels: true, head: 'byzGilded', armour: true, cloak: '#6b1840', lining: '#e2b858', weapon: 'sword' },
+  gregory: { coat: '#5b3a22', coatFar: '#422818', mane: INK, barding: '#b89448', cloth: '#b8326a', trim: GOLD, tassels: true, head: 'byzGilded', plume: '#8e2a66', armour: true, cloak: '#6b1840', lining: '#e2b858', weapon: 'sword' },
   mahoe: { coat: '#3d281c', coatFar: '#2a1a12', mane: INK, barding: '#1b6d64', cloth: '#1fb5a3', trim: GOLD, tassels: true, head: 'mailveil', armour: true, cloak: '#d8a23e', lining: '#0e5850', weapon: 'sword' },
 };
 
@@ -2332,7 +2333,7 @@ function riderRig(u, vis, now, mount, look) {
 function riderHead(ctx, J, look, col) {
   if (look.head === 'crest') crestedHelmet(ctx, J, col.accent);
   else if (look.head === 'byz') byzantineHelmet(ctx, J, col.accent);
-  else if (look.head === 'byzGilded') byzantineHelmet(ctx, J, '#e8343c', true);
+  else if (look.head === 'byzGilded') byzantineHelmet(ctx, J, look.plume ?? '#e8343c', true);
   else if (look.head === 'mailveil') mailVeilHelmet(ctx, J, col.accent);
   else if (look.head === 'turbanHelmet') turbanHelmet(ctx, J, look.cloth2, look.band);
   else if (look.head === 'shroud') {

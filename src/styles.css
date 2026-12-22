@@ -1403,9 +1403,6 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
 .war-pin.tale { border-style: dashed; }
 .war-pin.locked { background: #5c5446; color: #2a241b; opacity: 0.75; }
 .war-pin.selected { z-index: 3; transform: translate(-50%, -50%) scale(1.3); box-shadow: 0 0 0 3px rgba(255, 240, 200, 0.85), 0 0 18px rgba(255, 200, 90, 0.9); }
-.war-pin.off::after { content: "↓"; position: absolute; top: 100%; font-size: 0.78rem; color: #2a1e12; font-weight: 800; }
-.war-pin.off-west::after { content: "←"; top: 50%; left: 105%; transform: translateY(-50%); color: #f6e6c0; text-shadow: 0 1px 3px #000; }
-.war-pin.off-east::after { content: "→"; top: 50%; right: 105%; left: auto; transform: translateY(-50%); color: #f6e6c0; text-shadow: 0 1px 3px #000; }
 .war-tag { position: absolute; transform: translate(-50%, calc(-100% - 18px)); padding: 5px 9px; border-radius: 8px; background: rgba(20, 14, 8, 0.9); border: 1px solid var(--gold-line); color: #f6e6c0; font: 700 0.78rem/1.2 var(--display); white-space: nowrap; pointer-events: none; z-index: 4; }
 .war-tag small { display: block; font: 500 0.75rem/1.2 var(--body); color: var(--soft); }
 .war-side { display: flex; flex-direction: column; min-height: 0; }
@@ -2371,3 +2368,78 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
   .app.commanding .command-card .meter.small { width: 60px; flex: none; height: 5px; }
 }
 
+
+/* ------------------------------------------------------------------ the road between the acts, and its end */
+.modal.road { z-index: 36; padding: 0; display: block; background: #120c07; backdrop-filter: none; overflow: hidden; }
+.road-map { position: absolute; inset: 0; overflow: hidden; }
+.road-zoom { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.road-zoom.moving { transition: transform 3.6s cubic-bezier(0.45, 0, 0.25, 1); }
+.road-zoom img { position: absolute; inset: 0; width: 100%; height: 100%; filter: saturate(0.95) contrast(1.03); }
+.road-route { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.road-route path { fill: none; stroke: #b3261e; stroke-linecap: round; stroke-linejoin: round; stroke-width: calc(3.4 / var(--s, 1)); stroke-dasharray: calc(9 / var(--s, 1)) calc(6 / var(--s, 1)); filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55)); }
+.road-route path.whole { stroke-width: calc(2.6 / var(--s, 1)); }
+.road-pins { position: absolute; inset: 0; pointer-events: none; }
+.road-pin { position: absolute; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(30, 20, 10, 0.85); background: #8b7d66; color: #1b130a; font: 800 0.75rem/1 var(--display); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55); transform: translate(-50%, -50%) scale(calc(1 / var(--k, 1))); }
+.road-zoom.moving .road-pin { transition: transform 3.6s cubic-bezier(0.45, 0, 0.25, 1); }
+.road-pin.tale { border-style: dashed; }
+.road-pin.won { background: radial-gradient(circle at 35% 30%, #fff0b8, #f0c14b 45%, #b9861c); }
+.road-pin.past { width: 12px; height: 12px; font-size: 0; background: #c9a14a; opacity: 0.75; }
+.road-pin.ahead { background: #e8dcc0; }
+.road-pin.next { background: #fff4d2; box-shadow: 0 0 0 3px rgba(179, 38, 30, 0.85), 0 0 22px rgba(255, 190, 90, 0.95); animation: road-next 1.6s ease-in-out infinite; }
+@keyframes road-next { 50% { box-shadow: 0 0 0 6px rgba(179, 38, 30, 0.35), 0 0 30px rgba(255, 190, 90, 1); } }
+.road-art { position: absolute; inset: 0; background: #120c07 center / cover no-repeat; opacity: 0; transition: opacity 2.4s ease; pointer-events: none; }
+.road.art-on .road-art { opacity: 1; animation: road-drift 40s ease-out forwards; }
+@keyframes road-drift { from { transform: scale(1.06); } to { transform: scale(1); } }
+.road::before, .road::after { content: ""; position: absolute; left: 0; right: 0; z-index: 1; pointer-events: none; }
+.road::before { top: 0; height: 42%; background: linear-gradient(rgba(10, 6, 3, 0.82), rgba(10, 6, 3, 0)); }
+.road::after { bottom: 0; height: 48%; background: linear-gradient(rgba(10, 6, 3, 0), rgba(10, 6, 3, 0.9) 62%); }
+.road-head, .road-tally, .road-foot { position: absolute; z-index: 2; }
+.road-head { left: max(28px, env(safe-area-inset-left)); top: 24px; max-width: min(560px, 60vw); animation: road-rise 0.9s ease both 0.2s; }
+.road-kicker { margin: 0 0 6px; font: 700 0.86rem/1 var(--display); letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold); }
+.road-head h2 { margin: 0; padding: 0; background: none; font: 800 clamp(1.9rem, 4.4vw, 3.4rem)/1 var(--display); letter-spacing: 0.06em; text-transform: uppercase; color: #f8eedb; text-shadow: 0 3px 16px rgba(0, 0, 0, 0.85); }
+.road-blurb { margin: 10px 0 0; font-size: 1rem; color: #e6d8bb; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9); }
+@keyframes road-rise { from { opacity: 0; transform: translateY(12px); } }
+.road-tally { right: max(28px, env(safe-area-inset-right)); top: 24px; width: min(300px, 34vw); padding: 14px 16px; border-radius: 12px; border: 1px solid var(--gold-line); background: rgba(16, 10, 6, 0.78); animation: road-rise 0.9s ease both 1.2s; }
+.road-tally dl { margin: 0; display: grid; gap: 6px; }
+.road-tally dl div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid rgba(240, 193, 75, 0.16); padding-bottom: 5px; }
+.road-tally dt { color: #cbbfa8; font-size: 0.9rem; }
+.road-tally dd { margin: 0; font: 700 0.95rem/1.3 var(--display); color: #f8eedb; text-align: right; }
+.road-tally p { margin: 10px 0 0; font-size: 0.9rem; font-style: italic; color: #e6d8bb; }
+.road-tally p:empty { display: none; }
+.road-foot { left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: 0 max(28px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left)); }
+.road-speech { display: flex; align-items: center; gap: 18px; min-width: 0; max-width: 900px; animation: road-rise 0.9s ease both 0.5s; }
+.road-portrait { flex: none; width: 96px; height: 116px; border-radius: 12px; border: 2px solid var(--gold); background: #1a1410 center top / cover no-repeat; box-shadow: 0 0 0 4px rgba(10, 7, 12, 0.7), 0 0 26px rgba(240, 193, 75, 0.3); }
+.road-words { min-width: 0; }
+.road-who { margin: 0 0 4px; font: 800 0.95rem/1.1 var(--display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); }
+.road .road-native { opacity: 1; }
+.road .road-line { font-size: clamp(1.05rem, 1.9vw, 1.55rem); }
+.road-actions { flex: none; display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.road-actions button { min-height: 44px; }
+.road.interlude .road-actions .cta { opacity: 0.82; transition: opacity 0.4s ease, box-shadow 0.4s ease; }
+.road.told .road-actions .cta { opacity: 1; box-shadow: 0 0 0 3px rgba(240, 193, 75, 0.35), 0 0 22px rgba(240, 193, 75, 0.45); }
+.road.epilogue .road-actions { animation: road-rise 0.9s ease both 2s; }
+@media (max-width: 860px), (max-height: 520px) {
+  .road-head { top: 14px; left: max(16px, env(safe-area-inset-left)); }
+  .road-head h2 { font-size: clamp(1.4rem, 5vw, 2.2rem); }
+  .road-blurb { font-size: 0.9rem; margin-top: 6px; }
+  .road-portrait { width: 60px; height: 72px; }
+  .road-speech { gap: 12px; }
+  .road .road-native { font-size: 0.9rem; }
+  .road-foot { flex-direction: column; align-items: stretch; gap: 10px; padding: 0 max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+  .road-actions { justify-content: flex-end; }
+  .road-tally { top: auto; bottom: 46%; right: max(16px, env(safe-area-inset-right)); width: min(260px, 46vw); padding: 10px 12px; }
+}
+@media (max-height: 520px) {
+  .road .road-native { display: none; }
+  .road-tally { display: none; }
+  .road-blurb { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .road-zoom.moving, .road-zoom.moving .road-pin { transition: none; } .road-pin.next { animation: none; } .road-art { transition: none; } .road.art-on .road-art { animation: none; } }
+.act-card-road { display: flex; gap: 14px; margin-top: 4px; }
+.act-card-road .link-btn { font-size: 0.8rem; color: var(--gold); }
+.road.epilogue .road-foot { flex-direction: column; align-items: stretch; gap: 12px; }
+.road.epilogue .road-actions { justify-content: flex-end; }
+.act-card-road .link-btn { min-height: 32px; padding: 4px 2px; }
+/* The whole war on one map: small pins, and the chosen battle's number. */
+.war-zoom.whole .war-pin:not(.selected) { width: 13px; height: 13px; border-width: 1.5px; }
+.war-zoom.whole .war-pin.selected { transform: translate(-50%, -50%); }

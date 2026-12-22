@@ -15,8 +15,9 @@ import { COUNTERS } from './sim/ai.mjs';
 import { Renderer, laneY, depth } from './render/renderer.mjs';
 import { drawPortrait, drawUnit, newVis, stepVis } from './render/rig.mjs';
 import { drawStandard } from './render/banner.mjs';
-import { SPEAKERS, speechesFor, speechWords, speechTiming } from './speeches.mjs';
-import { TIMELINE, mapPoint } from './timeline.mjs';
+import { SPEAKERS, speechesFor, speechWords, speechTiming, interludeFor } from './speeches.mjs';
+import { createRoad } from './road.mjs';
+import { TIMELINE, mapPoint, spreadPins } from './timeline.mjs';
 import { TRIALS, trialOf } from './trials.mjs';
 import { FIELD_SCHOOL, fieldItem, reachedBattle, learnedLevel, controlsFor, introducedAt } from './fieldschool.mjs';
 import { DOCTRINES, GAMBITS, RESOLVE_ORDERS, VETERAN_TRAITS, CAMPAIGN_DIFFS, PLAYER_FACTIONS, LAST_STAND_FOES, veteranRank, updateVeteransAfterBattle } from './council.mjs';
@@ -515,6 +516,15 @@ const FINAL_BATTLE = CAMPAIGN[CAMPAIGN.length - 1].id;
 const councilOpen = () => (progress.stars[FINAL_BATTLE] ?? 0) > 0 || (progress.doctrine ?? 'none') !== 'none' || (progress.gambit ?? 'none') !== 'none'
   || !!progress.campaignCustomLineup || (progress.veterans ?? []).length > 0;
 const launchCampaign = (levelId, more = {}) => {
+  // The first battle of an act: the road there is told first, once (the act card replays it).
+  const ai = actOf(levelId);
+  if (ai > 0 && ACTS[ai].levels[0] === levelId && !more.roadTold && !progress.seen[`road-${ai}`] && interludeFor(ai)) {
+    progress.seen[`road-${ai}`] = true;
+    saveProgress();
+    $('modal-result').hidden = true;
+    road.interlude(ai, () => launchCampaign(levelId, { ...more, roadTold: true }));
+    return;
+  }
   const ng = councilOpen();
   const lineup = ng ? activeCampaignLineup() : null;
   startBattle({
@@ -729,6 +739,23 @@ function renderCampaign(focus = false) {
     card.querySelector('.chip').textContent = `${won} of ${act.levels.length} battles won`;
     const uEl = card.querySelector('.act-unlocks');
     if (uEl) uEl.textContent = `Unlocks: ${unlocks.join(', ')}`;
+    const again = [];
+    if (progress.seen[`road-${selectedAct}`] && interludeFor(selectedAct)) again.push(['The road here', () => road.interlude(selectedAct, () => audio.playMusic('menu'))]);
+    if (selectedAct === ACTS.length - 1 && progress.seen.epilogue) again.push(["The road's end", () => openEpilogue(false)]);
+    if (again.length) {
+      const row = el('div', 'act-card-road');
+      for (const [label, fn] of again) {
+        const b = el('button', 'link-btn');
+        b.type = 'button';
+        b.textContent = label;
+        b.addEventListener('click', () => {
+          audio.ui('click');
+          fn();
+        });
+        row.append(b);
+      }
+      card.append(row);
+    }
   }
   const list = $('levels');
   list.innerHTML = '';
@@ -2115,8 +2142,8 @@ function renderHistory() {
 // The war: every battle on the painted map and in time, filling in as you win them. The route
 // of your victories is drawn across the map in the order they happened.
 // The regions of the war: the summary names those reached, and each is a chip that brings its
-// battles forward on the map (zooming in where the map shows them; Ifriqiya and Khorasan lie
-// beyond its edges, so their pins wait at the margin).
+// battles forward on the map, zooming in on them. Seen whole, the map is dotted with small pins;
+// in a region they are full size and numbered.
 const WAR_REGIONS = [
   ['Iraq', [3, 4, 21, 22, 5, 6, 7, 15, 28]],
   ['Syria and Palestine', [8, 9, 10, 23, 12, 25]],
@@ -2131,22 +2158,24 @@ function zoomWar() {
   const zoom = $('war-zoom');
   const ids = WAR_REGIONS.find(([n]) => n === warRegion)?.[1];
   const ps = ids ? TIMELINE.filter((e) => ids.includes(e.level)).map((e) => mapPoint(e)).filter((p) => !p.off) : [];
-  if (ps.length < 2) {
+  zoom.classList.toggle('whole', !ps.length);
+  if (!ps.length) {
     zoom.style.transform = '';
     zoom.style.setProperty('--z', '1');
-    return;
+    return 1;
   }
-  const pad = 0.08;
+  const pad = 0.035;
   const x0 = Math.min(...ps.map((p) => p.x)) - pad;
   const x1 = Math.max(...ps.map((p) => p.x)) + pad;
   const y0 = Math.min(...ps.map((p) => p.y)) - pad;
   const y1 = Math.max(...ps.map((p) => p.y)) + pad;
-  const k = Math.min(3, 1 / Math.max(x1 - x0, y1 - y0, 0.3));
+  const k = Math.min(4.5, 1 / Math.max(x1 - x0, y1 - y0, 0.2));
   const clamp01 = (v, lo) => Math.min(0, Math.max(lo, v));
   const tx = clamp01(0.5 - ((x0 + x1) / 2) * k, 1 - k);
   const ty = clamp01(0.5 - ((y0 + y1) / 2) * k, 1 - k);
   zoom.style.transform = `translate(${(tx * 100).toFixed(2)}%, ${(ty * 100).toFixed(2)}%) scale(${k.toFixed(3)})`;
   zoom.style.setProperty('--z', k.toFixed(3));
+  return k;
 }
 
 function renderWar(animate = true) {
@@ -2179,7 +2208,11 @@ function renderWar(animate = true) {
     chips.append(c);
   }
   const inRegion = warRegion ? new Set(regions.find(([n]) => n === warRegion)?.[1] ?? []) : null;
-  zoomWar();
+  const scale = zoomWar();
+  // Syria's six battles were fought within two degrees of each other: ease such pins apart.
+  const across = ($('war-map').clientWidth || 640) * scale;
+  const spread = spreadPins(TIMELINE.map((e) => mapPoint(e)), (inRegion ? 25 : 13) / across);
+  const at = new Map(TIMELINE.map((e, i) => [e.level, spread[i]]));
   const reached = regions.filter(([, ids]) => ids.some((id) => progress.stars[id] > 0)).map(([n]) => n);
   const years = done.map((e) => e.year).filter(Boolean);
   $('war-summary').innerHTML = `<strong></strong><span></span><div class="meter small"><i style="width:${(done.length / TIMELINE.length) * 100}%"></i></div>`;
@@ -2187,9 +2220,8 @@ function renderWar(animate = true) {
   $('war-summary').querySelector('span').textContent = years.length
     ? `Your war has reached ${reached.join(', ') || 'beyond Arabia'}, from ${Math.min(...years)} to ${Math.max(...years)}.`
     : 'Win battles to add them to the map and the chronicle of the war.';
-  // The route of victories, in the order they happened (battles beyond the map's edges wait at
-  // the margin, so the line does not run off to them).
-  const pts = done.filter((e) => !e.tale).map((e) => mapPoint(e)).filter((p) => !p.off);
+  // The route of victories, in the order they happened.
+  const pts = done.filter((e) => !e.tale).map((e) => at.get(e.level));
   const svg = $('war-route');
   svg.innerHTML = '';
   if (pts.length > 1) {
@@ -2214,14 +2246,16 @@ function renderWar(animate = true) {
   const pins = $('war-pins');
   pins.innerHTML = '';
   for (const e of TIMELINE) {
-    const p = mapPoint(e);
+    const p = at.get(e.level);
     const lvl = lvlOf(e);
-    const b = el('button', `war-pin${won(e) ? ' won' : unlocked(lvl) ? '' : ' locked'}${e.tale ? ' tale' : ''}${e.level === warPick ? ' selected' : ''}${p.off ? ` off off-${p.offDir}` : ''}${inRegion && !inRegion.has(e.level) ? ' dim' : ''}`);
+    const b = el('button', `war-pin${won(e) ? ' won' : unlocked(lvl) ? '' : ' locked'}${e.tale ? ' tale' : ''}${e.level === warPick ? ' selected' : ''}${inRegion && !inRegion.has(e.level) ? ' dim' : ''}`);
     b.type = 'button';
     b.style.left = `${p.x * 100}%`;
     b.style.top = `${p.y * 100}%`;
-    b.textContent = levelNo(e.level);
+    // On the whole map only the chosen battle carries its number.
+    if ((inRegion && inRegion.has(e.level)) || e.level === warPick) b.textContent = levelNo(e.level);
     b.title = `${lvl.name} · ${e.place}`;
+    b.setAttribute('aria-label', `Battle ${levelNo(e.level)}, ${lvl.name}, ${e.place}`);
     b.addEventListener('click', () => {
       audio.ui('click');
       warPick = e.level;
@@ -2233,7 +2267,7 @@ function renderWar(animate = true) {
   const sel = TIMELINE.find((e) => e.level === warPick);
   const tag = $('war-tag');
   if (sel) {
-    const p = mapPoint(sel);
+    const p = at.get(sel.level);
     tag.hidden = false;
     tag.style.left = `${Math.min(88, Math.max(12, p.x * 100))}%`;
     tag.style.top = `${p.y * 100}%`;
@@ -3023,6 +3057,7 @@ document.addEventListener('click', (e) => {
     } else if (cfg.mode === 'campaign') {
       const next = nextLevel(CAMPAIGN.find((l) => l.id === cfg.level));
       if (next) launchCampaign(next.id);
+      else if (S.epilogueDue) openEpilogue(true);
       else leaveBattle();
     } else if (cfg.mode === 'skirmish') {
       leaveBattle();
@@ -4607,6 +4642,7 @@ function showResult() {
   let note = '';
   const next = $('result-next');
   next.hidden = false;
+  S.epilogueDue = false;
   $('modal-result').querySelector('[data-act="restart"]').textContent = S.replay ? 'Watch again' : 'Retry';
   if (S.replay) {
     $('result-kicker').textContent = 'Replay complete';
@@ -4659,7 +4695,9 @@ function showResult() {
       }
       saveProgress();
       const nextLvl = nextLevel(level);
-      next.textContent = nextLvl ? 'Next battle' : 'Finish';
+      // The campaign's last battle, won for the first time: the road's end comes before the menu.
+      S.epilogueDue = !nextLvl && !cfg.trial && !progress.seen.epilogue;
+      next.textContent = nextLvl ? 'Next battle' : S.epilogueDue ? "The road's end" : 'Finish';
       if (cfg.campaignDiff === 'hard') note = 'Iron Medal earned on Hard difficulty.';
       if (nextLvl?.unlock && nextLvl.unlock !== level.unlock && !prev) note += `${note ? ' ' : ''}Unlocked: ${nextLvl.name}, with the ${UNITS[nextLvl.unlock].name}.`;
       if (level.epilogue) note = `${level.epilogue}${note ? ` ${note}` : ''}`;
@@ -5422,6 +5460,7 @@ for (const b of document.querySelectorAll('[data-touch]')) {
 window.addEventListener('keydown', (e) => {
   audio.unlock();
   if (e.target.closest?.('input, select, textarea')) return;
+  if (road.onKey(e)) return;
   const code = e.code;
   const g = S.game;
 
@@ -5635,7 +5674,7 @@ document.addEventListener('pointerdown', (e) => {
   S.mouse.seen = true;
   S.mouse.pointerType = e.pointerType || S.mouse.pointerType;
   audio.unlock();
-  if (!S.game && audio.music.mode !== 'menu') audio.playMusic('menu');
+  if (!S.game && !road.isOpen() && audio.music.mode !== 'menu') audio.playMusic('menu');
 }, { capture: true });
 
 function readControls(dt) {
@@ -5918,6 +5957,27 @@ function endSpeech(skipped, rally = true) {
   }
 }
 $('speech-skip').addEventListener('click', () => endSpeech(true));
+
+// The road between the acts (src/road.mjs), and its end at Balkh.
+const road = createRoad({ audio, settings, progress });
+function openEpilogue(fromBattle) {
+  S.epilogueDue = false;
+  progress.seen.epilogue = true;
+  saveProgress();
+  const g = fromBattle ? S.game : null;
+  const ace = g?.teams[localTeam()].stats.ace;
+  const line = ace && ace.kills >= 3
+    ? `At Balkh, a ${UNITS[ace.type]?.name ?? 'soldier'} brought down ${ace.kills} foes${g.unitMap.has(ace.id) ? ' and lived to see the walls fall' : ' and did not come home'}.`
+    : '';
+  $('modal-result').hidden = true;
+  const go = (to) => () => {
+    if (S.game) leaveBattle();
+    if (to === 'history') chronTab = 'war';
+    showMenu(to);
+    if (audio.music.mode !== 'menu') audio.playMusic('menu');
+  };
+  road.epilogue({ ace: line, choices: [['See the Chronicle', go('history')], ['Open the War Council', go('council')], ['Finish', go('title'), true]] });
+}
 
 function battleFrame(dt) {
   const g = S.game;

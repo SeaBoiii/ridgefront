@@ -174,12 +174,12 @@ Ordered by what a player loses if it's wrong. Each pass ends with the tests pass
 |---|---|
 | Unit retuning (Mubariz, Standard-Bearer, Sapper walls, Ballista, Horse Archer, Elephant), gambits, faction parity | Needs human play, not autoplayer arithmetic. |
 | AI that casts Resolve orders, buys capstones, recaptures towers | A larger AI change; should follow the balance pass so difficulty is re-measured together. |
-| Repainting expansion portraits, the Carthage fort, Isfahan and Khorasan backdrops | Each painting needs the owner's review. |
-| New voice lines (Qalidurut, Khurrazad, Jabalah) | Recording session; the owner prefers to choose voices. |
-| A new score section, boss stems, Khorasan and Carthage themes as full compositions | A music pass, after the mode fix above. |
+| Repainting expansion portraits, the Carthage fort, Isfahan and Khorasan backdrops | Each painting needs the owner's review. **Done on 21 December** (see below). |
+| New voice lines (Qalidurut, Khurrazad, Jabalah) | Recording session; the owner prefers to choose voices. **Done on 21 December**: the owner asked for the casting to be chosen for them. |
+| A new score section, boss stems, Khorasan and Carthage themes as full compositions | A music pass, after the mode fix above. **Khorasan and Carthage done on 21 December**; the new section and boss stems still wait. |
 | Multiplayer rework (share links, compression, reconnect, shared relics) | Needs two-device testing. |
 | Gamepad menus, colour-blind team colours, focus traps everywhere | An accessibility pass of its own. |
-| The Act-to-Act map transitions, Balkh finale scene | A narrative and art pass. |
+| The Act-to-Act map transitions, Balkh finale scene | A narrative and art pass. **Done on 21 December.** |
 | Performance (HUD throttling, sky cache, preload) | Needs real-device baselines first. |
 | Human playtests | Codex's script is the right one; run it after Passes A–D. |
 
@@ -211,3 +211,15 @@ Built on the `improvement-round` branch, one commit per pass:
 | F · Modes and craft | The guest's HUD reads its own side. Achievements for the expansion. The Captain's portrait. Painted beacons and cairns. | Multiplayer links, compression and reconnects; a new music section; new voice lines; repainting the expansion portraits and backdrops |
 
 The browser checks went from 193 to 196 (plus new assertions inside existing ones). The unit and content tests went from 156 to 164.
+
+## Art, sound and story (21 December 2026)
+
+The owner asked for items 5 and 7 of the next-steps list: the art and sound pass, and the story between the acts. Built on the `art-and-story` branch.
+
+| Piece | Done |
+|---|---|
+| Voices | Jabalah (Arabic) at the Yarmouk, Qalidurut (Greek, his court's written language) at Dongola, and Khurrazad at Hulwan now speak. Abdallah and the Theodore of Egypt have voices of their own, apart from Amr and George. Every voice is a free Fish Audio official voice. |
+| Music | Carthage is a Dorian ghaita over a bendir; Khorasan sings in Shur on the surnay over the doira. The road between the acts has its own song, and the road's end brings back the title theme. Damascus no longer plays bees. |
+| The road between the acts | As each act opens, the war map travels from the last act to the next, the march is drawn, and the captain tells what was won and where the road goes. Once per act; the act card replays it. |
+| The road's end | After the first win at Balkh: the whole road, what the campaign won, the captain's last word, and the Chronicle, the War Council or the menu. |
+| Art | The war map now runs from Carthage to Balkh and south to Makuria, with the later battles at their true coordinates (they had been bent to fit the old map). The expansion portraits are in the house style, the Carthage fortress is a flat elevation, and the Isfahan and Khorasan backdrops have lost their later mosques, domes and bridge. The road's end has a closing painting. Vahan and Gregory are dressed in battle as in their portraits. |
