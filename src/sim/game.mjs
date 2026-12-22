@@ -93,6 +93,11 @@ function makeTeam(id, opts) {
   };
 }
 
+// What a siege engine is made to break: other engines and timber, beasts, and (for a Ballista's
+// bolts) men and horses in iron.
+const bigGame = (t, dtype) => t.def.armor === 'engine' || t.def.armor === 'siege' || t.def.armor === 'beast' || t.type === 'brute' || t.type === 'warlord' || !!t.def.commander
+  || (dtype === 'pierce' && (t.def.armor === 'heavy' || t.type === 'cataphract'));
+
 export class Game {
   constructor(opts = {}) {
     const { mode = 'skirmish', seed = 1 } = opts;
@@ -164,7 +169,7 @@ export class Game {
     const enemyOpts = {
       gold: opts.noEnemyAi ? playerOpts.gold : (lvl?.enemy.gold ?? (attract ? 900 : 400)),
       units: lvl?.enemy.units ?? FACTIONS[this.faction].units,
-      incomeMult: opts.noEnemyAi ? 1 : (lvl?.enemy.incomeMult ?? diff.incomeMult) * (cDiff?.enemyIncome ?? 1),
+      incomeMult: opts.noEnemyAi ? 1 : (lvl?.enemy.incomeMult ?? diff.incomeMult) * ((cDiff?.id === 'hard' && lvl?.enemy.hardIncome) || (cDiff?.enemyIncome ?? 1)),
       turret: lvl?.enemy.turret ?? 1,
     };
     this.teams = { player: makeTeam('player', playerOpts), enemy: makeTeam('enemy', enemyOpts) };
@@ -279,10 +284,16 @@ export class Game {
     this.ai = {};
     if (mode !== 'survival' && !lvl?.enemy.passive && !opts.noEnemyAi) {
       const cfg = { ...diff, ...(lvl?.enemy ?? {}), style: lvl?.enemy.style ?? PLANS[this.faction] };
+      // In the campaign it is the difficulty you chose, not the battle's own commander, that
+      // decides whether he plays his full hand (see AIController.tactics).
+      if (cDiff) {
+        cfg.tactics = !!cDiff.tactics;
+        cfg.think = (cfg.think ?? 1.5) * (cDiff.think ?? 1);
+      }
       this.ai.enemy = new AIController(this, 'enemy', cfg);
     }
     if (attract || opts.autoplayer) {
-      this.ai.player = new AIController(this, 'player', { ...DIFFICULTIES[2], ...(opts.playerAi ?? {}) });
+      this.ai.player = new AIController(this, 'player', { ...DIFFICULTIES[2], tactics: false, ...(opts.playerAi ?? {}) });
     }
     if (this.trial?.mods.noForge) this.teams.player.noForge = true;
     if (this.trial?.mods.popCap) this.teams.player.soldierCap = this.trial.mods.popCap;
@@ -538,7 +549,7 @@ export class Game {
   raidCavalry(teamId) {
     if (this.status !== 'playing') return 0;
     const team = this.teams[teamId];
-    const cav = this.units.filter((u) => u.team === teamId && !u.dead && !u.sheltered && !u.def.hero && !u.chain
+    const cav = this.units.filter((u) => u.team === teamId && !u.dead && !u.sheltered && !u.def.hero && !u.def.commander && !u.def.objective && !u.chain
       && team.controlled !== u.id && (u.def.charge || u.def.mount) && u.hp > u.maxHp * 0.35 && u.order?.kind !== 'raid');
     if (!cav.length) return 0;
     const picked = cav.slice(0, 4);
@@ -546,7 +557,7 @@ export class Game {
       u.order = { kind: 'raid', until: this.time + 18, flank: true, waitT: 0 };
       u.chargeT = Math.max(u.chargeT, u.def.charge ? u.def.charge.ready * 0.6 : 0);
     }
-    this.emit({ type: 'cavalryRaid', team: teamId, count: picked.length });
+    this.emit({ type: 'cavalryRaid', team: teamId, count: picked.length, x: picked[0].x });
     return picked.length;
   }
 
@@ -662,6 +673,7 @@ export class Game {
         : doc === 'oasis' ? ['shield', 'shield']
         : doc === 'siege' ? ['storm', 'storm']
         : doc === 'ridge' ? ['archer', 'archer', 'archer']
+        : teamId === 'enemy' ? (team.allowed.has('lancer') ? ['lancer', 'lancer'] : ['blade', 'blade', 'blade'])
         : ['mubariz', 'blade', 'blade'];
       // The band may take the army past its limit, but it counts toward it: no more are trained
       // until there is room again. (Uncounted, repeated Vanguards stacked an army without limit.)
@@ -1069,6 +1081,9 @@ export class Game {
       return 0;
     }
     let mult = DAMAGE[dtype]?.[target.def.armor] ?? 1;
+    // Siege engines are for walls, other engines and big game: against ordinary soldiers their
+    // stones and bolts do half as much. (A line of unescorted Ballistae used to win every battle.)
+    if (src?.def?.vsTroops && !bigGame(target, dtype)) mult *= src.def.vsTroops;
     if (target.def.armor === 'heavy' && src && !src.isFort && this.teams[src.team]?.mods.armorPierce && mult < 1) {
       mult += (1 - mult) * this.teams[src.team].mods.armorPierce;
     }
@@ -1942,6 +1957,8 @@ export class Game {
         if (a.team !== b.team) {
           const aWall = a.braced && a.facing > 0;
           const bWall = b.braced && b.facing < 0;
+          // Riders on their way round the line are not in it: only braced spears bar their road.
+          if ((a.order?.flank && !bWall) || (b.order?.flank && !aWall)) continue;
           if (!aWall && !bWall && (a.def.ranged || b.def.ranged)) continue;
           let pad = (aWall || bWall) ? 0.9 : 0.68;
           if (aWall) {
@@ -2784,7 +2801,8 @@ export class Game {
   lightning(u, target, mult) {
     const team = this.teams[u.team];
     const fire = this.fiery(u);
-    const pts = [[u.x + u.facing * 16, 66]];
+    // A kahin's comes from the hands of his djinn, out over the lamp.
+    const pts = [fire ? [u.x + u.facing * 16, 66] : [u.x + u.facing * Math.min(42, Math.abs(target.x - u.x) * 0.6), 58]];
     let dmg = u.def.atk.dmg * mult * (fire ? 0.88 : 1);
     if (target.isFort) {
       pts.push([this.frontX(target) + target.dir * 20, this.rng.range(80, 180)]);
@@ -2852,8 +2870,13 @@ export class Game {
     }
     if (o.kind === 'raid') {
       if (this.time > o.until || u.hp < u.maxHp * 0.4) {
-        u.order = { kind: 'return' };
+        u.order = { kind: 'return', flank: o.flank, z0: o.z0 };
         return true;
+      }
+      // Flanking riders swing wide, along the far edge of the field.
+      if (o.flank) {
+        o.z0 ??= u.z;
+        u.z += clamp(0.03 - u.z, -1.4 * dt, 1.4 * dt);
       }
       // Strike whatever is in reach; flank raids hunt ranged/siege/miners, outlaw raids hunt miners.
       let best = null;
@@ -2864,7 +2887,9 @@ export class Game {
         const prio = o.flank
           ? (e.type === 'catapult' || e.type === 'ballista' || e.type === 'storm' || e.type === 'archer' || e.type === 'horsearcher' || e.type === 'banner' || e.type === 'miner' || e.def.objective)
           : (e.type === 'miner' || e.def.objective);
-        const score = prio ? d - (e.type === 'catapult' || e.type === 'ballista' || e.type === 'storm' || e.type === 'banner' ? 120 : 0) : d < def.atk.range + 60 ? d + 50 : Infinity;
+        // Whoever is in reach will do for an outlaw raid; riders sent round the line keep riding,
+        // past the front rank, and only turn on it once there is nothing softer left behind it.
+        const score = prio ? d - (e.type === 'catapult' || e.type === 'ballista' || e.type === 'storm' || e.type === 'banner' ? 120 : 0) : o.flank ? d + 3000 : d < def.atk.range + 60 ? d + 50 : Infinity;
         if (score < bd) {
           bd = score;
           best = e;
@@ -2880,7 +2905,7 @@ export class Game {
           u.moving = 0;
           return true;
         } else {
-          u.order = { kind: 'return' };
+          u.order = { kind: 'return', flank: o.flank, z0: o.z0 };
           return true;
         }
       } else {
@@ -2933,6 +2958,7 @@ export class Game {
     }
     if (o.kind === 'return') {
       u.target = null;
+      if (o.z0 != null) u.z += clamp(o.z0 - u.z, -1.4 * dt, 1.4 * dt);
       if (Math.abs(u.slotX - u.x) < 40) {
         u.order = null;
         return false;
@@ -3109,7 +3135,7 @@ export class Game {
         else if (e.type === 'brute' || e.type === 'warlord') score -= 320;
         else if (e.def.commander) score -= 260;
         else if (e.type === 'cataphract') score -= 220;
-        else if (e.def.armor === 'siege') score -= 200;
+        else if (e.def.armor === 'siege' || e.def.armor === 'engine') score -= 200;
         else if (e.def.armor === 'heavy') score -= 120;
       }
       if (e.type === 'miner' && !def.charge) score += 60;
@@ -3631,7 +3657,7 @@ export class Game {
           p.hitIds.add(e.id);
           let bDmg = p.dmg;
           if (e.def.beast || e.type === 'brute' || e.type === 'warlord') bDmg *= p.vsBeast;
-          else if (e.def.armor === 'heavy' || e.type === 'cataphract' || e.def.armor === 'siege') bDmg *= p.vsHeavy;
+          else if (e.def.armor === 'heavy' || e.type === 'cataphract' || e.def.armor === 'siege' || e.def.armor === 'engine') bDmg *= p.vsHeavy;
           this.damage(e, bDmg, 'pierce', src, {
             y: Math.max(10, p.y), knock: dir * (p.skewer ? 165 : 115), heavy: true, pierceBrace: true, burn: this.teams[p.team].mods.fire,
           });

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Game, STEP } from '../src/sim/game.mjs';
-import { CAMPAIGN, DIFFICULTIES, MAPS, RESEARCH, UNITS } from '../src/data.mjs';
+import { CAMPAIGN, DIFFICULTIES, MAPS, RESEARCH, ALL_RESEARCH, UNITS } from '../src/data.mjs';
 
 function run(game, seconds, dt = 0.1) {
   for (let t = 0; t < seconds && game.status === 'playing'; t += dt) game.tick(dt);
@@ -210,7 +210,7 @@ test('the enemy commander spends at the Forge on what its army is made of', () =
   run(g, 420);
   const done = [...g.teams.enemy.research.done];
   assert.ok(done.length >= 1, 'the enemy should finish at least one project');
-  for (const id of done) assert.ok(RESEARCH.some((r) => r.id === id));
+  for (const id of done) assert.ok(ALL_RESEARCH.some((r) => r.id === id));
 });
 
 test('a commanded unit follows input and hits harder', () => {

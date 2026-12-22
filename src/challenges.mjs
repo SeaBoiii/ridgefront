@@ -7,7 +7,7 @@ import { MAPS, FACTIONS } from './data.mjs';
 import { Rng } from './sim/rng.mjs';
 
 // Bump when the rules or the generator change, so old records are kept apart from new ones.
-export const RULESET = 1;
+export const RULESET = 2;
 
 export const PRESETS = [
   { id: 'standard', name: 'Standard', desc: 'The usual rules of war.' },

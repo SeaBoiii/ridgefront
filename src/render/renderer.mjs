@@ -75,6 +75,10 @@ function hexToRgb(hex) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+// How high a soldier really stands, for the bars and names over him: a giant's horns and an
+// elephant's tower rise well above the body the battle is fought with.
+const topOf = (u) => u.def.height + (u.type === 'warlord' ? 58 : u.type === 'brute' ? 24 : u.def.beast ? 156 * (u.def.scale ?? 1) - u.def.height : 0);
+
 const WEAPON_DROP = {
   blade: { len: 24, color: '#d9e1ea' },
   shield: { len: 40, color: '#6e4b2c' },
@@ -84,8 +88,8 @@ const WEAPON_DROP = {
   sapper: { len: 20, color: '#7a522c' },
   banner: { len: 48, color: '#5a3a1e' },
   storm: { len: 40, color: '#3d2817' },
-  brute: { len: 26, color: '#5e3f24' },
-  warlord: { len: 40, color: '#d9e1ea' },
+  brute: { len: 26, color: '#e8dcbc' },
+  warlord: { len: 46, color: '#5c5350' },
   lancer: { len: 58, color: '#8c6a43' },
 };
 
@@ -955,7 +959,10 @@ export class Renderer {
         case 'resolveOrder': {
           const fy = laneY(0.5) - 30;
           const col = e.id === 'rally' ? '#ffe082' : e.id === 'barrage' ? '#ffae66' : '#a8e4ff';
-          const label = e.id === 'rally' ? 'Sound the Rally!' : e.id === 'barrage' ? 'Arrow Storm!' : 'Vanguard Arrives!';
+          const theirs = e.team !== (this.localTeam ?? 'player');
+          const label = theirs ? (e.id === 'rally' ? 'The enemy rallies!' : e.id === 'barrage' ? 'Enemy arrow storm!' : 'Enemy reserves!')
+            : e.id === 'rally' ? 'Sound the Rally!' : e.id === 'barrage' ? 'Arrow Storm!' : 'Vanguard Arrives!';
+          if (theirs && e.id !== 'rally') this.pushAlert(e.x, label, 'danger');
           fx.ring(e.x, fy, e.id === 'rally' ? 140 : 100, col, 0.7, 4);
           fx.emit('glow', e.x, fy - 12, 24, { additive: true, color: col, speed: [40, 180], vy: -70, life: [0.45, 1.0], size: [2, 5] });
           fx.text(e.x, fy - 58, label, col, 17);
@@ -1014,6 +1021,9 @@ export class Renderer {
           if (bu) this.pushAlert(bu.x, 'Enemy champion arrives!', 'gold');
           break;
         }
+        case 'cavalryRaid':
+          if (e.team !== (this.localTeam ?? 'player')) this.pushAlert(e.x, 'Enemy riders!', 'danger');
+          break;
         case 'arrive': {
           const au = game.unitMap.get(e.id);
           if (au) this.pushAlert(au.x, 'Enemy commander arrives!', 'warn');
@@ -1114,16 +1124,18 @@ export class Renderer {
     let rightY = 82;
     const v = this.view;
     ctx.save();
-    ctx.font = '700 12px "Reem Kufi", "Segoe UI", sans-serif';
+    // The labels keep a readable size on a phone, whose field is drawn small.
+    const z = tpx(12) / 12;
+    ctx.font = `700 ${12 * z}px "Reem Kufi", "Segoe UI", sans-serif`;
     for (const a of this.alerts) {
       if (a.x >= camL + 30 && a.x <= camR - 30) continue;
       const isLeft = a.x < camL + 30;
       const text = isLeft ? `◀  ${a.label}` : `${a.label}  ▶`;
-      const tw = ctx.measureText(text).width + 20;
-      const bh = 24;
+      const tw = ctx.measureText(text).width + 20 * z;
+      const bh = 22 * z;
       const bx = isLeft ? 14 : v.w - tw - 14;
       const by = isLeft ? leftY : rightY;
-      if (isLeft) leftY += 30; else rightY += 30;
+      if (isLeft) leftY += bh + 6; else rightY += bh + 6;
       const pulse = 0.78 + 0.22 * Math.sin(this.now * 7);
       ctx.globalAlpha = pulse * clamp((a.until - this.now) * 1.4, 0, 1);
       ctx.fillStyle = a.kind === 'gold' ? 'rgba(42, 28, 10, 0.88)' : 'rgba(54, 14, 12, 0.9)';
@@ -1201,7 +1213,7 @@ export class Renderer {
       fx.emit('dust', e.x, ground, 8, { color: this.game.map.haze, speed: [20, 90], life: [0.7, 1.2], size: [6, 12], grow: 16 });
     }
     const mountKind = e.utype === 'lancer' ? (col.faction === 'persian' || col.faction === 'byzantine' || col.faction === 'nubian' || col.faction === 'carthage' || col.faction === 'khorasan' ? 'horse' : 'camel') : (e.utype === 'guard' || e.utype === 'horsearcher' || e.utype === 'cataphract') ? 'horse' : e.utype === 'rider' ? 'camel' : null;
-    if (mountKind) fx.body(new Corpse(e.x, ground, e.facing, mountKind, col.accent, e.z));
+    if (mountKind) fx.body(new Corpse(e.x, ground, e.facing, mountKind, col.accent, e.z, 1, vis?.coat));
     if (e.utype === 'elephant') {
       fx.body(new Corpse(e.x, ground, e.facing, 'elephant', col.accent, e.z));
       fx.emit('dust', e.x, ground, 16, { color: this.game.map.haze, speed: [30, 140], life: [0.8, 1.5], size: [8, 16], grow: 22 });
@@ -1214,6 +1226,8 @@ export class Renderer {
         vx: e.kx * (big ? 0.4 : 1), vy: e.ky * (big ? 0.4 : 1), ground: ground + rand(-1, 2), z: e.z,
         accent: col.accent, thick: big ? 1.3 : 1, weapon: WEAPON_DROP[e.utype] ? { ...WEAPON_DROP[e.utype] } : null,
         life: big ? 12 : 7,
+        look: vis.jinn ? { jinn: vis.jinn, facing: e.facing }
+          : vis.kit ? { kit: vis.kit, facing: e.facing, cap: mountKind || ['shield', 'mubariz', 'banner'].includes(e.utype) ? null : e.utype === 'miner' || e.utype === 'sapper' ? '#d9ccb0' : e.utype === 'storm' && col.faction === 'ember' ? '#43305a' : col.accent } : null,
       }));
       if (big) {
         fx.emit('dust', e.x, ground, 14, { color: this.game.map.haze, speed: [30, 140], life: [0.8, 1.5], size: [8, 16], grow: 22 });
@@ -1453,6 +1467,15 @@ export class Renderer {
       ctx.globalAlpha = 1;
     }
     const ctrlId = game.teams.player.controlled;
+    // How near the soldiers are: on a phone's small field, folds and stitches are left out. In a
+    // crowd each one is repainted every other frame (every third in a great battle) and his
+    // picture carried between; nobody can see the difference, and a phone can keep up.
+    const px = ctx.getTransform().a;
+    this.fine = px >= 0.95;
+    this.frame = (this.frame ?? 0) + 1;
+    this.sheetPx = px;
+    const soldiers = items.length;
+    const crowd = soldiers > 64 ? 3 : soldiers > 16 ? 2 : 0;
     for (const it of items) {
       if (it.body) {
         it.body.draw(ctx);
@@ -1511,7 +1534,9 @@ export class Renderer {
       if (dodge) {
         drawUnit(ctx, u, vis, it.x - (u.dodgeDir || -u.facing) * 14, fy, s, this.now, game, { alpha: 0.28, noRim: true });
       }
-      const J = drawUnit(ctx, u, vis, it.x, fy, s, this.now, game, born < 0.3 ? { alpha: born / 0.3 } : dodge ? { alpha: 0.78 } : {});
+      const plain = born >= 0.3 && !dodge && u.id !== ctrlId && this.hover?.id !== u.id;
+      const J = plain && crowd ? this.drawFromSheet(ctx, u, vis, it.x, fy, s, game, crowd)
+        : drawUnit(ctx, u, vis, it.x, fy, s, this.now, game, { fine: this.fine, alpha: born < 0.3 ? born / 0.3 : dodge ? 0.78 : undefined });
       if (J) vis.joints = J;
       // Draw arrows stuck in braced shields or War Elephants so they move with the fighter.
       if (vis.stuckArrows?.length) {
@@ -2311,6 +2336,43 @@ export class Renderer {
     ctx.restore();
   }
 
+  // One soldier from his own small canvas, repainted every `every` frames, or at once when he turns,
+  // starts a blow or changes size.
+  drawFromSheet(ctx, u, vis, x, y, s, game, every) {
+    const K = this.sheetPx * s;
+    let sh = vis.sheet;
+    const due = !sh || (this.frame + u.id) % every === 0 || sh.facing !== u.facing || sh.atk !== u.atk || Math.abs(sh.K - K) > K * 0.02;
+    if (due) {
+      const [l, r, up] = u.def.beast ? [78, 96, 168] : u.type === 'catapult' || u.type === 'ballista' ? [84, 84, 128] : u.def.charge || u.def.mount ? [80, 112, 152]
+        : u.type === 'brute' || u.type === 'warlord' ? [84, 84, 120] : u.type === 'banner' ? [46, 50, 124] : u.type === 'storm' ? [44, 78, 104] : [44, 74, 92];
+      const k = K * (u.def.scale ?? 1);
+      const w = Math.ceil((Math.max(l, r) * 2) * k);
+      const h = Math.ceil((up + 14) * k);
+      sh ??= vis.sheet = { c: document.createElement('canvas') };
+      if (!sh.g || sh.c.width < w || sh.c.height < h || sh.c.width > w * 1.5) {
+        sh.c.width = w;
+        sh.c.height = h;
+        sh.g = sh.c.getContext('2d');
+      } else sh.g.clearRect(0, 0, sh.c.width, sh.c.height);
+      sh.ox = Math.round(w / 2);
+      sh.oy = Math.round(up * k);
+      const J = drawUnit(sh.g, u, vis, sh.ox, sh.oy, K, this.now, game, { fine: this.fine });
+      // His joints, in field units from where he stands (scarves, trails and wounds hang on them).
+      sh.J = J && Object.entries(J).filter(([, v]) => v && typeof v === 'object').map(([n, v]) => [n, (v.x - sh.ox) / this.sheetPx, (v.y - sh.oy) / this.sheetPx]);
+      sh.scale = J ? J.scale / this.sheetPx : 1;
+      Object.assign(sh, { K, facing: u.facing, atk: u.atk, w, h });
+    }
+    ctx.save();
+    const m = ctx.getTransform();
+    ctx.setTransform(1, 0, 0, 1, Math.round(m.a * x + m.c * y + m.e), Math.round(m.b * x + m.d * y + m.f));
+    ctx.drawImage(sh.c, 0, 0, sh.w, sh.h, -sh.ox, -sh.oy, sh.w, sh.h);
+    ctx.restore();
+    if (!sh.J) return null;
+    const out = { scale: sh.scale };
+    for (const [n, jx, jy] of sh.J) out[n] = { x: x + jx, y: y + jy };
+    return out;
+  }
+
   drawRing(ctx, u, x, fy, s, controlled) {
     const col = teamColors(this.game, u.team);
     const r = Math.max(14, u.def.hw * 1.3) * s;
@@ -2718,6 +2780,7 @@ export class Renderer {
 
   drawWaystation(ctx, game, x0, x1) {
     const w = game.waystation;
+    if (this.attract) return; // behind the menu a landmark's name is only noise
     if (!w || w.x < x0 - 180 || w.x > x1 + 180) return;
     const rh = ridgeAt(game, w.x).h;
     const y = laneY(0.06) - rh;
@@ -2958,7 +3021,7 @@ export class Renderer {
         if (u.def.hero) continue;
       } else if (u.veteran && this.settings.tags !== false) {
         const s = depth(u.z);
-        const y = laneY(u.z) - ridgeAt(game, it.x).h - (u.def.height + 22) * s;
+        const y = laneY(u.z) - ridgeAt(game, it.x).h - (topOf(u) + 22) * s;
         const stars = u.veteran.stars ?? '★';
         const tr = u.veteran.trait ? VETERAN_TRAITS[u.veteran.trait]?.name : null;
         const label = tr ? `${stars} ${u.veteran.name} · ${tr}` : `${stars} ${u.veteran.name}`;
@@ -2988,7 +3051,7 @@ export class Renderer {
       if (!(ward || recent || u.id === ctrlId || this.settings.bars || (this.hover && this.hover.id === u.id))) continue;
       if (!ward && !beastPanic && u.hp >= u.maxHp && u.id !== ctrlId && !this.settings.bars) continue;
       const s = depth(u.z);
-      const top = laneY(u.z) - ridgeAt(game, it.x).h - (u.def.height + 12) * s;
+      const top = laneY(u.z) - ridgeAt(game, it.x).h - (topOf(u) + 12) * s;
       const w = Math.max(ward ? 38 : 22, u.def.hw * 2) * Math.min(1.6, s);
       const frac = clamp(u.hp / u.maxHp, 0, 1);
       const bh = ward ? 5 : 3;
@@ -3037,7 +3100,7 @@ export class Renderer {
     if (mine && u.def.charge && u.chargeT >= u.def.charge.ready && (u.moving > 0 || (u.chargeGrace ?? 0) > 0)) icons.push('charge');
     if (!icons.length) return;
     const s = depth(u.z);
-    const y = laneY(u.z) - ridgeAt(this.game, x).h - (u.def.height + (HERO_TYPES.includes(u.type) || u.def.commander ? 36 : 22)) * s;
+    const y = laneY(u.z) - ridgeAt(this.game, x).h - (topOf(u) + (HERO_TYPES.includes(u.type) || u.def.commander ? 36 : 22)) * s;
     let ix = x - ((icons.length - 1) * 15) / 2;
     ctx.save();
     ctx.lineWidth = 1.4;
@@ -3098,7 +3161,7 @@ export class Renderer {
   // Heroes and enemy commanders carry their names over their heads.
   drawNameTag(ctx, u, x) {
     const s = depth(u.z);
-    let top = laneY(u.z) - ridgeAt(this.game, x).h - (u.def.height + 22) * s;
+    let top = laneY(u.z) - ridgeAt(this.game, x).h - (topOf(u) + 22) * s;
     const ally = u.team === 'player';
     const label = u.withdrawing ? `${u.def.name} (withdrawing)` : u.def.name;
     ctx.save();

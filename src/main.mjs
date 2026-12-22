@@ -1,6 +1,6 @@
 // Ridgefront: menus, HUD, input and the frame loop. The simulation lives in sim/,
 // drawing in render/, and sound in audio.mjs; this file wires them together.
-import { UNITS, CORE_TRAINABLE, TRAINABLE, COMBAT_TYPES, RESEARCH, ALL_RESEARCH, CAPSTONES, MAPS, DIFFICULTIES, CAMPAIGN, ACTS, CORE_LEVELS, TIPS, FACTIONS, HERO_TYPES, COMMANDER_TYPES, MUSTER_POOL, MUSTER_SLOTS, DRILLS, DAMAGE, BRACE, unitName, levelNo, prevLevel, nextLevel } from './data.mjs';
+import { UNITS, SHORT_NAME, CORE_TRAINABLE, TRAINABLE, COMBAT_TYPES, RESEARCH, ALL_RESEARCH, CAPSTONES, MAPS, DIFFICULTIES, CAMPAIGN, ACTS, CORE_LEVELS, TIPS, FACTIONS, HERO_TYPES, COMMANDER_TYPES, MUSTER_POOL, MUSTER_SLOTS, DRILLS, DAMAGE, BRACE, unitName, levelNo, prevLevel, nextLevel } from './data.mjs';
 import { campaignStars, honourProgress, reliefText } from './honours.mjs';
 import { objectiveStatus, objectiveSummary, OBJECTIVE_NAME, trapRiders } from './sim/objectives.mjs';
 import { PRESETS, presetOf, dailyChallenge, recentDays, utcDay, recordDaily, dailyRecord, VANGUARD_CAP } from './challenges.mjs';
@@ -13,7 +13,7 @@ import { createHostPeer, createGuestPeer, rtcAvailable } from './net/rtc.mjs';
 import { GamepadInput } from './input/gamepad.mjs';
 import { COUNTERS } from './sim/ai.mjs';
 import { Renderer, laneY, depth } from './render/renderer.mjs';
-import { drawPortrait, drawUnit, newVis, stepVis } from './render/rig.mjs';
+import { frameOf, drawPortrait, drawRank, drawUnit, newVis, stepVis } from './render/rig.mjs';
 import { drawStandard } from './render/banner.mjs';
 import { SPEAKERS, speechesFor, speechWords, speechTiming, interludeFor } from './speeches.mjs';
 import { createRoad } from './road.mjs';
@@ -273,9 +273,28 @@ function portrait(cvs, type, size, team = 'player') {
   const ctx = cvs.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const side = size.team ?? team;
-  drawPortrait(ctx, type, side, size.w, size.h, UNITS[type], side === 'enemy' ? { faction: size.faction ?? 'ember' } : size.game ?? null);
+  drawPortrait(ctx, type, side, size.w, size.h, UNITS[type], side === 'enemy' ? { faction: size.faction ?? 'ember' } : size.game ?? null, size.near ?? true);
   if (size.silhouette) silhouette(ctx, size.w, size.h);
 }
+
+// A few of an army's soldiers standing together, sized to the canvas on the page.
+function rank(cvs, types, team, faction = null, facing = team === 'enemy' ? -1 : 1) {
+  const w = cvs.clientWidth;
+  const h = cvs.clientHeight;
+  if (!w || !h) return;
+  const dpr = DPR();
+  cvs.width = Math.round(w * dpr);
+  cvs.height = Math.round(h * dpr);
+  const ctx = cvs.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawRank(ctx, types, team, w, h, UNITS, team === 'enemy' ? { faction: faction ?? 'ember' } : null, facing);
+}
+// Whom to show for an army: its most telling soldiers first.
+const SHOWN_FIRST = ['elephant', 'brute', 'storm', 'horsearcher', 'lancer', 'shield', 'blade', 'archer', 'banner', 'mubariz', 'sapper'];
+const faceOf = (units) => SHOWN_FIRST.filter((t) => units.includes(t));
+const CHIEF = { persian: 'hormozd', byzantine: 'theodore', nubian: 'qalidurut', carthage: 'gregory', khorasan: 'mahoe' };
+// The country each enemy is met in, for the picture behind him.
+const HOME_ART = { ember: 'harrat-of-embers.webp', persian: 'ctesiphon.webp', byzantine: 'damascus.webp', nubian: 'dongola.webp', carthage: 'carthage.webp', khorasan: 'khorasan.webp' };
 
 // Black out whatever is drawn on a canvas, for units and commanders not yet discovered.
 function silhouette(ctx, w, h) {
@@ -294,8 +313,38 @@ function el(tag, cls, html) {
 
 // A repeated message (the army limit, "not enough gold") refreshes the toast already on screen
 // and counts up (×3) instead of stacking copies; at most three show at once.
+// A phone on its side: one short band of field, so one message at a time.
+const SHORT = window.matchMedia('(max-height: 520px)');
+const toastLine = [];
+function toastNext() {
+  const box = $('toasts');
+  if (box.children.length || !toastLine.length) return;
+  const [text, kind] = toastLine.shift();
+  const t = el('div', `toast ${kind}`);
+  t.dataset.text = text;
+  t.append(document.createTextNode(text));
+  box.append(t);
+  // Others waiting: this one makes way sooner.
+  const done = () => {
+    if (!t.isConnected) return;
+    if (!toastLine.length && performance.now() - t._at < 3000) return void setTimeout(done, 400);
+    t.remove();
+    toastNext();
+  };
+  t._at = performance.now();
+  setTimeout(done, 1700);
+}
 function toast(text, kind = '') {
   const box = $('toasts');
+  if (SHORT.matches) {
+    if (box.firstChild?.dataset.text === text || toastLine.some(([t]) => t === text)) return;
+    // Trouble goes first; of the rest, only the latest few are still worth reading.
+    if (kind === 'warn') toastLine.unshift([text, kind]);
+    else toastLine.push([text, kind]);
+    if (toastLine.length > 3) toastLine.splice(toastLine.findIndex(([, k]) => k !== 'warn'), 1);
+    toastNext();
+    return;
+  }
   let t = [...box.children].find((c) => c.dataset.text === text);
   if (t) {
     const n = (Number(t.dataset.count) || 1) + 1;
@@ -1017,7 +1066,7 @@ function lineupPicker(box, { pool, chosen, onChange, origin = null, note = '', m
       });
     }
     slots.append(b);
-    portrait(b.querySelector('canvas'), t, { w: 64, h: 54 });
+    portrait(b.querySelector('canvas'), t, { w: 72, h: 58 });
   });
   for (let i = chosen.length + 1; i <= MUSTER_SLOTS; i++) {
     const e = el('div', 'slot empty');
@@ -1035,7 +1084,8 @@ function lineupPicker(box, { pool, chosen, onChange, origin = null, note = '', m
     b.setAttribute('aria-pressed', String(inLineup));
     b.innerHTML = '<canvas></canvas><strong></strong><small></small>';
     b.querySelector('strong').textContent = def.name;
-    b.querySelector('small').textContent = `${origin ? `${origin(t)} · ` : ''}${def.cost} gold · ${def.role}`;
+    b.querySelector('small').textContent = `${def.cost} gold · ${def.role}`;
+    if (origin) b.append(Object.assign(el('small', 'pool-origin'), { textContent: origin(t) }));
     b.title = def.desc;
     b.addEventListener('click', () => {
       if (inLineup && chosen.length <= minimum) {
@@ -1047,7 +1097,7 @@ function lineupPicker(box, { pool, chosen, onChange, origin = null, note = '', m
       onChange(inLineup ? chosen.filter((x) => x !== t) : [...chosen, t]);
     });
     poolBox.append(b);
-    portrait(b.querySelector('canvas'), t, { w: 70, h: 60 });
+    portrait(b.querySelector('canvas'), t, { w: 84, h: 68 });
   }
 }
 
@@ -1193,8 +1243,8 @@ function renderSkirmish() {
   setTabs('[data-sk]', 'sk', '[data-skpane]', 'skpane', skPane, picked);
   quickTiles('skirmish', $('sk-quick'), [
     { label: 'Battlefield', value: MAPS.find((m) => m.id === progress.lastMap)?.name ?? '', art: MAPS.find((m) => m.id === progress.lastMap)?.art, tab: 'field' },
-    { label: 'Enemy', value: FACTIONS[progress.lastFaction]?.name ?? '', tab: 'armies' },
-    { label: 'Enemy commander', value: DIFFICULTIES.find((d) => d.id === progress.lastDiff)?.name ?? '', tab: 'commander' },
+    { label: 'Enemy', value: FACTIONS[progress.lastFaction]?.name ?? '', tab: 'armies', faction: progress.lastFaction, rank: faceOf(FACTIONS[progress.lastFaction]?.units ?? []) },
+    { label: 'Enemy commander', value: DIFFICULTIES.find((d) => d.id === progress.lastDiff)?.name ?? '', tab: 'commander', faction: progress.lastFaction, rank: [CHIEF[progress.lastFaction] ?? 'mubariz'], pips: [DIFFICULTIES.findIndex((d) => d.id === progress.lastDiff) + 1, DIFFICULTIES.length] },
   ]);
   applyQuick('skirmish', (progress.skirmishDoctrine ?? 'none') !== 'none' || (progress.skirmishGambit ?? 'none') !== 'none' || (progress.lastFeature ?? 'none') !== 'none' || (progress.lastPreset ?? 'standard') !== 'standard');
   const total = Object.values(progress.skirmish).reduce((a, b) => a + b, 0);
@@ -1254,12 +1304,16 @@ const quickOpen = { skirmish: false, survival: false };
 function quickTiles(screen, box, tiles) {
   box.innerHTML = '';
   for (const t of tiles) {
-    const b = el('button', `quick-tile${t.art ? ' art' : ''}`);
+    const art = t.art ?? HOME_ART[t.faction];
+    const b = el('button', `quick-tile${art ? ' art' : ''}${t.rank ? ' army' : ''}`);
     b.type = 'button';
-    if (t.art) b.style.backgroundImage = `url(assets/art/${t.art})`;
-    b.innerHTML = '<small></small><strong></strong><span>Change ›</span>';
+    if (art) b.style.backgroundImage = `url(assets/art/${art})`;
+    b.innerHTML = `${t.rank ? '<canvas aria-hidden="true"></canvas>' : ''}<small></small><strong></strong><span>Change ›</span>`;
+    // How hard he is, in pennons.
+    if (t.pips) b.querySelector('strong').after(Object.assign(el('i', 'tile-pips'), { innerHTML: Array.from({ length: t.pips[1] }, (_, i) => `<b class="${i < t.pips[0] ? 'on' : ''}"></b>`).join('') }));
     b.querySelector('small').textContent = t.label;
     b.querySelector('strong').textContent = t.value;
+    if (t.rank) requestAnimationFrame(() => rank(b.querySelector('canvas'), t.rank, t.mine ? 'player' : 'enemy', t.faction));
     b.addEventListener('click', () => {
       audio.ui('click');
       quickOpen[screen] = true;
@@ -1505,8 +1559,8 @@ function renderSurvival() {
   });
   quickTiles('survival', $('ls-quick'), [
     { label: 'Battlefield', value: map.name, art: map.art, tab: 'field' },
-    { label: 'Besiegers', value: LAST_STAND_FOES.find((f) => f.id === foeId)?.name ?? '', tab: 'foe' },
-    { label: 'Your army', value: `${progress.survivalLineup.length} units · ${nameOf(DOCTRINES, progress.survivalDoctrine)}`, tab: 'army' },
+    { label: 'Besiegers', value: LAST_STAND_FOES.find((f) => f.id === foeId)?.name ?? '', tab: 'foe', faction: FACTIONS[foeId] ? foeId : 'ember', rank: faceOf(FACTIONS[foeId]?.units ?? FACTIONS.ember.units) },
+    { label: 'Your army', value: `${progress.survivalLineup.length} units · ${nameOf(DOCTRINES, progress.survivalDoctrine)}`, tab: 'army', art: 'sunscar.webp', rank: faceOf(progress.survivalLineup), mine: true },
   ]);
   applyQuick('survival', false);
 }
@@ -1926,9 +1980,9 @@ function renderArmoury() {
     b.append(chip);
   });
   // Preview: a camel rider and a swordsman in the chosen colours, and the army's standard.
-  portrait($('armoury-preview'), 'lancer', { w: 150, h: 150 });
+  portrait($('armoury-preview'), 'lancer', { w: 150, h: 150, near: false });
   standard($('armoury-standard'), c.banner, { w: 70, h: 150, scale: 1.35 });
-  portrait($('armoury-preview-2'), 'blade', { w: 96, h: 150 });
+  portrait($('armoury-preview-2'), 'blade', { w: 96, h: 150, near: false });
   const list = $('achievements');
   list.innerHTML = '';
   const done = Object.keys(progress.achievements ?? {}).length;
@@ -2040,7 +2094,7 @@ function chronicleEntries(tab) {
       for (const t of types) {
         const first = CAMPAIGN.find((l) => l.enemy.faction === f && ((l.enemy.units ?? []).includes(t) || scriptHas(l, t) || (l.objective?.relief?.spawn ?? []).includes(t)));
         list.push({
-          key: `${f}:${t}`, unit: t, team: 'enemy', faction: f, group: fac.name, name: fac.names?.[t] ?? UNITS[t].name, sub: UNITS[t].role,
+          key: `${f}:${t}`, unit: t, team: 'enemy', faction: f, group: fac.name, name: fac.names?.[t] ?? UNITS[t].name, sub: fac.about?.[t]?.role ?? UNITS[t].role,
           known: !!progress.foes[`${f}:${t}`], hint: first ? `Met in Battle ${levelNo(first.id)}: ${first.name}` : `Met in battle against the ${fac.name}`,
         });
       }
@@ -2404,7 +2458,8 @@ function renderChronicleDetail(e) {
   }
   // A unit: its role, its numbers and what it is good against.
   const def = UNITS[e.unit];
-  text('p', 'years', def.role);
+  const about = (e.team === 'enemy' && FACTIONS[e.faction]?.about?.[e.unit]) || {};
+  text('p', 'years', about.role ?? def.role);
   const stats = text('dl', 'chron-stats', '');
   const stat = (k, v) => {
     if (v == null || v === '') return;
@@ -2422,8 +2477,8 @@ function renderChronicleDetail(e) {
   if (def.atk) stat('Reach', def.ranged || def.atk.range > 120 ? `${def.atk.range} (ranged)` : 'melee');
   stat('Speed', def.speed);
   stat('Armour', def.armor ? def.armor[0].toUpperCase() + def.armor.slice(1) : null);
-  text('p', 'summary', def.desc ?? '');
-  if (def.ability) text('p', 'ability-line', `${def.ability.auto ? 'Trait' : 'Ability'}: ${def.ability.name}. ${def.ability.desc ?? ''}`);
+  text('p', 'summary', about.desc ?? def.desc ?? '');
+  if (def.ability && about.ability !== false) text('p', 'ability-line', `${def.ability.auto ? 'Trait' : 'Ability'}: ${def.ability.name}. ${def.ability.desc ?? ''}`);
   // Match-ups as little figures rather than a line of names.
   const foeTeam = e.team === 'enemy' ? 'player' : 'enemy';
   const row = (cls, label, types) => {
@@ -2461,12 +2516,9 @@ function startStage(cvs, e) {
   };
   const vis = newVis(fake);
   const game = e.team === 'enemy' ? { faction: e.faction ?? 'ember' } : null;
-  const mounted = e.unit === 'lancer' || !!def.mount;
-  const big = e.unit === 'catapult' || e.unit === 'elephant';
-  const tall = def.height * (def.scale ?? 1) + (mounted ? 6 : big ? 0 : 14);
-  const wide = big ? 110 : mounted ? 96 : 48;
+  const { tall, wide, ahead } = frameOf(e.unit, def, e.team === 'enemy' ? e.faction ?? 'ember' : null); // room for a tower, a standard or a giant's horns
   const scale = Math.min((H * 0.8) / tall, (W * 0.86) / wide);
-  const ox = W * (big ? 0.5 : mounted ? 0.46 : 0.5);
+  const ox = W * (def.mount || e.unit === 'lancer' ? 0.46 : 0.5) - ahead * scale;
   let last = performance.now();
   let t = 0;
   let next = 1;
@@ -2702,7 +2754,13 @@ function startAttract(mapId) {
   const ids = ATTRACT_MAPS.filter((id) => renderer.ready(id));
   const pick = mapId ?? (ids.length ? ids[Math.floor(Math.random() * ids.length)] : 'sunscar');
   const map = MAPS.find((m) => m.id === pick) ?? MAPS[0];
-  S.attract = new Game({ mode: 'attract', mapId: map.id, seed: (Math.random() * 1e9) | 0, width: 2600 });
+  const faction = 'persian'; // for their elephants; the forts stand far off either side
+  S.attract = new Game({ mode: 'attract', mapId: map.id, seed: (Math.random() * 1e9) | 0, width: 2600, faction });
+  // Both armies are on the march when the curtain rises, with the menu between them.
+  const n = { player: 0, enemy: 0 };
+  for (const u of S.attract.units) {
+    if (u.def.combat) u.x = S.attract.width / 2 - S.attract.teams[u.team].dir * (250 + n[u.team]++ * 34);
+  }
   S.attractEnd = 0;
   renderer.setGame(S.attract, { attract: true });
   audio.faction = S.attract.faction;
@@ -2799,6 +2857,7 @@ function startBattle(cfg) {
   $('command').hidden = true;
   $('tip').hidden = true;
   $('toasts').innerHTML = '';
+  toastLine.length = 0;
   hideMenus();
   app.dataset.screen = 'battle';
   // Its art may still be on the way: hold the clock behind a veil until it has arrived.
@@ -2920,6 +2979,11 @@ function startBattle(cfg) {
       portrait(c, level.unlock, { w: 64, h: 64 });
     }
     $('modal-brief').hidden = false;
+    // Over the briefing: the ground you will fight on, and who is waiting there.
+    $('brief-scene').style.backgroundImage = `url(assets/art/${game.map.art})`;
+    const foes = [...(level.enemy.start ?? []), ...(level.enemy.script ?? []).flatMap((x) => x.spawn ?? [])];
+    const chief = foes.find((t) => UNITS[t]?.commander || t === 'warlord');
+    rank($('brief-foes'), [...(chief ? [chief] : []), ...faceOf([...new Set([...level.enemy.units, ...foes])])], 'enemy', game.faction);
     $('modal-brief').querySelector('.modal-card').scrollTop = 0;
     $('modal-brief').querySelector('.modal-card').classList.add('pinned-actions');
     $('modal-brief').querySelector('.cta').focus({ preventScroll: true });
@@ -3180,7 +3244,7 @@ function buildCards() {
 // ------------------------------------------------------------------ unit inspect panel
 // Hovering a card shows what the unit is for: its numbers, what it beats and what beats it,
 // and the exact damage rules, worked out from the damage table so they are always true.
-const ARMOUR_NAME = { light: 'unarmoured', medium: 'medium armour', heavy: 'heavy armour', mounted: 'riders', siege: 'siege engines', beast: 'beasts', building: 'walls' };
+const ARMOUR_NAME = { light: 'unarmoured', medium: 'medium armour', heavy: 'heavy armour', mounted: 'riders', siege: 'rams and wagons', engine: 'siege engines', beast: 'beasts', building: 'walls' };
 const DTYPE_NAME = { slash: 'cuts', pierce: 'arrows', spear: 'spear thrusts', magic: 'naphtha fire', crush: 'heavy blows and stones', fire: 'burning' };
 function unitNotes(type, def = UNITS[type]) {
   const notes = [];
@@ -3198,9 +3262,10 @@ function unitNotes(type, def = UNITS[type]) {
   if (type === 'sapper') notes.push('Woven mantlet cuts frontal arrow damage in half; plants anti-cavalry Spiked Stakes, repairs friendly siege & walls out of combat, and hits fortifications for 2.5× damage.');
   if (type === 'banner') notes.push('Projects a 195-pace Rally Aura (+12% attack rate, morale-shock immunity, slow field bandaging). If he falls, nearby allies waver.');
   if (type === 'horsearcher') notes.push('Kites backward from closing melee while loosing Parthian shots over the saddle.');
-  if (type === 'ballista') notes.push('Heavy iron bolts skewer up to 3 foes in a line and deal 2.2× to War Elephants & Ghuls (1.5× vs heavy armour and Cataphracts).');
+  if (type === 'ballista') notes.push('Bolts pass through up to 3 foes in a line, and hit War Elephants and Ghuls 2.2× as hard, heavy armour, Cataphracts and engines 1.5×.');
   if (type === 'catapult') notes.push(`Throws ${Math.round(def.atk.range)} paces; the enemy tower reaches ${Math.round(600 * (S.game?.teams.enemy.mods.turretRange ?? 1))}, so it can shell the walls from just outside the tower's reach.`);
-  if (def.atk?.minRange) notes.push('Cannot hit anything too close: keep a line in front of it.');
+  if (def.vsTroops) notes.push(`Only ${Math.round(def.vsTroops * 100)}% as hard against ordinary soldiers: it is made for walls${type === 'ballista' ? ', beasts and iron' : ' and other engines'}.`);
+  if (def.atk?.minRange) notes.push('Cannot hit anything too close: keep a line in front of it, and riders away from it.');
   const worst = Object.entries(DAMAGE).map(([d, row]) => [d, row[def.armor] ?? 1]).sort((a, b) => b[1] - a[1])[0];
   if (worst && worst[1] >= 1.2) notes.push(`Weakest to ${DTYPE_NAME[worst[0]]} (${Math.round(worst[1] * 100)}%).`);
   return notes;
@@ -3432,11 +3497,14 @@ function hidePeek() {
 const STANDALONE = () => !!(navigator.standalone || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches);
 const TOUCH_DEVICE = matchMedia('(pointer: coarse)');
 function goFullscreen() {
-  if (!settings.fullscreen || !TOUCH_DEVICE.matches || STANDALONE() || document.fullscreenElement) return;
+  if (!settings.fullscreen || !TOUCH_DEVICE.matches || navigator.standalone || matchMedia('(display-mode: fullscreen)').matches || document.fullscreenElement) return;
   const root = document.documentElement;
   if (!root.requestFullscreen) return;
   root.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
 }
+// Installed before the game asked for the whole screen, it still opens under the phone's status
+// bar: the first tap takes that strip back.
+if (STANDALONE()) document.addEventListener('click', goFullscreen, true);
 const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 $('home-tip-close').addEventListener('click', () => {
   progress.seen.homeTip = true;
@@ -3450,14 +3518,6 @@ function cancelPlacing() {
   canvas.classList.remove('placing');
   document.querySelector('[data-order="barrage"]')?.classList.remove('aiming');
 }
-
-// The name a narrow unit card shows (a phone, a laptop with eight cards): one short word that fits
-// at 12 px, never shrunk below it. The full name is on wide cards, in the tooltip and the
-// accessible name.
-const SHORT_NAME = {
-  miner: 'Miner', blade: 'Sword', archer: 'Archer', shield: 'Spear', lancer: 'Rider', storm: 'Naffat', catapult: 'Mangonel',
-  mubariz: 'Mubariz', sapper: 'Sapper', banner: 'Banner', horsearcher: 'Horse bow', ballista: 'Ballista', cataphract: 'Armoured', elephant: 'Elephant',
-};
 
 function trainUnit(type) {
   const g = S.game;
@@ -3650,6 +3710,12 @@ function toggleForge(force, focusId = null) {
         restartAnim(tile, 'spot');
       }
     }
+    // Swipe to what matters: the project asked for, else the one the smith suggests.
+    if (SHORT.matches) {
+      const list = $('forge-list');
+      const tile = list.querySelector(focusId ? `.tech[data-id="${focusId}"]` : '.tech.suggested') ?? list.querySelector('.tech.ready');
+      list.scrollLeft = tile ? tile.offsetLeft - list.offsetLeft - 8 : 0;
+    }
   }
   audio.ui('click');
 }
@@ -3793,6 +3859,8 @@ function buildForge(g) {
   for (const [group, label, list] of groups) {
     if (!list.length) continue;
     const sec = el(group === 'mastery' ? 'details' : 'section', `forge-group ${group}`);
+    // On a phone the projects are one row to swipe along: nothing in it folds away.
+    if (group === 'mastery' && SHORT.matches) sec.open = true;
     sec.append(Object.assign(el(group === 'mastery' ? 'summary' : 'h4', 'label'), { textContent: label }));
     const grid = el('div', 'forge-grid');
     for (const r of list) {
@@ -3851,6 +3919,7 @@ function renderForge() {
   const body = $('forge-list');
   if (body._game !== g) buildForge(g);
   const R = team.research;
+  setText($('forge-gold'), String(Math.floor(team.gold)));
   // The suggestion holds still while the Forge is open, and moves on once it is taken.
   const sKey = `${[...R.done].join(',')}|${R.active?.id ?? ''}|${R.queued?.id ?? ''}|${S.forgeOpenedAt ?? 0}`;
   if (S.forgeSuggestKey !== sKey) {
@@ -4338,6 +4407,9 @@ function handleUiEvents(events) {
       case 'coastTower':
         S.moments?.push({ t: g.time, label: `${e.name} seized`, ally: true });
         toast(`${e.name} taken! Hold every signal tower to drive the fleet off.`, 'gold');
+        break;
+      case 'coastTowerLost':
+        toast(`${e.name} is lost again: leave a guard on it.`, 'warn');
         break;
       case 'coastSilenced':
         S.moments?.push({ t: g.time, label: 'Fire-ships driven off', ally: true });
@@ -4831,6 +4903,12 @@ function showResult() {
   }
   unlockBox.hidden = !news.length;
   $('modal-result').hidden = false;
+  // The field, and whoever holds it now, either side of the word.
+  $('result-scene').style.backgroundImage = `url(assets/art/${g.map.art})`;
+  const holder = victory ? tid : tid === 'enemy' ? 'player' : 'enemy';
+  const [left, right] = $('result-scene').querySelectorAll('canvas');
+  rank(left, ['shield', 'blade'], holder, g.faction, 1);
+  rank(right, [holder === 'player' ? 'banner' : 'archer', 'blade'], holder, g.faction, -1);
   const resultCard = $('modal-result').querySelector('.modal-card');
   resultCard.classList.add('pinned-actions');
   resultCard.scrollTop = 0;
@@ -5084,7 +5162,7 @@ function updateHud(dt, running = true) {
   }
   const working = g.units.filter((u) => u.team === tid && u.type === 'miner' && !u.sheltered).length;
   const total = g.count(tid, 'miner');
-  setText(H.miners, team.minerMode === 'shelter' ? `${total} sheltered` : `${working}`);
+  setText(H.miners, team.minerMode === 'shelter' ? `${total} ${SHORT.matches ? 'safe' : 'sheltered'}` : `${working}`);
   setText(H.clock, fmtTime(g.status === 'playing' ? g.time : g.endTime));
   if (H.cheatBadge.hidden === !!g.cheated) H.cheatBadge.hidden = !g.cheated;
   const nc = $('net-chip');
@@ -6048,6 +6126,8 @@ function battleFrame(dt) {
 
 function attractFrame(dt) {
   const g = S.attract;
+  // They have come to fight: no one marches home before the lines have met.
+  if (g.time < 40) for (const t of ['player', 'enemy']) if (g.teams[t].stance !== 'attack') g.setStance(t, 'attack');
   g.tick(dt);
   const events = g.drainEvents();
   if (events.length) {

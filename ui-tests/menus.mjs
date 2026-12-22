@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { CAMPAIGN, MAPS, DIFFICULTIES } from '../src/data.mjs';
+import { CAMPAIGN, MAPS, DIFFICULTIES, UNITS, FACTIONS, SHORT_NAME, TRAINABLE } from '../src/data.mjs';
 import { TRIALS } from '../src/trials.mjs';
 import { ACHIEVEMENTS } from '../src/meta.mjs';
 import { dailyChallenge, recentDays, utcDay, PRESETS } from '../src/challenges.mjs';
@@ -542,7 +542,24 @@ for (const vp of VIEWPORTS) {
           });
           assert.deepEqual(cardIssues, [], `${vp.name}: every unit card shows a name and a price`);
           await page.evaluate(() => { window.ridgefront.S.game.teams.player.gold = 900; });
-          // The Forge is a side panel: the field beside it stays clear, and a solo battle slows.
+          // The price sits inside its card, not cut by the card's edge.
+          const cut = await page.evaluate(() => [...document.querySelectorAll('.cards .card')].filter((c) => c.querySelector('.cost-row').getBoundingClientRect().bottom > c.getBoundingClientRect().bottom - 1).length);
+          assert.equal(cut, 0, `${vp.name}: no card cuts off its price`);
+          // On a phone, messages come one at a time, in a line under your walls' health.
+          if (vp.height <= 520) {
+            const notes = await page.evaluate(async () => {
+              const g = window.ridgefront.S.game;
+              for (const id of ['barracks', 'steel', 'armor']) g.emit({ type: 'researchDone', team: 'player', id });
+              g.emit({ type: 'coastTowerLost', name: 'The west tower', x: 900 });
+              await new Promise((r) => setTimeout(r, 400));
+              const boxes = [...document.querySelectorAll('#toasts > *')].map((t) => t.getBoundingClientRect());
+              return { n: boxes.length, bottom: Math.max(0, ...boxes.map((b) => b.bottom)), right: Math.max(0, ...boxes.map((b) => b.right)), pause: document.querySelector('#pause-btn').getBoundingClientRect().left };
+            });
+            assert.ok(notes.n === 1, `${vp.name}: one message at a time (${notes.n})`);
+            assert.ok(notes.bottom <= 64 && notes.right <= notes.pause, `${vp.name}: messages keep to the top corner (${JSON.stringify(notes)})`);
+          }
+          // The Forge is a side panel (the field beside it stays clear); on a phone it takes the
+          // dock's place, over nothing else. Either way a solo battle slows.
           // (A daily whose rules close the Forge has nothing to open.)
           const forgeOpen = await page.evaluate(() => !window.ridgefront.S.game.teams.player.noForge);
           await page.evaluate(() => { window.ridgefront.S.game.teams.player.gold = 900; document.querySelector('#forge-btn').click(); });
@@ -550,9 +567,22 @@ for (const vp of VIEWPORTS) {
           const forge = await page.evaluate(() => {
             const f = document.querySelector('#forge').getBoundingClientRect();
             const st = document.querySelector('#stage').getBoundingClientRect();
-            return { clearLeft: f.left - st.left, width: st.width, field: st.height };
+            const dock = document.querySelector('#dock').getBoundingClientRect();
+            const list = document.querySelector('#forge-list').getBoundingClientRect();
+            const tiles = [...document.querySelectorAll('#forge .tech')].map((t) => t.getBoundingClientRect());
+            const cutPrice = [...document.querySelectorAll('#forge .tech')].filter((t) => t.querySelector('.tech-state').getBoundingClientRect().bottom > t.getBoundingClientRect().bottom).length;
+            return {
+              clearLeft: f.left - st.left, width: st.width, field: st.height, inDock: f.top >= dock.top - 1 && f.bottom <= dock.bottom + 1,
+              whole: tiles.filter((t) => t.left >= list.left - 1 && t.right <= list.right + 1).length, low: Math.min(...tiles.map((t) => t.height)), cutPrice,
+              close: document.querySelector('#forge-close').getBoundingClientRect().toJSON(),
+            };
           });
-          if (forgeOpen) assert.ok(forge.clearLeft >= forge.width * 0.45, `${vp.name}: the Forge leaves the left of the field clear (${Math.round(forge.clearLeft)} of ${Math.round(forge.width)} px)`);
+          if (forgeOpen && vp.height <= 520) {
+            assert.ok(forge.inDock, `${vp.name}: the Forge keeps to the dock, clear of the field, the clock and the minimap`);
+            assert.ok(forge.whole >= 2 && forge.low >= 44, `${vp.name}: whole projects to tap (${forge.whole} showing, ${Math.round(forge.low)} px tall)`);
+            assert.equal(forge.cutPrice, 0, `${vp.name}: every project shows its whole price`);
+            assert.ok(forge.close.width >= 44 && forge.close.height >= 44, `${vp.name}: a Close button big enough to hit`);
+          } else if (forgeOpen) assert.ok(forge.clearLeft >= forge.width * 0.45, `${vp.name}: the Forge leaves the left of the field clear (${Math.round(forge.clearLeft)} of ${Math.round(forge.width)} px)`);
           assert.ok(forge.field >= 230, `${vp.name}: the field keeps 230 px of height (${Math.round(forge.field)})`);
           const t0 = await page.evaluate(() => window.ridgefront.S.game.time);
           await page.waitForTimeout(1000);
@@ -595,6 +625,70 @@ for (const vp of VIEWPORTS) {
     });
   }
 }
+
+// Which units a battle deals changes from day to day, so every unit's name is tried on the cards,
+// at the widths between the checked sizes too: eight cards on a small laptop are the tightest.
+describe('unit cards', () => {
+  test('every unit name fits its card, whatever the line-up and the window', async () => {
+    const vp = { name: 'laptop', width: 1280, height: 720 };
+    const page = await open(vp, 'veteran');
+    await goTo(page, 'daily');
+    await press(page, vp, '#daily-start');
+    await page.waitForFunction(() => document.querySelector('.app').dataset.screen === 'battle', null, { timeout: 30000 });
+    await page.evaluate(() => document.querySelector('#modal-brief:not([hidden]) .cta')?.click());
+    await page.waitForTimeout(600);
+    const full = [...new Set(TRAINABLE.flatMap((t) => [UNITS[t].name, ...Object.values(FACTIONS).map((f) => f.names?.[t] ?? UNITS[t].name)]))];
+    const names = { '.short': TRAINABLE.map((t) => SHORT_NAME[t]), '.name': full };
+    for (const width of [1110, 1180, 1240, 1280, 1366, 1600, 1920]) {
+      await page.setViewportSize({ width, height: 720 });
+      await page.waitForTimeout(150);
+      const cut = await page.evaluate((lists) => {
+        const card = document.querySelector('.cards .card:nth-child(2)');
+        const out = [];
+        for (const [cls, list] of Object.entries(lists)) {
+          const el = card.querySelector(cls);
+          if (getComputedStyle(el).display === 'none') continue;
+          for (const text of list) {
+            el.textContent = text;
+            if (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1) out.push(`${text}: ${el.scrollWidth} px in ${el.clientWidth}`);
+          }
+        }
+        return out;
+      }, names);
+      assert.deepEqual(cut, [], `${width} px wide: names cut off`);
+    }
+    await page.context().close();
+  });
+});
+
+// Added to the Home Screen there is no address bar, and the page runs under the phone's clock and
+// camera: nothing may be left as an empty strip up there, and nothing may be hidden by them.
+describe('installed app', () => {
+  for (const vp of [
+    { name: 'installed, upright', width: 393, height: 852, touch: true, insets: { top: 59, bottom: 34 } },
+    { name: 'installed, sideways', width: 852, height: 393, touch: true, insets: { left: 59, right: 59, bottom: 21 } },
+    { name: 'installed, small and sideways', width: 667, height: 375, touch: true, insets: {} },
+  ]) {
+    test(`${vp.name}: the title uses the whole screen`, async () => {
+      const page = await open(vp, 'veteran');
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: vp.insets });
+      await settle(page);
+      await check(page, vp, 'title');
+      const top = await page.evaluate(() => {
+        const band = getComputedStyle(document.querySelector('.title-screen'), '::before');
+        return { band: band.borderBottomWidth, app: document.querySelector('#app').clientHeight, tall: innerHeight, sound: document.querySelector('.title-sound').getBoundingClientRect().top };
+      });
+      assert.equal(top.band, '0px', 'no dark band across the top');
+      assert.equal(top.app, top.tall, 'the page is as tall as the screen');
+      const inset = vp.insets.top ?? 0;
+      assert.ok(top.sound >= inset && top.sound <= Math.max(8, inset) + 4, `the sound button sits right under the clock (${top.sound} px, clock ${inset} px)`);
+      await goTo(page, 'campaign');
+      await check(page, vp, 'campaign');
+      await page.context().close();
+    });
+  }
+});
 
 // Installed once, the game must start with no connection: every module and the art of the first
 // screens come from the service worker's shell.

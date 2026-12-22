@@ -20,6 +20,8 @@ export const FACTIONS = {
     id: 'ember', name: "Sa'alik Outlaws", fort: 'outlaw stronghold', art: 'fort-outlaw.webp',
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm'],
     names: { miner: 'Outlaw Digger', storm: 'Kahin', lancer: 'Camel Raider', blade: 'Outlaw Swordsman', archer: 'Outlaw Archer', shield: 'Outlaw Spearman' },
+    // Where a side's soldier is not what yours is: his trade, and a word about him.
+    about: { storm: { role: 'Soothsayer', desc: 'A soothsayer with a djinn bound to his brass lamp. At his call it lunges from the spout, and its lightning leaps from man to man.', ability: false } },
     colors: { faction: 'ember', accent: '#ff4f2e', light: '#ffb39f', dark: '#6e1a10', bolt: '#ffc27a', glow: 'rgba(255, 110, 60, 0.55)', veil: '#2b100c' },
     blurb: 'Outlaw raiders of the lava fields. Their kahins claim djinn familiars.',
   },
@@ -85,14 +87,15 @@ export function teamColors(game, team) {
   return FACTIONS[game?.faction ?? 'ember']?.colors ?? TEAM_COLORS.enemy;
 }
 
-// Attack types vs armour classes.
+// Attack types vs armour classes. `siege` is the slow timber you escort or burn (rams, wagons);
+// `engine` is a crewed Mangonel or Ballista, helpless once riders or swords are in among the crew.
 export const DAMAGE = {
-  slash:  { light: 1.2,  medium: 1.0, heavy: 0.6,  mounted: 1.0, siege: 0.8, beast: 0.7, building: 0.5 },
-  pierce: { light: 1.15, medium: 1.0, heavy: 0.45, mounted: 1.1, siege: 0.4, beast: 1.0, building: 0.25 },
-  spear:  { light: 1.0,  medium: 1.0, heavy: 0.9,  mounted: 2.2, siege: 0.9, beast: 1.8, building: 0.5 },
-  magic:  { light: 1.0,  medium: 1.0, heavy: 1.3,  mounted: 1.0, siege: 1.0, beast: 1.1, building: 0.5 },
-  crush:  { light: 0.9,  medium: 1.0, heavy: 1.35, mounted: 1.0, siege: 1.3, beast: 0.9, building: 1.9 },
-  fire:   { light: 1.0,  medium: 1.0, heavy: 1.0,  mounted: 1.0, siege: 1.2, beast: 1.4, building: 0.5 },
+  slash:  { light: 1.2,  medium: 1.0, heavy: 0.6,  mounted: 1.0, siege: 0.8, engine: 2.0, beast: 0.7, building: 0.5 },
+  pierce: { light: 1.15, medium: 1.0, heavy: 0.45, mounted: 1.1, siege: 0.4, engine: 0.4, beast: 1.0, building: 0.25 },
+  spear:  { light: 1.0,  medium: 1.0, heavy: 0.9,  mounted: 2.2, siege: 0.9, engine: 1.5, beast: 1.8, building: 0.5 },
+  magic:  { light: 1.0,  medium: 1.0, heavy: 1.3,  mounted: 1.0, siege: 1.0, engine: 1.0, beast: 1.1, building: 0.5 },
+  crush:  { light: 0.9,  medium: 1.0, heavy: 1.35, mounted: 1.0, siege: 1.3, engine: 1.3, beast: 0.9, building: 1.9 },
+  fire:   { light: 1.0,  medium: 1.0, heavy: 1.0,  mounted: 1.0, siege: 1.2, engine: 1.2, beast: 1.4, building: 0.5 },
 };
 
 // Damage multiplier for a braced Spearman hit from the front.
@@ -144,16 +147,16 @@ export const UNITS = {
   storm: {
     id: 'storm', name: 'Naffat', role: 'Fire thrower', hotkey: '6', cost: 360, train: 8.5, pop: 2,
     hp: 170, speed: 66, armor: 'light', height: 58, hw: 9, scale: 1, combat: true, ranged: true,
-    atk: { type: 'magic', dmg: 30, cd: 2.6, range: 330, windup: 0.75, dur: 1.2, chain: 3 },
+    atk: { type: 'magic', dmg: 26, cd: 2.6, range: 290, windup: 0.75, dur: 1.2, chain: 3 },
     ability: { id: 'tempest', name: 'Naphtha Barrage', cd: 20, auto: true, desc: 'Three fire pots burst over a packed crowd.' },
     desc: 'Hurls clay pots of burning naphtha. The fire leaps through packed ranks and sets them alight, and it burns hottest against heavy armour.',
   },
   catapult: {
-    id: 'catapult', name: 'Mangonel', role: 'Siege', hotkey: '7', cost: 420, train: 10, pop: 3,
-    hp: 480, speed: 40, armor: 'siege', height: 60, hw: 34, scale: 1, combat: true, ranged: true,
-    atk: { type: 'crush', dmg: 72, cd: 5, range: 640, minRange: 150, windup: 0.55, dur: 1.3, projectile: 'boulder', splash: 78 },
+    id: 'catapult', name: 'Mangonel', role: 'Siege', hotkey: '7', cost: 420, train: 10, pop: 4,
+    hp: 480, speed: 40, armor: 'engine', height: 60, hw: 34, scale: 1, combat: true, ranged: true, vsTroops: 0.5,
+    atk: { type: 'crush', dmg: 72, cd: 5, range: 640, minRange: 280, windup: 0.55, dur: 1.3, projectile: 'boulder', splash: 78 },
     ability: { id: 'heavy', name: 'Heavy Stone', cd: 12, desc: 'Haul together and hurl an oversized stone at the cursor.' },
-    desc: 'A rope-pulled stone thrower. Out-ranges the tower, cracks walls and scatters tight formations.',
+    desc: 'A rope-pulled stone thrower. Out-ranges the tower and cracks walls. Its stones scatter soldiers more than they kill them, and swords or riders among the crew finish it: keep a line in front.',
   },
   mubariz: {
     id: 'mubariz', name: 'Mubariz', role: 'Champion duellist', hotkey: '8', cost: 300, train: 8, pop: 2,
@@ -184,11 +187,11 @@ export const UNITS = {
     desc: 'Light horseman with a composite bow who rides back while shooting behind him. Cuts down slow infantry and war beasts, but outranged by foot archers.',
   },
   ballista: {
-    id: 'ballista', name: 'Heavy Ballista', role: 'Heavy bolt-thrower', hotkey: '=', cost: 460, train: 10.5, pop: 3,
-    hp: 440, speed: 44, armor: 'siege', height: 56, hw: 32, scale: 1, combat: true, ranged: true,
-    atk: { type: 'pierce', dmg: 82, cd: 4.0, range: 590, minRange: 110, windup: 0.55, dur: 1.15, projectile: 'bolt', pierceCount: 3, vsBeast: 2.2, vsHeavy: 1.5 },
+    id: 'ballista', name: 'Heavy Ballista', role: 'Heavy bolt-thrower', hotkey: '=', cost: 460, train: 10.5, pop: 4,
+    hp: 440, speed: 44, armor: 'engine', height: 56, hw: 32, scale: 1, combat: true, ranged: true, vsTroops: 0.5,
+    atk: { type: 'pierce', dmg: 82, cd: 4.0, range: 590, minRange: 240, windup: 0.55, dur: 1.15, projectile: 'bolt', pierceCount: 3, vsBeast: 2.2, vsHeavy: 1.5 },
     ability: { id: 'skewer', name: 'Iron Skewer', cd: 14, desc: 'Fire an over-drawn siege bolt that pierces up to five foes in a line.' },
-    desc: 'Torsion bolt thrower on wheels. Heavy iron bolts skewer three foes in a line and shred War Elephants, Ghuls and Cataphracts.',
+    desc: 'Torsion bolt thrower on wheels. Made for big game: its iron bolts shred War Elephants, Ghuls, Cataphracts and shield walls. Light troops who reach the crew finish it.',
   },
   cataphract: {
     id: 'cataphract', name: 'Cataphract', role: 'Heavy cavalry', cost: 380, train: 9, pop: 3, mount: 'horse', musterOnly: true,
@@ -396,6 +399,14 @@ export const AI_TRAINABLE = ['elephant'];
 export const HERO_TYPES = ['khalid', 'qaqa', 'khawlah', 'dirar', 'muthanna', 'amr', 'abdallah', 'hashim', 'numan', 'hudhayfa', 'ahnaf'];
 export const COMMANDER_TYPES = ['hormozd', 'bahman', 'rostam', 'theodore', 'vahan', 'jabalah', 'george', 'qalidurut', 'khurrazad', 'mardanshah', 'gregory', 'mahoe'];
 
+// The name a narrow unit card shows (a phone, a laptop with eight cards): one short word that fits
+// at 12 px, never shrunk below it. The full name is on wide cards, in the tooltip and the
+// accessible name.
+export const SHORT_NAME = {
+  miner: 'Miner', blade: 'Sword', archer: 'Archer', shield: 'Spear', lancer: 'Rider', storm: 'Naffat', catapult: 'Mangonel',
+  mubariz: 'Mubariz', sapper: 'Sapper', banner: 'Banner', horsearcher: 'Horse bow', ballista: 'Ballista', cataphract: 'Armoured', elephant: 'Elephant',
+};
+
 export const CORE_TRAINABLE = ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'];
 export const TRAINABLE = [...CORE_TRAINABLE, 'sapper', 'banner', 'horsearcher', 'ballista'];
 export const COMBAT_TYPES = ['blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz', 'sapper', 'banner', 'horsearcher', 'ballista'];
@@ -573,12 +584,14 @@ MAPS.push(
 export const DIFFICULTIES = [
   { id: 'recruit', name: 'Recruit', desc: 'A cautious foe that builds slowly.', incomeMult: 0.8, think: 2.2, maxMiners: 5, attackRatio: 1.6, minArmy: 5, research: 0.25, abilities: false, fortressHp: 3200 },
   { id: 'soldier', name: 'Soldier', desc: 'A fair fight with sensible counters.', incomeMult: 1.0, think: 1.5, maxMiners: 8, attackRatio: 1.3, minArmy: 5, research: 0.55, abilities: true, fortressHp: 3800 },
-  { id: 'veteran', name: 'Veteran', desc: 'Strong economy, quick to punish mistakes.', incomeMult: 1.2, think: 1.0, maxMiners: 10, attackRatio: 1.12, minArmy: 4, research: 0.85, abilities: true, fortressHp: 4300 },
-  { id: 'warlord', name: 'Conqueror', desc: 'Relentless. Out-mines and out-thinks you.', incomeMult: 1.45, think: 0.7, maxMiners: 12, attackRatio: 0.98, minArmy: 4, research: 1, abilities: true, fortressHp: 5000 },
+  { id: 'veteran', name: 'Veteran', desc: 'Strong economy, quick to punish mistakes. Its riders hunt your engines.', tactics: true, incomeMult: 1.2, think: 1.0, maxMiners: 10, attackRatio: 1.12, minArmy: 4, research: 0.85, abilities: true, fortressHp: 4300 },
+  { id: 'warlord', name: 'Conqueror', desc: 'Relentless. Out-mines and out-thinks you, and sounds a war horn of its own.', tactics: true, incomeMult: 1.45, think: 0.7, maxMiners: 12, attackRatio: 0.98, minArmy: 4, research: 1, abilities: true, fortressHp: 5000 },
 ];
 
 export const PLAYER_FORTRESS_HP = 4000;
 
+// `enemy.hardIncome` sets how much more a battle's enemy earns on Hard, where the usual figure
+// (CAMPAIGN_DIFFS) would turn a close battle into a wall.
 export const CAMPAIGN = [
   {
     id: 1, act: 'The Wells', name: 'The Caravan Road', map: 'sunscar', width: 2600, par: 420,
@@ -658,7 +671,7 @@ export const CAMPAIGN = [
     brief: 'North to Iraq, where flooded reed channels split the frontier around a single firm-ground rise. Seize the dry island in the centre: your archers shoot farther from the ridge while Persian horsemen bog down in the reeds. Brace Spearmen against volleys, then push.',
     player: { gold: 550, miners: 3 },
     enemy: {
-      faction: 'persian', difficulty: 'recruit', units: ['miner', 'blade', 'archer', 'shield'], fortressHp: 1800, gold: 200, miners: 3, incomeMult: 0.8, attackRatio: 1.45,
+      hardIncome: 1.3, faction: 'persian', difficulty: 'recruit', units: ['miner', 'blade', 'archer', 'shield'], fortressHp: 1800, gold: 200, miners: 3, incomeMult: 0.8, attackRatio: 1.45,
       script: [
         { t: 70, spawn: ['blade', 'blade', 'blade', 'archer', 'archer'], msg: 'A Persian war band wades out of the reeds!' },
         { t: 165, spawn: ['lancer', 'lancer'], stance: 'attack', msg: 'Persian horsemen are charging your line!' },
@@ -801,7 +814,7 @@ export const CAMPAIGN = [
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult'], unlock: 'storm',
     brief: 'West into Syria, to Bosra, the city of black basalt on the Roman frontier. Naffatun hurl pots of burning naphtha that leap through packed ranks. Beware the crested Roman spearmen behind their great shields.',
     player: { gold: 700, miners: 4 },
-    enemy: { faction: 'byzantine', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'catapult'], fortressHp: 5000, turret: 1.6, gold: 300, miners: 4, incomeMult: 1.05 },
+    enemy: { hardIncome: 1.1, faction: 'byzantine', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'catapult'], fortressHp: 5000, turret: 1.6, gold: 300, miners: 4, incomeMult: 1.05 },
     tips: ['storm'],
   },
   {
@@ -889,7 +902,7 @@ export const CAMPAIGN = [
     brief: 'Vahan has brought the great Roman army south to the Yarmouk ravine, with Jabalah\'s Ghassanid riders on its flank. Seize the central ridge across six brutal days of battle until the sandstorm turns in your favour; when their walls weaken, Khalid will lead the Mobile Guard into the gap.',
     player: { gold: 800, miners: 5 },
     enemy: {
-      faction: 'byzantine', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'catapult'], fortressHp: 5200, turret: 1.2, gold: 350, miners: 5, incomeMult: 1.05, research: 0.8,
+      hardIncome: 1.25, faction: 'byzantine', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'catapult'], fortressHp: 5200, turret: 1.2, gold: 350, miners: 5, incomeMult: 1.05, research: 0.8,
       script: [
         { t: 120, spawn: ['vahan', 'shield', 'shield', 'archer'], msg: 'Vahan commands the Roman army.', boss: true },
         { t: 240, spawn: ['jabalah', 'lancer', 'lancer', 'lancer'], msg: 'Jabalah\'s Ghassanid riders sweep around the flank!' },
@@ -962,7 +975,7 @@ export const CAMPAIGN = [
     brief: 'Back home, the wells are burning. The Sa\'alik have fortified the black lava fields behind an ash-wood barricade while their kahins call up Ghuls out of the old tales. Hold the basalt ridge to cut down the Ghuls with arrows and fire, then smash through their barricade.',
     player: { gold: 700, miners: 4 },
     enemy: {
-      faction: 'ember', difficulty: 'veteran', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm'], fortressHp: 3600, gold: 300, miners: 4, incomeMult: 1.0,
+      hardIncome: 1.15, faction: 'ember', difficulty: 'veteran', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm'], fortressHp: 3600, gold: 300, miners: 4, incomeMult: 1.0,
       script: [
         { t: 110, spawn: ['brute'], msg: 'A Ghul lurches out of the ash!' },
         { t: 260, spawn: ['brute', 'blade', 'blade'], msg: 'Another Ghul comes howling.' },
@@ -980,7 +993,7 @@ export const CAMPAIGN = [
     epilogue: 'The obsidian barricade shattered under Sapper picks and naphtha pots, opening the final descent to the Ifrit\'s throne.',
     player: { gold: 750, miners: 5, start: ['sapper', 'sapper', 'shield'] },
     enemy: {
-      faction: 'ember', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm'], fortressHp: 3800, turret: 1.2, gold: 320, miners: 4, incomeMult: 0.95, research: 0.6,
+      hardIncome: 1.15, faction: 'ember', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm'], fortressHp: 3800, turret: 1.2, gold: 320, miners: 4, incomeMult: 0.95, research: 0.6,
       start: ['blade', 'blade', 'archer', 'archer'],
       script: [
         { t: 90, spawn: ['brute', 'blade', 'blade'], msg: 'A Ghul guards the obsidian barricade!' },
@@ -998,7 +1011,7 @@ export const CAMPAIGN = [
     brief: 'Deep in the harrat, the outlaws\' greatest kahin has bound an Ifrit, a fire djinn of the old tales. Break the outlaws, survive their champion and end the fire for good.',
     player: { gold: 750, miners: 5 },
     enemy: {
-      faction: 'ember', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm'], fortressHp: 4200, turret: 1.2, gold: 300, miners: 4, incomeMult: 0.95, maxMiners: 10, research: 0.8,
+      hardIncome: 1.25, faction: 'ember', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm'], fortressHp: 4200, turret: 1.2, gold: 300, miners: 4, incomeMult: 0.95, maxMiners: 10, research: 0.8,
       script: [
         { t: 210, spawn: ['brute'], msg: 'A Ghul guards the approach.' },
         { hp: 0.6, spawn: ['warlord', 'blade', 'blade', 'blade'], msg: 'The Ifrit takes the field!', boss: true },
@@ -1358,7 +1371,7 @@ export const CAMPAIGN = [
     epilogue: 'Nishapur came to terms in the early 650s under Abdallah ibn Amir\'s eastern campaigns, opening the road across Khorasan toward Merv.',
     player: { gold: 900, miners: 5, start: ['shield', 'shield', 'sapper', 'sapper', 'ballista'] },
     enemy: {
-      faction: 'khorasan', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'horsearcher', 'ballista'], fortressHp: 4600, turret: 1.35, gold: 400, miners: 5, incomeMult: 1, research: 0.75,
+      hardIncome: 1.3, faction: 'khorasan', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'horsearcher', 'ballista'], fortressHp: 4600, turret: 1.35, gold: 400, miners: 5, incomeMult: 1, research: 0.75,
       start: ['shield', 'shield', 'horsearcher', 'horsearcher', 'ballista'],
       script: [
         { t: 90, spawn: ['horsearcher', 'horsearcher', 'horsearcher', 'lancer', 'lancer'], msg: 'Steppe horse archers wheel out from behind the outer rampart!' },

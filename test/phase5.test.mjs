@@ -253,7 +253,8 @@ describe('Phase 5: Offline PWA manifest & Service Worker integrity', () => {
   it('ships a valid web app manifest and every precached SW asset exists on disk', async () => {
     const manifest = JSON.parse(readFileSync(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
     assert.equal(manifest.name, 'Ridgefront');
-    assert.equal(manifest.display, 'standalone');
+    assert.equal(manifest.display, 'fullscreen'); // installed, the game has the whole screen: no status bar strip
+    assert.deepEqual(manifest.display_override, ['fullscreen', 'standalone']);
     assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2);
     for (const icon of manifest.icons) {
       assert.ok(existsSync(new URL(`../${icon.src}`, import.meta.url)), `manifest icon missing: ${icon.src}`);
