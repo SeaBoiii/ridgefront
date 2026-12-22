@@ -1120,16 +1120,18 @@ export class Renderer {
     let rightY = 82;
     const v = this.view;
     ctx.save();
-    ctx.font = '700 12px "Reem Kufi", "Segoe UI", sans-serif';
+    // The labels keep a readable size on a phone, whose field is drawn small.
+    const z = tpx(12) / 12;
+    ctx.font = `700 ${12 * z}px "Reem Kufi", "Segoe UI", sans-serif`;
     for (const a of this.alerts) {
       if (a.x >= camL + 30 && a.x <= camR - 30) continue;
       const isLeft = a.x < camL + 30;
       const text = isLeft ? `◀  ${a.label}` : `${a.label}  ▶`;
-      const tw = ctx.measureText(text).width + 20;
-      const bh = 24;
+      const tw = ctx.measureText(text).width + 20 * z;
+      const bh = 22 * z;
       const bx = isLeft ? 14 : v.w - tw - 14;
       const by = isLeft ? leftY : rightY;
-      if (isLeft) leftY += 30; else rightY += 30;
+      if (isLeft) leftY += bh + 6; else rightY += bh + 6;
       const pulse = 0.78 + 0.22 * Math.sin(this.now * 7);
       ctx.globalAlpha = pulse * clamp((a.until - this.now) * 1.4, 0, 1);
       ctx.fillStyle = a.kind === 'gold' ? 'rgba(42, 28, 10, 0.88)' : 'rgba(54, 14, 12, 0.9)';
@@ -2774,6 +2776,7 @@ export class Renderer {
 
   drawWaystation(ctx, game, x0, x1) {
     const w = game.waystation;
+    if (this.attract) return; // behind the menu a landmark's name is only noise
     if (!w || w.x < x0 - 180 || w.x > x1 + 180) return;
     const rh = ridgeAt(game, w.x).h;
     const y = laneY(0.06) - rh;

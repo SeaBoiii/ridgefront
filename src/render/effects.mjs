@@ -524,7 +524,24 @@ export class Effects {
     this.rings.push({ x, y, r, color, life, age: 0, width });
   }
 
+  // Words over the field. The same call again nearby freshens the one already up, and a different
+  // one goes above it: six riders flanking at once say "Flank!" once, not six times over each other.
   text(x, y, str, color, size = 13) {
+    if (/[a-z]/i.test(str)) {
+      const wide = (s, z) => s.length * tpx(z) * 0.27;
+      const again = this.texts.find((o) => o.str === str && o.age < 0.9 && Math.abs(o.x - x) < 170);
+      if (again) {
+        again.age = Math.min(again.age, 0.25);
+        again.pop = 1;
+        return;
+      }
+      const line = tpx(size) * 1.25;
+      for (let i = 0; i < 4; i++) {
+        const o = this.texts.find((t) => t.age < 0.8 && Math.abs(t.x - x) < wide(t.str, t.size) + wide(str, size) && Math.abs(t.y - (t.age / t.life) * 26 - y) < line);
+        if (!o) break;
+        y = o.y - (o.age / o.life) * 26 - line;
+      }
+    }
     this.texts.push({ x, y, str, color, size, age: 0, life: 1.1 });
   }
 
