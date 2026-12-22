@@ -788,7 +788,7 @@ function renderCampaign(focus = false) {
     card.classList.toggle('done', done);
     card.innerHTML = `<span class="act-card-kicker">Act ${ROMAN[selectedAct]}${done ? ' · Complete' : ''}</span><strong></strong><p></p><div class="act-card-foot"><span class="chip"></span><span class="chip gold">${stars} / ${act.levels.length * 3} ★</span>${iron ? `<span class="iron-badge">${iron} Iron</span>` : ''}${unlocks.length ? '<span class="chip act-unlocks"></span>' : ''}</div><span class="act-bar"><i style="width:${(won / act.levels.length) * 100}%"></i></span>`;
     card.querySelector('strong').textContent = act.name;
-    card.querySelector('p').textContent = `${act.blurb} Against ${foes.join(' and ')}.`;
+    card.querySelector('p').textContent = /against/i.test(act.blurb) ? act.blurb : `${act.blurb} Against ${foes.map((f) => `the ${f}`).join(' and ')}.`;
     card.querySelector('.chip').textContent = `${won} of ${act.levels.length} battles won`;
     const uEl = card.querySelector('.act-unlocks');
     if (uEl) uEl.textContent = `Unlocks: ${unlocks.join(', ')}`;

@@ -307,7 +307,9 @@ function paint(ctx, w, h, view, { route = [], ahead = null, marks = [], stands =
   // A battle's number may stand where a name would be: the name gives way, up or down.
   const clear = (x, y, half, steps) => steps.find((d) => !stands.some((p) => Math.abs(p.sx - x) < half + 20 && Math.abs(p.sy - y - d) < 30));
   for (const n of SEAS) {
-    const size = Math.min(30, n.size * k * 1.35), x = X(px(n.lon)), y = Y(py(n.lat)) + (n.tilt > 0.3 ? 0 : clear(X(px(n.lon)), Y(py(n.lat)), n.text.length * size * 0.45, [0, -36, 36]) ?? 0);
+    const size = Math.min(30, n.size * k * 1.35), half = n.text.length * size * 0.45, at = X(px(n.lon));
+    // A name that would just run off the page is nudged back on to it.
+    const on = Math.max(half + 14, Math.min(w - half - 14, at)), x = !(n.tilt > 0.3) && Math.abs(on - at) < 44 ? on : at, y = Y(py(n.lat)) + (n.tilt > 0.3 ? 0 : clear(x, Y(py(n.lat)), half, [0, -36, 36]) ?? 0);
     if (size < 9 || !inside(x, y, 60) || (n.near ? k < 34 : false)) continue;
     label(n.text, x, y, size, 'rgba(240,246,250,0.86)', { tilt: n.tilt ?? 0 });
     if (n.sub && size >= 13) label(n.sub, x - Math.sin(n.tilt ?? 0) * size, y + Math.cos(n.tilt ?? 0) * size, Math.max(11, size * 0.6), 'rgba(226,238,246,0.8)', { tilt: n.tilt ?? 0, spacing: 0.02, family: 'body' });
