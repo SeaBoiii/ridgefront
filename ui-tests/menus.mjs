@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { CAMPAIGN, MAPS, DIFFICULTIES } from '../src/data.mjs';
+import { CAMPAIGN, MAPS, DIFFICULTIES, UNITS, FACTIONS, SHORT_NAME, TRAINABLE } from '../src/data.mjs';
 import { TRIALS } from '../src/trials.mjs';
 import { ACHIEVEMENTS } from '../src/meta.mjs';
 import { dailyChallenge, recentDays, utcDay, PRESETS } from '../src/challenges.mjs';
@@ -625,6 +625,41 @@ for (const vp of VIEWPORTS) {
     });
   }
 }
+
+// Which units a battle deals changes from day to day, so every unit's name is tried on the cards,
+// at the widths between the checked sizes too: eight cards on a small laptop are the tightest.
+describe('unit cards', () => {
+  test('every unit name fits its card, whatever the line-up and the window', async () => {
+    const vp = { name: 'laptop', width: 1280, height: 720 };
+    const page = await open(vp, 'veteran');
+    await goTo(page, 'daily');
+    await press(page, vp, '#daily-start');
+    await page.waitForFunction(() => document.querySelector('.app').dataset.screen === 'battle', null, { timeout: 30000 });
+    await page.evaluate(() => document.querySelector('#modal-brief:not([hidden]) .cta')?.click());
+    await page.waitForTimeout(600);
+    const full = [...new Set(TRAINABLE.flatMap((t) => [UNITS[t].name, ...Object.values(FACTIONS).map((f) => f.names?.[t] ?? UNITS[t].name)]))];
+    const names = { '.short': TRAINABLE.map((t) => SHORT_NAME[t]), '.name': full };
+    for (const width of [1110, 1180, 1240, 1280, 1366, 1600, 1920]) {
+      await page.setViewportSize({ width, height: 720 });
+      await page.waitForTimeout(150);
+      const cut = await page.evaluate((lists) => {
+        const card = document.querySelector('.cards .card:nth-child(2)');
+        const out = [];
+        for (const [cls, list] of Object.entries(lists)) {
+          const el = card.querySelector(cls);
+          if (getComputedStyle(el).display === 'none') continue;
+          for (const text of list) {
+            el.textContent = text;
+            if (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1) out.push(`${text}: ${el.scrollWidth} px in ${el.clientWidth}`);
+          }
+        }
+        return out;
+      }, names);
+      assert.deepEqual(cut, [], `${width} px wide: names cut off`);
+    }
+    await page.context().close();
+  });
+});
 
 // Added to the Home Screen there is no address bar, and the page runs under the phone's clock and
 // camera: nothing may be left as an empty strip up there, and nothing may be hidden by them.

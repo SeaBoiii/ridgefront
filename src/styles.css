@@ -2365,7 +2365,8 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
 .card .eta { position: static; font: 700 0.75rem/1.2 var(--display); color: #ffcf7a; letter-spacing: 0; white-space: nowrap; }
 @container (max-width: 76px) {
   .card .name { display: none; }
-  .card .short { display: block; }
+  /* The word may use the card's side padding: "Mangonel" needs it on the narrowest cards. */
+  .card .short { display: block; max-width: calc(100% + 8px); margin: 0 -4px; }
 }
 @container (max-width: 92px) { .card .eta { display: none; } }
 /* Short of gold: the price says so and the soldier dims a little; the name stays readable. */

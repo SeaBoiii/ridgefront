@@ -399,6 +399,14 @@ export const AI_TRAINABLE = ['elephant'];
 export const HERO_TYPES = ['khalid', 'qaqa', 'khawlah', 'dirar', 'muthanna', 'amr', 'abdallah', 'hashim', 'numan', 'hudhayfa', 'ahnaf'];
 export const COMMANDER_TYPES = ['hormozd', 'bahman', 'rostam', 'theodore', 'vahan', 'jabalah', 'george', 'qalidurut', 'khurrazad', 'mardanshah', 'gregory', 'mahoe'];
 
+// The name a narrow unit card shows (a phone, a laptop with eight cards): one short word that fits
+// at 12 px, never shrunk below it. The full name is on wide cards, in the tooltip and the
+// accessible name.
+export const SHORT_NAME = {
+  miner: 'Miner', blade: 'Sword', archer: 'Archer', shield: 'Spear', lancer: 'Rider', storm: 'Naffat', catapult: 'Mangonel',
+  mubariz: 'Mubariz', sapper: 'Sapper', banner: 'Banner', horsearcher: 'Horse bow', ballista: 'Ballista', cataphract: 'Armoured', elephant: 'Elephant',
+};
+
 export const CORE_TRAINABLE = ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'];
 export const TRAINABLE = [...CORE_TRAINABLE, 'sapper', 'banner', 'horsearcher', 'ballista'];
 export const COMBAT_TYPES = ['blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz', 'sapper', 'banner', 'horsearcher', 'ballista'];
