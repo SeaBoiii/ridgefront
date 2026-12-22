@@ -30,11 +30,11 @@ New to it? Press **Start**: the first battle needs only two cards and two orders
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/readme/battle-elephants.webp" alt="Persian war elephants rear and trample as Naffat fire bursts against them in the orchards of Damascus"></td>
+    <td width="50%"><img src="docs/readme/battle-elephants.webp" alt="Two Persian war elephants, archers in their towers, wade into the line in the orchards of Damascus"></td>
     <td width="50%"><img src="docs/readme/battle-fortress.webp" alt="The army storms a Persian fortress in the Red Wadi; a war elephant lies fallen before the gate"></td>
   </tr>
   <tr>
-    <td align="center"><sub>War elephants meet Naffat fire in the orchards of Damascus</sub></td>
+    <td align="center"><sub>War elephants break into the line in the orchards of Damascus</sub></td>
     <td align="center"><sub>Storming a Persian fortress in the Red Wadi</sub></td>
   </tr>
   <tr>
@@ -106,7 +106,7 @@ Like the units, the battle controls join as the campaign goes. The first battle 
 
 Winning the last battle, at Balkh, opens the **War Council** as New Game+. A summary over the campaign then shows its choices; **Change** opens it, and its choices apply to every campaign battle until you change them. Saves that had already shaped their campaign (a doctrine, a gambit, their own seven units or a retinue) keep it. Skirmish, Last Stand and the Grand Muster each keep their own doctrine, chosen on their own screens, and Skirmish its own gambit.
 
-- **Difficulty:** Story, Normal or Hard, as before.
+- **Difficulty:** Story, Normal or Hard, as before. On Hard the enemy commander plays his full hand: he sends riders round your line for your archers and engines, sounds his own war horn, retakes signal towers you leave unguarded and buys masteries at the Forge.
 - **Doctrine:** how your army is drilled:
   - Mobile Guard: cheaper, faster cavalry and richer spoils;
   - Shield of the Oasis: tougher spearmen, a faster tower and a richer inner vein;
@@ -125,7 +125,7 @@ Winning the last battle, at Balkh, opens the **War Council** as New Game+. A sum
 
 ## Your army and its heroes
 
-<p align="center"><img src="docs/readme/army.webp" alt="Your twelve units and five of the heroes, drawn by the game's own stick-figure rigs" width="100%"></p>
+<p align="center"><img src="docs/readme/army.webp" alt="Your twelve units and six of the heroes, drawn by the game's own stick-figure rigs" width="100%"></p>
 
 The unit bar holds the Miners and up to seven more; the keys `1`–`8` follow its order.
 
@@ -137,12 +137,12 @@ The unit bar holds the Miners and up to seven more; the keys `1`–`8` follow it
 | Spearman | Round shield and long spear; braces against arrows, impales riders and stops elephants. Ability: Shield Wall |
 | Camel Rider | Cavalry. A charge from a full gallop sends enemies flying. Ability: Stampede |
 | Naffat | Throws clay pots of burning naphtha; the fire leaps through packed ranks |
-| Mangonel | Rope-pulled stone thrower. Out-ranges the tower and shells walls. Ability: Heavy Stone |
+| Mangonel | Rope-pulled stone thrower. Out-ranges the tower and shells walls, but does half harm to soldiers and needs an escort. Ability: Heavy Stone |
 | Mubariz | Champion duellist: double damage against commanders, Ghuls and elephants. Ability: Challenge |
 | Sapper | Field engineer behind a woven mantlet: plants stakes against cavalry, repairs engines and walls, and breaks earthworks and fortifications |
 | Standard-Bearer | Carries your standard: soldiers around him strike faster, hold their nerve and bind their wounds; if he falls, they waver |
 | Horse Archer | Mounted skirmisher who falls back from melee while shooting over the saddle |
-| Heavy Ballista | Iron bolts that pass through several soldiers in a line, deadly to elephants and heavy armour |
+| Heavy Ballista | Iron bolts that pass through several soldiers in a line, deadly to elephants and men in iron. Like the Mangonel, it's helpless up close |
 
 In many campaign battles help arrives when your walls are failing or the enemy's are cracking, and a countdown under the clock tracks it. Heroes ride in from behind your citadel; they cannot be commanded and never fall.
 
@@ -239,14 +239,17 @@ Many battles have ground of their own, and Skirmish lets you choose it:
 
 ## The enemy
 
-<p align="center"><img src="docs/readme/foes.webp" alt="The Persian, Roman and outlaw armies, each in its own gear, with their commanders and monsters" width="80%"></p>
+<p align="center"><img src="docs/readme/foes.webp" alt="The Persian, Roman, Makurian and outlaw armies, each in its own gear, with their commanders and monsters" width="80%"></p>
 
 - **Sasanian Persia:** wicker-shield spearmen, Savaran cavalry and war elephants with archers in a tower on their backs. Led by Hormozd, Bahman Jadhuyih, Rostam Farrokhzad, Khurrazad and Mardanshah.
 - **The Roman Empire:** spearmen behind great oval shields, swordsmen, archers and cataphracts. Led by Theodore, Vahan, Jabalah ibn al-Aiham, George of Babylon and Theodore of Egypt.
 - **The kingdom of Makuria:** Nubian archers, the "pupil-smiters" of the Arabic sources, behind cowhide-shielded spearmen. Led by King Qalidurut.
 - **The Exarchate of Carthage:** Roman-African heavy spearmen with fast Amazigh skirmishers and Numidian horse. Led by the Exarch Gregory.
 - **The Sogdian Coalition:** steppe horse archers, lamellar Sogdian lancers and heavy torsion ballistae. Led by Mahoe Suri, marzban of Merv.
-- **The Sa'alik:** outlaw raiders of the lava fields. Their kahins claim djinn familiars, and the Ghul and the Ifrit of their tales fight with them.
+- **The Sa'alik:** outlaw raiders of the lava fields. Their kahins (soothsayers) call lightning from a djinn bound to a brass lamp. The Ghul of the old tales fights with them, with its hyena's head and donkey's hooves, and so does the Ifrit, a giant of burnt rock with fire under its skin.
+
+<p align="center"><img src="docs/readme/battle-jinn.webp" alt="On the lava fields, the Ifrit and a Ghul fall on the line while two kahins raise the djinn of their lamps" width="80%"></p>
+
 
 Each side fights to its own plan, and your scouts warn you just before it commits:
 - the Sa'alik raid your miners;
@@ -328,12 +331,14 @@ Every screen works by touch, and the menus fit a phone held either way. Battles 
 - **Full screen:** a phone browser keeps its address bar, which takes a slice of the battlefield.
   - On Android, battles go full screen by themselves and the screen stays on its side (Settings, Play: Full screen for battles). **Install app** on the title screen gives the same.
   - An iPhone or iPad can't do that for a web page. Add Ridgefront to the Home Screen instead (Share, then **Add to Home Screen**), and it opens full screen, like an app.
+  - Installed, the game has the whole screen. The picture runs right to the top edge, and the buttons keep clear of the clock and camera.
 - **The dock is one band** under the field, about 70 px tall, so the field keeps about 320 px of a 390 px screen. Tablets and narrow windows use the same band.
   - The unit cards are on the left; swipe them when there are more than fit.
   - The war horn is one round button whose ring fills with Resolve; tap it for its orders.
   - Defend, Hold, Attack, **Tactics** and the Forge are five large buttons under the right thumb. Tactics opens a tray with Formation, Flank, Mining and Command.
 - **Commanding a soldier** swaps the army's orders for the soldier's own: move, strike, parry and ability, and **Back to the army**.
-- **The Forge** takes the right half of the field, above the dock.
+- **The Forge** opens in the dock's place, so it covers nothing: your gold on the left, one row of projects to swipe along (it opens at the suggested one), and **Close** where the Forge button was.
+- **Messages** come one at a time, in a line under your walls' health.
 - **Speeches** are one strip under the walls' health, in English. The commanders' own-language line is off on phones; turn it on in Settings, Play.
 - **Touch:**
   - tap a card to train; press and hold it to read about the unit;
@@ -437,13 +442,15 @@ It also includes `test/ui.test.mjs`, which reads `index.html`, the scripts and t
   - at low gold, every unit card shows a name and a price, the wait never sits on the price, and its accessible name is a full sentence;
   - keys behind the pause menu do nothing, and a focused button in the briefing never starts the battle;
   - on a new save, Start opens the first briefing, and the locked modes and the War Council stay shut.
-- **Elsewhere:** the phone Chronicle steps back to its list; and after one visit, the game starts offline.
+- **Elsewhere:** the phone Chronicle steps back to its list; installed on a phone, the title fills the screen under the clock and camera; and after one visit, the game starts offline.
 
 The first run needs `npx playwright install chromium`.
 
 The battle simulation in `src/sim/` is headless and deterministic for a given seed, so the tests play full AI-versus-AI battles and every campaign level in Node in a few seconds.
 
 `node scripts/balance.mjs [seeds] [cap] [difficulties] [factions]` plays seeded skirmishes with the autoplayer and prints wins, stalls, median length and Forge use. `node scripts/balance.mjs campaign` does the same for every campaign battle. Use it before and after a balance change.
+
+`node scripts/strategies.mjs campaign|skirmish [seeds] [difficulty]` plays the same battles with bots that each follow one rule (only archers, only engines, a mixed army). It shows when a single kind of soldier wins too much.
 
 | Path | Contents |
 | --- | --- |
@@ -453,7 +460,7 @@ The battle simulation in `src/sim/` is headless and deterministic for a given se
 | `src/speeches.mjs`, `src/voice-manifest.mjs` | The commanders' lines, their translations and recordings |
 | `src/history.mjs`, `src/timeline.mjs` | History notes on the commanders and battles, and the war's timeline |
 | `src/sim/` | Fixed-step simulation, battlefield features, seeded RNG and the AI commander |
-| `src/render/` | Stick-figure rigs, the renderer, scenery, fortress damage, effects and banners |
+| `src/render/` | The renderer, scenery, fortress damage, effects and banners, and the soldiers: their poses (`rig.mjs`), clothes (`dress.mjs`), the war elephant (`elephant.mjs`), and the kahin and the jinn (`jinn.mjs`) |
 | `src/audio.mjs` | Recorded and synthesised sound effects, ambience and adaptive music |
 | `src/main.mjs` | Menus, the Chronicle, HUD, input and the frame loop |
 | `src/fieldschool.mjs` | Which battle brings each battle control |
