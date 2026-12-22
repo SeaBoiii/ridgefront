@@ -169,7 +169,7 @@ export class Game {
     const enemyOpts = {
       gold: opts.noEnemyAi ? playerOpts.gold : (lvl?.enemy.gold ?? (attract ? 900 : 400)),
       units: lvl?.enemy.units ?? FACTIONS[this.faction].units,
-      incomeMult: opts.noEnemyAi ? 1 : (lvl?.enemy.incomeMult ?? diff.incomeMult) * (cDiff?.enemyIncome ?? 1),
+      incomeMult: opts.noEnemyAi ? 1 : (lvl?.enemy.incomeMult ?? diff.incomeMult) * ((cDiff?.id === 'hard' && lvl?.enemy.hardIncome) || (cDiff?.enemyIncome ?? 1)),
       turret: lvl?.enemy.turret ?? 1,
     };
     this.teams = { player: makeTeam('player', playerOpts), enemy: makeTeam('enemy', enemyOpts) };
@@ -284,10 +284,16 @@ export class Game {
     this.ai = {};
     if (mode !== 'survival' && !lvl?.enemy.passive && !opts.noEnemyAi) {
       const cfg = { ...diff, ...(lvl?.enemy ?? {}), style: lvl?.enemy.style ?? PLANS[this.faction] };
+      // In the campaign it is the difficulty you chose, not the battle's own commander, that
+      // decides whether he plays his full hand (see AIController.tactics).
+      if (cDiff) {
+        cfg.tactics = !!cDiff.tactics;
+        cfg.think = (cfg.think ?? 1.5) * (cDiff.think ?? 1);
+      }
       this.ai.enemy = new AIController(this, 'enemy', cfg);
     }
     if (attract || opts.autoplayer) {
-      this.ai.player = new AIController(this, 'player', { ...DIFFICULTIES[2], ...(opts.playerAi ?? {}) });
+      this.ai.player = new AIController(this, 'player', { ...DIFFICULTIES[2], tactics: false, ...(opts.playerAi ?? {}) });
     }
     if (this.trial?.mods.noForge) this.teams.player.noForge = true;
     if (this.trial?.mods.popCap) this.teams.player.soldierCap = this.trial.mods.popCap;
@@ -667,6 +673,7 @@ export class Game {
         : doc === 'oasis' ? ['shield', 'shield']
         : doc === 'siege' ? ['storm', 'storm']
         : doc === 'ridge' ? ['archer', 'archer', 'archer']
+        : teamId === 'enemy' ? (team.allowed.has('lancer') ? ['lancer', 'lancer'] : ['blade', 'blade', 'blade'])
         : ['mubariz', 'blade', 'blade'];
       // The band may take the army past its limit, but it counts toward it: no more are trained
       // until there is room again. (Uncounted, repeated Vanguards stacked an army without limit.)

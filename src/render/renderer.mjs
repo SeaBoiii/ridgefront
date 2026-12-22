@@ -955,7 +955,10 @@ export class Renderer {
         case 'resolveOrder': {
           const fy = laneY(0.5) - 30;
           const col = e.id === 'rally' ? '#ffe082' : e.id === 'barrage' ? '#ffae66' : '#a8e4ff';
-          const label = e.id === 'rally' ? 'Sound the Rally!' : e.id === 'barrage' ? 'Arrow Storm!' : 'Vanguard Arrives!';
+          const theirs = e.team !== (this.localTeam ?? 'player');
+          const label = theirs ? (e.id === 'rally' ? 'The enemy rallies!' : e.id === 'barrage' ? 'Enemy arrow storm!' : 'Enemy reserves!')
+            : e.id === 'rally' ? 'Sound the Rally!' : e.id === 'barrage' ? 'Arrow Storm!' : 'Vanguard Arrives!';
+          if (theirs && e.id !== 'rally') this.pushAlert(e.x, label, 'danger');
           fx.ring(e.x, fy, e.id === 'rally' ? 140 : 100, col, 0.7, 4);
           fx.emit('glow', e.x, fy - 12, 24, { additive: true, color: col, speed: [40, 180], vy: -70, life: [0.45, 1.0], size: [2, 5] });
           fx.text(e.x, fy - 58, label, col, 17);
@@ -1014,6 +1017,9 @@ export class Renderer {
           if (bu) this.pushAlert(bu.x, 'Enemy champion arrives!', 'gold');
           break;
         }
+        case 'cavalryRaid':
+          if (e.team !== (this.localTeam ?? 'player')) this.pushAlert(e.x, 'Enemy riders!', 'danger');
+          break;
         case 'arrive': {
           const au = game.unitMap.get(e.id);
           if (au) this.pushAlert(au.x, 'Enemy commander arrives!', 'warn');

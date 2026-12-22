@@ -62,7 +62,7 @@ export function traitForUnit(type) {
 export const CAMPAIGN_DIFFS = [
   { id: 'story', name: 'Story', enemyIncome: 0.78, enemyFort: 0.85, playerGold: 120, desc: 'The enemy earns less gold, and you start with 120 more.' },
   { id: 'normal', name: 'Normal', enemyIncome: 1.0, enemyFort: 1.0, playerGold: 0, desc: 'The conquests as they were balanced.' },
-  { id: 'hard', name: 'Hard', enemyIncome: 1.22, enemyFort: 1.2, playerGold: 0, medal: true, desc: 'The enemy earns more gold and builds stronger walls. Winning earns an Iron Medal.' },
+  { id: 'hard', name: 'Hard', enemyIncome: 1.55, enemyFort: 1.2, playerGold: 0, tactics: true, think: 0.75, medal: true, desc: 'His riders go round your line for your engines and archers, he sounds a war horn of his own, and he earns more. Winning earns an Iron Medal.' },
 ];
 
 export const PLAYER_FACTIONS = [

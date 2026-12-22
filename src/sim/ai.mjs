@@ -12,7 +12,12 @@
 //    reach your walls, then holds there while the stones fall.
 // The AI sees your army's make-up only every few seconds, like a scout's report, and never
 // reads what you are training.
-import { UNITS, COMBAT_TYPES, AI_TRAINABLE, RESEARCH } from '../data.mjs';
+//
+// On Hard, and against a Veteran or Conqueror in a skirmish, the commander also plays his full
+// hand (`tactics`): his riders swing round your line to hunt engines and archers, he spends the
+// Resolve he earns (by the same rules as yours) on the war horn, he sends men back for a lost tower,
+// and he buys masteries at the Forge.
+import { UNITS, COMBAT_TYPES, AI_TRAINABLE, RESEARCH, ALL_RESEARCH } from '../data.mjs';
 
 // Which unit types beat a given unit type.
 export const COUNTERS = {
@@ -285,6 +290,7 @@ export class AIController {
     this.planHoldX = null;
 
     if (this.style === 'raid') this.raid(team, army, theirs, threats);
+    if (this.cfg.tactics) this.tactics(team, army, foeArmy, threats, lead);
 
     // Shelter miners when raided and outmatched.
     if (this.cfg.abilities !== false) {
@@ -292,6 +298,59 @@ export class AIController {
       if (raided && myPower < threatPower * 1.1) g.setMinerMode(this.id, 'shelter');
       else if (team.minerMode === 'shelter' && !threats.length) g.setMinerMode(this.id, 'work');
     }
+  }
+
+  // The full hand: things you can do too, that an easier commander never does.
+  tactics(team, army, foeArmy, threats, lead) {
+    const g = this.game;
+    // Riders round the line. They gather first (your scouts see it, the first time), then ride.
+    if (this.strikeAt != null) {
+      if (g.time >= this.strikeAt) {
+        this.strikeAt = null;
+        this.nextStrike = g.time + 40 + g.rng.range(0, 15);
+        g.raidCavalry(this.id);
+      }
+    } else if (g.time >= (this.nextStrike ?? 50)) {
+      const engines = foeArmy.filter((u) => u.def.armor === 'engine').length;
+      const soft = foeArmy.filter((u) => u.type === 'archer' || u.type === 'storm' || u.type === 'horsearcher' || u.type === 'banner').length;
+      const riders = army.filter((u) => (u.def.charge || u.def.mount) && !u.def.commander && !u.chain && u.hp > u.maxHp * 0.5);
+      // While your line has its hands full with his.
+      const busy = foeArmy.filter((u) => Math.abs(u.x - lead) < 260).length >= 3;
+      if ((engines >= 1 || soft >= 4) && riders.length >= 2 && busy) {
+        this.strikeAt = g.time + 4;
+        if (!this.struck) this.announce('strike', engines ? 'Enemy riders are swinging round to reach your engines. Guard them!' : 'Enemy riders are swinging round to reach your archers. Guard them!');
+        this.struck = true;
+      }
+    }
+    // A lost signal tower: three men go back for it, and stay to hold it.
+    const coast = g.feat?.coast;
+    if (coast && !coast.silenced) {
+      const lost = coast.towers.find((tw) => tw.owner === 'player');
+      const party = army.concat(g.units.filter((u) => u.team === this.id && !u.dead && u.order?.kind === 'guard'));
+      if (!lost) for (const u of party) if (u.order?.kind === 'guard') u.order = { kind: 'return' };
+      if (lost && !threats.length && army.length >= 7 && !party.some((u) => u.order?.kind === 'guard')) {
+        for (const u of army.filter((v) => (v.type === 'blade' || v.type === 'shield') && !v.chain).slice(0, 3)) u.order = { kind: 'guard', x: lost.x };
+      }
+    }
+    // The war horn.
+    if (g.time < 75 || g.time < (this.nextHorn ?? 0) || !foeArmy.length) return;
+    const charge = team.resolve ?? 0;
+    const horn = (id, x) => {
+      if (g.useResolveOrder(this.id, id, x).ok) this.nextHorn = g.time + 20;
+    };
+    const near = foeArmy.filter((u) => Math.abs(u.x - lead) < 420);
+    // Help at the gate when hard pressed; arrows where you stand thickest; else heart for a fight.
+    if (charge >= 100 && threats.length >= Math.max(3, army.length * 0.7)) return horn('vanguard');
+    if (charge >= 75) {
+      let best = null;
+      let most = 0;
+      for (const u of near) {
+        const n = near.filter((v) => Math.abs(v.x - u.x) < 80).length;
+        if (n > most) [best, most] = [u, n];
+      }
+      if (most >= 6) return horn('barrage', best.x);
+    }
+    if (charge >= 90 && near.length >= 4 && army.filter((u) => Math.abs(u.x - lead) < 420).length >= 4) horn('rally');
   }
 
   // How a commander plays a mission objective. The enemy contests a position you must hold;
@@ -556,7 +615,8 @@ export class AIController {
     const fort = team.fortress;
     let best = null;
     let bestScore = 0.12;
-    for (const r of RESEARCH) {
+    // A master smith's work (the capstones) once what it builds on is done.
+    for (const r of this.cfg.tactics ? ALL_RESEARCH : RESEARCH) {
       const chk = g.canResearch(this.id, r.id);
       if (!chk.ok && chk.reason !== 'gold') continue;
       let score = 0;

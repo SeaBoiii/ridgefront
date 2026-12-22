@@ -4340,6 +4340,9 @@ function handleUiEvents(events) {
         S.moments?.push({ t: g.time, label: `${e.name} seized`, ally: true });
         toast(`${e.name} taken! Hold every signal tower to drive the fleet off.`, 'gold');
         break;
+      case 'coastTowerLost':
+        toast(`${e.name} is lost again: leave a guard on it.`, 'warn');
+        break;
       case 'coastSilenced':
         S.moments?.push({ t: g.time, label: 'Fire-ships driven off', ally: true });
         announce('The fire-ships withdraw!', 'Every signal tower is yours', 'gold');

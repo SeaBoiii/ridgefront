@@ -464,8 +464,20 @@ function updatePhases(game, st, dt) {
 function updateCoast(game, c, dt) {
   if (c.silenced) return;
   let allPlayer = true;
+  // A commander playing his full hand (Hard) wins back a tower left unguarded.
+  const contested = !!game.ai.enemy?.cfg.tactics;
   for (const tw of c.towers) {
-    if (tw.owner === 'player') continue;
+    if (tw.owner === 'player') {
+      if (!contested) continue;
+      const at = (team) => game.units.some((u) => u.team === team && !u.dead && !u.sheltered && !u.bound && u.def.combat && Math.abs(u.x - tw.x) <= 100);
+      if (!at('enemy') || at('player')) tw.lost = Math.max(0, (tw.lost ?? 0) - dt);
+      else if ((tw.lost = (tw.lost ?? 0) + dt) >= c.take * 1.5) {
+        Object.assign(tw, { owner: 'enemy', t: 0, lost: 0 });
+        game.emit({ type: 'coastTowerLost', id: tw.id, x: tw.x, name: tw.name });
+        allPlayer = false;
+      }
+      continue;
+    }
     allPlayer = false;
     let p = 0;
     let e = 0;
