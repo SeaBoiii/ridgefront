@@ -2094,7 +2094,7 @@ function chronicleEntries(tab) {
       for (const t of types) {
         const first = CAMPAIGN.find((l) => l.enemy.faction === f && ((l.enemy.units ?? []).includes(t) || scriptHas(l, t) || (l.objective?.relief?.spawn ?? []).includes(t)));
         list.push({
-          key: `${f}:${t}`, unit: t, team: 'enemy', faction: f, group: fac.name, name: fac.names?.[t] ?? UNITS[t].name, sub: UNITS[t].role,
+          key: `${f}:${t}`, unit: t, team: 'enemy', faction: f, group: fac.name, name: fac.names?.[t] ?? UNITS[t].name, sub: fac.about?.[t]?.role ?? UNITS[t].role,
           known: !!progress.foes[`${f}:${t}`], hint: first ? `Met in Battle ${levelNo(first.id)}: ${first.name}` : `Met in battle against the ${fac.name}`,
         });
       }
@@ -2458,7 +2458,8 @@ function renderChronicleDetail(e) {
   }
   // A unit: its role, its numbers and what it is good against.
   const def = UNITS[e.unit];
-  text('p', 'years', def.role);
+  const about = (e.team === 'enemy' && FACTIONS[e.faction]?.about?.[e.unit]) || {};
+  text('p', 'years', about.role ?? def.role);
   const stats = text('dl', 'chron-stats', '');
   const stat = (k, v) => {
     if (v == null || v === '') return;
@@ -2476,8 +2477,8 @@ function renderChronicleDetail(e) {
   if (def.atk) stat('Reach', def.ranged || def.atk.range > 120 ? `${def.atk.range} (ranged)` : 'melee');
   stat('Speed', def.speed);
   stat('Armour', def.armor ? def.armor[0].toUpperCase() + def.armor.slice(1) : null);
-  text('p', 'summary', def.desc ?? '');
-  if (def.ability) text('p', 'ability-line', `${def.ability.auto ? 'Trait' : 'Ability'}: ${def.ability.name}. ${def.ability.desc ?? ''}`);
+  text('p', 'summary', about.desc ?? def.desc ?? '');
+  if (def.ability && about.ability !== false) text('p', 'ability-line', `${def.ability.auto ? 'Trait' : 'Ability'}: ${def.ability.name}. ${def.ability.desc ?? ''}`);
   // Match-ups as little figures rather than a line of names.
   const foeTeam = e.team === 'enemy' ? 'player' : 'enemy';
   const row = (cls, label, types) => {

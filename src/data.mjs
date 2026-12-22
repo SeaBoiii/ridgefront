@@ -20,6 +20,8 @@ export const FACTIONS = {
     id: 'ember', name: "Sa'alik Outlaws", fort: 'outlaw stronghold', art: 'fort-outlaw.webp',
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm'],
     names: { miner: 'Outlaw Digger', storm: 'Kahin', lancer: 'Camel Raider', blade: 'Outlaw Swordsman', archer: 'Outlaw Archer', shield: 'Outlaw Spearman' },
+    // Where a side's soldier is not what yours is: his trade, and a word about him.
+    about: { storm: { role: 'Soothsayer', desc: 'A soothsayer with a djinn bound to his brass lamp. At his call it lunges from the spout, and its lightning leaps from man to man.', ability: false } },
     colors: { faction: 'ember', accent: '#ff4f2e', light: '#ffb39f', dark: '#6e1a10', bolt: '#ffc27a', glow: 'rgba(255, 110, 60, 0.55)', veil: '#2b100c' },
     blurb: 'Outlaw raiders of the lava fields. Their kahins claim djinn familiars.',
   },
