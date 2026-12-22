@@ -39,6 +39,7 @@ export const SPEAKERS = {
   theodoreEgypt: { name: 'Theodore', title: 'Imperial commander in Egypt', portrait: 'theodore-egypt', lang: 'el', tts: 'el-GR-NestorasNeural', foe: true },
   vahan: { name: 'Vahan', title: 'Commander of the Roman army', portrait: 'vahan', lang: 'el', tts: 'el-GR-NestorasNeural', foe: true },
   george: { name: 'George', title: 'Roman commander', portrait: 'george-babylon', lang: 'el', tts: 'el-GR-NestorasNeural', foe: true },
+  garrison: { name: 'The garrison commander', title: 'Jerusalem', portrait: 'george-babylon', lang: 'el', tts: 'el-GR-NestorasNeural', foe: true },
   gregory: { name: 'Exarch Gregory', title: 'Patrician of Carthage', portrait: 'gregory', lang: 'el', tts: 'el-GR-NestorasNeural', foe: true },
   mahoe: { name: 'Mahoe Suri', title: 'Marzban of Merv', portrait: 'mahoe', lang: 'fa', tts: 'fa-IR-FaridNeural', foe: true },
   // An Arab king who fought for Rome, so he speaks Arabic; and the king of Makuria, whose court
@@ -134,7 +135,7 @@ export const SPEECHES = {
   ],
   25: [
     S('25-start', 'start', 'amr', 'We will not storm the holy city. We close the roads, and we *wait*. Hunger opens gates that no ram ever could.', 'لن نقتحمَ المدينةَ المقدّسة. سنُغلقُ الطرقَ وننتظر. الجوعُ يفتحُ أبوابًا لا يفتحُها كبش.', 'calm'),
-    S('25-foe', 'boss', 'george', 'Open the gate! Drive them off *our roads*!', 'Ανοίξτε την πύλη! Διώξτε τους από τους δρόμους μας!', 'shout', { utype: 'george' }),
+    S('25-foe', 'boss', 'garrison', 'Open the gate! Drive them off *our roads*!', 'Ανοίξτε την πύλη! Διώξτε τους από τους δρόμους μας!', 'shout', { utype: 'george' }),
     S('25-turn', 'reliefArrives', 'amr', 'Romans on the coast road, *behind us*! Turn and meet them, then back to the roads!', 'الرومُ على طريقِ الساحل، خلفَنا! استديروا ولاقوهم، ثمّ عودوا إلى الطرق!', 'shout'),
   ],
   24: [

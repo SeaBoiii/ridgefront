@@ -7,6 +7,7 @@ import test from 'node:test';
 import { CAMPAIGN, ACTS, MAPS, TRAINABLE, COMBAT_TYPES, MUSTER_SLOTS, levelNo } from '../src/data.mjs';
 import { TIMELINE } from '../src/timeline.mjs';
 import { HISTORY, BATTLES } from '../src/history.mjs';
+import { SPEECHES, SPEAKERS } from '../src/speeches.mjs';
 import { Game } from '../src/sim/game.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -125,4 +126,13 @@ test('TIMELINE covers all campaign battles and HISTORY links cleanly to new Phas
   }
   const george = HISTORY.find((h) => h.id === 'george-babylon');
   assert.deepEqual(george.battles, ['babylon'], 'George of Babylon stays scoped strictly to Babylon');
+});
+
+test('the commander at Jerusalem goes unnamed, and is not George of Babylon', () => {
+  const at = CAMPAIGN.find((l) => l.name === 'Jerusalem');
+  assert.ok(at.enemy.script.some((s) => s.spawn.includes('george')), 'he borrows the figure');
+  assert.equal(at.enemy.names.george, 'The garrison commander');
+  const says = SPEECHES[at.id].find((s) => s.utype === 'george');
+  assert.notEqual(says.who, 'george');
+  assert.ok(!/George/.test(SPEAKERS[says.who].name));
 });

@@ -929,7 +929,7 @@ export const CAMPAIGN = [
     epilogue: "Jerusalem surrendered in 637 after a long siege. The Patriarch Sophronius asked to hand the city over to the caliph Umar in person, and its people were given a covenant of safety for their lives, property and churches.",
     player: { gold: 800, miners: 5 },
     enemy: {
-      faction: 'byzantine', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer'], fortressHp: 6000, fortFloor: 1, floorMsg: 'The walls of Jerusalem are not to be stormed. Hold the road posts until the city yields.',
+      names: { george: 'The garrison commander' }, faction: 'byzantine', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer'], fortressHp: 6000, fortFloor: 1, floorMsg: 'The walls of Jerusalem are not to be stormed. Hold the road posts until the city yields.',
       turret: 1.2, gold: 250, miners: 4, maxMiners: 5, incomeMult: 0.55, research: 0.4, attackRatio: 2.6,
       start: ['shield', 'shield', 'archer', 'archer'],
       script: [
@@ -1046,7 +1046,7 @@ export const CAMPAIGN = [
     features: { ridge: { zones: [[0.44, 0.58]], height: 22, ramp: 48 } },
     units: ['miner', 'blade', 'archer', 'shield', 'sapper', 'banner', 'lancer', 'catapult'], unlock: 'banner',
     brief: 'Beyond Jalula, the Royal Road climbs into the snowy Zagros defile at Hulwan. Standard-Bearers now carry your banner into the line: their aura speeds attacks, steadies morale, and mends light wounds between clashes. Seize the high mountain ridge and force the pass.',
-    epilogue: 'Hulwan guarded the ancient highway from Mesopotamia onto the Iranian plateau. After Jalula in 637, al-Qa\'qa\' ibn Amr secured the pass as Persian forces withdrew deeper into the Zagros.',
+    epilogue: 'Hulwan guarded the ancient highway from Mesopotamia onto the Iranian plateau. After Jalula in 637 the town was taken as Persian forces withdrew deeper into the Zagros. One tradition gives the pursuit to al-Qa\'qa\' ibn Amr; another names Jarir ibn Abdallah.',
     player: { gold: 800, miners: 5, start: ['banner', 'shield', 'shield', 'archer'] },
     enemy: {
       faction: 'persian', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'elephant'], fortressHp: 4400, turret: 1.3, gold: 380, miners: 5, incomeMult: 1.0, research: 0.7,
@@ -1181,7 +1181,7 @@ export const CAMPAIGN = [
     objective: { kind: 'escort', to: 'enemy', groups: 3, need: 2, every: 35, start: 70, unit: 'ram', terms: true, label: 'Bring the rams to the gate', summary: 'Three roofed rams roll out from your lines. Get at least two to the walls of Babylon: when they batter the gate, the garrison asks for terms.' },
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'],
     brief: 'Babylon, the great Roman fortress where the Nile meets the Delta, its moat fed by the river and its boats beyond your reach. Amr’s army has sat before it for months. Roll roofed rams down the open approach and keep the garrison’s sorties off them. The rams are the game’s invention; the fortress was worn down, not battered in.',
-    epilogue: 'No ram broke Babylon. The fortress held out for months and surrendered on terms in the spring of 641, and its garrison left by the river. Alexandria followed the next year.',
+    epilogue: 'No ram broke Babylon. The fortress held out for months and surrendered on terms in the spring of 641, and its garrison left by the river. Alexandria came to terms that November.',
     player: { gold: 850, miners: 5 },
     enemy: {
       faction: 'byzantine', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer'], fortressHp: 5600, fortFloor: 0.45, floorMsg: 'The walls of Babylon are too thick to break: get the rams to the gate.', turret: 1.5, gold: 350, miners: 5, incomeMult: 1.0, research: 0.8,
