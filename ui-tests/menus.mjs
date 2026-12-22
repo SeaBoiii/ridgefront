@@ -626,6 +626,35 @@ for (const vp of VIEWPORTS) {
   }
 }
 
+// Added to the Home Screen there is no address bar, and the page runs under the phone's clock and
+// camera: nothing may be left as an empty strip up there, and nothing may be hidden by them.
+describe('installed app', () => {
+  for (const vp of [
+    { name: 'installed, upright', width: 393, height: 852, touch: true, insets: { top: 59, bottom: 34 } },
+    { name: 'installed, sideways', width: 852, height: 393, touch: true, insets: { left: 59, right: 59, bottom: 21 } },
+    { name: 'installed, small and sideways', width: 667, height: 375, touch: true, insets: {} },
+  ]) {
+    test(`${vp.name}: the title uses the whole screen`, async () => {
+      const page = await open(vp, 'veteran');
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: vp.insets });
+      await settle(page);
+      await check(page, vp, 'title');
+      const top = await page.evaluate(() => {
+        const band = getComputedStyle(document.querySelector('.title-screen'), '::before');
+        return { band: band.borderBottomWidth, app: document.querySelector('#app').clientHeight, tall: innerHeight, sound: document.querySelector('.title-sound').getBoundingClientRect().top };
+      });
+      assert.equal(top.band, '0px', 'no dark band across the top');
+      assert.equal(top.app, top.tall, 'the page is as tall as the screen');
+      const inset = vp.insets.top ?? 0;
+      assert.ok(top.sound >= inset && top.sound <= Math.max(8, inset) + 4, `the sound button sits right under the clock (${top.sound} px, clock ${inset} px)`);
+      await goTo(page, 'campaign');
+      await check(page, vp, 'campaign');
+      await page.context().close();
+    });
+  }
+});
+
 // Installed once, the game must start with no connection: every module and the art of the first
 // screens come from the service worker's shell.
 describe('offline start', () => {

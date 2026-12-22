@@ -3496,11 +3496,14 @@ function hidePeek() {
 const STANDALONE = () => !!(navigator.standalone || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches);
 const TOUCH_DEVICE = matchMedia('(pointer: coarse)');
 function goFullscreen() {
-  if (!settings.fullscreen || !TOUCH_DEVICE.matches || STANDALONE() || document.fullscreenElement) return;
+  if (!settings.fullscreen || !TOUCH_DEVICE.matches || navigator.standalone || matchMedia('(display-mode: fullscreen)').matches || document.fullscreenElement) return;
   const root = document.documentElement;
   if (!root.requestFullscreen) return;
   root.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
 }
+// Installed before the game asked for the whole screen, it still opens under the phone's status
+// bar: the first tap takes that strip back.
+if (STANDALONE()) document.addEventListener('click', goFullscreen, true);
 const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 $('home-tip-close').addEventListener('click', () => {
   progress.seen.homeTip = true;

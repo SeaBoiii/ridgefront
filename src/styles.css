@@ -2529,3 +2529,45 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
   .cards { height: auto; align-self: stretch; min-height: 68px; }
   .card { justify-content: space-between; }
 }
+
+/* ------------------------------------------------------------------ the whole screen, up to its top edge */
+/* Installed, there is no address bar to leave room for, so the page is as tall as the screen; what
+   sits at the top keeps clear of the phone's clock and camera and no more. */
+@media (display-mode: standalone), (display-mode: fullscreen) { .app { height: 100vh; } }
+.hud-stack { margin-top: max(0px, calc(env(safe-area-inset-top) - 4px)); }
+.road-head, .road-tally { margin-top: env(safe-area-inset-top); }
+.modal { padding-top: max(10px, env(safe-area-inset-top)); }
+@media (max-height: 520px) { .toasts { margin-top: max(0px, calc(env(safe-area-inset-top) - 4px)); } }
+/* Phones: no dark band across the top of the title. The sky runs up to the edge, and the logo and
+   the menu grow into the room. */
+@media (max-width: 640px), (max-height: 520px) {
+  .title-screen::before { height: calc(env(safe-area-inset-top) + 48px); border: 0; box-shadow: none; background: linear-gradient(rgba(8, 6, 10, 0.5), rgba(8, 6, 10, 0)); }
+  .title-sound { top: max(8px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); }
+}
+@media (max-width: 640px) {
+  .title-inner { flex: 1; justify-content: center; width: 100%; margin: 0; padding: calc(env(safe-area-inset-top) + 20px) 0 clamp(34px, 7vh, 64px); }
+}
+@media (max-width: 640px) and (min-height: 700px) {
+  .logo-wrap { width: min(420px, 94vw); }
+  .tagline { margin-bottom: 4vh; }
+  .menu { gap: 12px; }
+  .menu-tiles { gap: 12px; }
+  .menu-btn { min-height: 68px; }
+}
+@media (max-height: 520px) and (min-width: 560px) {
+  .title-inner { width: min(940px, calc(100vw - 2 * max(20px, env(safe-area-inset-left), env(safe-area-inset-right)))); padding: 6px 0 26px; }
+}
+@media (min-height: 370px) and (max-height: 520px) and (min-width: 560px) {
+  .menu { gap: 9px; }
+  .menu .menu-collect { gap: 9px; padding-top: 0; }
+  .menu .menu-btn, .menu .menu-collect .menu-btn { min-height: 54px; }
+  .menu .menu-btn.primary { min-height: 64px; }
+  .menu .menu-btn.primary span { font-size: 1.3rem; }
+}
+/* The narrowest of them: the two half buttons give their padding to the words. */
+@media (max-height: 520px) and (min-width: 560px) and (max-width: 740px) {
+  .title-inner { column-gap: 14px; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); }
+  .menu .menu-btn:not(.primary) { grid-template-columns: 22px minmax(0, 1fr); column-gap: 6px; padding-left: 12px; padding-right: 8px; }
+  .menu .menu-btn:not(.primary) .ico { width: 22px; height: 22px; }
+  .menu .menu-btn:not(.primary) span { font-size: 0.82rem; letter-spacing: 0.02em; }
+}
