@@ -2408,7 +2408,7 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
 @media (min-height: 521px) and (min-width: 1101px) {
   .order { min-width: 0; gap: 6px; padding: 9px 18px 0 8px; } /* the word sits below its key */
   .tool-row { gap: 3px; }
-  .tool-row .tool { min-width: 0; padding-left: 0; padding-right: 0; letter-spacing: 0; }
+  .tool-row .tool { flex: 1 1 auto; min-width: 0; padding-left: 0; padding-right: 0; letter-spacing: 0; } /* a longer word gets a wider button */
 }
 @media (min-height: 521px) and (min-width: 1101px) and (max-width: 1320px) {
   .order { gap: 4px; padding: 9px 14px 0 4px; font-size: 0.86rem; }
