@@ -57,7 +57,7 @@ It also includes `test/ui.test.mjs`, which reads `index.html`, the scripts and t
 - **Painted light:** a battle is drawn by the WebGL2 compositor, goes on in plain 2D when the graphics card is taken away, and is painted again when it returns.
 - **Elsewhere:** the phone Chronicle steps back to its list; installed on a phone, the title fills the screen under the clock and camera; and after one visit, the game starts offline.
 
-The first run needs `npx playwright install chromium`. Where that download is blocked, point `CHROMIUM_PATH` at an installed browser.
+The first run needs `npx playwright install chromium`. Where that download is blocked, point `CHROMIUM_PATH` at an installed browser. Use Chromium's headless shell, as GitHub does: the tests ask it to draw text with full hinting, which makes words a little wider than the full browser shows them, and only the shell listens.
 
 The battle simulation in `src/sim/` is headless and deterministic for a given seed, so the tests play full AI-versus-AI battles and every campaign level in Node, without a browser.
 

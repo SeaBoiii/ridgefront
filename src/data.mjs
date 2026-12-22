@@ -404,7 +404,7 @@ export const COMMANDER_TYPES = ['hormozd', 'bahman', 'rostam', 'theodore', 'vaha
 // accessible name.
 export const SHORT_NAME = {
   miner: 'Miner', blade: 'Sword', archer: 'Archer', shield: 'Spear', lancer: 'Rider', storm: 'Naffat', catapult: 'Mangonel',
-  mubariz: 'Mubariz', sapper: 'Sapper', banner: 'Banner', horsearcher: 'Horse bow', ballista: 'Ballista', cataphract: 'Armoured', elephant: 'Elephant',
+  mubariz: 'Mubariz', sapper: 'Sapper', banner: 'Banner', horsearcher: 'Horsebow', ballista: 'Ballista', cataphract: 'Armoured', elephant: 'Elephant',
 };
 
 export const CORE_TRAINABLE = ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult', 'mubariz'];

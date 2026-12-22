@@ -193,8 +193,9 @@ before(async () => {
     });
     server.on('exit', (code) => reject(new Error(`preview server exited (${code}); run npm run build first`)));
   });
-  // CHROMIUM_PATH points at an installed browser where Playwright's own cannot be downloaded.
-  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+  // CHROMIUM_PATH points at an installed browser where Playwright's own cannot be downloaded. Text is
+  // drawn with full hinting, its widest: a name that fits here fits on any screen.
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--font-render-hinting=full'] });
 });
 
 after(async () => {
