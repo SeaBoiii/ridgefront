@@ -56,6 +56,14 @@ The title screen offers three ways in: **Start** (or **Continue**, with your nex
   - A victory earns a star, and each battle has two **honours** worth a star each, built around what that battle is about.
   - Once an act is won, it opens a **Heroic** battle and a **Challenge** with a rule of their own.
   - The only choice over the campaign is the difficulty: Story, Normal or Hard. Iron Medals are won only on Hard.
+  - As each act opens, **the road** there is told over the painted war map. The map travels from where the last act ended to the new act's battles, a red line traces the march, and your captain tells what was won and where the road goes now, in Arabic with English subtitles.
+  - The last battle ends with **the road's end**, which shows:
+    - the whole road across the map, battle by battle;
+    - what the campaign won;
+    - the captain's last word;
+    - a choice of the Chronicle, the War Council or the menu.
+
+    The act card replays both.
 - **Skirmish** (opens after the first battle): it opens ready to fight, with three large tiles for the battlefield, the enemy and its commander. **More options** opens five tabs:
   - the battlefield and its condition;
   - the armies: play any of six sides against any of six;
@@ -255,8 +263,8 @@ Every battlefield has its own painted backdrop, its own scenery along the far ed
 - sandstone hoodoos in the Red Wadi, and reed houses and water buffalo in the marshes;
 - glowing basalt on the Harrat, and snow-laden firs in the Taurus;
 - a waterwheel on the Euphrates, and cypresses and a fallen column in the orchards of Damascus;
-- papyrus and feluccas in the Nile Delta, the arched bridge of Isfahan, and the Pharos of Alexandria;
-- the aqueduct and the bay at Carthage, and the turquoise dome of Merv on the steppe of Khorasan.
+- papyrus and feluccas in the Nile Delta, the walled city and fire temple of Isfahan, and the Pharos of Alexandria;
+- the aqueduct and the bay at Carthage, and the earthen ramparts and stupa of the steppe cities of Khorasan.
 
 ## Strongholds that crack, burn and fall
 
@@ -295,7 +303,7 @@ Field orders (tips) stay until you dismiss them, and some appear exactly when yo
 
 The Chronicle collects your army, the enemy's troops and the commanders of the conquests, each with its stick figure on a small stage. Commanders also have a painted portrait, history notes and sources. Anything not yet met waits as a black silhouette.
 
-**The war** tab traces your campaign on a painted map of the region, year by year. Choose a region (Iraq, Syria and Palestine, Egypt, Iran, Ifriqiya, Khorasan, Makuria) and the map brings its battles forward.
+**The war** tab traces your campaign, year by year, on a painted map that runs from Carthage to Balkh and south to Makuria, with every battle where it was fought. Choose a region (Iraq, Syria and Palestine, Egypt, Iran, Ifriqiya, Khorasan, Makuria) and the map brings its battles forward.
 
 ## Armoury, settings and cheats
 
@@ -361,8 +369,22 @@ Every key can be changed in Settings, Keys. A gamepad works too.
 
 - **Music** is synthesised live with the Web Audio API: oud, qanun, ney, zurna, darbuka, daf, riq and naqqara kettle drums over a bowed drone.
   - The battle score is in maqam Hijaz on D, and builds as the fighting intensifies.
+  - Each front has its own colour:
+    - Persia: a stately march;
+    - Rome: brass and chant;
+    - Makuria: a pentatonic line;
+    - Carthage: a Dorian ghaita over a bendir, walking in threes, with the Roman cornu answering;
+    - Khorasan: Silk Road songs on the surnay, in Shur, over the doira.
   - The menu theme is in maqam Bayati, with its true quarter-tone second, carried by the ney.
-- **Commanders speak** at the turning points of campaign battles, with English subtitles: the Muslim commanders in Arabic, the Persians in Persian and the Romans in Greek. Every line is recorded with Fish Audio's official voices (`scripts/voices_fish.py`).
+  - The road between the acts has its own song, the ney over a caravan's walking oud. At the road's end the title theme comes back.
+- **Commanders speak** at the turning points of campaign battles, with English subtitles:
+  - the Muslim commanders in Arabic;
+  - the Persians in Persian;
+  - the Romans in Greek;
+  - Jabalah, king of Ghassan, in Arabic;
+  - Qalidurut, king of Makuria, in Greek, the written language of his court.
+
+  Your captain tells the road between the acts. Every line is recorded with Fish Audio's official voices (`scripts/voices_fish.py`). Commanders who meet in the same battle never share a voice, and Amr and Abdallah, who lead back-to-back battles in Africa, have one each.
 - **Battle sounds** layer real recordings over synthesised bodies: steel on steel, shields, bows and arrows, camels, horses and elephants, war drums, mangonels, fire and collapsing stone. Every map has a recorded ambience bed.
 - **Sources:** all recordings are CC0 or CC BY, from [freesound.org](https://freesound.org/). Each is listed with its author and licence in [`assets/audio/CREDITS.md`](assets/audio/CREDITS.md).
 
@@ -448,12 +470,13 @@ Soldiers, horses, camels, elephants, engines, ragdolls and effects are drawn in 
   - every map's scenery sprites in `props/`, the emblems and the ornaments;
   - the Reed Marshes, Juniper Heights, Harrat of Embers, Euphrates, Ctesiphon, Damascus, Isfahan, Carthage and Khorasan backdrops;
   - the Chronicle portraits: every figure is seen from behind, or with the face hidden;
-  - the Persian, Roman, outlaw and Sogdian fortresses;
+  - the Persian, Roman, outlaw, Sogdian and Carthaginian fortresses;
+  - the war map, and the captain above Balkh at the road's end;
   - the gold deposits, the foreground clumps, and the ram shed and supply cart;
   - the Forge's icons (the capstones included) and workshop, the war-horn icons and the app icon;
   - this page's banner.
 - **Generated with Higgsfield (GPT Image 2.6):** the desert citadel, the logo, the Red Wadi and the Taurus Snows.
-- **From the campaign expansion:** the Alexandria backdrop, the Carthaginian fortress, and the portraits of Gregory and Mahoe Suri. Its Isfahan, Carthage and Khorasan backdrops, Sogdian fortress and al-Ahnaf portrait were repainted with Codex to match the rest of the game.
+- **From the campaign expansion:** the Alexandria backdrop. The expansion's other backdrops, fortresses and portraits were repainted with Codex to match the rest of the game.
 
 The display type is [Reem Kufi](https://github.com/aliftype/reem-kufi) by Khaled Hosny and the Reem Kufi Project Authors, under the SIL Open Font License 1.1 (`assets/fonts/OFL.txt`).
 
@@ -476,9 +499,12 @@ Shared direction for the Codex art: an original side-view 2D strategy game set i
 - `sunscar.webp`: Ultra-wide landscape background for an original side-view 2D strategy game. Paint a vast red sandstone canyon at late golden afternoon in layered ink and gouache: towering layered mesas and natural stone arches, distant buttes fading into dusty heat haze, a few dry junipers and scrub on ledges, warm ochre, terracotta and rust palette under a pale turquoise sky with long thin clouds. The sky and cliffs fill the top two-thirds. The lower quarter is a nearly level, quiet dusty earthen plain running from left to right, uncluttered, for overlaying small animated characters later. Clear atmospheric perspective, fine hand-painted texture, restrained contrast. No characters, buildings, flags, text, logo, borders, or interface.
 - `frostmere.webp`: Ultra-wide landscape background for an original side-view 2D strategy game. Paint a frozen high mountain pass on a clear winter morning in layered ink and gouache: snow-covered jagged peaks, a frozen waterfall on a cliff, dark pine forests dusted with snow, drifting snow haze in the valleys, cold blue, slate and soft violet palette with a pale gold sunrise glow behind the peaks. The sky and mountains fill the top two-thirds. The lower quarter is a nearly level, quiet snowy earthen plain running from left to right, uncluttered, for overlaying small animated characters later. Clear atmospheric perspective, fine hand-painted texture, restrained contrast. No characters, buildings, flags, text, logo, borders, or interface.
 - `isfahan.webp`, `carthage.webp`, `khorasan.webp` (repainted to match the original backdrops): ground-level views in rich hand-painted gouache, with a warm hazy blue sky. The scenery meets a plain band of sandy ground at 74% of the height.
-  - Isfahan: a green river valley on the Iranian plateau, the river under a long arched stone bridge, patchwork fields, the mud-brick city with domes and a citadel, snowy Zagros peaks on one side.
+  - Isfahan, as it was in 642: a green river valley on the Iranian plateau, a short Sasanian stone bridge, patchwork fields, the mud-brick city with rounded bastions, a citadel on its mound and a domed fire temple, snowy Zagros peaks on one side.
   - Carthage: Roman ruins (a temple front and an arch) on a low rise, a long aqueduct, scattered olive trees on dry golden ground, a blue Mediterranean bay with a headland.
-  - Khorasan: dry golden steppe and scrub, a long-walled Silk Road city (Merv) with towers and one turquoise dome, a thin oasis line of poplars and channels, a distant camel caravan, the faint snowy Hindu Kush.
+  - Khorasan, as it was in 651: dry golden steppe and scrub, a long-walled Silk Road city with rounded towers, a citadel mound and a Buddhist stupa beside it, a thin oasis line of poplars and channels, a distant camel caravan, the faint snowy Hindu Kush.
+- `fort-carthage.webp`: the Byzantine fortress of Carthage in the exact style and flat front elevation of `fort-roman.webp`: an arched gatehouse with a portcullis on the left, a crenellated curtain wall, a tall square tower on the right, limestone re-used from the Roman city with bands of brick, crimson-magenta banners with a gold cross, on a transparent background. The stone was then lightened toward African limestone.
+- `ui/warmap.webp`: an antique painted map from Tunisia to Afghanistan and from the Black Sea to the Horn of Africa, painted over a guide plotted from longitude and latitude, so every pin lands where its battle was fought.
+- `ui/epilogue.webp`: the captain, seen from behind on a low ridge at sunset, looking out over the earthen walls of Balkh, his column winding up the road behind him.
 - `fort-khorasan.webp`: the Sogdian citadel in the exact style and proportions of the Persian and Roman fortresses: a gate on the left, crenellated walls and a tall tower on the right, mud-brick and fired brick with turquoise glazed-tile bands and teal banners, on a transparent background.
 - `portraits/ahnaf.webp`: al-Ahnaf ibn Qays, like the other Chronicle portraits: a rider seen from behind and to the side, never the face, in a white turban and dark cloak on a brown horse. He looks over the plains of Khorasan toward a walled city under a warm, cloudy sky.
 - `forge/cap-*.webp`: the six mastery capstones, in the style of the other Forge icons:
