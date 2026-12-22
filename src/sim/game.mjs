@@ -2801,7 +2801,8 @@ export class Game {
   lightning(u, target, mult) {
     const team = this.teams[u.team];
     const fire = this.fiery(u);
-    const pts = [[u.x + u.facing * 16, 66]];
+    // A kahin's comes from the hands of his djinn, out over the lamp.
+    const pts = [fire ? [u.x + u.facing * 16, 66] : [u.x + u.facing * Math.min(42, Math.abs(target.x - u.x) * 0.6), 58]];
     let dmg = u.def.atk.dmg * mult * (fire ? 0.88 : 1);
     if (target.isFort) {
       pts.push([this.frontX(target) + target.dir * 20, this.rng.range(80, 180)]);

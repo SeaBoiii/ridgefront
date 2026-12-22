@@ -4,7 +4,8 @@
 // origin at the feet.
 import { TEAM_COLORS, teamColors } from '../data.mjs';
 import { drawElephant } from './elephant.mjs';
-import { light, figure, arm, belt, brute, bruteArm, kitFor, shade, lit } from './dress.mjs';
+import { GHUL, IFRIT, drawGhul, drawIfrit, drawKahin } from './jinn.mjs';
+import { light, figure, arm, belt, kitFor, shade, lit } from './dress.mjs';
 
 const PI = Math.PI;
 const TAU = PI * 2;
@@ -1605,7 +1606,31 @@ function drawShield(ctx, J, p, u, col, w) {
   nearArm(ctx, J);
 }
 
-function stormRig(u, vis, now) {
+// The kahin plants his staff and conjures with his free hand; the djinn in the lamp does the rest.
+function kahinRig(u, vis, now) {
+  const rest = { lean: 0.02, head: 0.04, lN: [0.2, -0.1], lF: [-0.2, -0.05], aN: [0.2, 0.95], aF: [0.55, 0.75], staff: 0.05, glow: 0.35, call: 0, reach: 0 };
+  if (u.state === 'cheer') return { ...cheer(vis, now), aF: rest.aF, staff: 0.05, glow: 0.8, call: 0.7 };
+  if (u.atk) {
+    const a = u.atk;
+    const dur = a.dur ?? u.def.atk.dur;
+    const rel = (a.windup ?? u.def.atk.windup) / dur;
+    return keys([
+      [0, rest],
+      [rel * 0.9, { ...rest, lean: -0.15, head: -0.18, lN: [0.28, -0.1], lF: [-0.32, -0.05], aN: [2.5, 0.35], aF: [0.7, 0.75], glow: 1.6, call: 1 }, 'out'],
+      [rel * 1.08, { ...rest, lean: 0.24, head: 0.06, hipX: 2, lN: [0.6, -0.5], lF: [-0.45, -0.15], aN: [1.5, 0.05], staff: 0.14, glow: 2, call: 0.5, reach: 1 }, 'snap'],
+      [Math.min(0.92, rel * 1.08 + 0.2), { ...rest, lean: 0.2, hipX: 1.6, lN: [0.55, -0.45], lF: [-0.4, -0.12], aN: [1.45, 0.1], staff: 0.12, glow: 1.4, call: 0.3, reach: 0.85 }],
+      [1, rest, 'inOut'],
+    ], a.t / dur);
+  }
+  const p = { ...locomotion(vis, speedOf(u, vis), 0, now), staff: 0.05, call: 0, reach: 0 };
+  p.aN = [0.2 + Math.sin(vis.walk) * 0.16 * p.m, 0.95];
+  p.aF = [0.55, 0.75];
+  p.glow = 0.35 + Math.sin(now * 3 + vis.seed * 9) * 0.1;
+  return hitRecoil(p, vis, now);
+}
+
+function stormRig(u, vis, now, game) {
+  if (u.team === 'enemy' && teamColors(game, u.team).faction === 'ember') return kahinRig(u, vis, now);
   if (u.state === 'cheer') return { ...cheer(vis, now), staff: 0, glow: 0.6 };
   if (u.atk) {
     const a = u.atk;
@@ -1749,161 +1774,7 @@ function drawStorm(ctx, J, p, u, col, w, vis, now) {
     drawNaffat(ctx, J, p, u, col, w, vis, now);
     return;
   }
-  // Long robe from the shoulders to the ankles; the hem flutters.
-  const S = speedOf(u, vis);
-  const flutter = Math.sin(now * 7 + vis.seed * 3) * 1.4 + Math.sin(vis.walk * 2) * 2 * clamp(S / 40, 0, 1);
-  const fx = (J.fN.x + J.fF.x) / 2;
-  const fy = Math.max(J.fN.y, J.fF.y) - 5;
-  body(ctx, J, w);
-  ctx.beginPath();
-  ctx.moveTo(J.neck.x - 3, J.neck.y + 1);
-  ctx.lineTo(J.neck.x + 3, J.neck.y + 1);
-  ctx.quadraticCurveTo(J.hip.x + 7, J.hip.y, fx + 10 + flutter, fy);
-  ctx.quadraticCurveTo(fx, fy + 3, fx - 11 - flutter, fy - 1);
-  ctx.quadraticCurveTo(J.hip.x - 7, J.hip.y, J.neck.x - 3, J.neck.y + 1);
-  ctx.closePath();
-  ctx.fillStyle = '#211b26';
-  ctx.fill();
-  ctx.lineWidth = 1.2;
-  ctx.strokeStyle = INK;
-  ctx.stroke();
-  // Embroidered hem and a stripe down the front.
-  ctx.beginPath();
-  ctx.moveTo(fx + 10 + flutter, fy);
-  ctx.quadraticCurveTo(fx, fy + 3, fx - 11 - flutter, fy - 1);
-  ctx.lineWidth = 2.2;
-  ctx.strokeStyle = col.accent;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(fx + 8 + flutter, fy - 2.6);
-  ctx.quadraticCurveTo(fx, fy + 0.4, fx - 9 - flutter, fy - 3.4);
-  ctx.lineWidth = 0.9;
-  ctx.strokeStyle = BRASS;
-  ctx.stroke();
-  line(ctx, [{ x: J.neck.x + 2, y: J.neck.y + 3 }, { x: (J.hip.x + fx) / 2 + 5, y: (J.hip.y + fy) / 2 }], 1.5, BRASS);
-  // Deep hood.
-  inHead(ctx, J, (r) => {
-    ctx.beginPath();
-    ctx.moveTo(r * 0.95, r * 0.75);
-    ctx.quadraticCurveTo(r * 1.5, -r * 1.2, -r * 0.2, -r * 1.55);
-    ctx.quadraticCurveTo(-r * 1.9, -r * 1.2, -r * 1.7, r * 1.6);
-    ctx.lineTo(-r * 0.4, r * 1.4);
-    ctx.closePath();
-    ctx.fillStyle = '#2c2433';
-    ctx.fill();
-    ctx.lineWidth = 1.1;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(r * 0.95, r * 0.75);
-    ctx.quadraticCurveTo(r * 1.5, -r * 1.2, -r * 0.2, -r * 1.55);
-    ctx.lineWidth = 1.4;
-    ctx.strokeStyle = col.accent;
-    ctx.stroke();
-    ctx.fillStyle = col.bolt;
-    ctx.beginPath();
-    ctx.arc(r * 0.45, -r * 0.05, 1.2, 0, TAU);
-    ctx.fill();
-  });
-  // Staff with a hook, and a brass oil lamp swinging from it.
-  const ang = p.staff ?? 0.1;
-  const base = { x: J.hN.x - Math.sin(ang) * 18, y: J.hN.y + Math.cos(ang) * 18 };
-  const top = weapon(ctx, base, ang, 46, 2, WOOD_DARK);
-  const tx = Math.sin(ang);
-  const ty = -Math.cos(ang);
-  const hook = { x: top.x + tx * 3 + -ty * 5, y: top.y + ty * 3 + tx * 5 };
-  ctx.beginPath();
-  ctx.moveTo(top.x, top.y);
-  ctx.quadraticCurveTo(top.x + tx * 6 - ty * 1, top.y + ty * 6 + tx * 1, hook.x, hook.y);
-  ctx.lineWidth = 3.2;
-  ctx.strokeStyle = INK;
-  ctx.stroke();
-  ctx.lineWidth = 1.6;
-  ctx.strokeStyle = BRASS;
-  ctx.stroke();
-  const swing = Math.sin(now * 2.6 + vis.seed * 7) * 0.25 - ang * 0.6;
-  const lamp = { x: hook.x + Math.sin(swing) * 7, y: hook.y + Math.cos(swing) * 7 };
-  line(ctx, [hook, lamp], 0.9, INK);
-  ctx.save();
-  ctx.translate(lamp.x, lamp.y);
-  ctx.beginPath();
-  ctx.moveTo(-4.5, 1);
-  ctx.quadraticCurveTo(-4, 5, 1, 4.6);
-  ctx.quadraticCurveTo(5, 4.2, 7.5, 1.2);
-  ctx.lineTo(4, 1.6);
-  ctx.quadraticCurveTo(0, -1.8, -4.5, 1);
-  ctx.closePath();
-  ctx.fillStyle = BRASS;
-  ctx.fill();
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = INK;
-  ctx.stroke();
-  ctx.restore();
-  const flame = { x: lamp.x + 7, y: lamp.y - 0.5 };
-  const focus = has(col, 'focus');
-  const g = Math.max(0, p.glow ?? 0.3) * (focus ? 1.5 : 1);
-  if (focus) {
-    // Brass seals: a ring of glowing script-free sigils turns around the lamp.
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = col.glow;
-    ctx.lineWidth = 1;
-    const rot = now * 1.2;
-    for (let i = 0; i < 6; i++) {
-      const a = rot + (i / 6) * TAU;
-      const x = flame.x + Math.cos(a) * 11;
-      const y = flame.y + Math.sin(a) * 4 - 2;
-      ctx.beginPath();
-      ctx.moveTo(x - 1.6, y);
-      ctx.lineTo(x, y - 1.6);
-      ctx.lineTo(x + 1.6, y);
-      ctx.lineTo(x, y + 1.6);
-      ctx.closePath();
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const rad = ctx.createRadialGradient(flame.x, flame.y, 0, flame.x, flame.y, 6 + g * 9);
-  rad.addColorStop(0, col.bolt);
-  rad.addColorStop(0.35, col.glow);
-  rad.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = rad;
-  ctx.beginPath();
-  ctx.arc(flame.x, flame.y, 6 + g * 9, 0, TAU);
-  ctx.fill();
-  // The bound djinn: a wisp of smoke curling up out of the lamp, with two bright eyes.
-  const wob = now * 2.2 + vis.seed * 9;
-  const rise = 10 + g * 6;
-  const pts = [];
-  for (let i = 0; i <= 6; i++) {
-    const k = i / 6;
-    pts.push({ x: flame.x + Math.sin(wob + k * 3.4) * (2 + k * 4), y: flame.y - k * rise - 2 });
-  }
-  ctx.beginPath();
-  ctx.moveTo(pts[0].x, pts[0].y);
-  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-  ctx.lineWidth = 2.4;
-  ctx.strokeStyle = col.glow;
-  ctx.stroke();
-  const hd = pts[pts.length - 1];
-  ctx.beginPath();
-  ctx.arc(hd.x, hd.y - 1, 2.8 + g * 0.6, 0, TAU);
-  ctx.fillStyle = col.glow;
-  ctx.fill();
-  ctx.fillStyle = col.bolt;
-  ctx.fillRect(hd.x - 1.6, hd.y - 1.6, 1.1, 1.1);
-  ctx.fillRect(hd.x + 0.6, hd.y - 1.6, 1.1, 1.1);
-  ctx.restore();
-  ctx.beginPath();
-  ctx.moveTo(flame.x, flame.y - 3);
-  ctx.quadraticCurveTo(flame.x + 2, flame.y, flame.x, flame.y + 1);
-  ctx.quadraticCurveTo(flame.x - 2, flame.y, flame.x, flame.y - 3);
-  ctx.fillStyle = col.light;
-  ctx.fill();
-  nearArm(ctx, J);
-  vis.orb = flame;
+  vis.orb = drawKahin(ctx, J, p, col, _kit, live(u, vis, now));
 }
 
 // ---------------------------------------------------------------- camel
@@ -3191,111 +3062,6 @@ function bruteRig(u, vis, now) {
   return hitRecoil(p, vis, now);
 }
 
-const GHUL = '#6d6a55'; // the grey-green of something long dead
-const IFRIT = '#4a2a22'; // burnt basalt
-function drawBrute(ctx, J, p, u, col, w, vis, now) {
-  // Bony ridge down the hunched back.
-  const back = (k) => ({ x: J.hip.x + (J.neck.x - J.hip.x) * k, y: J.hip.y + (J.neck.y - J.hip.y) * k });
-  for (let i = 1; i <= 4; i++) {
-    const b = back(0.2 + i * 0.17);
-    const n = { x: -Math.cos(J.lean), y: -Math.sin(J.lean) };
-    ctx.beginPath();
-    ctx.moveTo(b.x - 2, b.y - 1);
-    ctx.lineTo(b.x + n.x * 6 - 1, b.y + n.y * 6 - 3);
-    ctx.lineTo(b.x + 2, b.y + 1);
-    ctx.closePath();
-    ctx.fillStyle = BONE;
-    ctx.fill();
-  }
-  brute(ctx, J, GHUL, 0.92, 1.05);
-  // A ragged hide about the hips, a rope of teeth across the chest.
-  ctx.lineWidth = 1.2;
-  ctx.strokeStyle = INK;
-  ctx.beginPath();
-  ctx.moveTo(J.hip.x - 6, J.hip.y - 1);
-  ctx.lineTo(J.hip.x + 6, J.hip.y - 1);
-  ctx.lineTo(J.hip.x + 4, J.hip.y + 9);
-  ctx.lineTo(J.hip.x + 1, J.hip.y + 6);
-  ctx.lineTo(J.hip.x - 1, J.hip.y + 10);
-  ctx.lineTo(J.hip.x - 5, J.hip.y + 7);
-  ctx.closePath();
-  ctx.fillStyle = col.dark;
-  ctx.fill();
-  ctx.stroke();
-  line(ctx, [{ x: J.hip.x - 6, y: J.hip.y - 0.6 }, { x: J.hip.x + 6, y: J.hip.y - 0.6 }], 2.6, '#6b4a2c');
-  if (light.fine) {
-    for (let i = 0; i < 6; i++) {
-      const k = i / 5;
-      const tx = lerp(J.neck.x - 4, J.neck.x + 5, k);
-      const ty = J.neck.y + 3.4 + Math.sin(k * PI) * 4;
-      ctx.beginPath();
-      ctx.moveTo(tx - 0.9, ty);
-      ctx.lineTo(tx + 0.9, ty);
-      ctx.lineTo(tx, ty + 3);
-      ctx.closePath();
-      ctx.fillStyle = BONE;
-      ctx.fill();
-    }
-  }
-  // Matted mane and short curled horns.
-  inHead(ctx, J, (r) => {
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.6;
-    for (let i = 0; i < 5; i++) {
-      const a = -0.6 - i * 0.45;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8);
-      ctx.quadraticCurveTo(Math.cos(a) * r * 1.5 - 3, Math.sin(a) * r * 1.5, Math.cos(a) * r * 1.7 - 5, Math.sin(a) * r * 1.4 + 3);
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.moveTo(r * 0.1, -r * 0.8);
-    ctx.quadraticCurveTo(r * 1.2, -r * 1.7, r * 0.5, -r * 2.1);
-    ctx.lineWidth = 2.4;
-    ctx.strokeStyle = BONE;
-    ctx.stroke();
-  }, 1.05);
-  // Glowing eyes.
-  const flick = 0.7 + Math.sin(now * 11 + vis.seed * 4) * 0.3;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.fillStyle = `rgba(255,190,70,${flick})`;
-  inHead(ctx, J, (r) => {
-    ctx.fillRect(r * 0.35, -r * 0.2, 2.6, 1.6);
-    ctx.fillRect(r * 0.8, -r * 0.15, 1.8, 1.4);
-  }, 1.05);
-  ctx.restore();
-  // Bone club bound with spikes.
-  const a = p.club ?? 0.5;
-  const base = J.hN;
-  const len = 27;
-  const tx = Math.sin(a);
-  const ty = -Math.cos(a);
-  const end = { x: base.x + tx * len, y: base.y + ty * len };
-  line(ctx, [base, end], 5.4, INK);
-  line(ctx, [base, end], 3.6, BONE);
-  ctx.beginPath();
-  ctx.arc(end.x, end.y, 4.6, 0, TAU);
-  ctx.arc(end.x - ty * 2.5, end.y + tx * 2.5, 3.2, 0, TAU);
-  ctx.fillStyle = BONE;
-  ctx.fill();
-  ctx.lineWidth = 1.4;
-  ctx.strokeStyle = INK;
-  ctx.stroke();
-  for (let i = 0; i < 3; i++) {
-    const k = 0.55 + i * 0.16;
-    const px = base.x + tx * len * k;
-    const py = base.y + ty * len * k;
-    for (const s of [-1, 1]) line(ctx, [{ x: px + s * -ty * 2.5, y: py + s * tx * 2.5 }, { x: px + s * -ty * 6.5, y: py + s * tx * 6.5 }], 1.4, INK);
-  }
-  bruteArm(ctx, J, GHUL, 0.92);
-  // Long claws on the near hand.
-  for (let i = -1; i <= 1; i++) {
-    const h = J.hN;
-    line(ctx, [h, { x: h.x + Math.cos(0.4 + i * 0.4) * 5, y: h.y + Math.sin(0.4 + i * 0.4) * 5 }], 1.1, BONE);
-  }
-}
-
 // ---------------------------------------------------------------- the Ifrit (boss)
 
 function warlordRig(u, vis, now) {
@@ -3325,148 +3091,8 @@ function warlordRig(u, vis, now) {
   return hitRecoil(p, vis, now);
 }
 
-function flameTongue(ctx, x, y, h, wv, color) {
-  ctx.beginPath();
-  ctx.moveTo(x - 3, y);
-  ctx.quadraticCurveTo(x - 4 + wv, y - h * 0.5, x + wv * 1.6, y - h);
-  ctx.quadraticCurveTo(x + 3 + wv * 0.5, y - h * 0.45, x + 3, y);
-  ctx.closePath();
-  ctx.fillStyle = color;
-  ctx.fill();
-}
-
-function drawWarlord(ctx, J, p, u, col, w, vis, now) {
-  // Mantle of smoke trailing behind.
-  const S = speedOf(u, vis);
-  const wave = Math.sin(now * 3 + vis.seed) * 3 + Math.sin(vis.walk * 2) * 2 * clamp(S / 40, 0, 1);
-  ctx.beginPath();
-  ctx.moveTo(J.neck.x - 3, J.neck.y + 1);
-  ctx.bezierCurveTo(J.hip.x - 16 - wave, J.hip.y - 10, J.hip.x - 24 - wave * 1.5, J.hip.y + 4, J.hip.x - 20 - wave * 2, J.hip.y + 20);
-  ctx.quadraticCurveTo(J.hip.x - 12, J.hip.y + 10, J.hip.x - 6, J.hip.y + 15);
-  ctx.quadraticCurveTo(J.hip.x - 4, J.hip.y, J.neck.x + 2, J.neck.y + 2);
-  ctx.closePath();
-  ctx.fillStyle = 'rgba(28,18,18,0.85)';
-  ctx.fill();
-  ctx.lineWidth = 1.2;
-  ctx.strokeStyle = 'rgba(255,120,50,0.45)';
-  ctx.stroke();
-  brute(ctx, J, IFRIT, 0.86, 1.05);
-  // Ember veins in the chest.
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const pulse = 0.55 + Math.sin(now * 4 + vis.seed) * 0.25 + (p.roar ?? 0) * 0.4;
-  const v = (k) => ({ x: J.hip.x + (J.neck.x - J.hip.x) * k, y: J.hip.y + (J.neck.y - J.hip.y) * k });
-  ctx.strokeStyle = `rgba(255,140,50,${pulse})`;
-  ctx.lineWidth = 1.1;
-  ctx.beginPath();
-  const a1 = v(0.25);
-  const a2 = v(0.55);
-  const a3 = v(0.85);
-  ctx.moveTo(a1.x + 1, a1.y);
-  ctx.lineTo(a2.x + 2.2, a2.y - 1);
-  ctx.lineTo(a2.x - 1, a2.y + 2);
-  ctx.moveTo(a2.x + 2.2, a2.y - 1);
-  ctx.lineTo(a3.x + 1.5, a3.y);
-  ctx.stroke();
-  ctx.restore();
-  // Brass pauldron.
-  ctx.beginPath();
-  ctx.arc(J.sh.x, J.sh.y + 1, 5, 0, TAU);
-  ctx.fillStyle = '#7a5a2a';
-  ctx.fill();
-  ctx.lineWidth = 1.2;
-  ctx.strokeStyle = INK;
-  ctx.stroke();
-  // Crown of fire and sweeping horns.
-  const h = J.head;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const t = now * 9 + vis.seed * 5;
-  inHead(ctx, J, (r) => {
-    for (let i = 0; i < 5; i++) {
-      const x = -r * 0.9 + i * r * 0.42;
-      const hgt = r * (1.4 + Math.sin(t + i * 1.9) * 0.35 + (i === 2 ? 0.6 : 0)) + (p.roar ?? 0) * 6;
-      const wv = Math.sin(t * 0.8 + i) * 2 - 1.5;
-      flameTongue(ctx, x, -r * 0.55, hgt, wv, 'rgba(255,110,30,0.75)');
-      flameTongue(ctx, x + 0.4, -r * 0.6, hgt * 0.6, wv * 0.6, 'rgba(255,220,120,0.8)');
-    }
-  }, 1.1);
-  ctx.restore();
-  for (const s of [-1, 1]) {
-    ctx.beginPath();
-    ctx.moveTo(h.x + s * 3, h.y - 4);
-    ctx.bezierCurveTo(h.x + s * 15, h.y - 4, h.x + s * 15, h.y - 18, h.x + s * 7, h.y - 23);
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#2a2120';
-    ctx.stroke();
-    ctx.lineWidth = 1.2;
-    ctx.strokeStyle = '#ff8a3c';
-    ctx.beginPath();
-    ctx.moveTo(h.x + s * 11, h.y - 15);
-    ctx.quadraticCurveTo(h.x + s * 10, h.y - 20, h.x + s * 7, h.y - 23);
-    ctx.stroke();
-  }
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.fillStyle = '#ffd27a';
-  ctx.beginPath();
-  ctx.arc(h.x + 3, h.y - 0.5, 1.7, 0, TAU);
-  ctx.fill();
-  ctx.restore();
-  // Great curved blade.
-  const a = p.axe ?? 0.4;
-  const tx = Math.sin(a);
-  const ty = -Math.cos(a);
-  const nx = -ty;
-  const ny = tx;
-  const base = { x: J.hN.x - tx * 8, y: J.hN.y - ty * 8 };
-  const hilt = { x: J.hN.x + tx * 4, y: J.hN.y + ty * 4 };
-  line(ctx, [base, hilt], 4.4, INK);
-  line(ctx, [base, hilt], 2.4, '#4a3320');
-  line(ctx, [{ x: hilt.x - nx * 6, y: hilt.y - ny * 6 }, { x: hilt.x + nx * 6, y: hilt.y + ny * 6 }], 2.6, BRASS);
-  const L = 44;
-  const end = { x: hilt.x + tx * L + nx * 9, y: hilt.y + ty * L + ny * 9 };
-  ctx.beginPath();
-  ctx.moveTo(hilt.x - nx * 2.5, hilt.y - ny * 2.5);
-  ctx.quadraticCurveTo(hilt.x + tx * L * 0.6 - nx * 3, hilt.y + ty * L * 0.6 - ny * 3, end.x, end.y);
-  ctx.quadraticCurveTo(hilt.x + tx * L * 0.75 + nx * 12, hilt.y + ty * L * 0.75 + ny * 12, hilt.x + tx * L * 0.3 + nx * 6, hilt.y + ty * L * 0.3 + ny * 6);
-  ctx.lineTo(hilt.x + nx * 2.5, hilt.y + ny * 2.5);
-  ctx.closePath();
-  ctx.fillStyle = STEEL;
-  ctx.fill();
-  ctx.lineWidth = 1.6;
-  ctx.strokeStyle = INK;
-  ctx.stroke();
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.strokeStyle = `rgba(255,120,40,${0.35 + pulse * 0.3})`;
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(hilt.x + tx * L * 0.3 + nx * 5, hilt.y + ty * L * 0.3 + ny * 5);
-  ctx.quadraticCurveTo(hilt.x + tx * L * 0.72 + nx * 10, hilt.y + ty * L * 0.72 + ny * 10, end.x, end.y);
-  ctx.stroke();
-  ctx.restore();
-  bruteArm(ctx, J, IFRIT, 0.86);
-  // Brass on the forearm, and cracks of fire under the skin.
-  const wr = { x: lerp(J.eN.x, J.hN.x, 0.35), y: lerp(J.eN.y, J.hN.y, 0.35) };
-  const wq = { x: lerp(J.eN.x, J.hN.x, 0.78), y: lerp(J.eN.y, J.hN.y, 0.78) };
-  line(ctx, [wr, wq], 6.6, INK);
-  line(ctx, [wr, wq], 4.8, BRASS);
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.strokeStyle = `rgba(255,120,40,${pulse})`;
-  ctx.lineWidth = 0.9;
-  ctx.beginPath();
-  for (const [a0, b0] of [[J.hip, J.kN], [J.kN, J.fN], [J.sh, J.eN], [J.hip, J.kF]]) {
-    const q = (k, o) => [lerp(a0.x, b0.x, k) + o, lerp(a0.y, b0.y, k)];
-    ctx.moveTo(...q(0.2, 0.6));
-    ctx.lineTo(...q(0.42, -0.9));
-    ctx.lineTo(...q(0.6, 0.9));
-    ctx.lineTo(...q(0.84, -0.4));
-  }
-  ctx.stroke();
-  ctx.restore();
-}
+// What the drawing needs to know besides the pose.
+const live = (u, vis, now) => ({ now, seed: vis.seed, speed: speedOf(u, vis), walk: vis.walk, attacking: !!u.atk });
 
 // ---------------------------------------------------------------- public API
 
@@ -3481,8 +3107,8 @@ const RIGS = {
   archer: { rig: archerRig, draw: drawArcher },
   shield: { rig: shieldRig, draw: drawShield },
   storm: { rig: stormRig, draw: drawStorm },
-  brute: { rig: bruteRig, draw: drawBrute },
-  warlord: { rig: warlordRig, draw: drawWarlord },
+  brute: { rig: bruteRig, draw: (ctx, J, p, u, col, w, vis, now) => drawGhul(ctx, J, p, col, live(u, vis, now)) },
+  warlord: { rig: warlordRig, draw: (ctx, J, p, u, col, w, vis, now) => drawIfrit(ctx, J, p, col, live(u, vis, now)) },
 };
 
 export function newVis(u) {
@@ -3579,7 +3205,7 @@ export function drawUnit(ctx, u, vis, x, y, scale, now, game, opts = {}) {
   // Should he fall, he falls in the clothes he fought in.
   vis.kit = _kit;
   vis.coat = _coat;
-  vis.skin = u.type === 'brute' ? GHUL : u.type === 'warlord' ? IFRIT : null;
+  vis.jinn = u.type === 'brute' ? GHUL : u.type === 'warlord' ? IFRIT : null;
   if (!J) return null;
   // Map to world/screen space for effects.
   const map = (pt) => ({ x: x + pt.x * s * facing, y: y + pt.y * s });
@@ -3591,14 +3217,17 @@ export function drawUnit(ctx, u, vis, x, y, scale, now, game, opts = {}) {
   return out;
 }
 
-// How tall and wide a soldier stands with all he carries, for framing pictures of him.
-export function frameOf(type, def) {
+// How tall and wide a soldier stands with all he carries, for framing pictures of him. ahead: how
+// far his middle is in front of his feet (a kahin's djinn hangs out over his lamp).
+export function frameOf(type, def, faction = null) {
   const mounted = type === 'lancer' || def.mount;
   const siege = type === 'catapult' || type === 'ballista';
   const beast = !!def.beast;
   const k = def.scale ?? 1;
+  const jinn = type === 'storm' && faction === 'ember' ? { tall: 82, wide: 64, ahead: 12 } : type === 'warlord' ? { tall: 192, wide: 168, ahead: 15 } : type === 'brute' ? { tall: 134, wide: 124, ahead: 21 } : null;
+  if (jinn) return { mounted, siege, beast, ...jinn };
   return {
-    mounted, siege, beast,
+    mounted, siege, beast, ahead: 0,
     // (A giant's height already counts his scale.)
     tall: beast ? 156 * k : def.height + (mounted ? 6 : siege ? 0 : type === 'banner' ? 32 : 12 * k),
     wide: siege ? 98 : beast ? 128 * k : mounted ? 84 : type === 'banner' ? 54 : 40 * k,
@@ -3613,7 +3242,7 @@ const still = (type, team, def, id = 1, facing = 1) => ({
 // soldier and not mostly his legs.
 export function drawPortrait(ctx, type, team, w, h, def, game = null, near = false) {
   const vis = { walk: 0.8, spd: 0, seed: 0.3, hitT: -9 };
-  const f = frameOf(type, def);
+  const f = frameOf(type, def, team === 'enemy' ? teamColors(game, team).faction : null);
   let scale = Math.min((h * 0.86) / f.tall, (w * 0.9) / f.wide);
   let y = h * 0.95;
   if (near) {
@@ -3625,14 +3254,14 @@ export function drawPortrait(ctx, type, team, w, h, def, game = null, near = fal
     }
   }
   ctx.clearRect(0, 0, w, h);
-  const ox = f.siege ? w * 0.48 : f.beast ? w * 0.5 : f.mounted ? w * 0.45 : type === 'banner' ? w * 0.54 : w * 0.46;
+  const ox = f.ahead ? w * 0.5 - f.ahead * scale : f.siege ? w * 0.48 : f.beast ? w * 0.5 : f.mounted ? w * 0.45 : type === 'banner' ? w * 0.54 : w * 0.46;
   drawUnit(ctx, still(type, team, def), vis, ox, y, scale, 0.4, game);
 }
 
 // A few soldiers standing together at one scale, front man first, for the wide cards: the tallest
 // fills the height, and they face `facing`. Anyone who would not fit is left out.
 export function drawRank(ctx, types, team, w, h, defs, game = null, facing = -1) {
-  const fr = types.map((t) => frameOf(t, defs[t]));
+  const fr = types.map((t) => frameOf(t, defs[t], team === 'enemy' ? teamColors(game, team).faction : null));
   const scale = Math.min((h * 0.9) / Math.max(...fr.map((f) => f.tall)), h / 92, (w * 0.96) / fr[0].wide);
   ctx.clearRect(0, 0, w, h);
   const spots = [];
@@ -3645,7 +3274,7 @@ export function drawRank(ctx, types, team, w, h, defs, game = null, facing = -1)
   }
   // The man in front is drawn last, over those behind him.
   for (const [t, at, i] of spots.reverse()) {
-    const px = facing < 0 ? w - x + at : x - at;
+    const px = (facing < 0 ? w - x + at : x - at) - facing * fr[i].ahead * scale;
     drawUnit(ctx, still(t, team, defs[t], i + 1, facing), { walk: 0.8 + i * 0.7, spd: 0, seed: 0.3 + i * 0.41, hitT: -9 }, px, h * 0.97, scale, 0.4 + i, game);
   }
 }

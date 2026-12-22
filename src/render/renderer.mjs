@@ -75,6 +75,10 @@ function hexToRgb(hex) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+// How high a soldier really stands, for the bars and names over him: a giant's horns and an
+// elephant's tower rise well above the body the battle is fought with.
+const topOf = (u) => u.def.height + (u.type === 'warlord' ? 58 : u.type === 'brute' ? 24 : u.def.beast ? 156 * (u.def.scale ?? 1) - u.def.height : 0);
+
 const WEAPON_DROP = {
   blade: { len: 24, color: '#d9e1ea' },
   shield: { len: 40, color: '#6e4b2c' },
@@ -84,8 +88,8 @@ const WEAPON_DROP = {
   sapper: { len: 20, color: '#7a522c' },
   banner: { len: 48, color: '#5a3a1e' },
   storm: { len: 40, color: '#3d2817' },
-  brute: { len: 26, color: '#5e3f24' },
-  warlord: { len: 40, color: '#d9e1ea' },
+  brute: { len: 26, color: '#e8dcbc' },
+  warlord: { len: 46, color: '#5c5350' },
   lancer: { len: 58, color: '#8c6a43' },
 };
 
@@ -1222,8 +1226,8 @@ export class Renderer {
         vx: e.kx * (big ? 0.4 : 1), vy: e.ky * (big ? 0.4 : 1), ground: ground + rand(-1, 2), z: e.z,
         accent: col.accent, thick: big ? 1.3 : 1, weapon: WEAPON_DROP[e.utype] ? { ...WEAPON_DROP[e.utype] } : null,
         life: big ? 12 : 7,
-        look: vis.skin ? { skin: vis.skin, bulk: e.utype === 'brute' ? 0.92 : 0.86, facing: e.facing }
-          : vis.kit ? { kit: vis.kit, facing: e.facing, cap: mountKind || ['shield', 'mubariz', 'banner'].includes(e.utype) ? null : e.utype === 'miner' || e.utype === 'sapper' ? '#d9ccb0' : col.accent } : null,
+        look: vis.jinn ? { jinn: vis.jinn, facing: e.facing }
+          : vis.kit ? { kit: vis.kit, facing: e.facing, cap: mountKind || ['shield', 'mubariz', 'banner'].includes(e.utype) ? null : e.utype === 'miner' || e.utype === 'sapper' ? '#d9ccb0' : e.utype === 'storm' && col.faction === 'ember' ? '#43305a' : col.accent } : null,
       }));
       if (big) {
         fx.emit('dust', e.x, ground, 14, { color: this.game.map.haze, speed: [30, 140], life: [0.8, 1.5], size: [8, 16], grow: 22 });
@@ -2340,7 +2344,7 @@ export class Renderer {
     const due = !sh || (this.frame + u.id) % every === 0 || sh.facing !== u.facing || sh.atk !== u.atk || Math.abs(sh.K - K) > K * 0.02;
     if (due) {
       const [l, r, up] = u.def.beast ? [78, 96, 168] : u.type === 'catapult' || u.type === 'ballista' ? [84, 84, 128] : u.def.charge || u.def.mount ? [80, 112, 152]
-        : u.type === 'brute' || u.type === 'warlord' ? [64, 78, 96] : u.type === 'banner' ? [46, 50, 124] : [44, 74, 92];
+        : u.type === 'brute' || u.type === 'warlord' ? [84, 84, 120] : u.type === 'banner' ? [46, 50, 124] : u.type === 'storm' ? [44, 78, 104] : [44, 74, 92];
       const k = K * (u.def.scale ?? 1);
       const w = Math.ceil((Math.max(l, r) * 2) * k);
       const h = Math.ceil((up + 14) * k);
@@ -3017,7 +3021,7 @@ export class Renderer {
         if (u.def.hero) continue;
       } else if (u.veteran && this.settings.tags !== false) {
         const s = depth(u.z);
-        const y = laneY(u.z) - ridgeAt(game, it.x).h - (u.def.height + 22) * s;
+        const y = laneY(u.z) - ridgeAt(game, it.x).h - (topOf(u) + 22) * s;
         const stars = u.veteran.stars ?? '★';
         const tr = u.veteran.trait ? VETERAN_TRAITS[u.veteran.trait]?.name : null;
         const label = tr ? `${stars} ${u.veteran.name} · ${tr}` : `${stars} ${u.veteran.name}`;
@@ -3047,7 +3051,7 @@ export class Renderer {
       if (!(ward || recent || u.id === ctrlId || this.settings.bars || (this.hover && this.hover.id === u.id))) continue;
       if (!ward && !beastPanic && u.hp >= u.maxHp && u.id !== ctrlId && !this.settings.bars) continue;
       const s = depth(u.z);
-      const top = laneY(u.z) - ridgeAt(game, it.x).h - (u.def.height + 12) * s;
+      const top = laneY(u.z) - ridgeAt(game, it.x).h - (topOf(u) + 12) * s;
       const w = Math.max(ward ? 38 : 22, u.def.hw * 2) * Math.min(1.6, s);
       const frac = clamp(u.hp / u.maxHp, 0, 1);
       const bh = ward ? 5 : 3;
@@ -3096,7 +3100,7 @@ export class Renderer {
     if (mine && u.def.charge && u.chargeT >= u.def.charge.ready && (u.moving > 0 || (u.chargeGrace ?? 0) > 0)) icons.push('charge');
     if (!icons.length) return;
     const s = depth(u.z);
-    const y = laneY(u.z) - ridgeAt(this.game, x).h - (u.def.height + (HERO_TYPES.includes(u.type) || u.def.commander ? 36 : 22)) * s;
+    const y = laneY(u.z) - ridgeAt(this.game, x).h - (topOf(u) + (HERO_TYPES.includes(u.type) || u.def.commander ? 36 : 22)) * s;
     let ix = x - ((icons.length - 1) * 15) / 2;
     ctx.save();
     ctx.lineWidth = 1.4;
@@ -3157,7 +3161,7 @@ export class Renderer {
   // Heroes and enemy commanders carry their names over their heads.
   drawNameTag(ctx, u, x) {
     const s = depth(u.z);
-    let top = laneY(u.z) - ridgeAt(this.game, x).h - (u.def.height + 22) * s;
+    let top = laneY(u.z) - ridgeAt(this.game, x).h - (topOf(u) + 22) * s;
     const ally = u.team === 'player';
     const label = u.withdrawing ? `${u.def.name} (withdrawing)` : u.def.name;
     ctx.save();

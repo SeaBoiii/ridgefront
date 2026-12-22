@@ -431,7 +431,8 @@ function makeKit(type, col) {
       return { ...base, tunic: blend(UNDYED, '#8a6a42', 0.45), pattern: null, trim: null, sleeves: LINEN, trousers: BROWN, boots: '#4a3020', bootTop: 0.25, bracers: '#6c492b', skirt: 10 };
     case 'banner':
       return { ...base, tunic: team, trim: gold, sleeves: roman ? '#e9dcc0' : f === 'nubian' ? null : '#f0e6cf', skirt: 14, flare: 3.2, bracers: f === 'nubian' ? null : '#c9973f', collar: gold, ragged: false };
-    case 'storm':
+    case 'storm': // the outlaws' is a kahin: see jinn.mjs for his robe
+      if (f === 'ember') return { ...base, tunic: '#241b30', pattern: null, trim: col.accent, sleeves: '#241b30', trousers: '#2b2430', wraps: null, boots: '#33261b', bootTop: 0.15, collar: '#43305a', skirt: 13, flare: 3, ragged: false };
       return { ...base, tunic: '#77684f', pattern: null, trim: '#4b3a28', sleeves: '#77684f', trousers: '#40352a', boots: '#33261b', bootTop: 0.15, collar: col.accent, skirt: 13, flare: 3, ragged: false, bracers: '#4b3322' };
     case 'crew':
       return { ...base, sleeve: 'short', skirt: 9, ragged: false };
@@ -458,9 +459,27 @@ function brawn(ctx, a, b, c, wa, wc, skin, far) {
   stroke(ctx, [{ x: m.x - wa * o * 1.3, y: m.y }, { x: b.x - wa * o, y: b.y }, { x: c.x - wc * o, y: c.y }], wa * 0.2, shade(skin, 0.34));
 }
 
-export function brute(ctx, J, skin, bulk = 1, scale = 1) {
+// o: chest (how much broader he is above the ribs), hoof (hooves for clawed feet), head (false
+// when a head of its own is drawn after: see jinn.mjs).
+export function brute(ctx, J, skin, bulk = 1, scale = 1, { chest = 1, hoof = false, head = true } = {}) {
   const foot = (k, f, near) => {
     const c = near ? shade(skin, 0.16) : shade(skin, 0.5);
+    if (hoof) {
+      ctx.beginPath();
+      ctx.moveTo(f.x - 2.4, f.y - 4.4);
+      ctx.lineTo(f.x + 2.6, f.y - 4.6);
+      ctx.lineTo(f.x + 6, f.y + 1.8);
+      ctx.lineTo(f.x - 3.4, f.y + 1.8);
+      ctx.closePath();
+      ctx.fillStyle = near ? '#3a3028' : '#241e19';
+      ctx.fill();
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = OUTLINE;
+      ctx.stroke();
+      seg(ctx, f.x + 1.4, f.y - 2, f.x + 2.6, f.y + 1.6, 0.9, OUTLINE);
+      for (const x of [-1.7, 0, 1.8]) seg(ctx, f.x + x * 0.8, f.y - 6.4, f.x + x * 1.2 - 0.4, f.y - 3, 1.7, near ? shade(skin, 0.42) : shade(skin, 0.62));
+      return;
+    }
     seg(ctx, f.x - 1.4, f.y - 0.6, f.x + 5, f.y + 0.2, 5.2, OUTLINE);
     seg(ctx, f.x - 1.4, f.y - 0.6, f.x + 5, f.y + 0.2, 3.4, c);
     for (const i of [0, 1, 2]) seg(ctx, f.x + 4.6 + i * 0.7, f.y - 1 + i * 0.9, f.x + 7 + i * 0.5, f.y + 0.4 + i * 0.7, 1.1, '#e2d5b6');
@@ -473,7 +492,10 @@ export function brute(ctx, J, skin, bulk = 1, scale = 1) {
   foot(J.kN, J.fN, true);
   const a = J.lean;
   const [ux, uy] = [Math.sin(a), -Math.cos(a)];
-  const pt = (up, s) => ({ x: J.hip.x + ux * up - uy * s * bulk, y: J.hip.y + uy * up + ux * s * bulk });
+  const pt = (up, s) => {
+    const w = s * bulk * (up > 9 ? chest : 1);
+    return { x: J.hip.x + ux * up - uy * w, y: J.hip.y + uy * up + ux * w };
+  };
   const shape = () => {
     const p = [pt(18.5, 1.5), pt(17, 5.6), pt(11, 6.4), pt(4, 4.2), pt(-2, 4.6), pt(-2.4, -4.6), pt(4, -4.4), pt(11, -6.6), pt(17.4, -6), pt(19.6, -2)];
     ctx.beginPath();
@@ -521,6 +543,7 @@ export function brute(ctx, J, skin, bulk = 1, scale = 1) {
   const r = 6.3 * scale;
   seg(ctx, J.neck.x, J.neck.y + 1, J.head.x, J.head.y, 7.6 * bulk, OUTLINE);
   seg(ctx, J.neck.x, J.neck.y + 1, J.head.x, J.head.y, 5.8 * bulk, skin);
+  if (!head) return;
   blob(ctx, J.head.x, J.head.y, r + 0.4, skin, 1.4);
   ctx.beginPath();
   ctx.arc(J.head.x, J.head.y, r, d > 0 ? Math.PI * 0.42 : -Math.PI * 0.42, d > 0 ? Math.PI * 1.42 : Math.PI * 0.42);
@@ -535,7 +558,7 @@ export function bruteArm(ctx, J, skin, bulk = 1) {
 
 // ---------------------------------------------------------------- the fallen
 // A body as it tumbles and comes to rest. P: its loose joints in the field; look: what he wore in
-// life ({ kit, skin, cap, facing }). The body is laid back upright in its own frame, dressed as
+// life ({ kit, jinn, cap, facing }). The body is laid back upright in its own frame, dressed as
 // ever, and put down where it lies.
 export function fallen(ctx, P, look, s) {
   const ux = P.neck.x - P.hip.x;
@@ -558,9 +581,11 @@ export function fallen(ctx, P, look, s) {
   ctx.translate(P.hip.x, P.hip.y);
   ctx.rotate(a);
   ctx.scale(f * s, s);
-  if (look.skin) {
-    brute(ctx, J, look.skin, look.bulk, 1.05);
-    bruteArm(ctx, J, look.skin, look.bulk);
+  if (look.jinn) {
+    J.headA = Math.atan2(J.head.x - J.neck.x, J.neck.y - J.head.y);
+    brute(ctx, J, look.jinn.skin, look.jinn.bulk, 1, { ...look.jinn.build, head: false });
+    look.jinn.head(ctx, J, { dead: true });
+    bruteArm(ctx, J, look.jinn.skin, look.jinn.bulk);
   } else {
     figure(ctx, J, look.kit);
     if (look.cap) {

@@ -2515,9 +2515,9 @@ function startStage(cvs, e) {
   };
   const vis = newVis(fake);
   const game = e.team === 'enemy' ? { faction: e.faction ?? 'ember' } : null;
-  const { tall, wide } = frameOf(e.unit, def); // room for a tower, a standard or a giant's horns
+  const { tall, wide, ahead } = frameOf(e.unit, def, e.team === 'enemy' ? e.faction ?? 'ember' : null); // room for a tower, a standard or a giant's horns
   const scale = Math.min((H * 0.8) / tall, (W * 0.86) / wide);
-  const ox = W * (def.mount || e.unit === 'lancer' ? 0.46 : 0.5);
+  const ox = W * (def.mount || e.unit === 'lancer' ? 0.46 : 0.5) - ahead * scale;
   let last = performance.now();
   let t = 0;
   let next = 1;
