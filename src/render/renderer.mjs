@@ -1461,6 +1461,15 @@ export class Renderer {
       ctx.globalAlpha = 1;
     }
     const ctrlId = game.teams.player.controlled;
+    // How near the soldiers are: on a phone's small field, folds and stitches are left out. In a
+    // crowd each one is repainted every other frame (every third in a great battle) and his
+    // picture carried between; nobody can see the difference, and a phone can keep up.
+    const px = ctx.getTransform().a;
+    this.fine = px >= 0.95;
+    this.frame = (this.frame ?? 0) + 1;
+    this.sheetPx = px;
+    const soldiers = items.length;
+    const crowd = soldiers > 64 ? 3 : soldiers > 16 ? 2 : 0;
     for (const it of items) {
       if (it.body) {
         it.body.draw(ctx);
@@ -1519,7 +1528,9 @@ export class Renderer {
       if (dodge) {
         drawUnit(ctx, u, vis, it.x - (u.dodgeDir || -u.facing) * 14, fy, s, this.now, game, { alpha: 0.28, noRim: true });
       }
-      const J = drawUnit(ctx, u, vis, it.x, fy, s, this.now, game, born < 0.3 ? { alpha: born / 0.3 } : dodge ? { alpha: 0.78 } : {});
+      const plain = born >= 0.3 && !dodge && u.id !== ctrlId && this.hover?.id !== u.id;
+      const J = plain && crowd ? this.drawFromSheet(ctx, u, vis, it.x, fy, s, game, crowd)
+        : drawUnit(ctx, u, vis, it.x, fy, s, this.now, game, { fine: this.fine, alpha: born < 0.3 ? born / 0.3 : dodge ? 0.78 : undefined });
       if (J) vis.joints = J;
       // Draw arrows stuck in braced shields or War Elephants so they move with the fighter.
       if (vis.stuckArrows?.length) {
@@ -2317,6 +2328,43 @@ export class Renderer {
     ctx.ellipse(x, fy + 1, r, r * 0.28, 0, 0, TAU);
     ctx.stroke();
     ctx.restore();
+  }
+
+  // One soldier from his own small canvas, repainted every `every` frames, or at once when he turns,
+  // starts a blow or changes size.
+  drawFromSheet(ctx, u, vis, x, y, s, game, every) {
+    const K = this.sheetPx * s;
+    let sh = vis.sheet;
+    const due = !sh || (this.frame + u.id) % every === 0 || sh.facing !== u.facing || sh.atk !== u.atk || Math.abs(sh.K - K) > K * 0.02;
+    if (due) {
+      const [l, r, up] = u.def.beast ? [78, 96, 168] : u.type === 'catapult' || u.type === 'ballista' ? [84, 84, 128] : u.def.charge || u.def.mount ? [80, 112, 152]
+        : u.type === 'brute' || u.type === 'warlord' ? [64, 78, 96] : u.type === 'banner' ? [46, 50, 124] : [44, 74, 92];
+      const k = K * (u.def.scale ?? 1);
+      const w = Math.ceil((Math.max(l, r) * 2) * k);
+      const h = Math.ceil((up + 14) * k);
+      sh ??= vis.sheet = { c: document.createElement('canvas') };
+      if (!sh.g || sh.c.width < w || sh.c.height < h || sh.c.width > w * 1.5) {
+        sh.c.width = w;
+        sh.c.height = h;
+        sh.g = sh.c.getContext('2d');
+      } else sh.g.clearRect(0, 0, sh.c.width, sh.c.height);
+      sh.ox = Math.round(w / 2);
+      sh.oy = Math.round(up * k);
+      const J = drawUnit(sh.g, u, vis, sh.ox, sh.oy, K, this.now, game, { fine: this.fine });
+      // His joints, in field units from where he stands (scarves, trails and wounds hang on them).
+      sh.J = J && Object.entries(J).filter(([, v]) => v && typeof v === 'object').map(([n, v]) => [n, (v.x - sh.ox) / this.sheetPx, (v.y - sh.oy) / this.sheetPx]);
+      sh.scale = J ? J.scale / this.sheetPx : 1;
+      Object.assign(sh, { K, facing: u.facing, atk: u.atk, w, h });
+    }
+    ctx.save();
+    const m = ctx.getTransform();
+    ctx.setTransform(1, 0, 0, 1, Math.round(m.a * x + m.c * y + m.e), Math.round(m.b * x + m.d * y + m.f));
+    ctx.drawImage(sh.c, 0, 0, sh.w, sh.h, -sh.ox, -sh.oy, sh.w, sh.h);
+    ctx.restore();
+    if (!sh.J) return null;
+    const out = { scale: sh.scale };
+    for (const [n, jx, jy] of sh.J) out[n] = { x: x + jx, y: y + jy };
+    return out;
   }
 
   drawRing(ctx, u, x, fy, s, controlled) {
