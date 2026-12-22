@@ -427,6 +427,25 @@ export class GroundWear {
   }
 }
 
+// A round glow that fades to nothing at its edge, painted once for each colour.
+const dots = new Map();
+function softDot(color) {
+  let c = dots.get(color);
+  if (c) return c;
+  c = document.createElement('canvas');
+  c.width = c.height = 48;
+  const g = c.getContext('2d');
+  const fade = g.createRadialGradient(24, 24, 0, 24, 24, 24);
+  for (const [at, a] of [[0, 0], [0.35, 0.35], [0.7, 0.8], [1, 1]]) fade.addColorStop(at, `rgba(0,0,0,${a})`);
+  g.fillStyle = color;
+  g.fillRect(0, 0, 48, 48);
+  g.globalCompositeOperation = 'destination-out';
+  g.fillStyle = fade;
+  g.fillRect(0, 0, 48, 48);
+  dots.set(color, c);
+  return c;
+}
+
 export class Effects {
   constructor() {
     this.parts = [];
@@ -681,8 +700,10 @@ export class Effects {
     ctx.globalAlpha = 1;
   }
 
-  drawParticles(ctx, x0 = -Infinity, x1 = Infinity) {
+  // painted: the compositor draws the smoke and dust, so only the solid bits are drawn here.
+  drawParticles(ctx, x0 = -Infinity, x1 = Infinity, painted = false) {
     for (const p of this.parts) {
+      if (painted && (p.kind === 'dust' || p.kind === 'smoke')) continue;
       if (p.x < x0 - 60 || p.x > x1 + 60) continue;
       const t = p.age / p.life;
       const a = 1 - t;
@@ -793,13 +814,21 @@ export class Effects {
         ctx.moveTo(p.x, p.y);
         ctx.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03);
         ctx.stroke();
+      } else if (p.size > 2) {
+        const r = p.size * (p.kind === 'glow' ? 1.25 + t : 1.25);
+        ctx.drawImage(softDot(p.color), p.x - r, p.y - r, r * 2, r * 2);
       } else {
         ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * (p.kind === 'glow' ? 1 + t : 1), 0, TAU);
-        ctx.fill();
+        ctx.fillRect(p.x - p.size, p.y - p.size, p.size * 2, p.size * 2);
       }
     }
+    ctx.restore();
+  }
+
+  // Lightning, and the rings that spread from a heavy blow.
+  drawBolts(ctx, x0 = -Infinity, x1 = Infinity) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
     for (const b of this.bolts) {
       const a = 1 - b.age / b.life;
       ctx.globalAlpha = a;
@@ -836,6 +865,7 @@ export class Effects {
 
   drawTexts(ctx) {
     ctx.textAlign = 'center';
+    ctx.lineJoin = 'round';
     for (const t of this.texts) {
       const k = t.age / t.life;
       ctx.globalAlpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;

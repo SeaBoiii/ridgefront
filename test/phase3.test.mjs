@@ -3,7 +3,7 @@ import test from 'node:test';
 import { MAPS } from '../src/data.mjs';
 import { biomeLight, depthInk } from '../src/render/rig.mjs';
 import { Effects, GroundWear } from '../src/render/effects.mjs';
-import { PostFX } from '../src/render/postfx.mjs';
+import { Compositor } from '../src/render/gl/compositor.mjs';
 import { AudioEngine, BIOME_REVERB, VOICES } from '../src/audio.mjs';
 
 test('biome lighting profiles and depth-tiered ink cover every map cleanly', () => {
@@ -42,13 +42,13 @@ test('GroundWear stamps expiring and evicted decals and clears cleanly', () => {
   assert.equal(fx.wear.stamped, 0);
 });
 
-test('PostFX falls back gracefully when WebGL2 / DOM is absent', () => {
-  const p = new PostFX(null);
-  assert.equal(p.supported, false);
-  assert.equal(p.enabled, false);
-  p.setEnabled(true);
-  assert.equal(p.enabled, false, 'PostFX stays disabled without WebGL2');
-  assert.equal(p.render({ time: 1, trauma: 0.2 }), false);
+test('the compositor stays out of the way when WebGL2 or the page is missing', () => {
+  const c = new Compositor(null);
+  assert.equal(c.supported, false);
+  assert.equal(c.enabled, false);
+  c.setEnabled(true);
+  assert.equal(c.enabled, false, 'it cannot be switched on without WebGL2');
+  assert.equal(c.render({}), false);
 });
 
 test('AudioEngine biome reverb, faction voices, mono mode, and Siege Hour tempo work headlessly', () => {

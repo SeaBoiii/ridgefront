@@ -1,7 +1,7 @@
 // Drawings for the later campaign battles: beacons, wells, road posts, mud, chained blocks and
 // the dark (sim/features.mjs and the newer objectives in sim/objectives.mjs).
 import { INK } from './rig.mjs';
-import { tpx } from './text.mjs';
+import { label as words } from './text.mjs';
 import { drawProp } from './props.mjs';
 import { inMud, ridgeAt } from '../sim/features.mjs';
 
@@ -53,13 +53,7 @@ function lanternSprite() {
 }
 
 function label(ctx, text, x, y, color = '#f3e3c0', size = 12) {
-  ctx.font = `700 ${Math.round(tpx(size))}px "Reem Kufi", sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = 'rgba(14,10,8,0.85)';
-  ctx.strokeText(text, x, y);
-  ctx.fillStyle = color;
-  ctx.fillText(text, x, y);
+  words(ctx, text, x, y, { color, size });
 }
 
 // A ring that fills as something is taken (gold) or lost (red).
@@ -798,7 +792,6 @@ export function drawCoastField(ctx, game, now, laneY, teamColors, fx, dt, x0 = -
   if (!c) return;
   const top = laneY(0) - 2;
   const mine = teamColors(game, 'player').accent;
-  const theirs = teamColors(game, 'enemy').accent;
   for (const tw of c.towers) {
     if (tw.x < x0 - 120 || tw.x > x1 + 120) continue;
     const rh = ridgeAt(game, tw.x).h;

@@ -1,6 +1,6 @@
 // Ridgefront: menus, HUD, input and the frame loop. The simulation lives in sim/,
 // drawing in render/, and sound in audio.mjs; this file wires them together.
-import { UNITS, SHORT_NAME, CORE_TRAINABLE, TRAINABLE, COMBAT_TYPES, RESEARCH, ALL_RESEARCH, CAPSTONES, MAPS, DIFFICULTIES, CAMPAIGN, ACTS, CORE_LEVELS, TIPS, FACTIONS, HERO_TYPES, COMMANDER_TYPES, MUSTER_POOL, MUSTER_SLOTS, DRILLS, DAMAGE, BRACE, unitName, levelNo, prevLevel, nextLevel } from './data.mjs';
+import { UNITS, SHORT_NAME, CORE_TRAINABLE, TRAINABLE, COMBAT_TYPES, RESEARCH, ALL_RESEARCH, MAPS, DIFFICULTIES, CAMPAIGN, ACTS, CORE_LEVELS, TIPS, FACTIONS, HERO_TYPES, MUSTER_POOL, MUSTER_SLOTS, DRILLS, DAMAGE, BRACE, unitName, levelNo, prevLevel, nextLevel } from './data.mjs';
 import { campaignStars, honourProgress, reliefText } from './honours.mjs';
 import { objectiveStatus, objectiveSummary, OBJECTIVE_NAME, trapRiders } from './sim/objectives.mjs';
 import { PRESETS, presetOf, dailyChallenge, recentDays, utcDay, recordDaily, dailyRecord, VANGUARD_CAP } from './challenges.mjs';
@@ -13,6 +13,7 @@ import { createHostPeer, createGuestPeer, rtcAvailable } from './net/rtc.mjs';
 import { GamepadInput } from './input/gamepad.mjs';
 import { COUNTERS } from './sim/ai.mjs';
 import { Renderer, laneY, depth } from './render/renderer.mjs';
+import { Governor, STEPS } from './render/quality.mjs';
 import { frameOf, drawPortrait, drawRank, drawUnit, newVis, stepVis } from './render/rig.mjs';
 import { drawStandard } from './render/banner.mjs';
 import { SPEAKERS, speechesFor, speechWords, speechTiming, interludeFor } from './speeches.mjs';
@@ -226,19 +227,19 @@ function applySettings() {
     S.controls = controlsFor({ reached: learnedLevel(progress.stars, CAMPAIGN), all: allControlsFor(S.cfg) });
     applyControls();
   }
-  if (settings.quality === 'low') {
-    renderer.settings.lowFx = true;
-    renderer.setDprCap(1.25);
-  } else if (settings.quality === 'high') {
-    renderer.settings.lowFx = false;
-    renderer.setDprCap(2);
-  } else {
-    renderer.setDprCap(renderer.settings.lowFx ? 1.25 : 2);
-  }
+  applyQuality();
   $('sound-btn').classList.toggle('muted', settings.muted);
   $('title-sound').classList.toggle('muted', settings.muted);
   rebuildKeyMap();
   applyKeyHints();
+}
+
+// Low and High hold their step; Auto moves up and down with the machine (render/quality.mjs) and
+// starts next time where it ended.
+const governor = new Governor({ step: store.get('step', 0), dpr: window.devicePixelRatio || 1 });
+function applyQuality() {
+  const q = settings.quality;
+  renderer.setQuality(q === 'low' ? STEPS[3] : q === 'high' ? STEPS[0] : STEPS[governor.step], q === 'high');
 }
 
 // ------------------------------------------------------------------ small DOM helpers
@@ -2003,7 +2004,19 @@ function renderArmoury() {
 // Your army, the enemy's troops and the commanders of the conquests. Anything you have not
 // unlocked or met in battle yet stays a black silhouette, with a hint of where to find it.
 // Only the commanders who take the field in the campaign are listed.
-const LINKABLE = ['islamansiklopedisi.org.tr', 'books.google.com', 'doi.org', 'www.iranicaonline.org', 'pbe.kcl.ac.uk', 'press.princeton.edu', 'saraceni.uni-koeln.de', 'www.britannica.com'];
+const LINKABLE = ['islamansiklopedisi.org.tr', 'books.google.com', 'doi.org', 'www.iranicaonline.org', 'pbe.kcl.ac.uk', 'press.princeton.edu', 'saraceni.uni-koeln.de', 'www.britannica.com', 'archive.org', 'en.wikisource.org', 'bmcr.brynmawr.edu', 'dhspriory.org'];
+function sourceList(list) {
+  const ul = el('ul', 'sources');
+  for (const src of list) {
+    const li = el('li');
+    let host = '';
+    try { host = new URL(src.url).host; } catch { host = ''; }
+    if (LINKABLE.includes(host)) li.append(Object.assign(el('a'), { href: src.url, target: '_blank', rel: 'noopener', textContent: src.title }));
+    else li.textContent = src.title;
+    ul.append(li);
+  }
+  return ul;
+}
 const SIDE_NAME = { muslim: 'The early Muslim armies', persian: 'Sasanian Persia', byzantine: 'The Roman (Byzantine) Empire', nubian: 'The kingdom of Makuria' };
 // Painted History portraits (generated with Codex; faces are never shown).
 const PORTRAITS = new Set(['khalid', 'qaqa', 'khawlah', 'dirar', 'muthanna', 'asim', 'abu-ubayd', 'amr', 'shurahbil', 'numan', 'hormozd', 'bahman', 'rostam', 'mardanshah', 'vahan', 'theodore-trithyrios', 'theodore-brother', 'theodore-egypt', 'jabalah', 'abdallah-sad', 'george-babylon', 'hashim', 'hudhayfa', 'khurrazad', 'qalidurut', 'ahnaf', 'gregory', 'mahoe']);
@@ -2035,7 +2048,8 @@ let chronPick = null;
 let chronView = 'list';
 let stageRaf = 0;
 
-const scriptHas = (l, t) => (l.enemy.script ?? []).some((sc) => sc.spawn.includes(t));
+// (A commander's figure lent to an unnamed man, as at Jerusalem, is not a meeting with him.)
+const scriptHas = (l, t) => !l.enemy.names?.[t] && (l.enemy.script ?? []).some((sc) => sc.spawn.includes(t));
 const allyHas = (l, t) => (l.allies ?? []).some((a) => a.hero === t || (a.spawn ?? []).includes(t)) || (l.meets ?? []).includes(t) || (l.objective?.ambush?.spawn ?? []).includes(t);
 const isFigure = (t) => HERO_TYPES.includes(t) || !!UNITS[t]?.commander;
 
@@ -2049,6 +2063,7 @@ function backfillChronicle() {
       else progress.foes[`player:${t}`] = true;
     }
     for (const t of [...(l.enemy.units ?? []), ...(l.enemy.script ?? []).flatMap((sc) => sc.spawn)]) {
+      if (l.enemy.names?.[t]) continue;
       if (isFigure(t)) progress.met[t] = true;
       else progress.foes[`${l.enemy.faction}:${t}`] = true;
     }
@@ -2061,7 +2076,7 @@ function noteEncounter(g, e) {
   if (!g || g.mode === 'attract') return;
   let fresh = null;
   if (isFigure(e.utype)) {
-    if (g.mode !== 'campaign' || progress.met[e.utype]) return;
+    if (g.mode !== 'campaign' || progress.met[e.utype] || g.level?.enemy?.names?.[e.utype]) return;
     progress.met[e.utype] = true;
     const fig = Object.keys(FIGURE_UNIT).find((k) => FIGURE_UNIT[k] === e.utype);
     fresh = HISTORY.find((h) => h.id === fig)?.name ?? UNITS[e.utype].name;
@@ -2428,31 +2443,22 @@ function renderChronicleDetail(e) {
     text('blockquote', '', h.anecdote);
     if (e.battle) text('p', 'met-in', `In the game: Battle ${levelNo(e.battle.id)}, ${e.battle.name}`);
     text('h4', 'label', 'Battles');
-    const chips = text('div', 'battle-chips', '');
+    // Each battle opens into its own page: where it was fought, by whom, what is known, and from whom.
     for (const id of h.battles) {
       const bt = BATTLES.find((x) => x.id === id);
       if (!bt) continue;
-      const chip = el('span', 'chip');
-      chip.textContent = `${bt.name}, ${bt.year}`;
-      chip.title = `${bt.sides}. ${bt.summary}`;
-      chips.append(chip);
+      const card = text('details', 'battle-card', '');
+      const head = el('summary');
+      head.append(Object.assign(el('b'), { textContent: bt.name }), Object.assign(el('span'), { textContent: bt.year }));
+      card.append(
+        head,
+        Object.assign(el('p', 'where'), { textContent: `${bt.place}. ${bt.sides}.` }),
+        Object.assign(el('p'), { textContent: bt.summary }),
+        sourceList(bt.sources ?? []),
+      );
     }
     text('h4', 'label', 'Sources');
-    const sources = text('ul', 'sources', '');
-    for (const src of h.sources) {
-      const li = el('li');
-      let host = '';
-      try { host = new URL(src.url).host; } catch { host = ''; }
-      if (LINKABLE.includes(host)) {
-        const a = el('a');
-        a.href = src.url;
-        a.target = '_blank';
-        a.rel = 'noopener';
-        a.textContent = src.title;
-        li.append(a);
-      } else li.textContent = src.title;
-      sources.append(li);
-    }
+    box.append(sourceList(h.sources));
     text('p', 'history-note', 'Faceless ink figures stand in for the people of this period. Numbers and details in the early chronicles are often uncertain.');
     return;
   }
@@ -3735,7 +3741,6 @@ $('brief-campaign').addEventListener('click', () => {
 const FORGE_ICON = (id) => `assets/art/forge/${id}.webp`;
 const forgeRes = (id) => ALL_RESEARCH.find((r) => r.id === id);
 const forgeProjects = (team) => ALL_RESEARCH.filter((r) => !r.needs || r.needs.some((t) => team.allowed.has(t)));
-const swordsmen = (cost) => Math.round((cost / UNITS.blade.cost) * 2) / 2;
 
 function forgeScope(r, team) {
   if (r.id === 'barracks') return `Army ${team.popCap} → ${team.popCap + r.pop}`;
@@ -4725,9 +4730,9 @@ function showResult() {
       : got === rec ? 'The replay matches the recorded battle.'
         : 'This replay did not match the recorded battle. It may come from an older version of the game.';
   } else if (S.net) {
-    $('result-kicker').textContent = S.net.mode === '1v1' ? `1v1 P2P Skirmish · ${g.map.name}` : `2P Co-op Last Stand · ${g.map.name}`;
+    $('result-kicker').textContent = S.net.mode === '1v1' ? `1v1 Skirmish · ${g.map.name}` : `Co-op Last Stand · ${g.map.name}`;
     next.hidden = true;
-    note = S.net.desynced ? 'Match ended with a sync mismatch.' : `Verified lockstep match · hash ${g.checksum().toString(16).padStart(8, '0')}.`;
+    note = S.net.desynced ? 'The two devices lost step with each other, so this result may differ on your friend\'s screen.' : `Both devices agree on the result (${g.checksum().toString(16).padStart(8, '0')}).`;
   } else if (g.cheated) {
     $('result-kicker').textContent = 'Cheats were used: nothing from this battle is recorded';
     stars = 0;
@@ -5170,7 +5175,7 @@ function updateHud(dt, running = true) {
     nc.hidden = false;
     toggle(nc, 'desync', S.net.desynced);
     toggle(nc, 'wait', !S.net.desynced && S.net.waiting);
-    setText(nc, S.net.desynced ? 'Desync!' : S.net.waiting ? 'Waiting for peer…' : `P2P · ${S.net.rttMs}ms`);
+    setText(nc, S.net.desynced ? 'Desync!' : S.net.waiting ? 'Waiting for your friend…' : `Friend · ${S.net.rttMs} ms`);
   }
 
   const pf = g.teams.player.fortress;
@@ -5859,30 +5864,10 @@ function readControls(dt) {
 
 // ------------------------------------------------------------------ frame loop
 let last = performance.now();
-// Automatic effects step: if frames stay slow for a few seconds (a busy battle on a modest
-// machine), particles and weather thin out; when it runs smoothly again for a while, they return.
-const perf = { ema: 16.7, base: 16.7, slowT: 0, fastT: 0 };
 function watchFrameTime(ms) {
-  if (document.hidden || ms > 250 || settings.quality !== 'auto') return;
-  perf.ema += (ms - perf.ema) * 0.05;
-  if (ms > 3 && ms < perf.base) perf.base += (ms - perf.base) * 0.04;
-  const hi = Math.max(22, perf.base * 1.45);
-  const lo = Math.max(18, perf.base * 1.15);
-  if (perf.ema > hi) {
-    perf.slowT += ms / 1000;
-    perf.fastT = 0;
-  } else if (perf.ema < lo) {
-    perf.fastT += ms / 1000;
-    perf.slowT = 0;
-  }
-  if (!renderer.settings.lowFx && perf.slowT > 3) {
-    renderer.settings.lowFx = true;
-    renderer.setDprCap(1.25);
-  }
-  if (renderer.settings.lowFx && perf.fastT > 12) {
-    renderer.settings.lowFx = false;
-    renderer.setDprCap(2);
-  }
+  if (document.hidden || settings.quality !== 'auto' || !governor.frame(ms)) return;
+  store.set('step', governor.step);
+  applyQuality();
 }
 function frame(now) {
   watchFrameTime(now - last);
@@ -6124,8 +6109,16 @@ function battleFrame(dt) {
   }
 }
 
+let attractDt = 0;
+let attractOdd = false;
 function attractFrame(dt) {
   const g = S.attract;
+  // Behind a menu the battle is only a blurred picture: half the frames are plenty.
+  attractDt += dt;
+  attractOdd = !attractOdd;
+  if (attractOdd && S.menu !== 'title') return;
+  dt = attractDt;
+  attractDt = 0;
   // They have come to fight: no one marches home before the lines have met.
   if (g.time < 40) for (const t of ['player', 'enemy']) if (g.teams[t].stance !== 'attack') g.setStance(t, 'attack');
   g.tick(dt);
@@ -6248,7 +6241,7 @@ function launchLockstepMatch(role, cfg, transport) {
       seed: cfg.seed,
     },
     transport,
-    onDesync: () => toast('Lockstep sync warning: game state diverged between peers', 'warn'),
+    onDesync: () => toast('The two devices have lost step with each other', 'warn'),
   });
   transport.onState?.((st) => {
     if ((st === 'closed' || st === 'disconnected' || st === 'failed') && S.net === session) {
@@ -6264,8 +6257,8 @@ function launchLockstepMatch(role, cfg, transport) {
     seed: cfg.seed,
     _net: session,
   });
-  $('battle-name').textContent = cfg.mode === '1v1' ? `1v1 P2P · ${session.game.map.name}` : `2P Co-op · ${session.game.map.name}`;
-  announce(cfg.mode === '1v1' ? '1v1 Lockstep Battle' : '2P Co-op Last Stand', role === 'host' ? 'Connected as Host (left citadel)' : (cfg.mode === '1v1' ? 'Connected as Guest (right citadel)' : 'Connected as Co-op Commander'), 'gold');
+  $('battle-name').textContent = cfg.mode === '1v1' ? `1v1 · ${session.game.map.name}` : `Co-op · ${session.game.map.name}`;
+  announce(cfg.mode === '1v1' ? 'Friend against friend' : 'Side by side', role === 'host' ? 'You hold the citadel on the left' : (cfg.mode === '1v1' ? 'You hold the citadel on the right' : 'You command beside your friend'), 'gold');
 }
 function renderMulti() {
   const modes = $('multi-modes');
@@ -6298,14 +6291,14 @@ function renderMulti() {
   }
   hf.value = multiState.hostFac;
   gf.value = multiState.guestFac;
-  if (!rtcAvailable()) setMultiStatus('WebRTC is unavailable in this browser context.');
+  if (!rtcAvailable()) setMultiStatus('This browser cannot connect two devices directly. Try a current Chrome, Edge, Firefox or Safari.');
 }
 $('multi-host-fac').addEventListener('change', (e) => { multiState.hostFac = e.target.value; });
 $('multi-guest-fac').addEventListener('change', (e) => { multiState.guestFac = e.target.value; });
 $('multi-host-create').addEventListener('click', async () => {
   try {
     multiState.hostPeer?.close();
-    setMultiStatus('Gathering ICE network candidates…');
+    setMultiStatus('Finding a way for your friend to reach you…');
     const cfg = { mode: multiState.mode, mapId: multiState.mapId, hostFac: multiState.hostFac, guestFac: multiState.guestFac, seed: (Math.random() * 1e9) | 0 };
     const peer = await createHostPeer(cfg);
     multiState.hostPeer = { peer, cfg };
@@ -6325,7 +6318,7 @@ $('multi-host-connect').addEventListener('click', async () => {
   const hp = multiState.hostPeer;
   if (!hp) return;
   try {
-    setMultiStatus('Connecting to peer…');
+    setMultiStatus('Connecting to your friend…');
     await hp.peer.acceptAnswer($('multi-answer-in').value);
     multiState.hostPeer = null;
     launchLockstepMatch('host', hp.cfg, hp.peer.transport);
@@ -6336,7 +6329,7 @@ $('multi-host-connect').addEventListener('click', async () => {
 $('multi-guest-join').addEventListener('click', async () => {
   try {
     multiState.guestPeer?.close();
-    setMultiStatus('Decoding invite & gathering ICE candidates…');
+    setMultiStatus('Reading the invite and finding a way back to your friend…');
     const peer = await createGuestPeer($('multi-offer-in').value);
     multiState.guestPeer = peer;
     $('multi-answer-out').value = peer.answerCode;

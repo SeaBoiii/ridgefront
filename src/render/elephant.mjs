@@ -8,7 +8,6 @@ import { light, figure, arm, belt, kitFor, shade, lit, blend, stroke, blob, OUTL
 
 const TAU = Math.PI * 2;
 const lerp = (a, b, t) => a + (b - a) * t;
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const GOLD = '#e8b84a';
 const BRONZE = '#b8873a';
 const IVORY = '#efe4c8';

@@ -616,7 +616,6 @@ export function drawIfrit(ctx, J, p, col, { now, seed, speed, walk, attacking })
   const heat = clamp(0.5 + Math.sin(now * 4 + seed) * 0.22 + roar * 0.4 + (attacking ? 0.2 : 0), 0, 1);
   const sway = Math.sin(now * 2.4 + seed) * 2 + Math.sin(walk * 2) * 1.6 * clamp(speed / 40, 0, 1);
   const h = J.hip;
-  const n = J.neck;
   const cs = Math.cos(J.lean);
   const sn = Math.sin(J.lean);
   const pt = (up, f) => [h.x + sn * up + cs * f, h.y - cs * up + sn * f];

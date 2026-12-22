@@ -6,6 +6,7 @@ import { TEAM_COLORS, teamColors } from '../data.mjs';
 import { drawElephant } from './elephant.mjs';
 import { GHUL, IFRIT, drawGhul, drawIfrit, drawKahin } from './jinn.mjs';
 import { light, figure, arm, belt, kitFor, shade, lit } from './dress.mjs';
+import { sceneryOf } from './scenery.mjs';
 
 const PI = Math.PI;
 const TAU = PI * 2;
@@ -32,25 +33,27 @@ let _kit = null; // what this soldier wears (dress.mjs)
 let _coat = null; // the colour of his mount
 let _swing = 0; // how far his belt ends stream behind him
 
+// The light a soldier stands in: which side it comes from (the side the sun stands on in his map's
+// painting), the colour it edges him with, and what the far ranks fade towards.
+const LIGHTS = {
+  night: { rim: 'rgba(155,196,255,0.58)', beam: null, farTint: [34, 40, 58] },
+  lava: { rim: 'rgba(255,134,68,0.68)', beam: 'rgba(255,120,55,0.055)', farTint: [54, 34, 30] },
+  snow: { rim: 'rgba(195,232,255,0.62)', beam: 'rgba(215,236,255,0.05)', farTint: [46, 54, 72] },
+  river: { rim: 'rgba(248,224,158,0.56)', beam: 'rgba(255,232,168,0.06)', farTint: [52, 48, 36] },
+  hills: { rim: 'rgba(252,202,132,0.56)', beam: 'rgba(255,212,140,0.06)', farTint: [56, 42, 32] },
+  desert: { rim: 'rgba(255,216,142,0.6)', beam: 'rgba(255,220,148,0.068)', farTint: [60, 44, 32] },
+};
+const lightOf = new Map();
 export function biomeLight(map, dark = 0) {
-  const id = map?.id ?? 'sunscar';
+  const s = sceneryOf(map);
   const props = map?.props ?? 'desert';
-  if (dark > 0.35 || id === 'nightwadi') {
-    return { dir: -1, rim: 'rgba(155,196,255,0.58)', beam: null, farTint: [34, 40, 58], water: false, night: true };
-  }
-  if (props === 'lava' || id === 'cinder') {
-    return { dir: -1, rim: 'rgba(255,134,68,0.68)', beam: 'rgba(255,120,55,0.055)', farTint: [54, 34, 30], water: false, night: false };
-  }
-  if (props === 'snow' || id === 'frostmere') {
-    return { dir: 1, rim: 'rgba(195,232,255,0.62)', beam: 'rgba(215,236,255,0.05)', farTint: [46, 54, 72], water: false, night: false };
-  }
-  if (props === 'marsh' || id === 'fogfen' || id === 'euphrates' || id === 'nile' || id === 'dongola') {
-    return { dir: 1, rim: 'rgba(248,224,158,0.56)', beam: 'rgba(255,232,168,0.06)', farTint: [52, 48, 36], water: true, night: false };
-  }
-  if (props === 'highland' || props === 'orchard' || props === 'zagros') {
-    return { dir: 1, rim: 'rgba(252,202,132,0.56)', beam: 'rgba(255,212,140,0.06)', farTint: [56, 42, 32], water: false, night: false };
-  }
-  return { dir: 1, rim: 'rgba(255,216,142,0.6)', beam: 'rgba(255,220,148,0.068)', farTint: [60, 44, 32], water: false, night: false };
+  const night = dark > 0.35 || !!s.night;
+  const water = !!s.water;
+  const key = night ? 'night' : props === 'lava' || props === 'snow' ? props : water ? 'river' : ['highland', 'orchard', 'zagros'].includes(props) ? 'hills' : 'desert';
+  const id = `${key}${s.dir}${water}`;
+  let l = lightOf.get(id);
+  if (!l) lightOf.set(id, l = { ...LIGHTS[key], dir: s.dir, water: water && !night, night });
+  return l;
 }
 
 export function depthInk(z, map, dark = 0) {
@@ -70,20 +73,12 @@ const WOOD = '#76502c';
 const WOOD_DARK = '#3f2a17';
 const GOLD = '#f2c14e';
 const BRASS = '#c9973f';
-const BONE = '#eadfc4';
 const LEATHER = '#8a5a33';
 const MAIL = '#59606a';
 
 const BODY = { thigh: 12.5, shin: 12.5, torso: 17, neck: 3, head: 6.3, upper: 10, fore: 10.5 };
 
 // ---------------------------------------------------------------- pose maths
-
-// Darken a #rrggbb colour by a factor (for the far legs of a coloured mount).
-function shadeHex(hex, k) {
-  const n = parseInt(hex.slice(1), 16);
-  const f = (v) => Math.round(v * k).toString(16).padStart(2, '0');
-  return `#${f((n >> 16) & 255)}${f((n >> 8) & 255)}${f(n & 255)}`;
-}
 
 function down(a, len) {
   return { x: Math.sin(a) * len, y: Math.cos(a) * len };

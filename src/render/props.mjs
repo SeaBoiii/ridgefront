@@ -158,6 +158,15 @@ function groundBlended(kind, map) {
   return c;
 }
 
+// The picture that throws a prop's shadow, or null while it loads. What lies flat or floats throws none.
+const FLAT = new Set(['bones', 'reedboat', 'felucca', 'vent']);
+export function propPicture(p) {
+  const img = FLAT.has(p.kind) ? null : sprites[p.kind];
+  if (!img) return null;
+  const h = SPRITES[p.kind].h * p.s;
+  return { img, w: (h * img.width) / img.height, h };
+}
+
 function sprite(ctx, p, map, now) {
   const img = groundBlended(p.kind, map);
   if (!img) return false;

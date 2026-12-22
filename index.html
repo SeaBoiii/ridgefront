@@ -453,8 +453,8 @@
             <label class="toggle"><span><b>Always show health bars</b><small>Otherwise only when a unit is hurt</small></span><input type="checkbox" name="bars"><i class="switch"></i></label>
             <label class="toggle"><span><b>Status symbols</b><small>Braced, ready to charge, burning, panicking</small></span><input type="checkbox" name="status"><i class="switch"></i></label>
             <label class="toggle"><span><b>Team markers</b><small>An arc at their feet: solid for your side, dashed for the enemy</small></span><input type="checkbox" name="markers"><i class="switch"></i></label>
-            <label class="toggle"><span><b>Bloom &amp; heat shimmer</b><small>WebGL2 glow over fire, lightning and lava vents</small></span><input type="checkbox" name="postFx"><i class="switch"></i></label>
-            <div class="segmented" role="radiogroup" aria-label="Graphics quality"><span class="seg-label"><b>Graphics quality</b><small>Resolution and particle density</small></span>
+            <label class="toggle"><span><b>Living backdrops &amp; light</b><small>Drifting skies, running water, firelight, mist and glow</small></span><input type="checkbox" name="postFx"><i class="switch"></i></label>
+            <div class="segmented" role="radiogroup" aria-label="Graphics quality"><span class="seg-label"><b>Graphics quality</b><small>Auto keeps the battle smooth on your device</small></span>
               <label><input type="radio" name="quality" value="low"><i>Low</i></label>
               <label><input type="radio" name="quality" value="auto"><i>Auto</i></label>
               <label><input type="radio" name="quality" value="high"><i>High</i></label>
@@ -581,7 +581,7 @@
 
     <section class="screen panel-screen" id="screen-multi" aria-label="Multiplayer">
       <div class="panel wide scroll">
-        <header class="panel-head"><button type="button" class="back" data-go="battles">‹ Back</button><h2>Multiplayer</h2><span class="head-note">Zero-server P2P WebRTC lockstep · 1v1 Skirmish or 2P Co-op</span></header>
+        <header class="panel-head"><button type="button" class="back" data-go="battles">‹ Back</button><h2>Multiplayer</h2><span class="head-note">Fight a friend, or fight beside one</span></header>
         <div class="multi-grid">
           <div class="multi-col">
             <h4 class="label">Host a match</h4>
@@ -589,8 +589,8 @@
             <h4 class="label">Battlefield</h4>
             <div class="maps compact" id="multi-maps" role="radiogroup" aria-label="Battlefield"></div>
             <div class="multi-factions-row">
-              <div><h4 class="label">Host army</h4><select class="multi-select" id="multi-host-fac"></select></div>
-              <div><h4 class="label">Guest / Foe</h4><select class="multi-select" id="multi-guest-fac"></select></div>
+              <div><h4 class="label">Your army</h4><select class="multi-select" id="multi-host-fac"></select></div>
+              <div><h4 class="label">Friend's army, or the foe</h4><select class="multi-select" id="multi-guest-fac"></select></div>
             </div>
             <div class="multi-actions">
               <button type="button" class="cta" id="multi-host-create">Create invite code</button>
@@ -605,14 +605,14 @@
           </div>
           <div class="multi-col">
             <h4 class="label">Join a friend's match</h4>
-            <p class="howto-note">Paste the host's invite code (<code>RFO:...</code>), generate your answer code, and send it back. Once the host connects, the battle begins in lockstep.</p>
+            <p class="howto-note">Paste the invite code your friend sent you (it starts with <code>RFO:</code>), make your answer code and send it back. The battle begins when they connect.</p>
             <textarea class="code-box" id="multi-offer-in" rows="3" placeholder="Paste RFO:... invite code from host"></textarea>
             <div class="multi-actions">
               <button type="button" class="cta" id="multi-guest-join">Generate answer code</button>
               <button type="button" class="ghost" id="multi-copy-answer" hidden>Copy answer</button>
             </div>
             <textarea class="code-box" id="multi-answer-out" rows="3" readonly placeholder="Your answer code (RFA:...) will appear here." hidden></textarea>
-            <p class="multi-status" id="multi-status">Ready. No server required — peers connect directly via WebRTC.</p>
+            <p class="multi-status" id="multi-status">Ready. Your two devices talk to each other directly, with no server in between.</p>
           </div>
         </div>
       </div>
@@ -660,12 +660,12 @@
             <article class="credit-card">
               <i class="credit-ico" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M8 32 17 8h6l9 24M12 23h16"/></svg></i>
               <h3>Type</h3>
-              <p>Reem Kufi by Khaled Hosny and the Reem Kufi Project Authors, under the SIL Open Font License 1.1.</p>
+              <p>Reem Kufi by Khaled Hosny and the Reem Kufi Project Authors, under the SIL Open Font License 1.1, with its word space widened for this game.</p>
             </article>
             <article class="credit-card">
               <i class="credit-ico" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="m14 12-8 8 8 8M26 12l8 8-8 8M22 9l-4 22"/></svg></i>
               <h3>Code</h3>
-              <p>Vanilla JavaScript and Canvas 2D, with no libraries. The battle simulation is headless and deterministic, so the tests play whole battles in Node.</p>
+              <p>Vanilla JavaScript, Canvas 2D and WebGL2, with no libraries. The battle simulation is headless and deterministic, so the tests play whole battles in Node.</p>
             </article>
           </div>
         </div>
