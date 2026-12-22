@@ -375,6 +375,20 @@ for (const vp of VIEWPORTS) {
               }));
             }
             assert.deepEqual([...new Set(overlaps)], [], `${vp.name}: speech, tip and announcement never overlap`);
+            // The first lesson stands over the Miner card and points at it; doing it moves on to the next.
+            const lesson = () => page.evaluate(() => {
+              const l = document.querySelector('#lesson:not([hidden])')?.getBoundingClientRect();
+              const card = document.querySelector('.cards .card.taught');
+              const c = card?.getBoundingClientRect();
+              return l && c && { over: l.bottom <= c.top + 1 && l.left < c.right && l.right > c.left, inside: l.left >= 0 && l.right <= innerWidth && l.top >= 0, card: card.getAttribute('aria-label'), tally: document.querySelector('#lesson-n:not([hidden])')?.textContent ?? null };
+            });
+            const first = await lesson();
+            assert.ok(first?.over && first.inside && /Miner/.test(first.card), `${vp.name}: the first lesson points at the Miner card (${JSON.stringify(first)})`);
+            await page.locator('.cards .card').first().click();
+            await page.waitForFunction(() => /Swordsman/.test(document.querySelector('.cards .card.taught')?.getAttribute('aria-label') ?? ''), null, { timeout: 15000 });
+            await page.locator('.cards .card').nth(1).click();
+            await page.waitForFunction(() => document.querySelector('#lesson-n')?.textContent === '1 of 5', null, { timeout: 5000 });
+            assert.ok((await lesson())?.over, `${vp.name}: the second lesson points at the Swordsman card and counts`);
             const controls = await page.evaluate(() => [...document.querySelectorAll('.dock button, .topbar button')].filter((b) => {
               const r = b.getBoundingClientRect();
               return r.width && !b.closest('[hidden]') && getComputedStyle(b).visibility !== 'hidden';
@@ -502,6 +516,14 @@ for (const vp of VIEWPORTS) {
                 const c = b.querySelector('small');
                 if (k && getComputedStyle(k).display !== 'none' && box(c).right > box(k).left + 1) out.push(`${s.textContent}: its cost runs into its key`);
               }
+            }
+            // Every order and tool is whole: inside the window, its words inside it and clear of its key.
+            for (const b of document.querySelectorAll('.order, .tool')) {
+              const r = box(b);
+              if (!r.width) continue;
+              const words = b.textContent.trim().replace(/\s+/g, ' ');
+              if (r.right > innerWidth - 4) out.push(`${words} runs off the screen (${Math.round(r.right)} of ${innerWidth})`);
+              if (b.scrollWidth > b.clientWidth + 1) out.push(`${words} does not fit its button`);
             }
             for (const n of document.querySelectorAll('.card .name')) if (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1) out.push(`unit card name cut off: ${n.textContent}`);
             const top = [...document.querySelectorAll('.topbar, .hud-stack > :not([hidden])')].filter((e) => getComputedStyle(e).display !== 'none').map(box);

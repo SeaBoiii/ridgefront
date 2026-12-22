@@ -34,6 +34,8 @@ It also includes `test/ui.test.mjs`, which reads `index.html`, the scripts and t
 - every war-horn order has a button, a key and a tooltip naming it;
 - every Forge project has its icon.
 
+`test/atlas.test.mjs` checks the campaign map and the lessons: every battle has one place inside the map, no pin hides another, every lesson is at most nine words, and each points at a card or control that exists.
+
 `test/render.test.mjs` holds the picture to its rules: how the quality steps up and down, what is kept and what is dropped, and that both ways of drawing have what they need. `test/readme.test.mjs` checks the guidebook: every link inside the repository, every picture and every note must exist, and every commander and battle must be in it.
 
 `npm run test:ui` builds the game and opens every menu screen, every tab and the main flows in Chromium.
@@ -48,6 +50,8 @@ It also includes `test/ui.test.mjs`, which reads `index.html`, the scripts and t
   - tapping a unit card must open nothing over the field.
 - **In battle:**
   - a first battle (speeches and tips on) shows at most eight controls, and its speech, tips, guide and announcements never overlap;
+  - its first lesson points at the Miner card, and doing it brings the next, which counts your Swordsmen;
+  - every order and tool is inside the window, with its words inside it;
   - the Forge leaves the left half of the field in view, the field keeps at least 230 px of height, and a solo battle slows while the Forge is open;
   - dragging the Hold banner moves the line;
   - at low gold, every unit card shows a name and a price, the wait never sits on the price, and its accessible name is a full sentence;
@@ -85,6 +89,7 @@ The battle simulation in `src/sim/` is headless and deterministic for a given se
 | `src/meta.mjs` | Achievements and the colours, emblems and banners they unlock |
 | `src/speeches.mjs`, `src/voice-manifest.mjs` | The commanders' lines, their translations and recordings |
 | `src/history.mjs`, `src/timeline.mjs` | History notes on the commanders and battles, and the war's timeline |
+| `src/atlas.mjs`, `src/atlas-coast.mjs` | The campaign map: its painter, and its coastline (made by `scripts/atlas-coast.mjs`) |
 | `src/sim/` | Fixed-step simulation, battlefield features, seeded RNG and the AI commander |
 | `src/render/` | The renderer; the field's own light, shadows, ground and stones; scenery, fortress damage, effects and banners; and the soldiers: their poses (`rig.mjs`), clothes (`dress.mjs`), the war elephant (`elephant.mjs`), and the kahin and the jinn (`jinn.mjs`) |
 | `src/render/gl/` | The WebGL2 compositor, its shaders and its sprite batch |
