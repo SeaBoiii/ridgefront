@@ -3180,7 +3180,7 @@ function buildCards() {
 // ------------------------------------------------------------------ unit inspect panel
 // Hovering a card shows what the unit is for: its numbers, what it beats and what beats it,
 // and the exact damage rules, worked out from the damage table so they are always true.
-const ARMOUR_NAME = { light: 'unarmoured', medium: 'medium armour', heavy: 'heavy armour', mounted: 'riders', siege: 'siege engines', beast: 'beasts', building: 'walls' };
+const ARMOUR_NAME = { light: 'unarmoured', medium: 'medium armour', heavy: 'heavy armour', mounted: 'riders', siege: 'rams and wagons', engine: 'siege engines', beast: 'beasts', building: 'walls' };
 const DTYPE_NAME = { slash: 'cuts', pierce: 'arrows', spear: 'spear thrusts', magic: 'naphtha fire', crush: 'heavy blows and stones', fire: 'burning' };
 function unitNotes(type, def = UNITS[type]) {
   const notes = [];
@@ -3198,9 +3198,10 @@ function unitNotes(type, def = UNITS[type]) {
   if (type === 'sapper') notes.push('Woven mantlet cuts frontal arrow damage in half; plants anti-cavalry Spiked Stakes, repairs friendly siege & walls out of combat, and hits fortifications for 2.5× damage.');
   if (type === 'banner') notes.push('Projects a 195-pace Rally Aura (+12% attack rate, morale-shock immunity, slow field bandaging). If he falls, nearby allies waver.');
   if (type === 'horsearcher') notes.push('Kites backward from closing melee while loosing Parthian shots over the saddle.');
-  if (type === 'ballista') notes.push('Heavy iron bolts skewer up to 3 foes in a line and deal 2.2× to War Elephants & Ghuls (1.5× vs heavy armour and Cataphracts).');
+  if (type === 'ballista') notes.push('Bolts pass through up to 3 foes in a line, and hit War Elephants and Ghuls 2.2× as hard, heavy armour, Cataphracts and engines 1.5×.');
   if (type === 'catapult') notes.push(`Throws ${Math.round(def.atk.range)} paces; the enemy tower reaches ${Math.round(600 * (S.game?.teams.enemy.mods.turretRange ?? 1))}, so it can shell the walls from just outside the tower's reach.`);
-  if (def.atk?.minRange) notes.push('Cannot hit anything too close: keep a line in front of it.');
+  if (def.vsTroops) notes.push(`Only ${Math.round(def.vsTroops * 100)}% as hard against ordinary soldiers: it is made for walls${type === 'ballista' ? ', beasts and iron' : ' and other engines'}.`);
+  if (def.atk?.minRange) notes.push('Cannot hit anything too close: keep a line in front of it, and riders away from it.');
   const worst = Object.entries(DAMAGE).map(([d, row]) => [d, row[def.armor] ?? 1]).sort((a, b) => b[1] - a[1])[0];
   if (worst && worst[1] >= 1.2) notes.push(`Weakest to ${DTYPE_NAME[worst[0]]} (${Math.round(worst[1] * 100)}%).`);
   return notes;

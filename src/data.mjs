@@ -85,14 +85,15 @@ export function teamColors(game, team) {
   return FACTIONS[game?.faction ?? 'ember']?.colors ?? TEAM_COLORS.enemy;
 }
 
-// Attack types vs armour classes.
+// Attack types vs armour classes. `siege` is the slow timber you escort or burn (rams, wagons);
+// `engine` is a crewed Mangonel or Ballista, helpless once riders or swords are in among the crew.
 export const DAMAGE = {
-  slash:  { light: 1.2,  medium: 1.0, heavy: 0.6,  mounted: 1.0, siege: 0.8, beast: 0.7, building: 0.5 },
-  pierce: { light: 1.15, medium: 1.0, heavy: 0.45, mounted: 1.1, siege: 0.4, beast: 1.0, building: 0.25 },
-  spear:  { light: 1.0,  medium: 1.0, heavy: 0.9,  mounted: 2.2, siege: 0.9, beast: 1.8, building: 0.5 },
-  magic:  { light: 1.0,  medium: 1.0, heavy: 1.3,  mounted: 1.0, siege: 1.0, beast: 1.1, building: 0.5 },
-  crush:  { light: 0.9,  medium: 1.0, heavy: 1.35, mounted: 1.0, siege: 1.3, beast: 0.9, building: 1.9 },
-  fire:   { light: 1.0,  medium: 1.0, heavy: 1.0,  mounted: 1.0, siege: 1.2, beast: 1.4, building: 0.5 },
+  slash:  { light: 1.2,  medium: 1.0, heavy: 0.6,  mounted: 1.0, siege: 0.8, engine: 2.0, beast: 0.7, building: 0.5 },
+  pierce: { light: 1.15, medium: 1.0, heavy: 0.45, mounted: 1.1, siege: 0.4, engine: 0.4, beast: 1.0, building: 0.25 },
+  spear:  { light: 1.0,  medium: 1.0, heavy: 0.9,  mounted: 2.2, siege: 0.9, engine: 1.5, beast: 1.8, building: 0.5 },
+  magic:  { light: 1.0,  medium: 1.0, heavy: 1.3,  mounted: 1.0, siege: 1.0, engine: 1.0, beast: 1.1, building: 0.5 },
+  crush:  { light: 0.9,  medium: 1.0, heavy: 1.35, mounted: 1.0, siege: 1.3, engine: 1.3, beast: 0.9, building: 1.9 },
+  fire:   { light: 1.0,  medium: 1.0, heavy: 1.0,  mounted: 1.0, siege: 1.2, engine: 1.2, beast: 1.4, building: 0.5 },
 };
 
 // Damage multiplier for a braced Spearman hit from the front.
@@ -144,16 +145,16 @@ export const UNITS = {
   storm: {
     id: 'storm', name: 'Naffat', role: 'Fire thrower', hotkey: '6', cost: 360, train: 8.5, pop: 2,
     hp: 170, speed: 66, armor: 'light', height: 58, hw: 9, scale: 1, combat: true, ranged: true,
-    atk: { type: 'magic', dmg: 30, cd: 2.6, range: 330, windup: 0.75, dur: 1.2, chain: 3 },
+    atk: { type: 'magic', dmg: 26, cd: 2.6, range: 290, windup: 0.75, dur: 1.2, chain: 3 },
     ability: { id: 'tempest', name: 'Naphtha Barrage', cd: 20, auto: true, desc: 'Three fire pots burst over a packed crowd.' },
     desc: 'Hurls clay pots of burning naphtha. The fire leaps through packed ranks and sets them alight, and it burns hottest against heavy armour.',
   },
   catapult: {
-    id: 'catapult', name: 'Mangonel', role: 'Siege', hotkey: '7', cost: 420, train: 10, pop: 3,
-    hp: 480, speed: 40, armor: 'siege', height: 60, hw: 34, scale: 1, combat: true, ranged: true,
-    atk: { type: 'crush', dmg: 72, cd: 5, range: 640, minRange: 150, windup: 0.55, dur: 1.3, projectile: 'boulder', splash: 78 },
+    id: 'catapult', name: 'Mangonel', role: 'Siege', hotkey: '7', cost: 420, train: 10, pop: 4,
+    hp: 480, speed: 40, armor: 'engine', height: 60, hw: 34, scale: 1, combat: true, ranged: true, vsTroops: 0.5,
+    atk: { type: 'crush', dmg: 72, cd: 5, range: 640, minRange: 280, windup: 0.55, dur: 1.3, projectile: 'boulder', splash: 78 },
     ability: { id: 'heavy', name: 'Heavy Stone', cd: 12, desc: 'Haul together and hurl an oversized stone at the cursor.' },
-    desc: 'A rope-pulled stone thrower. Out-ranges the tower, cracks walls and scatters tight formations.',
+    desc: 'A rope-pulled stone thrower. Out-ranges the tower and cracks walls. Its stones scatter soldiers more than they kill them, and swords or riders among the crew finish it: keep a line in front.',
   },
   mubariz: {
     id: 'mubariz', name: 'Mubariz', role: 'Champion duellist', hotkey: '8', cost: 300, train: 8, pop: 2,
@@ -184,11 +185,11 @@ export const UNITS = {
     desc: 'Light horseman with a composite bow who rides back while shooting behind him. Cuts down slow infantry and war beasts, but outranged by foot archers.',
   },
   ballista: {
-    id: 'ballista', name: 'Heavy Ballista', role: 'Heavy bolt-thrower', hotkey: '=', cost: 460, train: 10.5, pop: 3,
-    hp: 440, speed: 44, armor: 'siege', height: 56, hw: 32, scale: 1, combat: true, ranged: true,
-    atk: { type: 'pierce', dmg: 82, cd: 4.0, range: 590, minRange: 110, windup: 0.55, dur: 1.15, projectile: 'bolt', pierceCount: 3, vsBeast: 2.2, vsHeavy: 1.5 },
+    id: 'ballista', name: 'Heavy Ballista', role: 'Heavy bolt-thrower', hotkey: '=', cost: 460, train: 10.5, pop: 4,
+    hp: 440, speed: 44, armor: 'engine', height: 56, hw: 32, scale: 1, combat: true, ranged: true, vsTroops: 0.5,
+    atk: { type: 'pierce', dmg: 82, cd: 4.0, range: 590, minRange: 240, windup: 0.55, dur: 1.15, projectile: 'bolt', pierceCount: 3, vsBeast: 2.2, vsHeavy: 1.5 },
     ability: { id: 'skewer', name: 'Iron Skewer', cd: 14, desc: 'Fire an over-drawn siege bolt that pierces up to five foes in a line.' },
-    desc: 'Torsion bolt thrower on wheels. Heavy iron bolts skewer three foes in a line and shred War Elephants, Ghuls and Cataphracts.',
+    desc: 'Torsion bolt thrower on wheels. Made for big game: its iron bolts shred War Elephants, Ghuls, Cataphracts and shield walls. Light troops who reach the crew finish it.',
   },
   cataphract: {
     id: 'cataphract', name: 'Cataphract', role: 'Heavy cavalry', cost: 380, train: 9, pop: 3, mount: 'horse', musterOnly: true,
