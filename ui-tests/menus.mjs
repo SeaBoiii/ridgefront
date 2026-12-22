@@ -542,7 +542,24 @@ for (const vp of VIEWPORTS) {
           });
           assert.deepEqual(cardIssues, [], `${vp.name}: every unit card shows a name and a price`);
           await page.evaluate(() => { window.ridgefront.S.game.teams.player.gold = 900; });
-          // The Forge is a side panel: the field beside it stays clear, and a solo battle slows.
+          // The price sits inside its card, not cut by the card's edge.
+          const cut = await page.evaluate(() => [...document.querySelectorAll('.cards .card')].filter((c) => c.querySelector('.cost-row').getBoundingClientRect().bottom > c.getBoundingClientRect().bottom - 1).length);
+          assert.equal(cut, 0, `${vp.name}: no card cuts off its price`);
+          // On a phone, messages come one at a time, in a line under your walls' health.
+          if (vp.height <= 520) {
+            const notes = await page.evaluate(async () => {
+              const g = window.ridgefront.S.game;
+              for (const id of ['barracks', 'steel', 'armor']) g.emit({ type: 'researchDone', team: 'player', id });
+              g.emit({ type: 'coastTowerLost', name: 'The west tower', x: 900 });
+              await new Promise((r) => setTimeout(r, 400));
+              const boxes = [...document.querySelectorAll('#toasts > *')].map((t) => t.getBoundingClientRect());
+              return { n: boxes.length, bottom: Math.max(0, ...boxes.map((b) => b.bottom)), right: Math.max(0, ...boxes.map((b) => b.right)), pause: document.querySelector('#pause-btn').getBoundingClientRect().left };
+            });
+            assert.ok(notes.n === 1, `${vp.name}: one message at a time (${notes.n})`);
+            assert.ok(notes.bottom <= 64 && notes.right <= notes.pause, `${vp.name}: messages keep to the top corner (${JSON.stringify(notes)})`);
+          }
+          // The Forge is a side panel (the field beside it stays clear); on a phone it takes the
+          // dock's place, over nothing else. Either way a solo battle slows.
           // (A daily whose rules close the Forge has nothing to open.)
           const forgeOpen = await page.evaluate(() => !window.ridgefront.S.game.teams.player.noForge);
           await page.evaluate(() => { window.ridgefront.S.game.teams.player.gold = 900; document.querySelector('#forge-btn').click(); });
@@ -550,9 +567,22 @@ for (const vp of VIEWPORTS) {
           const forge = await page.evaluate(() => {
             const f = document.querySelector('#forge').getBoundingClientRect();
             const st = document.querySelector('#stage').getBoundingClientRect();
-            return { clearLeft: f.left - st.left, width: st.width, field: st.height };
+            const dock = document.querySelector('#dock').getBoundingClientRect();
+            const list = document.querySelector('#forge-list').getBoundingClientRect();
+            const tiles = [...document.querySelectorAll('#forge .tech')].map((t) => t.getBoundingClientRect());
+            const cutPrice = [...document.querySelectorAll('#forge .tech')].filter((t) => t.querySelector('.tech-state').getBoundingClientRect().bottom > t.getBoundingClientRect().bottom).length;
+            return {
+              clearLeft: f.left - st.left, width: st.width, field: st.height, inDock: f.top >= dock.top - 1 && f.bottom <= dock.bottom + 1,
+              whole: tiles.filter((t) => t.left >= list.left - 1 && t.right <= list.right + 1).length, low: Math.min(...tiles.map((t) => t.height)), cutPrice,
+              close: document.querySelector('#forge-close').getBoundingClientRect().toJSON(),
+            };
           });
-          if (forgeOpen) assert.ok(forge.clearLeft >= forge.width * 0.45, `${vp.name}: the Forge leaves the left of the field clear (${Math.round(forge.clearLeft)} of ${Math.round(forge.width)} px)`);
+          if (forgeOpen && vp.height <= 520) {
+            assert.ok(forge.inDock, `${vp.name}: the Forge keeps to the dock, clear of the field, the clock and the minimap`);
+            assert.ok(forge.whole >= 2 && forge.low >= 44, `${vp.name}: whole projects to tap (${forge.whole} showing, ${Math.round(forge.low)} px tall)`);
+            assert.equal(forge.cutPrice, 0, `${vp.name}: every project shows its whole price`);
+            assert.ok(forge.close.width >= 44 && forge.close.height >= 44, `${vp.name}: a Close button big enough to hit`);
+          } else if (forgeOpen) assert.ok(forge.clearLeft >= forge.width * 0.45, `${vp.name}: the Forge leaves the left of the field clear (${Math.round(forge.clearLeft)} of ${Math.round(forge.width)} px)`);
           assert.ok(forge.field >= 230, `${vp.name}: the field keeps 230 px of height (${Math.round(forge.field)})`);
           const t0 = await page.evaluate(() => window.ridgefront.S.game.time);
           await page.waitForTimeout(1000);

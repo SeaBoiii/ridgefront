@@ -294,8 +294,38 @@ function el(tag, cls, html) {
 
 // A repeated message (the army limit, "not enough gold") refreshes the toast already on screen
 // and counts up (×3) instead of stacking copies; at most three show at once.
+// A phone on its side: one short band of field, so one message at a time.
+const SHORT = window.matchMedia('(max-height: 520px)');
+const toastLine = [];
+function toastNext() {
+  const box = $('toasts');
+  if (box.children.length || !toastLine.length) return;
+  const [text, kind] = toastLine.shift();
+  const t = el('div', `toast ${kind}`);
+  t.dataset.text = text;
+  t.append(document.createTextNode(text));
+  box.append(t);
+  // Others waiting: this one makes way sooner.
+  const done = () => {
+    if (!t.isConnected) return;
+    if (!toastLine.length && performance.now() - t._at < 3000) return void setTimeout(done, 400);
+    t.remove();
+    toastNext();
+  };
+  t._at = performance.now();
+  setTimeout(done, 1700);
+}
 function toast(text, kind = '') {
   const box = $('toasts');
+  if (SHORT.matches) {
+    if (box.firstChild?.dataset.text === text || toastLine.some(([t]) => t === text)) return;
+    // Trouble goes first; of the rest, only the latest few are still worth reading.
+    if (kind === 'warn') toastLine.unshift([text, kind]);
+    else toastLine.push([text, kind]);
+    if (toastLine.length > 3) toastLine.splice(toastLine.findIndex(([, k]) => k !== 'warn'), 1);
+    toastNext();
+    return;
+  }
   let t = [...box.children].find((c) => c.dataset.text === text);
   if (t) {
     const n = (Number(t.dataset.count) || 1) + 1;
@@ -2799,6 +2829,7 @@ function startBattle(cfg) {
   $('command').hidden = true;
   $('tip').hidden = true;
   $('toasts').innerHTML = '';
+  toastLine.length = 0;
   hideMenus();
   app.dataset.screen = 'battle';
   // Its art may still be on the way: hold the clock behind a veil until it has arrived.
@@ -3651,6 +3682,12 @@ function toggleForge(force, focusId = null) {
         restartAnim(tile, 'spot');
       }
     }
+    // Swipe to what matters: the project asked for, else the one the smith suggests.
+    if (SHORT.matches) {
+      const list = $('forge-list');
+      const tile = list.querySelector(focusId ? `.tech[data-id="${focusId}"]` : '.tech.suggested') ?? list.querySelector('.tech.ready');
+      list.scrollLeft = tile ? tile.offsetLeft - list.offsetLeft - 8 : 0;
+    }
   }
   audio.ui('click');
 }
@@ -3794,6 +3831,8 @@ function buildForge(g) {
   for (const [group, label, list] of groups) {
     if (!list.length) continue;
     const sec = el(group === 'mastery' ? 'details' : 'section', `forge-group ${group}`);
+    // On a phone the projects are one row to swipe along: nothing in it folds away.
+    if (group === 'mastery' && SHORT.matches) sec.open = true;
     sec.append(Object.assign(el(group === 'mastery' ? 'summary' : 'h4', 'label'), { textContent: label }));
     const grid = el('div', 'forge-grid');
     for (const r of list) {
@@ -3852,6 +3891,7 @@ function renderForge() {
   const body = $('forge-list');
   if (body._game !== g) buildForge(g);
   const R = team.research;
+  setText($('forge-gold'), String(Math.floor(team.gold)));
   // The suggestion holds still while the Forge is open, and moves on once it is taken.
   const sKey = `${[...R.done].join(',')}|${R.active?.id ?? ''}|${R.queued?.id ?? ''}|${S.forgeOpenedAt ?? 0}`;
   if (S.forgeSuggestKey !== sKey) {
@@ -5088,7 +5128,7 @@ function updateHud(dt, running = true) {
   }
   const working = g.units.filter((u) => u.team === tid && u.type === 'miner' && !u.sheltered).length;
   const total = g.count(tid, 'miner');
-  setText(H.miners, team.minerMode === 'shelter' ? `${total} sheltered` : `${working}`);
+  setText(H.miners, team.minerMode === 'shelter' ? `${total} ${SHORT.matches ? 'safe' : 'sheltered'}` : `${working}`);
   setText(H.clock, fmtTime(g.status === 'playing' ? g.time : g.endTime));
   if (H.cheatBadge.hidden === !!g.cheated) H.cheatBadge.hidden = !g.cheated;
   const nc = $('net-chip');
