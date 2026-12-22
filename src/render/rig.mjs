@@ -3591,19 +3591,61 @@ export function drawUnit(ctx, u, vis, x, y, scale, now, game, opts = {}) {
   return out;
 }
 
-// Static portrait for UI cards.
-export function drawPortrait(ctx, type, team, w, h, def, game = null) {
-  const fake = {
-    id: 1, type, team, def, x: 0, facing: 1, moving: 0, state: 'idle', atk: null, cd: 0, mineT: 0, carry: 0,
-    braceT: 0, chargeT: 0, stun: 0, hp: 1, maxHp: 1,
-  };
-  const vis = { walk: 0.8, spd: 0, seed: 0.3, hitT: -9 };
+// How tall and wide a soldier stands with all he carries, for framing pictures of him.
+export function frameOf(type, def) {
   const mounted = type === 'lancer' || def.mount;
   const siege = type === 'catapult' || type === 'ballista';
-  const tall = def.height * (def.scale ?? 1) + (mounted ? 6 : siege || type === 'elephant' ? 0 : type === 'banner' ? 32 : 12);
-  const wide = siege ? 98 : type === 'elephant' ? 100 : mounted ? 84 : type === 'banner' ? 54 : 40;
-  const scale = Math.min((h * 0.86) / tall, (w * 0.9) / wide);
+  const beast = !!def.beast;
+  const k = def.scale ?? 1;
+  return {
+    mounted, siege, beast,
+    // (A giant's height already counts his scale.)
+    tall: beast ? 156 * k : def.height + (mounted ? 6 : siege ? 0 : type === 'banner' ? 32 : 12 * k),
+    wide: siege ? 98 : beast ? 128 * k : mounted ? 84 : type === 'banner' ? 54 : 40 * k,
+  };
+}
+const still = (type, team, def, id = 1, facing = 1) => ({
+  id, type, team, def, x: 0, facing, moving: 0, state: 'idle', atk: null, cd: 0, mineT: 0, carry: 0,
+  braceT: 0, chargeT: 0, stun: 0, hp: 1, maxHp: 1,
+});
+
+// Static portrait for UI cards. near: come in close, head to knee, so a small card shows the
+// soldier and not mostly his legs.
+export function drawPortrait(ctx, type, team, w, h, def, game = null, near = false) {
+  const vis = { walk: 0.8, spd: 0, seed: 0.3, hitT: -9 };
+  const f = frameOf(type, def);
+  let scale = Math.min((h * 0.86) / f.tall, (w * 0.9) / f.wide);
+  let y = h * 0.95;
+  if (near) {
+    const zoom = f.siege || f.beast ? 1 : f.mounted ? 1.28 : type === 'banner' ? 1.3 : 1.5;
+    const close = Math.min(scale * zoom, (w * 0.98) / f.wide);
+    if (close > scale) {
+      scale = close;
+      y = Math.max(h * 0.95, h * 0.05 + f.tall * scale);
+    }
+  }
   ctx.clearRect(0, 0, w, h);
-  const ox = siege ? w * 0.48 : type === 'elephant' ? w * 0.5 : mounted ? w * 0.45 : type === 'banner' ? w * 0.54 : w * 0.46;
-  drawUnit(ctx, fake, vis, ox, h * 0.95, scale, 0.4, game);
+  const ox = f.siege ? w * 0.48 : f.beast ? w * 0.5 : f.mounted ? w * 0.45 : type === 'banner' ? w * 0.54 : w * 0.46;
+  drawUnit(ctx, still(type, team, def), vis, ox, y, scale, 0.4, game);
+}
+
+// A few soldiers standing together at one scale, front man first, for the wide cards: the tallest
+// fills the height, and they face `facing`. Anyone who would not fit is left out.
+export function drawRank(ctx, types, team, w, h, defs, game = null, facing = -1) {
+  const fr = types.map((t) => frameOf(t, defs[t]));
+  const scale = Math.min((h * 0.9) / Math.max(...fr.map((f) => f.tall)), h / 92, (w * 0.96) / fr[0].wide);
+  ctx.clearRect(0, 0, w, h);
+  const spots = [];
+  let x = 0;
+  for (const [i, t] of types.entries()) {
+    const half = (fr[i].wide * scale * (fr[i].mounted || fr[i].beast || fr[i].siege ? 0.86 : 0.92)) / 2;
+    if (i && x + half * 2 > w) continue;
+    spots.push([t, x + half, i]);
+    x += half * 2;
+  }
+  // The man in front is drawn last, over those behind him.
+  for (const [t, at, i] of spots.reverse()) {
+    const px = facing < 0 ? w - x + at : x - at;
+    drawUnit(ctx, still(t, team, defs[t], i + 1, facing), { walk: 0.8 + i * 0.7, spd: 0, seed: 0.3 + i * 0.41, hitT: -9 }, px, h * 0.97, scale, 0.4 + i, game);
+  }
 }

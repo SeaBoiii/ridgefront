@@ -750,8 +750,11 @@
 
     <div class="modal" id="modal-result" hidden role="dialog" aria-modal="true" aria-label="Battle result">
       <div class="modal-card result">
-        <p class="result-kicker" id="result-kicker">Campaign · The Caravan Road</p>
-        <h2 class="result-title" id="result-title">Victory</h2>
+        <header class="brief-scene result-scene" id="result-scene">
+          <canvas class="left" aria-hidden="true"></canvas><canvas class="right" aria-hidden="true"></canvas>
+          <p class="result-kicker" id="result-kicker">Campaign · The Caravan Road</p>
+          <h2 class="result-title" id="result-title">Victory</h2>
+        </header>
         <div class="stars" id="result-stars"></div>
         <ul class="honours result-honours" id="result-honours" hidden aria-label="Honours"></ul>
         <dl class="stats" id="result-stats"></dl>
@@ -763,7 +766,7 @@
         <div class="modal-actions">
           <button type="button" class="ghost" data-act="quit">Menu</button>
           <button type="button" class="ghost" data-act="restart">Retry</button>
-          <button type="button" class="ghost" id="result-replay" hidden>Watch replay</button>
+          <button type="button" class="ghost" id="result-replay" hidden><span class="wide-only">Watch </span>replay</button>
           <button type="button" class="ghost" id="result-receipt" hidden>Copy receipt</button>
           <button type="button" class="cta" data-act="next" id="result-next">Next battle</button>
         </div>
@@ -800,8 +803,11 @@
 
     <div class="modal" id="modal-brief" hidden role="dialog" aria-modal="true" aria-label="Battle briefing">
       <div class="modal-card brief">
-        <p class="result-kicker" id="brief-kicker">Battle 1</p>
-        <h2 id="brief-title">The Caravan Road</h2>
+        <header class="brief-scene" id="brief-scene">
+          <canvas id="brief-foes" aria-hidden="true"></canvas>
+          <p class="result-kicker" id="brief-kicker">Battle 1</p>
+          <h2 id="brief-title">The Caravan Road</h2>
+        </header>
         <p id="brief-text"></p>
         <button type="button" class="link-btn brief-more" id="brief-more" hidden>Read more</button>
         <p class="brief-objective" id="brief-objective" hidden></p>
