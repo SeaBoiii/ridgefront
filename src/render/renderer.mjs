@@ -1207,7 +1207,7 @@ export class Renderer {
       fx.emit('dust', e.x, ground, 8, { color: this.game.map.haze, speed: [20, 90], life: [0.7, 1.2], size: [6, 12], grow: 16 });
     }
     const mountKind = e.utype === 'lancer' ? (col.faction === 'persian' || col.faction === 'byzantine' || col.faction === 'nubian' || col.faction === 'carthage' || col.faction === 'khorasan' ? 'horse' : 'camel') : (e.utype === 'guard' || e.utype === 'horsearcher' || e.utype === 'cataphract') ? 'horse' : e.utype === 'rider' ? 'camel' : null;
-    if (mountKind) fx.body(new Corpse(e.x, ground, e.facing, mountKind, col.accent, e.z));
+    if (mountKind) fx.body(new Corpse(e.x, ground, e.facing, mountKind, col.accent, e.z, 1, vis?.coat));
     if (e.utype === 'elephant') {
       fx.body(new Corpse(e.x, ground, e.facing, 'elephant', col.accent, e.z));
       fx.emit('dust', e.x, ground, 16, { color: this.game.map.haze, speed: [30, 140], life: [0.8, 1.5], size: [8, 16], grow: 22 });
@@ -1220,6 +1220,8 @@ export class Renderer {
         vx: e.kx * (big ? 0.4 : 1), vy: e.ky * (big ? 0.4 : 1), ground: ground + rand(-1, 2), z: e.z,
         accent: col.accent, thick: big ? 1.3 : 1, weapon: WEAPON_DROP[e.utype] ? { ...WEAPON_DROP[e.utype] } : null,
         life: big ? 12 : 7,
+        look: vis.skin ? { skin: vis.skin, bulk: e.utype === 'brute' ? 0.92 : 0.86, facing: e.facing }
+          : vis.kit ? { kit: vis.kit, facing: e.facing, cap: mountKind || ['shield', 'mubariz', 'banner'].includes(e.utype) ? null : e.utype === 'miner' || e.utype === 'sapper' ? '#d9ccb0' : col.accent } : null,
       }));
       if (big) {
         fx.emit('dust', e.x, ground, 14, { color: this.game.map.haze, speed: [30, 140], life: [0.8, 1.5], size: [8, 16], grow: 22 });

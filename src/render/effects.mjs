@@ -1,4 +1,6 @@
 // Visual effects: verlet ragdolls, particles, ground decals, lightning bolts and rings.
+import { fallen, fallenMount, light } from './dress.mjs';
+import { drawFallenElephant } from './elephant.mjs';
 import { INK } from './rig.mjs';
 import { tpx } from './text.mjs';
 
@@ -31,6 +33,7 @@ export class Ragdoll {
     this.accent = opts.accent;
     this.headR = 6.3 * s;
     this.width = 3.3 * s * (opts.thick ?? 1);
+    this.look = opts.look ?? null; // the clothes he fell in (dress.mjs)
     this.weapon = opts.weapon ?? null;
     if (this.weapon) {
       const h = this.pts.hN;
@@ -114,6 +117,40 @@ export class Ragdoll {
     ctx.globalAlpha = fade * (1 - 0.45 * (this.rest ?? 0));
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    // At rest he no longer changes, so he is painted once and the picture kept.
+    if (this.look && this.settled > 1.4 && typeof document !== 'undefined') this.drawAtRest(ctx);
+    else this.paint(ctx);
+    ctx.globalAlpha = 1;
+  }
+
+  drawAtRest(ctx) {
+    const m = ctx.getTransform();
+    const px = Math.abs(m.a);
+    if (this.still?.px !== px) {
+      const xs = [];
+      const ys = [];
+      for (const p of [...Object.values(this.pts), ...(this.weapon ? [this.weapon.a, this.weapon.b] : [])]) {
+        xs.push(p.x);
+        ys.push(p.y);
+      }
+      const pad = 13 * this.scale;
+      const l = Math.min(...xs) - pad;
+      const t = Math.min(...ys) - pad;
+      const c = document.createElement('canvas');
+      c.width = Math.ceil((Math.max(...xs) + pad - l) * px);
+      c.height = Math.ceil((Math.max(...ys) + pad - t) * px);
+      const g = c.getContext('2d');
+      g.setTransform(px, 0, 0, px, -l * px, -t * px);
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
+      this.paint(g);
+      this.still = { c, l, t, px };
+    }
+    const q = this.still;
+    ctx.drawImage(q.c, q.l, q.t, q.c.width / px, q.c.height / px);
+  }
+
+  paint(ctx) {
     const P = this.pts;
     if (this.weapon) {
       ctx.beginPath();
@@ -125,6 +162,11 @@ export class Ragdoll {
       ctx.lineWidth = 1.8 * this.scale;
       ctx.strokeStyle = this.weapon.color;
       ctx.stroke();
+    }
+    if (this.look) {
+      light.fine = false;
+      fallen(ctx, P, this.look, this.scale);
+      return;
     }
     ctx.strokeStyle = INK;
     ctx.lineWidth = this.width;
@@ -145,7 +187,6 @@ export class Ragdoll {
       ctx.arc(P.head.x, P.head.y, this.headR * 0.45, 0, TAU);
       ctx.fill();
     }
-    ctx.globalAlpha = 1;
   }
 
   get dead() {
@@ -153,10 +194,10 @@ export class Ragdoll {
   }
 }
 
-// A collapsing horse for fallen lancers.
+// What a rider, an engine or a great beast leaves behind.
 export class Corpse {
-  constructor(x, ground, facing, kind, color, z, scale = 1) {
-    Object.assign(this, { x, ground, facing, kind, color, z, scale, age: 0, life: 7 });
+  constructor(x, ground, facing, kind, color, z, scale = 1, coat = null) {
+    Object.assign(this, { x, ground, facing, kind, color, z, scale, coat, age: 0, life: 7 });
   }
 
   update(dt) {
@@ -172,110 +213,11 @@ export class Corpse {
     ctx.translate(this.x, this.ground);
     ctx.scale(this.facing * this.scale, this.scale);
     ctx.lineCap = 'round';
-    if (this.kind === 'horse') {
-      ctx.translate(0, -2);
-      ctx.rotate(-tip * 0.08);
-      const y = -30 + tip * 22;
-      ctx.lineWidth = 12;
-      ctx.strokeStyle = INK;
-      ctx.beginPath();
-      ctx.moveTo(-16, y);
-      ctx.lineTo(14, y - 1);
-      ctx.stroke();
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(14, y - 2);
-      ctx.lineTo(28, y - 6 + tip * 10);
-      ctx.lineTo(38, y + 2 + tip * 8);
-      ctx.stroke();
-      ctx.lineWidth = 3.2;
-      for (const [lx, a] of [[12, 1.2], [9, 1.5], [-14, 1.0], [-10, 1.4]]) {
-        ctx.beginPath();
-        ctx.moveTo(lx, y + 3);
-        ctx.lineTo(lx + Math.cos(a * tip) * 24 * (1 - tip * 0.3), y + 3 + Math.sin(-a * tip + Math.PI / 2) * 24 * (1 - tip * 0.75));
-        ctx.stroke();
-      }
-      ctx.fillStyle = this.color;
-      ctx.fillRect(-8, y - 6, 15, 10);
+    if (this.kind === 'horse' || this.kind === 'camel') {
+      fallenMount(ctx, this.kind, tip, this.coat ?? (this.kind === 'camel' ? '#8f6540' : '#5b3a22'), this.color);
     } else if (this.kind === 'elephant') {
       // The great beast topples onto its side; the tower spills.
-      const y = -50 + tip * 30;
-      ctx.rotate(tip * 0.12);
-      ctx.fillStyle = INK;
-      ctx.beginPath();
-      ctx.ellipse(-6, y + tip * 4, 38, 24 - tip * 4, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(30, y + 4 + tip * 10, 16, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.lineWidth = 8;
-      ctx.strokeStyle = INK;
-      ctx.beginPath();
-      ctx.moveTo(42, y + 12 + tip * 10);
-      ctx.quadraticCurveTo(60, y + 20 + tip * 14, 66, y + 34 + tip * 8);
-      ctx.stroke();
-      ctx.lineWidth = 9;
-      for (const lx of [16, -24]) {
-        ctx.beginPath();
-        ctx.moveTo(lx, y + 14);
-        ctx.lineTo(lx + tip * 30, y + 24 - tip * 6);
-        ctx.stroke();
-      }
-      ctx.fillStyle = this.color;
-      ctx.beginPath();
-      ctx.moveTo(-32, y - 10);
-      ctx.quadraticCurveTo(-6, y - 26, 18, y - 12);
-      ctx.lineTo(16, y + 10);
-      ctx.lineTo(-30, y + 10);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#76502c';
-      ctx.save();
-      ctx.translate(-16 - tip * 20, y - 24 + tip * 20);
-      ctx.rotate(-tip * 1.2);
-      ctx.fillRect(-14, -14, 28, 14);
-      ctx.restore();
-    } else if (this.kind === 'camel') {
-      // A fallen camel: folds its legs, the long neck sags to the sand.
-      ctx.translate(0, -2);
-      const y = -42 + tip * 30;
-      ctx.fillStyle = INK;
-      ctx.beginPath();
-      ctx.ellipse(-1, y, 21, 9, -tip * 0.05, 0, TAU);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(-15, y - 3);
-      ctx.bezierCurveTo(-12, y - 22 + tip * 4, 7, y - 22 + tip * 4, 11, y - 4);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 7;
-      ctx.beginPath();
-      ctx.moveTo(14, y - 3);
-      ctx.bezierCurveTo(30, y + tip * 4, 34, y - 18 + tip * 22, 40, y - 24 + tip * 26);
-      ctx.stroke();
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(40, y - 24 + tip * 26);
-      ctx.lineTo(50, y - 20 + tip * 26);
-      ctx.stroke();
-      ctx.lineWidth = 3.4;
-      for (const [lx, a] of [[14, 1.3], [10, 1.6], [-13, 1.1], [-17, 1.4]]) {
-        const len = 40 * (1 - tip * 0.45);
-        ctx.beginPath();
-        ctx.moveTo(lx, y + 6);
-        ctx.lineTo(lx + Math.cos(a * tip) * len * 0.5, y + 6 + Math.sin(-a * tip + Math.PI / 2) * len * 0.5);
-        ctx.lineTo(lx + Math.cos(a * tip) * len, y + 6 + Math.sin(-a * tip + Math.PI / 2) * len * (1 - tip * 0.5));
-        ctx.stroke();
-      }
-      ctx.fillStyle = this.color;
-      ctx.beginPath();
-      ctx.moveTo(-14, y - 3);
-      ctx.bezierCurveTo(-11, y - 20 + tip * 4, 6, y - 20 + tip * 4, 10, y - 3);
-      ctx.lineTo(9, y + 6);
-      ctx.lineTo(-13, y + 6);
-      ctx.closePath();
-      ctx.fill();
+      drawFallenElephant(ctx, tip, this.color);
     } else if (this.kind === 'catapult') {
       ctx.lineWidth = 6;
       ctx.strokeStyle = INK;
