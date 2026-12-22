@@ -748,8 +748,8 @@ export const HISTORY = [
     ],
     "sources": [
       {
-        "title": "Walter E. Kaegi, Muslim Expansion and Byzantine Collapse in North Africa (Cambridge, 2010)",
-        "url": "https://books.google.com/books?hl=en&id=nV28i9Ticz0C"
+        "title": "Walter E. Kaegi, Muslim Expansion and Byzantine Collapse in North Africa (Cambridge, 2010); reviewed in Bryn Mawr Classical Review 2011.08.10",
+        "url": "https://bmcr.brynmawr.edu/2011/2011.08.10/"
       },
       {
         "title": "Prosopography of the Byzantine Empire, 'Gregorios 1', King's College London",
@@ -776,12 +776,12 @@ export const HISTORY = [
     ],
     "sources": [
       {
-        "title": "Al-Tabari, History, vol. XV: The Crisis of the Early Caliphate, trans. R. S. Humphreys (SUNY, 1990)",
+        "title": "Michael G. Morony, 'Arab ii. Arab conquest of Iran', Encyclopaedia Iranica",
         "url": "https://www.iranicaonline.org/articles/arab-ii/"
       },
       {
-        "title": "Michael G. Morony, 'Arab ii. Arab conquest of Iran', Encyclopaedia Iranica",
-        "url": "https://www.iranicaonline.org/articles/arab-ii/"
+        "title": "Al-Baladhuri, The Origins of the Islamic State, vol. I, trans. P. K. Hitti (Columbia, 1916), pp. 490-493: the death of Yazdajird",
+        "url": "https://archive.org/details/originsofislamic01albauoft"
       }
     ]
   }
@@ -794,7 +794,17 @@ export const BATTLES = [
     "year": 633,
     "place": "Kazima / al-Hufayr, approaches to lower Iraq; exact site disputed",
     "summary": "Tradition places Khalid against Hormozd on the lower Iraqi frontier in 633. The encounter, duel, and chained infantry depend on Sayf ibn Umar. Blankinship questions whether this was a separate historical battle; the game's date follows the traditional chronology.",
-    "sides": "Rashidun army vs Sasanian Persia"
+    "sides": "Rashidun army vs Sasanian Persia",
+    "sources": [
+      {
+        "title": "Al-Tabari, History, vol. XI: The Challenge to the Empires, trans. K. Y. Blankinship (SUNY, 1993)",
+        "url": "https://fliphtml5.com/qzpe/dpoo/History_of_Al_Tabari_-_Vol_11/"
+      },
+      {
+        "title": "Mustafa Fayda, 'Khalid b. Walid', TDV Encyclopaedia of Islam (1997)",
+        "url": "https://islamansiklopedisi.org.tr/halid-b-velid"
+      }
+    ]
   },
   {
     "id": "walaja",
@@ -802,7 +812,17 @@ export const BATTLES = [
     "year": 633,
     "place": "Lower Iraq, traditionally near Kaskar; precise site uncertain",
     "summary": "Conquest narratives describe Khalid defeating Andarzaghar and allied local forces in lower Iraq. The famous double envelopment is reported by later sources and cannot be reconstructed with confidence. Bahman's reinforcement mission belongs to the surrounding campaign, not a securely established command at the battle.",
-    "sides": "Rashidun army vs Sasanian Persia and local allies"
+    "sides": "Rashidun army vs Sasanian Persia and local allies",
+    "sources": [
+      {
+        "title": "Al-Tabari, History, vol. XI: The Challenge to the Empires, trans. K. Y. Blankinship (SUNY, 1993)",
+        "url": "https://fliphtml5.com/qzpe/dpoo/History_of_Al_Tabari_-_Vol_11/"
+      },
+      {
+        "title": "Mustafa Fayda, 'Khalid b. Walid', TDV Encyclopaedia of Islam (1997)",
+        "url": "https://islamansiklopedisi.org.tr/halid-b-velid"
+      }
+    ]
   },
   {
     "id": "bridge",
@@ -810,7 +830,17 @@ export const BATTLES = [
     "year": 634,
     "place": "Euphrates near al-Hira, Iraq; traditionally Marwaha and Quss al-Natif",
     "summary": "Bahman Jadhuyih defeated Abu Ubayd after the Muslim army crossed the Euphrates. Elephants and a constricted retreat contributed to the disaster. Abu Ubayd died, and al-Muthanna helped survivors escape. Reports disagree about the bridge's breaking and give unreliable casualty totals.",
-    "sides": "Rashidun army vs Sasanian Persia"
+    "sides": "Rashidun army vs Sasanian Persia",
+    "sources": [
+      {
+        "title": "Al-Baladhuri, The Origins of the Islamic State, vol. I, trans. P. K. Hitti (Columbia, 1916), pp. 403-405",
+        "url": "https://archive.org/details/originsofislamic01albauoft"
+      },
+      {
+        "title": "Michael G. Morony, 'Bahman Jaduya', Encyclopaedia Iranica",
+        "url": "https://www.iranicaonline.org/articles/bahman-jaduya/"
+      }
+    ]
   },
   {
     "id": "ajnadayn",
@@ -818,7 +848,17 @@ export const BATTLES = [
     "year": 634,
     "place": "Palestine, usually placed southwest of Jerusalem; exact location disputed",
     "summary": "A major Muslim victory over a Byzantine army in Palestine, conventionally dated 634. Khalid and Amr are prominent in the conquest tradition. The site's identification, exact date, and Byzantine commanders are disputed; the emperor's brother Theodore is only one proposed identification.",
-    "sides": "Rashidun army vs Byzantine Empire"
+    "sides": "Rashidun army vs Byzantine Empire",
+    "sources": [
+      {
+        "title": "Al-Baladhuri, The Origins of the Islamic State, vol. I, trans. P. K. Hitti (Columbia, 1916), pp. 174-175",
+        "url": "https://archive.org/details/originsofislamic01albauoft"
+      },
+      {
+        "title": "Hakki Dursun Yildiz, 'Battle of Ajnadayn', TDV Encyclopaedia of Islam (1994)",
+        "url": "https://islamansiklopedisi.org.tr/ecnadeyn-savasi"
+      }
+    ]
   },
   {
     "id": "bosra",
@@ -826,7 +866,17 @@ export const BATTLES = [
     "year": 634,
     "place": "Bosra (Bostra), Hauran, southern Syria",
     "summary": "Bosra passed to Muslim control after a short siege, conventionally dated 634. Accounts associate Khalid and Shurahbil with its capture and emphasize a negotiated settlement. The city mattered as a regional administrative and commercial center; detailed siege scenes are much less secure.",
-    "sides": "Rashidun army vs Byzantine garrison"
+    "sides": "Rashidun army vs Byzantine garrison",
+    "sources": [
+      {
+        "title": "Al-Baladhuri, The Origins of the Islamic State, vol. I, trans. P. K. Hitti (Columbia, 1916), p. 173",
+        "url": "https://archive.org/details/originsofislamic01albauoft"
+      },
+      {
+        "title": "Mehmet Efendioglu, 'Shurahbil b. Hasana', TDV Encyclopaedia of Islam (2010)",
+        "url": "https://islamansiklopedisi.org.tr/surahbil-b-hasene"
+      }
+    ]
   },
   {
     "id": "yarmouk",
@@ -834,7 +884,21 @@ export const BATTLES = [
     "year": 636,
     "place": "Yarmouk basin and neighboring wadis, southern Syria / northern Jordan",
     "summary": "The Muslim army defeated a major Byzantine coalition in August 636, undermining imperial control of inland Syria. Khalid held an important operational role; Vahan and Theodore Trithyrios led the opposing army. Command arrangements, detailed maneuvers, force totals, and many heroic episodes remain uncertain.",
-    "sides": "Rashidun army vs Byzantine Empire and Arab allies"
+    "sides": "Rashidun army vs Byzantine Empire and Arab allies",
+    "sources": [
+      {
+        "title": "Al-Baladhuri, The Origins of the Islamic State, vol. I, trans. P. K. Hitti (Columbia, 1916), pp. 207-208",
+        "url": "https://archive.org/details/originsofislamic01albauoft"
+      },
+      {
+        "title": "Mustafa Fayda, 'Battle of Yarmouk', TDV Encyclopaedia of Islam (2013)",
+        "url": "https://islamansiklopedisi.org.tr/yermuk-savasi"
+      },
+      {
+        "title": "Walter E. Kaegi, Byzantium and the Early Islamic Conquests (Cambridge, 1992), chapters 5-6",
+        "url": "https://doi.org/10.1017/CBO9780511470615"
+      }
+    ]
   },
   {
     "id": "qadisiyyah",
@@ -842,7 +906,17 @@ export const BATTLES = [
     "year": 636,
     "place": "Frontier of the Iraqi Sawad near al-Hira and later Kufa; exact battlefield debated",
     "summary": "Sa'd ibn Abi Waqqas's army defeated the Sasanians led by Rostam, who died in the battle. The victory opened the approach to Ctesiphon. The game uses 636; scholarship also proposes 637 and 634-635. Numbers, duels, and the exact sequence are uncertain.",
-    "sides": "Rashidun army vs Sasanian Persia"
+    "sides": "Rashidun army vs Sasanian Persia",
+    "sources": [
+      {
+        "title": "Al-Baladhuri, The Origins of the Islamic State, vol. I, trans. P. K. Hitti (Columbia, 1916), pp. 409-416",
+        "url": "https://archive.org/details/originsofislamic01albauoft"
+      },
+      {
+        "title": "D. Gershon Lewental, 'Qadesiya, Battle of', Encyclopaedia Iranica",
+        "url": "https://www.iranicaonline.org/articles/qadesiya-battle/"
+      }
+    ]
   },
   {
     "id": "nahavand",
@@ -850,7 +924,17 @@ export const BATTLES = [
     "year": 642,
     "place": "Near Nahavand, northern Zagros, south of Hamadan, Iran",
     "summary": "Nu'man ibn Muqrin's army defeated a Sasanian concentration near Nahavand; Nu'man died during the fighting. Traditions name Mardanshah or emphasize Firuzan in the opposing command. The game follows the conventional date 642, though earlier chronologies exist. Resistance across Iran continued afterward.",
-    "sides": "Rashidun army vs Sasanian Persia"
+    "sides": "Rashidun army vs Sasanian Persia",
+    "sources": [
+      {
+        "title": "Al-Baladhuri, The Origins of the Islamic State, vol. I, trans. P. K. Hitti (Columbia, 1916), pp. 471-477",
+        "url": "https://archive.org/details/originsofislamic01albauoft"
+      },
+      {
+        "title": "C. E. Bosworth, 'Nehavand', Encyclopaedia Iranica",
+        "url": "https://www.iranicaonline.org/articles/nehavand/"
+      }
+    ]
   },
   {
     "id": "pelusium",
@@ -858,7 +942,13 @@ export const BATTLES = [
     "year": 640,
     "place": "Tell el-Farama, northeastern Nile Delta / North Sinai, Egypt",
     "summary": "Amr ibn al-As took the fortified eastern gateway to Egypt, conventionally early in 640. Later accounts describe repeated sallies and a gate seized while defenders withdrew. The duration and exact capture sequence are uncertain; no named local Byzantine commander is secure here.",
-    "sides": "Muslim expedition from Palestine vs Byzantine garrison"
+    "sides": "Muslim expedition from Palestine vs Byzantine garrison",
+    "sources": [
+      {
+        "title": "Alfred J. Butler, The Arab Conquest of Egypt (Oxford, 1902), pp. 209-214 and 544",
+        "url": "https://archive.org/details/arabconquestofeg00butl"
+      }
+    ]
   },
   {
     "id": "babylon",
@@ -866,7 +956,13 @@ export const BATTLES = [
     "year": 641,
     "place": "Roman Babylon, Old Cairo, east bank of the Nile, Egypt; not Babylon in Iraq",
     "summary": "Amr's army besieged the fortress during 640-641 and secured its surrender in spring 641. Butler reconstructs an investment from September and evacuation on 9 April, with 6 April an inferred assault date. The defenders evacuated; Alexandria's later surrender was a separate event.",
-    "sides": "Muslim army under Amr ibn al-As vs Byzantine fortress garrison"
+    "sides": "Muslim army under Amr ibn al-As vs Byzantine fortress garrison",
+    "sources": [
+      {
+        "title": "Alfred J. Butler, The Arab Conquest of Egypt (Oxford, 1902), pp. 249-274 and 545",
+        "url": "https://archive.org/details/arabconquestofeg00butl"
+      }
+    ]
   },
   {
     "id": "dongola",
@@ -874,7 +970,17 @@ export const BATTLES = [
     "year": 652,
     "place": "Nubian Nile frontier (c. 642); Old Dongola / Tungul, Makuria, Sudan (651-652)",
     "summary": "An early Muslim expedition, conventionally around 642, met effective Nubian resistance and withdrew; its location at Dongola is unproven. Abdallah ibn Sa'd besieged Dongola in 651-652. Fighting ended with the agreement remembered as the Baqt, involving enslaved people and Egyptian goods. Makuria remained independent.",
-    "sides": "Muslim forces based in Egypt vs Nubian defenders, including Makuria in 652"
+    "sides": "Muslim forces based in Egypt vs Nubian defenders, including Makuria in 652",
+    "sources": [
+      {
+        "title": "Al-Baladhuri, The Origins of the Islamic State, vol. I, trans. P. K. Hitti (Columbia, 1916), pp. 379-381",
+        "url": "https://archive.org/details/originsofislamic01albauoft"
+      },
+      {
+        "title": "Sylvie Denoix, 'Islamic Historiography on Early Muslim Relations with Nubia' (2022), pp. 103-130",
+        "url": "https://doi.org/10.1017/9781009170031.005"
+      }
+    ]
   },
   {
     "id": "jalula",
@@ -882,71 +988,157 @@ export const BATTLES = [
     "year": 637,
     "place": "Middle Diyala valley, northeastern Iraq, on the road toward Khanaqin and Hulwan",
     "summary": "Conventionally a Muslim victory in late 637 after Ctesiphon's fall, over Persian forces defending the northeastern approaches to the Sawad. Hashim's command and entrenched defenses belong to disputed conquest traditions. Al-Baladhuri names Khurrazad, others Mihran Razi; dates and tactical detail remain uncertain.",
-    "sides": "Muslim army, usually under Hashim ibn Utba, vs Sasanian forces"
+    "sides": "Muslim army, usually under Hashim ibn Utba, vs Sasanian forces",
+    "sources": [
+      {
+        "title": "Al-Baladhuri, The Origins of the Islamic State, vol. I, trans. P. K. Hitti (Columbia, 1916), pp. 420-421",
+        "url": "https://archive.org/details/originsofislamic01albauoft"
+      },
+      {
+        "title": "Klaus Klier, 'Jalula', Encyclopaedia Iranica (2008)",
+        "url": "https://www.iranicaonline.org/articles/jalula/"
+      }
+    ]
   },
   {
     "id": "hulwan",
     "name": "Hulwan Pass",
     "year": 637,
     "place": "Sar-e Pol-e Zahab, western Zagros gateway on the ancient Royal Road",
-    "summary": "Following Jalula in late 637, Muslim advance forces under al-Qa'qa' ibn Amr secured the mountain pass of Hulwan as Yazdegerd III withdrew deeper into the Iranian plateau. Hulwan served as the strategic hinge between Iraq and western Iran.",
-    "sides": "Rashidun advance guard vs Sasanian highland garrison"
+    "summary": "After Jalula in late 637, Muslim forces took the mountain town that guards the road from Iraq up to the Iranian plateau, and Yazdegerd III withdrew eastward. Al-Baladhuri credits Jarir ibn Abdallah and describes a surrender on terms; the tradition in al-Tabari gives the pursuit to al-Qa'qa' ibn Amr.",
+    "sides": "Rashidun advance guard vs Sasanian highland garrison",
+    "sources": [
+      {
+        "title": "Al-Baladhuri, The Origins of the Islamic State, vol. I, trans. P. K. Hitti (Columbia, 1916), p. 469",
+        "url": "https://archive.org/details/originsofislamic01albauoft"
+      },
+      {
+        "title": "Al-Tabari, History, vol. XIII: The Conquest of Iraq, Southwestern Persia, and Egypt, trans. G. H. A. Juynboll (SUNY, 1989)",
+        "url": "https://www.adviceforparadise.com/media/books/Tabari_Volume_13.pdf"
+      },
+      {
+        "title": "Klaus Klier, 'Jalula', Encyclopaedia Iranica (2008)",
+        "url": "https://www.iranicaonline.org/articles/jalula/"
+      }
+    ]
   },
   {
     "id": "isfahan",
     "name": "Jayy (Isfahan)",
     "year": 642,
     "place": "Plain of the Zayanderud, central Iran",
-    "summary": "After the decisive battle of Nahavand, Muslim columns pushed southeast onto the central Iranian plateau toward Jayy (early Isfahan). Accounts describe skirmishing outside the city followed by negotiated terms of surrender.",
-    "sides": "Rashidun eastern column vs Sasanian provincial forces"
+    "summary": "Al-Baladhuri has Jayy, the older half of Isfahan, surrender after a fight, on terms that spared lives and property; he dates it to 23 AH (643-644). Other accounts place it soon after Nahavand in 642, and the Arabic reports of the conquest disagree with one another.",
+    "sides": "Rashidun eastern column vs Sasanian provincial forces",
+    "sources": [
+      {
+        "title": "Al-Baladhuri, The Origins of the Islamic State, vol. I, trans. P. K. Hitti (Columbia, 1916), pp. 485-487",
+        "url": "https://archive.org/details/originsofislamic01albauoft"
+      },
+      {
+        "title": "'Isfahan iv. Pre-Islamic Period', Encyclopaedia Iranica",
+        "url": "https://www.iranicaonline.org/articles/isfahan-iv-pre-islamic-period"
+      }
+    ]
   },
   {
     "id": "heliopolis",
     "name": "Heliopolis (Ayn Shams)",
     "year": 640,
     "place": "Ayn Shams, north of Roman Babylon (modern Cairo), Egypt",
-    "summary": "In July 640, Amr ibn al-As met Theodore's imperial field army outside Babylon. Using hidden flanking detachments positioned overnight, the Muslim force enveloped the Byzantine center and broke imperial field control in Lower Egypt.",
-    "sides": "Muslim expedition under Amr ibn al-As vs Byzantine field army under Theodore"
+    "summary": "In July 640 Amr ibn al-As met Theodore's imperial field army north-east of Babylon. In Butler's reconstruction, two detachments posted under cover of night fell on the Roman flank and rear. The victory left the open country around the fortress in Muslim hands.",
+    "sides": "Muslim expedition under Amr ibn al-As vs Byzantine field army under Theodore",
+    "sources": [
+      {
+        "title": "Alfred J. Butler, The Arab Conquest of Egypt (Oxford, 1902), pp. 230-233 and 544",
+        "url": "https://archive.org/details/arabconquestofeg00butl"
+      }
+    ]
   },
   {
     "id": "alexandria",
     "name": "Siege of Alexandria",
     "year": 641,
     "place": "Alexandria, Mediterranean coast of Egypt",
-    "summary": "Protected by formidable sea-walls and supplied by the Byzantine fleet, Alexandria resisted throughout 641 until Patriarch Cyrus negotiated its capitulation in November 641, with the garrison evacuating by sea the following year.",
-    "sides": "Muslim army under Amr ibn al-As vs Byzantine garrison and imperial fleet"
+    "summary": "Strongly walled and open to the sea, Alexandria was attacked at the end of June 641. Cyrus, its patriarch and governor, agreed to its capitulation on 8 November 641, and the Roman garrison sailed away in September 642.",
+    "sides": "Muslim army under Amr ibn al-As vs Byzantine garrison and imperial fleet",
+    "sources": [
+      {
+        "title": "Alfred J. Butler, The Arab Conquest of Egypt (Oxford, 1902), p. 545",
+        "url": "https://archive.org/details/arabconquestofeg00butl"
+      }
+    ]
   },
   {
     "id": "barqa",
     "name": "Expedition to Barqa",
     "year": 642,
     "place": "Barqa (al-Marj), Cyrenaica, eastern Libya",
-    "summary": "Following Alexandria's capitulation, Amr ibn al-As marched west into Cyrenaica in 642, securing the submission of Barqa and local Berber tribes on negotiated tribute terms.",
-    "sides": "Muslim expedition from Egypt vs Cyrenaican frontier defenders"
+    "summary": "In the winter of 642-643 Amr ibn al-As led his army west from Egypt into Cyrenaica. Barqa came to terms for a yearly tax of 13,000 dinars, and early writers note that its people sent the money to Egypt without anyone being sent to collect it.",
+    "sides": "Muslim expedition from Egypt vs Cyrenaican frontier defenders",
+    "sources": [
+      {
+        "title": "Al-Baladhuri, The Origins of the Islamic State, vol. I, trans. P. K. Hitti (Columbia, 1916), pp. 352-353",
+        "url": "https://archive.org/details/originsofislamic01albauoft"
+      },
+      {
+        "title": "Ibn Abd al-Hakam, 'The Conquest of the Maghrib', trans. in J. Kenny's course reader (Dominican House of Studies, Washington)",
+        "url": "https://dhspriory.org/kenny/NWAfr/a03.htm"
+      }
+    ]
   },
   {
     "id": "tripoli",
     "name": "Siege of Tripoli",
     "year": 643,
     "place": "Tripoli (Oea), western Libyan coast",
-    "summary": "Amr's western column besieged fortified Tripoli in 643. Accounts describe a month-long blockade broken when attackers entered along an unwalled seaward section of the beach.",
-    "sides": "Muslim expedition under Amr ibn al-As vs Byzantine-African coastal garrison"
+    "summary": "Amr ibn al-As besieged Tripoli in 22 or 23 AH (642-644). In Ibn Abd al-Hakam's story the siege had made no headway for a month when a hunting party found the way in along the shore, where the tide had drawn back from the open seaward side. Al-Baladhuri knew one report of a storming and another of a treaty.",
+    "sides": "Muslim expedition under Amr ibn al-As vs Byzantine-African coastal garrison",
+    "sources": [
+      {
+        "title": "Ibn Abd al-Hakam, 'The Conquest of the Maghrib', trans. in J. Kenny's course reader (Dominican House of Studies, Washington)",
+        "url": "https://dhspriory.org/kenny/NWAfr/a03.htm"
+      },
+      {
+        "title": "Al-Baladhuri, The Origins of the Islamic State, vol. I, trans. P. K. Hitti (Columbia, 1916), p. 355",
+        "url": "https://archive.org/details/originsofislamic01albauoft"
+      }
+    ]
   },
   {
     "id": "sufetula",
     "name": "Battle of Sufetula",
     "year": 647,
     "place": "Sufetula (Sbeitla), central Tunisia",
-    "summary": "In 647, Abdallah ibn Sa'd defeated the rebellious Byzantine Exarch Gregory on the plains of Sufetula. Gregory was killed and the province negotiated a massive indemnity for the army's withdrawal.",
-    "sides": "Muslim expedition from Egypt vs Exarchate of Carthage and Amazigh allies"
+    "summary": "In 647 Abdallah ibn Sa'd's expedition defeated Gregory, the exarch who had broken with Constantinople, near his inland seat at Sufetula. Gregory was killed, and the leading men of the province paid a very large sum for the army to go home to Egypt.",
+    "sides": "Muslim expedition from Egypt vs Exarchate of Carthage and Amazigh allies",
+    "sources": [
+      {
+        "title": "Al-Baladhuri, The Origins of the Islamic State, vol. I, trans. P. K. Hitti (Columbia, 1916), pp. 356-357",
+        "url": "https://archive.org/details/originsofislamic01albauoft"
+      },
+      {
+        "title": "Ibn Abd al-Hakam, 'The Conquest of the Maghrib', trans. in J. Kenny's course reader (Dominican House of Studies, Washington)",
+        "url": "https://dhspriory.org/kenny/NWAfr/a03.htm"
+      },
+      {
+        "title": "Walter E. Kaegi, Muslim Expansion and Byzantine Collapse in North Africa (Cambridge, 2010); reviewed in Bryn Mawr Classical Review 2011.08.10",
+        "url": "https://bmcr.brynmawr.edu/2011/2011.08.10/"
+      }
+    ]
   },
   {
     "id": "nishapur",
     "name": "Surrender of Nishapur",
     "year": 651,
     "place": "Nishapur, Khorasan, northeastern Iran",
-    "summary": "During the great eastern push into Khorasan in 651, forces under Abdallah ibn Amir besieged and secured the strategic Silk Road hub of Nishapur on terms.",
-    "sides": "Rashidun eastern army vs Khorasan highland garrisons"
+    "summary": "Abdallah ibn Amir besieged the chief city of the Nishapur district for several months in 651. Al-Baladhuri writes that the keeper of one of its quarters let the army in by night in return for safety, and that its governor then made terms for the whole district.",
+    "sides": "Rashidun eastern army vs Khorasan highland garrisons",
+    "sources": [
+      {
+        "title": "Al-Baladhuri, The Origins of the Islamic State, vol. II, trans. F. C. Murgotten (Columbia, 1924), p. 161",
+        "url": "https://archive.org/details/originsofislamic02bald"
+      }
+    ]
   },
   {
     "id": "merv",
@@ -954,22 +1146,48 @@ export const BATTLES = [
     "year": 651,
     "place": "Merv, Murghab oasis, Turkmenistan",
     "summary": "The great oasis city of Merv surrendered on treaty terms in 651 under its marzban Mahoe, becoming the premier military and administrative anchor of Khorasan.",
-    "sides": "Rashidun forces vs Sasanian-Sogdian garrison of Merv"
+    "sides": "Rashidun forces vs Sasanian-Sogdian garrison of Merv",
+    "sources": [
+      {
+        "title": "Al-Baladhuri, The Origins of the Islamic State, vol. II, trans. F. C. Murgotten (Columbia, 1924), pp. 163-164",
+        "url": "https://archive.org/details/originsofislamic02bald"
+      },
+      {
+        "title": "Michael G. Morony, 'Arab ii. Arab conquest of Iran', Encyclopaedia Iranica",
+        "url": "https://www.iranicaonline.org/articles/arab-ii/"
+      }
+    ]
   },
   {
     "id": "oxus",
     "name": "Oxus Frontier Campaigns",
     "year": 652,
     "place": "Amu Darya (Oxus) crossings, Tokharistan",
-    "summary": "Along the Oxus crossings, al-Ahnaf ibn Qays checked coalition raids by Sogdian and Hephthalite-Turkic horsemen, securing the northern approaches of Khorasan.",
-    "sides": "Rashidun frontier army under al-Ahnaf vs Sogdian and steppe coalition"
+    "summary": "From Merv al-Rudh, al-Ahnaf ibn Qays fought a coalition of the lands along the upper Oxus and raided as far as Khwarazm, which he could not take. Whether the army itself crossed the river was already disputed when al-Baladhuri wrote; the people beyond it asked for a treaty.",
+    "sides": "Rashidun frontier army under al-Ahnaf vs Sogdian and steppe coalition",
+    "sources": [
+      {
+        "title": "Al-Baladhuri, The Origins of the Islamic State, vol. II, trans. F. C. Murgotten (Columbia, 1924), pp. 164-168",
+        "url": "https://archive.org/details/originsofislamic02bald"
+      }
+    ]
   },
   {
     "id": "balkh",
     "name": "Submission of Balkh",
     "year": 652,
     "place": "Balkh (ancient Bactra), northern Afghanistan",
-    "summary": "Al-Ahnaf ibn Qays led the advance to ancient Balkh beneath the Hindu Kush in 652, securing its submission by treaty and marking the easternmost anchor of the early conquests.",
-    "sides": "Rashidun army under al-Ahnaf ibn Qays vs Bactrian and steppe coalition"
+    "summary": "Al-Ahnaf ibn Qays reached the ancient city of Balkh in 652 and made peace with it in return for tribute. Early reports are vague, and the city slipped out of Arab control and back again more than once in the following decades.",
+    "sides": "Rashidun army under al-Ahnaf ibn Qays vs Bactrian and steppe coalition",
+    "sources": [
+      {
+        "title": "Al-Baladhuri, The Origins of the Islamic State, vol. II, trans. F. C. Murgotten (Columbia, 1924), p. 167",
+        "url": "https://archive.org/details/originsofislamic02bald"
+      },
+      {
+        "title": "'Balkh ii. History from the Arab Conquest to the Mongols', Encyclopaedia Iranica",
+        "url": "https://www.iranicaonline.org/articles/balkh/"
+      }
+    ]
   }
 ];

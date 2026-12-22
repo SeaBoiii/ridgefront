@@ -64,6 +64,8 @@ const VETERAN = {
 const PROFILES = {
   fresh: { settings: { tips: false, speeches: false }, progress: null },
   veteran: { settings: { tips: false, speeches: false }, progress: VETERAN },
+  // Asks for the painted battlefield even where the browser has to imitate a graphics card.
+  high: { settings: { tips: false, speeches: false, quality: 'high' }, progress: VETERAN },
 };
 
 // Screens, and the steps that reach each state. `tabs` visits every tab of the screen.
@@ -191,7 +193,9 @@ before(async () => {
     });
     server.on('exit', (code) => reject(new Error(`preview server exited (${code}); run npm run build first`)));
   });
-  browser = await chromium.launch();
+  // CHROMIUM_PATH points at an installed browser where Playwright's own cannot be downloaded. Text is
+  // drawn with full hinting, its widest: a name that fits here fits on any screen.
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--font-render-hinting=full'] });
 });
 
 after(async () => {
@@ -199,9 +203,9 @@ after(async () => {
   server?.kill();
 });
 
-async function open(vp, profile) {
-  const ctx = await browser.newContext({
-    viewport: { width: vp.width, height: vp.height }, isMobile: !!vp.touch, hasTouch: !!vp.touch, reducedMotion: 'reduce', serviceWorkers: 'block',
+async function open(vp, profile, { on = browser, reducedMotion = 'reduce' } = {}) {
+  const ctx = await on.newContext({
+    viewport: { width: vp.width, height: vp.height }, isMobile: !!vp.touch, hasTouch: !!vp.touch, reducedMotion, serviceWorkers: 'block',
   });
   const page = await ctx.newPage();
   page.errors = [];
@@ -390,6 +394,18 @@ for (const vp of VIEWPORTS) {
         }
         return;
       }
+
+      test('Chronicle: a battle opens to its account and its sources', async () => {
+        await goTo(page, 'history');
+        await press(page, vp, '#history-tabs .tab >> nth=3');
+        await press(page, vp, '#history-list .history-card >> nth=0');
+        const cards = page.locator('#history-detail .battle-card');
+        assert.ok(await cards.count(), `${vp.name}: a commander's battles are listed`);
+        await press(page, vp, '#history-detail .battle-card summary >> nth=0');
+        assert.ok(await cards.first().getByRole('link').first().isVisible(), `${vp.name}: an open battle shows a source to follow`);
+        await check(page, vp, 'history → an open battle');
+        await goTo(page, 'history');
+      });
 
       if (vp.width <= 640) {
         test('Chronicle on a phone: Back steps from an entry to its list, then out', async () => {
@@ -688,6 +704,63 @@ describe('installed app', () => {
       await page.context().close();
     });
   }
+});
+
+// The painted battlefield (WebGL2). Every test above asks for reduced motion, which leaves it off, so
+// it is checked here on its own: that it draws a battle, and that a lost graphics card costs nothing
+// but the effects.
+describe('painted light', () => {
+  const vp = { name: 'desktop', width: 1280, height: 720 };
+  let painted;
+  before(async () => {
+    painted = await chromium.launch({
+      executablePath: process.env.CHROMIUM_PATH || undefined,
+      args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+    });
+  });
+  after(() => painted?.close());
+
+  // How much the picture on screen varies, over a coarse grid: a blank or black field gives next to none.
+  const picture = (page) => page.evaluate(() => {
+    const { renderer, S } = window.ridgefront;
+    renderer.render(S.game ?? S.attract, 1 / 60, null);
+    const shown = renderer.painted ? renderer.gl.canvas : document.querySelector('#stage');
+    const c = document.createElement('canvas');
+    c.width = 32;
+    c.height = 18;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(shown, 0, 0, 32, 18);
+    const px = g.getImageData(0, 0, 32, 18).data;
+    const lum = [];
+    for (let i = 0; i < px.length; i += 4) lum.push(px[i] * 0.3 + px[i + 1] * 0.6 + px[i + 2] * 0.1);
+    const mean = lum.reduce((x, y) => x + y, 0) / lum.length;
+    return { painted: renderer.painted, mean, spread: Math.sqrt(lum.reduce((x, y) => x + (y - mean) ** 2, 0) / lum.length) };
+  });
+  const isPicture = (p, what) => assert.ok(p.mean > 20 && p.mean < 235 && p.spread > 10, `${what} is a picture, not a blank (mean ${p.mean.toFixed(1)}, spread ${p.spread.toFixed(1)})`);
+
+  test('a battle is drawn by the compositor, and goes on without it', async () => {
+    const page = await open(vp, 'high', { on: painted, reducedMotion: 'no-preference' });
+    await goTo(page, 'campaign');
+    await page.evaluate(() => document.querySelector('#screen-campaign.active .cta, #campaign-detail .cta').click());
+    await page.waitForFunction(() => window.ridgefront.S.game && window.ridgefront.renderer.painted, null, { timeout: 30000 });
+    isPicture(await picture(page), 'the painted battle');
+
+    await page.evaluate(() => {
+      window.lose = window.ridgefront.renderer.gl.gl.getExtension('WEBGL_lose_context');
+      window.lose.loseContext();
+    });
+    await page.waitForFunction(() => !window.ridgefront.renderer.painted, null, { timeout: 30000 });
+    const plain = await picture(page);
+    assert.equal(plain.painted, false, 'without a graphics card the field is drawn in plain 2D');
+    isPicture(plain, 'the plain battle');
+    assert.ok(await page.evaluate(() => document.querySelector('.scene-gl').hidden && document.querySelector('.scene-over').hidden), 'the dead layers are out of the way');
+
+    await page.evaluate(() => window.lose.restoreContext());
+    await page.waitForFunction(() => window.ridgefront.renderer.painted, null, { timeout: 30000 });
+    isPicture(await picture(page), 'the battle once the card is back');
+    assert.deepEqual(page.errors, [], 'no script errors');
+    await page.context().close();
+  });
 });
 
 // Installed once, the game must start with no connection: every module and the art of the first

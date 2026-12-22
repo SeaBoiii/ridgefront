@@ -2,195 +2,391 @@
   <a href="https://seaboiii.github.io/ridgefront/"><img src="docs/readme/hero.webp" alt="Ridgefront: hand-inked stick-figure armies clash before a desert citadel, a war elephant on the far flank" width="100%"></a>
 </p>
 
-<p align="center"><b>Sand · Steel · Legend</b><br>A hand-inked stick-war strategy game for the browser, set in Arabia and on its frontiers in the seventh century.</p>
+<h1 align="center">The Ridgefront Chronicle</h1>
+
+<p align="center"><b>Sand · Steel · Legend</b><br>A guidebook to a hand-inked strategy game, and to the seventh-century history behind it.</p>
 
 <p align="center">
-  <a href="https://seaboiii.github.io/ridgefront/"><img alt="Play in your browser" src="https://img.shields.io/badge/%E2%96%B6%20Play-in%20your%20browser-f0c14b?style=for-the-badge&labelColor=17120d"></a>
+  <a href="https://seaboiii.github.io/ridgefront/"><img alt="Play in the browser" src="https://img.shields.io/badge/play-in%20the%20browser-f2c94c?style=for-the-badge&labelColor=17120d"></a>
   <img alt="40 campaign battles in eight acts" src="https://img.shields.io/badge/campaign-40%20battles-c96b3c?style=for-the-badge&labelColor=17120d">
   <img alt="Plays on desktop and phones" src="https://img.shields.io/badge/desktop%20%26%20phone-installable-5fd39a?style=for-the-badge&labelColor=17120d">
-  <img alt="Vanilla JavaScript and Canvas 2D" src="https://img.shields.io/badge/vanilla%20JS-Canvas%202D-4aa3ff?style=for-the-badge&labelColor=17120d">
+  <img alt="Vanilla JavaScript with Canvas 2D and WebGL2" src="https://img.shields.io/badge/vanilla%20JS-Canvas%202D%20%2B%20WebGL2-4aa3ff?style=for-the-badge&labelColor=17120d">
 </p>
 
-Put miners to work in the gold veins, raise an army of hand-inked soldiers, and break the enemy stronghold before they break your citadel. At any moment you can take command of a single soldier and fight in the front rank yourself.
+Put miners to work in the gold veins, raise an army of ink soldiers, and break the enemy stronghold before it breaks yours. At any moment you can step into one soldier's sandals and fight in the front rank yourself.
 
-The campaign follows the early conquests across forty battles in eight acts:
-- from the outlaw-held wells of Arabia to the Persian front in Iraq and the Byzantine front in Syria;
-- through the fire-djinn tale of the Ifrit;
-- on to Nahavand and Isfahan, the Nile and Alexandria;
-- west along the coast of Roman Africa to Carthage;
-- and east across Khorasan to the Oxus and Balkh, at the edge of the known world.
+The campaign follows the early Muslim conquests, from the wells of Arabia to Carthage in the west and Balkh in the east. This book follows the same road. It tells what the sources say about each battle and each commander, how sure anyone can be, and which parts the game made up.
 
-The famous commanders of the conquests ride to your aid, and each battle, once won, tells what really happened.
+[**Play Ridgefront**](https://seaboiii.github.io/ridgefront/) · [Learn to play](#book-six-the-art-of-war) · [The first version, archived](https://seaboiii.github.io/ridgefront/archived/)
 
-> **Depicting people:** soldiers and commanders are faceless ink figures, and the Chronicle's portraits never show a face. No prophet, caliph or member of the Prophet's family appears. Persian and Byzantine commanders are shown with the same respect as their opponents.
+## Contents
 
-New to it? Press **Start**: the first battle needs only two cards and two orders, and every other control joins as the campaign reaches it (see [Learning as you go](#learning-as-you-go)).
+- [How to read this book](#how-to-read-this-book)
+- [Book One: The world in 633](#book-one-the-world-in-633)
+- [Book Two: The road, in eight acts](#book-two-the-road-in-eight-acts)
+- [Book Three: The commanders](#book-three-the-commanders)
+- [Book Four: The peoples and their arms](#book-four-the-peoples-and-their-arms)
+- [Book Five: The old tales](#book-five-the-old-tales)
+- [Book Six: The art of war](#book-six-the-art-of-war) (how to play)
+- [Book Seven: The workshop](#book-seven-the-workshop) (how it is built)
+- [Words worth knowing](#words-worth-knowing)
+- [The library](#the-library) (every source, and how far to trust it)
 
-[**Play Ridgefront**](https://seaboiii.github.io/ridgefront/) · [Play the archived first version](https://seaboiii.github.io/ridgefront/archived/) · On a phone, see [Playing on a phone](#playing-on-a-phone)
+## How to read this book
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/readme/battle-elephants.webp" alt="Two Persian war elephants, archers in their towers, wade into the line in the orchards of Damascus"></td>
-    <td width="50%"><img src="docs/readme/battle-fortress.webp" alt="The army storms a Persian fortress in the Red Wadi; a war elephant lies fallen before the gate"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>War elephants break into the line in the orchards of Damascus</sub></td>
-    <td align="center"><sub>Storming a Persian fortress in the Red Wadi</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/readme/battle-fire.webp" alt="Khalid ibn al-Walid rides at a burning Roman fortress below a smouldering crater"></td>
-    <td width="50%"><img src="docs/readme/battle-collapse.webp" alt="The Roman fortress collapses in a cloud of dust and stone"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>Khalid rides at a burning Roman fortress on the Harrat of Embers…</sub></td>
-    <td align="center"><sub>…and its walls come down</sub></td>
-  </tr>
-</table>
+Three kinds of truth share these pages, and they are kept apart:
 
-## Modes
+- **History** is what the surviving sources broadly agree on.
+- **Tradition** is a story the sources tell that nobody can check. It is worth knowing, and it is always labelled.
+- **The game's tale** is made up. The Ifrit is one. So is any battle marked *tale*.
 
-The title screen offers three ways in: **Start** (or **Continue**, with your next battle), **Other battles** and the **Collection** (the Chronicle, the Armoury and your replays). The other modes open as the campaign goes, each announced on the victory that opens it. A save already past those points has them all.
+The Arabic books on the conquests were written long after the events. Al-Baladhuri, quoted most often here, lived in Baghdad in the ninth century, some two hundred years later. He worked by collecting reports, each with the names of the people who had passed it on, and when reports disagreed he often set down both.[^hitti-intro] Al-Tabari, the other great compiler, put the method in one line: "We only transmit to others what has been transmitted to us."[^hitti-intro]
 
-- **Campaign:** forty battles in eight acts: the Wells, the Persian Front, the Byzantine Front, the Ifrit, the Road to Nahavand, the Nile, the Western Frontier and Beyond the Oxus.
-  - Each battle introduces a unit, a commander, a hero or a new kind of mission, and not every battle is won by breaking the stronghold (see [Mission objectives](#mission-objectives)).
-  - A victory earns a star, and each battle has two **honours** worth a star each, built around what that battle is about.
-  - Once an act is won, it opens a **Heroic** battle and a **Challenge** with a rule of their own.
-  - The only choice over the campaign is the difficulty: Story, Normal or Hard. Iron Medals are won only on Hard.
-  - As each act opens, **the road** there is told over the painted war map. The map travels from where the last act ended to the new act's battles, a red line traces the march, and your captain tells what was won and where the road goes now, in Arabic with English subtitles.
-  - The last battle ends with **the road's end**, which shows:
-    - the whole road across the map, battle by battle;
-    - what the campaign won;
-    - the captain's last word;
-    - a choice of the Chronicle, the War Council or the menu.
+So read them as you would read several witnesses. Two examples to practise on:
 
-    The act card replays both.
-- **Skirmish** (opens after the first battle): it opens ready to fight, with three large tiles for the battlefield, the enemy and its commander. **More options** opens five tabs:
-  - the battlefield and its condition;
-  - the armies: play any of six sides against any of six;
-  - your lineup;
-  - the enemy commander (Recruit, Soldier, Veteran or Conqueror) and your doctrine;
-  - the rules and your gambit.
+- **The numbers grow.** Al-Baladhuri gives the emperor's army at the Yarmouk about 200,000 men against 24,000.[^bal-yarmouk] Figures like that measure how big the victory felt. This book does not repeat army sizes as fact.
+- **The chains keep coming back.** Persians are chained together at the "Battle of Chains". In al-Baladhuri, Romans are chained together at the Yarmouk "so that no one might set his hope on flight", and Persians again at Nahavand, "in tens and fives".[^bal-yarmouk][^bal-nahavand] One story told of three armies is a sign of storytelling.
 
-  The AI uses the same commands as you do.
-- **Daily challenge** (opens with the war horn, after battle 10): one battlefield, enemy, commander, rule and seed for everyone each UTC day. The last seven days can be replayed, and your best result for each day is kept. Rewards are cosmetic only.
-- **Last Stand** (opens after Act I): no enemy stronghold and no end. It too opens ready, with tiles for the battlefield, who besieges you (the Sa'alik, Persia, Rome, Makuria, Carthage, the Sogdians, or all of them at once) and your army. Hold as the waves grow; every third cleared wave brings a supply relic to choose.
-- **Grand Muster** (opens once the first four acts are won): up to seven units from any side, including the Persian war elephant, the Roman cataphract and the Ghul of outlaw legend. Take them into a single battle or a three-battle expedition.
-- **Multiplayer:** a 1v1 skirmish or a two-player Last Stand, connected peer to peer with an invite code. Battles can also be saved and watched as **replays**.
+Small numbers in the text lead to the notes at the foot of the page, with page numbers wherever a book was read directly. [The library](#the-library) lists every work.
 
-## Learning as you go
+> **Depicting people.** Soldiers and commanders are faceless ink figures, and the Chronicle's portraits never show a face. No prophet, caliph or member of the Prophet's family appears in the game. Persian, Roman and Makurian commanders are drawn with the same respect as their opponents.
 
-Like the units, the battle controls join as the campaign goes. The first battle has the unit cards, Defend and Attack (eight controls on screen), and each victory brings the next control. Victories are counted in any order, so after Act I either front teaches the same way:
+## Book One: The world in 633
 
-| Campaign victories | What joins |
+<p align="center"><img src="assets/art/ui/warmap.webp" alt="An antique painted map from Tunisia to Afghanistan and from the Black Sea to the Horn of Africa" width="100%"></p>
+<p align="center"><sub>The Chronicle's war map. In the game, every battle is pinned where it was fought.</sub></p>
+
+**Two tired empires.** Rome (the empire we now call Byzantine) and Sasanian Persia had just fought each other to exhaustion. Persian armies took Jerusalem and then the whole of Egypt by 618. The emperor Heraclius struck back from 622, Khosrow II of Persia fell in 628, and in September 629 the Cross that had been carried off from Jerusalem was raised there again.[^butler-dates]
+
+**A new power.** Muhammad died in Medina in 632.[^butler-dates] Within a year armies were marching north under his successors, the caliphs.[^tdv-khalid] By 652, where the campaign ends, Persia's royal house had fallen and Rome had lost Syria and Egypt.
+
+**The lines were not simple.** It is tempting to picture two solid blocs. The sources do not:
+
+- At the Yarmouk, the vanguard of the Roman army was Arab. Jabalah ibn al-Aiham led the Arab tribes of Syria for the emperor.[^bal-yarmouk]
+- At the Bridge, one of the men who held the bank for the retreating Muslims was the poet Abu Zubayd, "a Christian", who happened to be in al-Hira on business.[^bal-bridge]
+- When the Roman army approached, the Muslims are said to have handed back the tax they had collected in Homs, because they could no longer protect the city. In this account its Christians and Jews shut the gates against Heraclius and said they preferred the new rulers.[^bal-homs] The story comes from the winning side, so weigh it accordingly.
+
+## Book Two: The road, in eight acts
+
+Each act opens with the road there, told over the war map by your captain. Battles are numbered as in the campaign.
+
+### Act I: The Wells
+
+<p align="center"><img src="docs/readme/act-1-wells.webp" alt="The Red Wadi: outlaws and tribesmen fight between red sandstone arches while naphtha burns on the sand" width="100%"></p>
+
+*The Red Wadi, before the conquests.* **The game's tale.** Outlaws hold the wells on the caravan road, and you learn to dig, train and hold a line.
+
+| Battle | What it is based on |
 | --- | --- |
-| 1 | **Hold**: plant a banner where the army should stand, and drag it to move the line |
-| 2 | **Shelter miners** inside the walls when raiders come (before then, a raid teaches Defend) |
-| 3 | **The Forge** |
-| 4 | **Formation**: tight ranks or loose |
-| 5 | **Command a soldier** and fight in the front rank |
-| 6 | **Flank**: riders round the side |
-| 9, 11, 13 | **The war horn**, one order at a time: Rally, then Barrage, then Vanguard |
-| 18 | **Forge mastery**, introduced inside the Forge the first time it holds it |
+| **1. The Caravan Road** · tale | The outlaws are the *sa'alik*, the brigand poets of old Arabia. See [Book Five](#book-five-the-old-tales). |
+| **2. The Ridge Road** · tale | A spring among the junipers of the Sarawat highlands. Whoever stands uphill shoots farther. |
+| **3. The Oasis Raid** · tale | A caravan attacked by night, and four beacons to light. |
+| **4. The Salt Flats** · tale | The last ridge before the road north to Iraq. |
 
-- The victory before says what the next battle brings.
-- The first time a control is there, the battle pauses once: the control is ringed and one line says what it does. Using it (or **Got it**) carries on.
-- Commanders' speeches, tips and announcements take turns, and all of them sit below the objective and status column under the minimap: one thing on screen at a time, and the objective always in view.
-- A lesson already done is skipped. Buying a Miner during the opening speech moves the tutorial on.
-- When the fighting starts off screen, **See the front** appears at that edge; one tap (or Space) frames it.
-- **How to play** is a set of cards in the same order, with your own key bindings, and a card for a control still to come says how many victories bring it. The Daily gives every entrant every control.
-- **Settings, Play: Show every control** brings everything back at once. It starts on for saves already past battle 10.
+### Act II: The Persian Front
 
-## New Game+: the War Council
+<p align="center"><img src="docs/readme/act-2-persia.webp" alt="Before the great arch of Ctesiphon at sunset, Persian war elephants walk into the line" width="100%"></p>
 
-<p align="center"><img src="docs/readme/ui-council.webp" alt="The War Council's Retinue tab: three veterans with their ranks, records and traits" width="80%"></p>
+*Iraq, 633 to 637.* The rich river country of the Persian kings, and the campaign that took it.
 
-Winning the last battle, at Balkh, opens the **War Council** as New Game+. A summary over the campaign then shows its choices; **Change** opens it, and its choices apply to every campaign battle until you change them. Saves that had already shaped their campaign (a doctrine, a gambit, their own seven units or a retinue) keep it. Skirmish, Last Stand and the Grand Muster each keep their own doctrine, chosen on their own screens, and Skirmish its own gambit.
+| Battle | What the sources say |
+| --- | --- |
+| **5. Among the Reeds**<br>early 633 | Before any army came from Medina, al-Muthanna ibn Haritha and his tribe, the Banu Shayban, were already raiding this frontier.[^morony-arab][^tdv-muthanna] |
+| **6. The Sword Arrives**<br>spring 633 | Khalid ibn al-Walid was sent from Arabia to join the war in Iraq.[^tdv-khalid] The siege of your citadel is the game's. |
+| **7. The Chains**<br>633 | **Tradition.** Khalid beats Hormozd in a duel, and the Persian foot fight chained together. It all rests on one storyteller, Sayf ibn Umar, and al-Tabari's translator doubts there was a separate battle at all.[^tabari-11] |
+| **8. Walaja**<br>633 | **Tradition.** Khalid pins a Persian army while hidden riders strike it from behind. A famous double envelopment, known only from later accounts.[^tabari-11] |
+| **9. The Bridge**<br>autumn 634 | A Persian victory. Abu Ubayd was warned not to cross the Euphrates, and crossed. Facing an elephant, he asked where it could be hurt, struck at its trunk and was killed; some say the animal threw its weight on him. Al-Muthanna brought the survivors away.[^bal-bridge] |
+| **10. Day of the Elephants**<br>c. 636 | Al-Qadisiyyah, the battle that opened Iraq. Rostam Farrokhzad, the Persian commander, was found dead with so many wounds that no one could say who had killed him.[^bal-qadis] Scholars still argue about the year.[^iran-qadesiya] |
+| **11. The White Palace**<br>637 | Ctesiphon, the Persian capital. The boats were gone and the bridge was burned, so the army swam its horses over the Tigris. "Those we are fighting", the Persians are made to say, "are nothing less than demons."[^bal-ctesiphon] |
 
-- **Difficulty:** Story, Normal or Hard, as before. On Hard the enemy commander plays his full hand: he sends riders round your line for your archers and engines, sounds his own war horn, retakes signal towers you leave unguarded and buys masteries at the Forge.
-- **Doctrine:** how your army is drilled:
-  - Mobile Guard: cheaper, faster cavalry and richer spoils;
-  - Shield of the Oasis: tougher spearmen, a faster tower and a richer inner vein;
-  - Greek Fire and Siege: harder-hitting fire and engines;
-  - Skirmishers of the Ridge: archers who shoot farther, and richer miners;
-  - the Balanced Banner: no emphasis.
-- **Gambit:** a risk taken before the battle:
-  - two Camel Riders at your gate, for less gold;
-  - weaker enemy walls, for a richer enemy;
-  - more gold, for a smaller camp;
-  - harder blows, for dearer troops.
-- **Lineup:** each battle's own army or, once you have unlocked more than seven units, your own seven.
-  - The same lineup picker serves Skirmish, Last Stand and the Grand Muster.
-  - Miners are always on key 1, then come seven numbered slots in the order of their keys.
-- **Retinue:** in New Game+, soldiers who survive a campaign victory with three or more kills march beside your gate in later battles. They rise in rank and earn a trait: Ironclad, Giant-Slayer, Marksman or Banner-Guard. The roll of the fallen remembers the rest.
+> **Three stories from al-Qadisiyyah**
+>
+> *The basket.* Rostam sent the envoys away with a basket of soil: "This is for you from our land!" One of them carried it off in his cloak, delighted. He took it as an omen that the land would follow.[^bal-basket]
+>
+> *The prisoner.* Abu Mihjan had been flogged and chained for drinking. He begged to be let out to fight, charged the white elephant on his commander's own mare, and went back to his chains. The commander, who had watched it all, swore never to punish him for wine again. "As for me," said Abu Mihjan, "I shall never drink it again."[^bal-mihjan]
+>
+> *The trick.* Al-Qa'qa' ibn Amr is said to have brought his reinforcements up in small groups, one after another, so that they looked like an endless army. In the game he does exactly that.[^tabari-12]
+>
+> All three are **tradition**. They tell you what later generations admired.
 
-## Your army and its heroes
+### Act III: The Byzantine Front
+
+<p align="center"><img src="docs/readme/act-3-syria.webp" alt="Fighting in the orchards below the walls of Damascus" width="100%"></p>
+
+*Syria and Palestine, 634 to 637.* West, against the armies of Rome.
+
+| Battle | What the sources say |
+| --- | --- |
+| **12. The Black City**<br>634 | Bosra, built of black basalt. After a fight outside, it came to terms: its people kept their lives, property and children safe and paid a tax.[^bal-bosra] |
+| **13. Ajnadayn**<br>634 | The first great battle in Palestine, and a Muslim victory.[^bal-ajnadayn] Its site, its exact date and the name of the Roman general are all disputed.[^tdv-ajnadayn] |
+| **14. Khawlah's Charge**<br>634–635 | The siege of Damascus is history. Khawlah riding masked to free her brother is **tradition**, from a late book of adventures.[^tdv-khawlah] |
+| **15. Fihl**<br>635 | "A most fierce and bloody battle" in the Jordan valley.[^bal-fihl] The flooded fields and the Roman night attack that ended in the mud come from the accounts in al-Tabari.[^tabari-11] |
+| **16. The Winter Pass** · tale | A raid into the Taurus mountains. The winter and the wagons are the game's. |
+| **17. The Yarmouk**<br>August 636 | The battle that cost Rome Syria. Al-Baladhuri calls it "of the fiercest and bloodiest kind" and records that women fought in it, among them Hind bint Utbah, shouting the men on.[^bal-yarmouk] |
+| **18. Jerusalem**<br>c. 637 | The city agreed to surrender only if the caliph Umar came and made the contract himself. He did.[^bal-jerusalem] The game names him and never draws him. |
+
+> **How Damascus fell, twice.** Khalid camped at the east gate, where a friendly bishop used to talk with him from the wall, and he gave the bishop a written promise of safety for the people, their property and their churches. One feast night the bishop's friend told him the gate was unguarded. Khalid's men went over the wall on two borrowed ladders. At the same time Abu Ubayda broke in by force on the other side. The two commanders met in the middle, in the coppersmiths' quarter: one half of the city taken by treaty, the other by storm.[^bal-damascus]
+
+>
+> **The bride of Marj as-Suffar.** Before the siege, an army met the Romans on the road to Damascus. Khalid ibn Sa'id had married Umm Hakim the evening before, and he was killed. When she heard, she pulled up the post of the tent and fought with it. Some say she killed seven men, with the saffron of the wedding still on her face.[^bal-umm-hakim] This is **tradition** too, but it is in al-Baladhuri. Khawlah's adventures have a scene very like it, with tent poles, in a much later book.[^tdv-khawlah]
+
+### Act IV: The Ifrit
+
+<p align="center"><img src="docs/readme/act-4-ifrit.webp" alt="On the lava fields under a burning crater, a kahin's lightning leaps from soldier to soldier" width="100%"></p>
+
+*Home again, where the wells are burning.* **The game's tale**, with one true desert in it.
+
+| Battle | What it is based on |
+| --- | --- |
+| **19. The Desert March** · part tale | The Samawa is real. In 634 Khalid crossed it from Iraq to Syria. **Tradition** says he let the camels drink their fill, then ran spears through their lips so that they could not chew the cud and grow thirsty. The water he carried still ran out on the way.[^bal-samawa] |
+| **20. Out of the Ash** · tale | Outlaws burn the wells of the lava fields. |
+| **21. The Obsidian Gate** · tale | A barricade of lava stone on the crater road, and Sappers to break it. |
+| **22. Throne of the Ifrit** · tale | The fire djinn of the old stories. See [Book Five](#book-five-the-old-tales). |
+
+### Act V: The Road to Nahavand
+
+<p align="center"><img src="docs/readme/act-5-nahavand.webp" alt="A battle in a green valley of the Zagros below a hill fortress" width="100%"></p>
+
+*The Zagros mountains, 637 to 643.* Up from the plains of Iraq onto the plateau of Iran.
+
+| Battle | What the sources say |
+| --- | --- |
+| **23. The Trenches of Jalula**<br>late 637 | The Persians dug trenches and swore not to run. They fought until the arrows and lances were broken and the swords were bent.[^bal-jalula] Al-Baladhuri names Khurrazad as their commander; others name Mihran.[^iran-jalula] The rescue is the game's. |
+| **24. Hulwan Pass**<br>637 | The old gate to the plateau. One **tradition** gives its capture to al-Qa'qa', another to Jarir ibn Abdallah.[^bal-hulwan][^iran-jalula] |
+| **25. Nahavand**<br>c. 642 | "The victory of victories." Nu'man ibn Muqrin told his men he would shake the standard three times and that they should charge at the third. He was the first to fall. One of his men washed his face with water and told him the day was won. Hudhayfa ibn al-Yaman took up the standard.[^bal-nahavand] |
+| **26. The Gates of Isfahan**<br>c. 642–644 | Jayy, the old half of Isfahan, came to terms after a fight.[^bal-isfahan] The dates in the accounts do not agree.[^iran-isfahan] |
+| **27. The Elburz Road**<br>c. 643 | Rayy, near today's Tehran, made peace after some fighting. The terms promised that no one would be killed or enslaved and that none of its fire temples would be pulled down.[^bal-rayy] |
+
+### Act VI: The Nile
+
+<p align="center"><img src="docs/readme/act-6-nile.webp" alt="Roman and Arab lines meet beside the papyrus of the Nile Delta" width="100%"></p>
+
+*Egypt and Nubia, 640 to 652.* The dates here follow Alfred Butler, who spent a book working them out.
+
+| Battle | What the sources say |
+| --- | --- |
+| **28. The Gate of Egypt**<br>January 640 | Pelusium, the eastern door of the country, fell to Amr ibn al-As after about a month.[^butler-pelusium] |
+| **29. Heliopolis**<br>July 640 | Amr hid two detachments by night. When the Roman army came out to meet him in the morning, they fell on its flank and rear.[^butler-heliopolis] |
+| **30. The Walls of Babylon**<br>641 | Not the Babylon of Iraq: a Roman fortress in what is now Old Cairo. It held for months, and its garrison left under terms on 9 April 641.[^butler-babylon] No ram broke it; the rams are the game's. |
+| **31. Alexandria**<br>641 | Agreed to surrender on 8 November 641. The Roman garrison sailed away the next September.[^butler-alexandria] |
+| **32. The Archers of Dongola**<br>c. 652 | The kingdom of Makuria could not be conquered. See below. |
+
+> **The archers of the eyes.** The first expedition into Nubia came home "with many wounds and blinded eyes", and the Nubians earned a name: the *archers of the eyes*. An old soldier remembered one of them asking, "Where do you want me to hit you with my arrow?" and never missing the spot. "The best thing to do with such a people", he said, "was to make peace."[^bal-nubia]
+>
+> The peace was the *baqt*. In al-Baladhuri it was a truce, not a submission: Nubia sent three or four hundred enslaved people a year, and Egypt sent food of the same value.[^bal-nubia] The people traded in that bargain left no account of it. Makuria kept its king and its independence.[^denoix]
+
+### Act VII: The Western Frontier
+
+<p align="center"><img src="docs/readme/act-7-west.webp" alt="Riders and spearmen fight below the ruins and the aqueduct of Carthage, beside a blue bay" width="100%"></p>
+
+*Libya and Tunisia, 642 to 648.* Along the coast to Roman Africa.
+
+| Battle | What the sources say |
+| --- | --- |
+| **33. Barqa**<br>642–643 | Came to terms for 13,000 dinars. Its people became known for sending the money to Egypt without anyone having to come and ask. The same terms allowed for children being sold to raise it.[^bal-barqa] |
+| **34. Walls of Tripoli**<br>c. 643 | **Tradition.** After a month outside the walls, a small hunting party noticed that the tide left a way in along the shore.[^abd-hakam] |
+| **35. Sufetula**<br>647 | Gregory, the governor who had broken with Constantinople, was killed in battle near his capital.[^abd-hakam][^bmcr-kaegi] The leading men of the province then paid 300 quintals of gold for the army to go home.[^bal-ifriqiya] |
+| **36. The Atlas Pass** · part tale | After Sufetula, raiding parties spread across the country.[^bal-ifriqiya] This pass, and the fight for it, are the game's. |
+
+### Act VIII: Beyond the Oxus
+
+<p align="center"><img src="docs/readme/act-8-oxus.webp" alt="Sogdian horsemen under green banners cross the dry steppe before a walled city" width="100%"></p>
+
+*Khorasan, 651 to 652.* East along the Silk Road, to the end of the campaign.
+
+| Battle | What the sources say |
+| --- | --- |
+| **37. The Works of Nishapur**<br>651 | Besieged for months. The keeper of one quarter let the army in by night in return for safety.[^bal-nishapur] |
+| **38. Oasis of Merv**<br>651 | Opened its gates on terms.[^bal-merv] The last Persian king had just died outside them. See below. |
+| **39. The Oxus Crossing**<br>652 | Al-Ahnaf ibn Qays beat a league of the upper Oxus. Whether the army then crossed the river was disputed even in al-Baladhuri's day.[^bal-oxus] |
+| **40. Balkh, the Edge of the World**<br>652 | The ancient capital of Bactria made peace for 400,000 dirhams, or 700,000 in another report.[^bal-balkh] It would change hands again.[^iran-balkh] |
+
+> **The king and the miller.** Yazdegerd III, the last Sasanian king, fled from city to city until Merv shut its gates on him. He took shelter with a miller on the river bank and was killed there. Al-Baladhuri gives one version after another. In one, the miller wants his crown and drops a millstone on him. In another, the governor Mahoe sends killers. In a third, the king has to beg four dirhams for bread and laughs, because someone had once told him he would.[^bal-yazdegerd] Nobody knows which is true. All of them are about how far a king can fall.
+>
+> **The general who listened.** One night, with a far larger army close by, al-Ahnaf went out and listened to his men talking in their tents. "The commander ought to go after them", said one. "Not so", said another, who was lighting the fire under his pot, or perhaps kneading dough. Let him stand between the river and the mountain, and however many they are, only as many as his own men can reach him. Al-Ahnaf thought it the right plan and used it.[^bal-oxus]
+
+## Book Three: The commanders
+
+Twenty-eight commanders have a page in the game's Chronicle, with a portrait, a story, their battles and their sources. A page opens when you meet its commander. These are their lives in short. **Battles** says where they stand in the game, which is not always where they stood in life.
+
+### The early Muslim armies
+
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Commander | Life |
+| --- | --- | --- |
+| <img src="assets/art/portraits/khalid.webp" width="88" alt="Khalid ibn al-Walid, a faceless ink portrait"> | **Khalid ibn al-Walid**<br>d. 642<br><sub>Battles 6, 17</sub> | He fought in Iraq and then crossed the desert to Syria, where he was at Damascus and the Yarmouk.[^tdv-khalid][^bal-samawa] How fast he really marched, and by what road, nobody has settled. |
+| <img src="assets/art/portraits/muthanna.webp" width="88" alt="al-Muthanna ibn Haritha, a faceless ink portrait"> | **al-Muthanna ibn Haritha**<br>d. 635 or 636<br><sub>Battle 9</sub> | A chief of the Banu Shayban on the Iraqi border, raiding there before the armies came. His finest hour was a retreat, when he got the survivors away from the Bridge.[^bal-bridge][^tdv-muthanna] |
+| <img src="assets/art/portraits/abu-ubayd.webp" width="88" alt="Abu Ubayd al-Thaqafi, a faceless ink portrait"> | **Abu Ubayd al-Thaqafi**<br>d. 634<br><sub>Battle 9</sub> | Commander at the Bridge. His officer Salit warned him not to cross and to send for more men; he crossed.[^bal-bridge] The account honours his courage and shows his mistake. |
+| <img src="assets/art/portraits/qaqa.webp" width="88" alt="al-Qa'qa' ibn Amr, a faceless ink portrait"> | **al-Qa'qa' ibn Amr**<br>d. c. 660?<br><sub>Battles 10, 24</sub> | A hero of many stories, most of them told by Sayf ibn Umar.[^tabari-12] Scholars disagree about how far to trust Sayf, and so about how much of al-Qa'qa' is history.[^landau][^tdv-qaqa] |
+| <img src="assets/art/portraits/asim.webp" width="88" alt="Asim ibn Amr, a faceless ink portrait"> | **Asim ibn Amr**<br>fl. 630s–640s<br><sub>Battle 10</sub> | Said to be al-Qa'qa's brother. **Tradition** has him beat the elephants at al-Qadisiyyah with a plan: archers for the riders, swordsmen for the straps that held the towers.[^tabari-12] |
+| <img src="assets/art/portraits/dirar.webp" width="88" alt="Dirar ibn al-Azwar, a faceless ink portrait"> | **Dirar ibn al-Azwar**<br>d. 634, or 639<br><sub>Battle 13</sub> | A warrior and poet, and a puzzle. One report counts him among the men who rushed Rostam at al-Qadisiyyah; another has him dead years earlier, in Arabia.[^bal-qadis][^tdv-dirar] |
+| <img src="assets/art/portraits/khawlah.webp" width="88" alt="Khawlah bint al-Azwar, a faceless ink portrait"> | **Khawlah bint al-Azwar**<br>dates unknown<br><sub>Battle 14</sub> | The masked rider who saves her brother Dirar. Her story comes from a book of adventures under al-Waqidi's name that he probably did not write.[^tdv-khawlah][^matvieiev] She may be a legend. The women who fought at the Yarmouk are in the older books.[^bal-yarmouk] |
+| <img src="assets/art/portraits/shurahbil.webp" width="88" alt="Shurahbil ibn Hasana, a faceless ink portrait"> | **Shurahbil ibn Hasana**<br>d. 639<br><sub>Battles 12, 17</sub> | One of the commanders in Syria, best known on the Jordan. He is called after his mother, Hasana; his tribe was argued over for centuries.[^perlman] He died of plague.[^tdv-shurahbil] |
+| <img src="assets/art/portraits/amr.webp" width="88" alt="Amr ibn al-As, a faceless ink portrait"> | **Amr ibn al-As**<br>d. 663 or 664<br><sub>Battles 18, 28, 30, 31, 34</sub> | He opened Egypt and governed it.[^tdv-amr] The camp his army pitched beside the fortress of Babylon grew into Fustat, the seed of Cairo.[^tdv-amr] |
+| <img src="assets/art/portraits/hashim.webp" width="88" alt="Hashim ibn Utba, a faceless ink portrait"> | **Hashim ibn Utba**<br>d. 657<br><sub>Battle 23</sub> | He lost an eye at the Yarmouk[^bal-yarmouk] and went on to command at Jalula.[^bal-jalula] His nickname, *al-Mirqal*, was for how fast he moved in battle.[^tdv-hashim] |
+| <img src="assets/art/portraits/numan.webp" width="88" alt="Nu'man ibn Muqrin, a faceless ink portrait"> | **Nu'man ibn Muqrin**<br>d. c. 642<br><sub>Battle 25</sub> | Commander at Nahavand and the first to fall there. When the news reached Medina, the caliph Umar covered his face with his hands and wept.[^bal-nahavand] |
+| <img src="assets/art/portraits/hudhayfa.webp" width="88" alt="Hudhayfa ibn al-Yaman, a faceless ink portrait"> | **Hudhayfa ibn al-Yaman**<br>d. 656<br><sub>Battle 25</sub> | He took up the standard when Nu'man fell, and won the day.[^bal-nahavand][^tdv-hudhayfa] |
+| <img src="assets/art/portraits/abdallah-sad.webp" width="88" alt="Abdallah ibn Sa'd, a faceless ink portrait"> | **Abdallah ibn Sa'd**<br>d. c. 656<br><sub>Battles 32, 35, 36</sub> | Governor of Egypt after Amr. He made peace with Nubia[^bal-nubia] and led the expedition that beat Gregory.[^bal-ifriqiya] Not to be confused with Sa'd ibn Abi Waqqas, who commanded at al-Qadisiyyah.[^tdv-abdallah] |
+| <img src="assets/art/portraits/ahnaf.webp" width="88" alt="al-Ahnaf ibn Qays, a faceless ink portrait"> | **al-Ahnaf ibn Qays**<br>d. c. 687<br><sub>Battles 38, 39, 40</sub> | Chief of Tamim, and the general who listened at the cooking fire. He took the far east of Khorasan as much by treaty as by battle.[^bal-oxus][^bal-balkh] |
+
+### Sasanian Persia
+
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Commander | Life |
+| --- | --- | --- |
+| <img src="assets/art/portraits/hormozd.webp" width="88" alt="Hormozd, a faceless ink portrait"> | **Hormozd**<br>d. 633?<br><sub>Battles 6, 7</sub> | Governor of the frontier in the Chains story, with a jewelled cap to show his rank. Like the battle, he depends on a single storyteller.[^tabari-11] |
+| <img src="assets/art/portraits/bahman.webp" width="88" alt="Bahman Jadhuyih, a faceless ink portrait"> | **Bahman Jadhuyih**<br>d. 636 or 637<br><sub>Battles 8, 9</sub> | He beat Abu Ubayd at the Bridge and might have cleared Iraq, but was called home by a power struggle in the capital.[^iran-bahman] |
+| <img src="assets/art/portraits/rostam.webp" width="88" alt="Rostam Farrokhzad, a faceless ink portrait"> | **Rostam Farrokhzad**<br>d. c. 636<br><sub>Battle 10</sub> | The great noble who led Persia at al-Qadisiyyah. The accounts of his death cannot all be true.[^iran-rostam][^bal-qadis] |
+| <img src="assets/art/portraits/khurrazad.webp" width="88" alt="Khurrazad, a faceless ink portrait"> | **Khurrazad**<br>fl. 630s<br><sub>Battles 23, 24</sub> | Rostam's brother, and commander at Jalula according to al-Baladhuri.[^bal-jalula] Others name Mihran.[^iran-jalula] |
+| <img src="assets/art/portraits/mardanshah.webp" width="88" alt="Mardanshah, a faceless ink portrait"> | **Mardanshah**<br>fl. c. 642<br><sub>Battle 25</sub> | One of two men named as commander at Nahavand; the other is Firuzan.[^iran-nehavand] He and Bahman share a nickname, and are often mixed up.[^iran-bahman] |
+| <img src="assets/art/portraits/mahoe.webp" width="88" alt="Mahoe Suri, a faceless ink portrait"> | **Mahoe Suri**<br>fl. 651<br><sub>Battles 39, 40</sub> | Governor of Merv, blamed in several versions for the murder of his king.[^bal-yazdegerd] His battles against you are the game's. |
+
+### Rome
+
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Commander | Life |
+| --- | --- | --- |
+| <img src="assets/art/portraits/theodore-brother.webp" width="88" alt="Theodore, brother of Heraclius, a faceless ink portrait"> | **Theodore, brother of Heraclius**<br>fl. 610s–630s<br><sub>Battles 13, 15</sub> | A veteran of the Persian war who was sent to defend Syria. The sources keep confusing him with other Theodores.[^filipczak][^saraceni] |
+| <img src="assets/art/portraits/vahan.webp" width="88" alt="Vahan, a faceless ink portrait"> | **Vahan**<br>fl. 636<br><sub>Battle 17</sub> | An Armenian general, one of the commanders at the Yarmouk. A story says that his soldiers proclaimed him emperor; it may have been told to explain the defeat.[^kaegi-1992][^matvieiev] |
+| <img src="assets/art/portraits/theodore-trithyrios.webp" width="88" alt="Theodore Trithyrios, a faceless ink portrait"> | **Theodore Trithyrios**<br>d. 636<br><sub>Battle 17, in the Chronicle</sub> | The emperor's treasurer, put in charge of an army, and killed at the Yarmouk.[^filipczak] |
+| <img src="assets/art/portraits/jabalah.webp" width="88" alt="Jabalah ibn al-Aiham, a faceless ink portrait"> | **Jabalah ibn al-Aiham**<br>d. after 642?<br><sub>Battle 17</sub> | Remembered as the last king of Ghassan, the Christian Arabs who guarded Rome's desert border. He led the Arab horse on the Roman side.[^bal-yarmouk][^tdv-jabalah] |
+| <img src="assets/art/portraits/theodore-egypt.webp" width="88" alt="Theodore of Egypt, a faceless ink portrait"> | **Theodore of Egypt**<br>fl. 640–642<br><sub>Battles 29, 31</sub> | Commander of the Roman army in Egypt, and one more Theodore to keep apart.[^butler-heliopolis] |
+| <img src="assets/art/portraits/george-babylon.webp" width="88" alt="George of Babylon, a faceless ink portrait"> | **George of Babylon**<br>fl. 640–641<br><sub>Battle 30</sub> | Arabic writers call the officer of the fortress *al-A'raj*. Butler guessed that this was a garbled "George".[^butler-babylon] The whole man hangs on that guess. |
+| <img src="assets/art/portraits/gregory.webp" width="88" alt="Gregory, a faceless ink portrait"> | **Gregory**<br>d. 647<br><sub>Battle 35</sub> | Governor of Roman Africa. He broke with the emperor in 646 and fell the next year.[^bmcr-kaegi] |
+
+### Makuria
+
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Commander | Life |
+| --- | --- | --- |
+| <img src="assets/art/portraits/qalidurut.webp" width="88" alt="Qalidurut, a faceless ink portrait"> | **Qalidurut**<br>fl. c. 652<br><sub>Battle 32</sub> | King of Makuria. Little more than his name survives, and it survives in Arabic.[^nubia-kings] His people kept their kingdom for centuries more.[^shinnie] |
+
+Your own **captain**, who leads the first battles and tells the road between the acts, is the game's invention.
+
+## Book Four: The peoples and their arms
+
+<p align="center"><img src="docs/readme/foes.webp" alt="The armies of Persia, Rome, Makuria, Carthage, the Sogdians and the outlaws, each in its own gear, with their commanders and monsters" width="100%"></p>
+
+| People | In history | In the game |
+| --- | --- | --- |
+| **The Arab armies** | Tribes and towns of Arabia, joined by Arabs who had lived for generations on the edges of both empires, such as the Banu Shayban of Iraq.[^morony-arab] | Your army. Quick camels and horsemen, patient spearmen. |
+| **Sasanian Persia** | The empire of the Iranian plateau and Iraq. It took elephants to war until the end.[^iran-elephant] | Wicker shields, armoured Savaran horsemen, elephants behind a screen of spears. |
+| **Rome** | Greek-speaking and Christian, ruled from Constantinople. It called itself Roman; "Byzantine" is our word. | Oval shields walking forward in a wall until the mangonels are in range. |
+| **Makuria** | A kingdom on the Nile in what is now Sudan, Christian since the sixth century.[^shinnie] | The best archers on the map, behind shields of cowhide. |
+| **Roman Africa** | The province around Carthage, ruled by a governor called an exarch.[^bmcr-kaegi] | Heavy spearmen with fast Amazigh skirmishers beside them. |
+| **The Sogdians** | The caravan merchants of Central Asia, at their height from the fifth to the eighth century.[^iran-sogdian] | Steppe horse archers and lancers in scale. |
+| **The Sa'alik** | Outlaw poets of old Arabia. See [Book Five](#book-five-the-old-tales). | Raiders who go for your miners. |
+
+### Your army, and what is behind it
 
 <p align="center"><img src="docs/readme/army.webp" alt="Your twelve units and six of the heroes, drawn by the game's own stick-figure rigs" width="100%"></p>
 
-The unit bar holds the Miners and up to seven more; the keys `1`–`8` follow its order.
-
-| Unit | Role |
-| --- | --- |
-| Miner | Digs gold and carries it home |
-| Swordsman | Sword and buckler; cheap and fast. Ability: Dust Devil |
-| Archer | Veiled bowman with a recurve bow. Ability: Volley at the cursor |
-| Spearman | Round shield and long spear; braces against arrows, impales riders and stops elephants. Ability: Shield Wall |
-| Camel Rider | Cavalry. A charge from a full gallop sends enemies flying. Ability: Stampede |
-| Naffat | Throws clay pots of burning naphtha; the fire leaps through packed ranks |
-| Mangonel | Rope-pulled stone thrower. Out-ranges the tower and shells walls, but does half harm to soldiers and needs an escort. Ability: Heavy Stone |
-| Mubariz | Champion duellist: double damage against commanders, Ghuls and elephants. Ability: Challenge |
-| Sapper | Field engineer behind a woven mantlet: plants stakes against cavalry, repairs engines and walls, and breaks earthworks and fortifications |
-| Standard-Bearer | Carries your standard: soldiers around him strike faster, hold their nerve and bind their wounds; if he falls, they waver |
-| Horse Archer | Mounted skirmisher who falls back from melee while shooting over the saddle |
-| Heavy Ballista | Iron bolts that pass through several soldiers in a line, deadly to elephants and men in iron. Like the Mangonel, it's helpless up close |
-
-In many campaign battles help arrives when your walls are failing or the enemy's are cracking, and a countdown under the clock tracks it. Heroes ride in from behind your citadel; they cannot be commanded and never fall.
-
-| Battle | Hero | What happens |
+| Unit | On the field | Behind it |
 | --- | --- | --- |
-| 6. The Sword Arrives | Khalid ibn al-Walid and the Mobile Guard | A battle you cannot win alone: when the citadel falls below 45%, they ride in and the Persian army breaks |
-| 9. The Bridge | al-Muthanna ibn Haritha | The Banu Shayban hold the bridge |
-| 10. Day of the Elephants | al-Qa'qa' ibn Amr | His riders arrive band after band and the war elephants panic |
-| 13. Ajnadayn | Dirar ibn al-Azwar | The champion throws off his armour and charges |
-| 14. Khawlah's Charge | Khawlah bint al-Azwar | She cuts through the Roman lines |
-| 17. The Yarmouk | Khalid ibn al-Walid | The Mobile Guard charges into the gap |
-| 23. The Trenches of Jalula | Hashim ibn Utba | The main army comes up the Diyala road |
-| 24. Hulwan Pass | al-Qa'qa' ibn Amr | His vanguard secures the heights |
-| 25. Nahavand | Nu'man ibn Muqrin, then Hudhayfa ibn al-Yaman | Nu'man commands from the start; when the feigned retreat springs its ambush he falls, and Hudhayfa takes up the command |
-| 28. The Gate of Egypt, 30. The Walls of Babylon, 31. Alexandria, 34. Walls of Tripoli | Amr ibn al-As | From Sinai to the sea-walls of Tripoli, he brings up the army and presses the siege |
-| 32. The Archers of Dongola, 35. Sufetula, 36. The Atlas Pass | Abdallah ibn Sa'd | The governor of Egypt brings up his guard, and at Sufetula charges the wavering Roman-African centre |
-| 38. Oasis of Merv, 39. The Oxus Crossing, 40. Balkh | al-Ahnaf ibn Qays | The commander of Khorasan steadies the line and leads the last push on Balkh |
+| **Miner** | Digs gold and carries it home. | The game's own. Armies were paid from spoils and taxes, not from digging. |
+| **Swordsman** | Cheap and fast. *Dust Devil.* | At Jalula, swords "were applied until they were bent".[^bal-jalula] |
+| **Archer** | Kills from behind the line. *Volley* at the cursor. | Everyone had archers. The ones everyone feared were Nubian.[^bal-nubia] |
+| **Spearman** | Braces against arrows, stops riders and elephants. *Shield Wall.* | At Jalula again, arrows and lances were used "until broken to pieces".[^bal-jalula] |
+| **Camel Rider** | A charge from a full gallop sends enemies flying. *Stampede.* | The camel is what let an army cross a desert. In the Samawa, Khalid's camels carried the water inside them.[^bal-samawa] |
+| **Naffat** | Clay pots of burning naphtha; the fire leaps through packed ranks. | *Naft* is Arabic for petroleum, and *naffata* a tool for throwing it.[^aramco-oil] Regular fire-troops belong to later armies: the game brings them forward. |
+| **Mangonel** | Out-ranges the tower and breaks walls. *Heavy Stone.* | A long arm swung by a team pulling ropes. By the seventh century all sides had it.[^wiki-mangonel] At Alexandria both the besieged and the besiegers used them.[^bal-mangonel] |
+| **Mubariz** | Champion: double damage to commanders, Ghuls and elephants. *Challenge.* | Battles could open with duels between champions.[^wiki-mubarizun] |
+| **Sapper** | Plants stakes, repairs, breaks earthworks, behind a mantlet. | The *dabbaba*, a shelter of hides that men pushed up to a wall. At Ta'if in 630 the defenders burned one with hot iron.[^bal-mantlet] |
+| **Standard-Bearer** | Soldiers near him strike faster and hold their nerve. | Someone always picks it up. At the Bridge the standard goes from Abu Ubayd to his brother, to his son, and to al-Muthanna, who saves the army.[^bal-bridge] |
+| **Horse Archer** | Shoots over the saddle as he retreats. | The way of fighting of the steppe. |
+| **Heavy Ballista** | Bolts that pass through a line of men. | A Roman engine. |
 
-## The war horn
+### The war elephant
 
-Your army's **Resolve** grows as it kills, parries and holds its ground. It pays for three orders in the dock, beside Defend, Hold and Attack:
+The elephant is the biggest thing on any field in this game, and it was the biggest thing at the Bridge and at al-Qadisiyyah. The Arab accounts all look for the same thing, a way to stop it. "Which is the vulnerable point in this creature?" asks Abu Ubayd at the Bridge. The trunk, he is told, and he dies trying.[^bal-bridge] At al-Qadisiyyah the army remembers: "the vulnerable point in the elephant is his trunk."[^bal-mihjan]
 
-| Key | Order | Resolve | What it does |
-| --- | --- | --- | --- |
-| `H` | Rally | 50 | Clears fear; for 6 seconds your army moves and strikes 15% faster |
-| `J` | Arrow Storm | 75 | Your tower and every archer loose one volley together. The key aims where you point, the button at the enemy front |
-| `K` | Vanguard | 100 | A fresh band suited to your doctrine marches out of your gate |
+In the game, spearmen hold an elephant and a Mubariz or a Ballista brings it down.
 
-Each button fills toward its own cost and glows once it is affordable. On a phone or tablet, the war horn is one round button whose ring fills with Resolve; tapping it opens the three orders.
+> **The Elephant Gate.** Only one elephant was taken alive at Ctesiphon. The caliph Umar told the army to sell it. A man of al-Hira bought it, threw a cloak over its back and led it round the villages for people to see. One lady had it brought to the door of the mosque at Kufa. She looked, gave its owner something, and sent them away; the elephant took a few steps and fell down dead. That, says al-Baladhuri, is why the door is called *Bab al-Fil*, the Elephant Gate. Then, being al-Baladhuri, he gives four other explanations.[^bal-elephant-gate]
 
-## The Forge
+## Book Five: The old tales
 
-Press `G` (or the Forge button) for upgrades that last the whole battle. It opens as a side panel that leaves the field beside it in view, and a solo battle runs at quarter speed while it's open, so choosing isn't a race.
+Act IV, and the raiders of Act I, come out of Arabia's stories. None of this is history, but the stories are real ones.
 
-- **One line each:** the upgrade's icon, its name, its effect in a few words ("Melee hits 20% harder"), and one price. The price is a gold button when you can buy it, "Need 80 more" when you can't yet, "Forging 22s", "Next", or "Owned".
-- **Grouped by what it improves:** Miners and camp, Soldiers, Archers and fire, Riders, Engines, Walls and tower. Only upgrades for soldiers you can train in this battle appear.
-- **One suggestion,** with its reason ("Helps 6 of your 8 soldiers", "Your camp is nearly full"). A first-timer can just press it. An anvil on a unit card marks the soldiers it helps; tapping the anvil opens the Forge there.
-- **Details** shows the exact numbers, forge times and who each upgrade is for.
-- **One upgrade at a time, and one more can wait.** The dock button counts down even when the Forge is closed. `×`, a right-click or `Delete` calls an upgrade off for every coin back.
-- **A few purchases a battle.** Each costs two or three soldiers' worth of gold, so a battle affords three to five. The choice is which soldiers to invest in, and when.
-- **You see it on the field:**
-  - Crucible Steel broadens blades and spear heads, and Mail Coats put the army in mail.
-  - Bodkin and Naphtha Arrows change the arrows, and Long Spears lengthen the spears.
-  - Iron Barding sews iron plates on the camels and horses, and Fire Pots set the Mangonel's stones alight.
-  - Mud-Brick Ramparts add a stone apron to your walls, and the War Camp pitches tents behind the line.
+| In the game | In the tales |
+| --- | --- |
+| **The Ifrit**<br>A giant of burnt rock with fire under its skin | The Qur'an speaks of "an ifrit of the jinn" who offers to bring Solomon the Queen of Sheba's throne before he can rise from his seat (27:39). There the word describes a strong and cunning jinni. The giant of smoke and flame grew up later, in folklore.[^wiki-ifrit] |
+| **The Ghul**<br>A hyena's head, a donkey's hooves | A shape-shifter of the empty desert, far older than Islam. Travellers said that it called to them by name, in the voice of someone they knew, and that it could change everything except its feet, which were an ass's hooves.[^rawi-ghoul] The grave-robbing ghoul of the English word came in with a French translator of the *Thousand and One Nights*.[^rawi-ghoul] |
+| **The kahin**<br>A soothsayer who calls lightning from a djinn in a brass lamp | A *kahin* was a soothsayer of old Arabia.[^bal-kahin] The djinn, the lamp and the lightning are the game's. |
+| **The Sa'alik**<br>The outlaws of the caravan road | Men cast out by their tribes, or poor enough to leave them, who lived by raiding. Some were among the finest poets of their age: al-Shanfara, Ta'abbata Sharran, and Urwa ibn al-Ward, who shared what he took with the poor.[^wiki-suluk] |
+
+## Book Six: The art of war
+
+<p align="center"><img src="docs/readme/ui-battle.webp" alt="A battle before Ctesiphon with its controls: unit cards on the left, the war horn, and Defend, Hold and Attack on the right" width="100%"></p>
+
+**Press Start.** The first battle needs two cards and two orders. Everything else joins as the campaign reaches it, one control at a time, with one line on what it does.
+
+### Your first battle
+
+1. **Train Miners first.** They dig the gold that pays for everything.
+2. **Then Swordsmen.** Press **Defend** to keep them by your walls until you have six or so.
+3. **Press Attack.** The army marches on the enemy stronghold.
+4. **Click a soldier** (once the campaign has taught you *Command*) and fight as that one soldier.
+
+Break their walls before they break yours.
+
+### Who beats whom
+
+| Against | Send |
+| --- | --- |
+| Swordsmen in a crowd | Naffatun, Archers |
+| Archers | Camel Riders, or the Flank order |
+| Camel Riders and horsemen | Spearmen, a Sapper's stakes |
+| War elephants | Spearmen to hold them, a Mubariz or a Heavy Ballista to kill them |
+| Commanders and Ghuls | A Mubariz and his Challenge |
+| Mangonels and Ballistae | Camel Riders: engines are helpless up close |
+| Walls | Mangonels and Sappers |
+
+Hover over a card, or press and hold it on a phone, for the exact numbers.
+
+### The controls
+
+| Input | Action |
+| --- | --- |
+| `1`–`8` or the cards | Train a unit. `Shift` + number or right-click cancels one |
+| `Q` / `W` / `E` | Defend / Hold at the banner / Attack |
+| Right-click the field, or drag the banner | Move the Hold banner |
+| `X` / `V` | Change formation / send the cavalry round the flank |
+| `H` / `J` / `K` | War horn: Rally / Arrow Storm at the cursor / Vanguard |
+| `R` | Shelter the miners in the citadel |
+| `G` | Open the Forge. A solo battle slows while it is open |
+| Click a soldier, or `C` | Command it. `Tab` cycles, `A` and `D` move, `Space` or a click strikes, `F` is its ability |
+| `Alt` | Slow motion while you plan |
+| Scroll, drag, arrow keys, minimap | Look around. `Space` jumps to the front |
+| `P` / `M` / `Esc` | Pause / mute / step back |
+
+Every key can be changed in **Settings, Keys**. A gamepad works too.
+
+<details>
+<summary><b>When each control joins the campaign</b></summary>
+
+| Campaign victories | What joins |
+| --- | --- |
+| 1 | **Hold**: plant a banner where the army should stand |
+| 2 | **Shelter miners** when raiders come |
+| 3 | **The Forge** |
+| 4 | **Formation**: tight ranks or loose |
+| 5 | **Command a soldier** |
+| 6 | **Flank**: riders round the side |
+| 9, 11, 13 | **The war horn**: Rally, then Barrage, then Vanguard |
+| 18 | **Forge mastery** |
+
+**Settings, Play: Show every control** brings everything at once.
+
+</details>
+
+### Three things that win battles
+
+**The war horn.** Your army's *Resolve* grows as it kills, parries and holds its ground. It pays for Rally (50: clears fear, 15% faster for six seconds), Arrow Storm (75: every archer and the tower loose together) and Vanguard (100: a fresh band marches out of your gate).
+
+**The Forge.** Upgrades that last the whole battle. Each costs two or three soldiers' worth of gold, so a battle affords three to five. The Forge suggests one, with a reason. The enemy commander uses the same Forge.
+
+<details>
+<summary><b>Every Forge upgrade</b></summary>
 
 | For | Upgrades |
-|---|---|
+| --- | --- |
 | Swordsmen, Spearmen, Camel Riders, Mubarizun | Crucible Steel (melee +20%) |
 | Every soldier | Mail Coats (+20% health) |
 | Archers, Horse Archers and the tower | Bodkin Arrows (+25%), then Naphtha Arrows (set foes ablaze) |
@@ -199,332 +395,225 @@ Press `G` (or the Forge button) for upgrades that last the whole battle. It open
 | Naffatun | Refined Naphtha (+20% heat, fire leaps to two more) |
 | Mangonels | Fire Pots (burning stones, +25% splash) |
 | Mubarizun | Champions' Oath (+35% health, Challenge 40% sooner) |
-| Miners, camp and citadel | Prospector Picks, War Camp (+12 army), Watchmen (tower faster and further), Mud-Brick Ramparts (+40% walls, 30% repaired) |
-| Mastery, folded until opened (from battle 19), one of each pair | Arms: Damascus Temper or Towering Shields · Siege: Counterweight Arm or Heavy Iron Bolts · Saddle: Parthian Drills or Iron Stirrups |
+| Miners, camp and citadel | Prospector Picks, War Camp (+12 army), Watchmen (tower faster and farther), Mud-Brick Ramparts (+40% walls, 30% repaired) |
+| Mastery, from battle 19, one of each pair | Damascus Temper or Towering Shields · Counterweight Arm or Heavy Iron Bolts · Parthian Drills or Iron Stirrups |
 
-The enemy commander uses the same Forge. Why the Forge took this shape is written up in [research/forge.md](research/forge.md).
+Why it took this shape is written up in [research/forge.md](research/forge.md).
 
-## Mission objectives
+</details>
 
-Eighteen battles ask for something other than breaking the stronghold, and a strip under the clock tracks how far along you are. Losing your citadel always loses the battle.
+**The ground.** Whoever holds a ridge shoots farther and hits harder. Earthworks stop horsemen until something breaks them. Darkness hides the enemy beyond the lantern light, mud slows horses, and gusts bend arrows. Fire-ships rain Greek fire on the shore until you take both signal towers.
 
-| Objective | Battles | What it asks |
+And when you are losing: shelter the miners (`R`), who can still work a slow vein inside the walls. Enemies who fall in your third of the field leave gold behind.
+
+### Not every battle is a siege
+
+Eighteen battles ask for something else.
+
+| Mission | Battles | What it asks |
 | --- | --- | --- |
-| Hold | 2. The Ridge Road, 28. The Gate of Egypt, 36. The Atlas Pass | Keep more of your fighters than theirs in a marked zone for a total time |
-| Beacons | 3. The Oasis Raid | At night, stand a soldier by each beacon until it catches |
-| Chains | 7. The Chains | Draw the chained Persian blocks after you until the chain tires, then strike |
-| Trap | 8. Walaja, 29. Heliopolis | Hold while hidden columns circle behind them, then sound the horn when you choose |
-| Escort | 9. The Bridge, 30. The Walls of Babylon | Bring columns home across the bridge; roll roofed rams to the gate |
-| Rescue | 14. Khawlah's Charge, 23. The Trenches of Jalula | Break the guard, free the captives and cover them all the way home |
-| Protect | 16. The Winter Pass, 38. Oasis of Merv | Keep the supply wagons alive, then bring them home |
-| Siege | 18. Jerusalem | Hold the road posts round the city until its resolve fails |
-| Wells | 19. The Desert March, 33. Barqa | Water runs out as you march: take the wells along the road in turn |
-| Lure | 25. Nahavand | Advance until they see you, fall back past the marker, then turn on the pursuit |
-| Survive | 32. The Archers of Dongola | Hold out for five minutes; the walls of Dongola never fall |
+| Hold | 2, 28, 36 | Keep more fighters than theirs in a zone for a total time |
+| Beacons | 3 | Light four beacons at night |
+| Chains | 7 | Draw the chained blocks after you until they tire, then strike |
+| Trap | 8, 29 | Hold while hidden columns circle behind them, then sound the horn |
+| Escort | 9, 30 | Bring columns home over the bridge; roll rams to the gate |
+| Rescue | 14, 23 | Break the guard, free the captives and cover them home |
+| Protect | 16, 38 | Keep the supply wagons alive |
+| Siege | 18 | Hold the road posts until the city's resolve fails |
+| Wells | 19, 33 | Take the wells along the road before the water runs out |
+| Lure | 25 | Fall back past the marker, then turn on the pursuit |
+| Survive | 32 | Hold out for five minutes |
 
-Where a mission is the game's invention, the briefing says so. Once a battle is won, the campaign tells what really happened: Babylon surrendered on terms rather than to a ram, Nu'man fell at Nahavand, and Dongola ended in the Baqt treaty, not a conquest.
-
-## The ground you fight on
-
-Many battles have ground of their own, and Skirmish lets you choose it:
-
-- **High ground:** whoever holds the ridge shoots farther, hits harder and takes less in melee.
-- **Earthworks:** a palisade across the field stops horsemen until Sappers or siege engines break it.
-- **Days of battle:** some battles last several days (the Yarmouk, al-Qadisiyyah, Sufetula, Balkh). Each new day brings gold and steadies your soldiers, and a chip under the minimap shows which day it is.
-- **Fire-ships:** galleys rain Greek fire on the shore until you take both signal towers.
-- **Night, mud and sandstorms:**
-  - darkness hides the enemy beyond lantern light;
-  - flooded ground bogs horses down;
-  - gusts bend arrows in flight.
-
-## The enemy
-
-<p align="center"><img src="docs/readme/foes.webp" alt="The Persian, Roman, Makurian and outlaw armies, each in its own gear, with their commanders and monsters" width="80%"></p>
-
-- **Sasanian Persia:** wicker-shield spearmen, Savaran cavalry and war elephants with archers in a tower on their backs. Led by Hormozd, Bahman Jadhuyih, Rostam Farrokhzad, Khurrazad and Mardanshah.
-- **The Roman Empire:** spearmen behind great oval shields, swordsmen, archers and cataphracts. Led by Theodore, Vahan, Jabalah ibn al-Aiham, George of Babylon and Theodore of Egypt.
-- **The kingdom of Makuria:** Nubian archers, the "pupil-smiters" of the Arabic sources, behind cowhide-shielded spearmen. Led by King Qalidurut.
-- **The Exarchate of Carthage:** Roman-African heavy spearmen with fast Amazigh skirmishers and Numidian horse. Led by the Exarch Gregory.
-- **The Sogdian Coalition:** steppe horse archers, lamellar Sogdian lancers and heavy torsion ballistae. Led by Mahoe Suri, marzban of Merv.
-- **The Sa'alik:** outlaw raiders of the lava fields. Their kahins (soothsayers) call lightning from a djinn bound to a brass lamp. The Ghul of the old tales fights with them, with its hyena's head and donkey's hooves, and so does the Ifrit, a giant of burnt rock with fire under its skin.
-
-<p align="center"><img src="docs/readme/battle-jinn.webp" alt="On the lava fields, the Ifrit and a Ghul fall on the line while two kahins raise the djinn of their lamps" width="80%"></p>
-
-
-Each side fights to its own plan, and your scouts warn you just before it commits:
-- the Sa'alik raid your miners;
-- the Persians screen their elephants behind spearmen;
-- the Romans walk a braced shield wall forward until their mangonels reach your walls.
-
-The enemy commander sees your army only through scout reports and weighs strength by who counters whom. When it falls back, it regroups part-way home instead of running back to its walls.
-
-## Nineteen battlefields
-
-<p align="center"><img src="docs/readme/maps.webp" alt="The nineteen battlefields, from the Red Wadi to the Steppe of Khorasan" width="100%"></p>
-
-Every battlefield has its own painted backdrop, its own scenery along the far edge of the lane, its own weather and a recorded ambience. Among them:
-- sandstone hoodoos in the Red Wadi, and reed houses and water buffalo in the marshes;
-- glowing basalt on the Harrat, and snow-laden firs in the Taurus;
-- a waterwheel on the Euphrates, and cypresses and a fallen column in the orchards of Damascus;
-- papyrus and feluccas in the Nile Delta, the walled city and fire temple of Isfahan, and the Pharos of Alexandria;
-- the aqueduct and the bay at Carthage, and the earthen ramparts and stupa of the steppe cities of Khorasan.
-
-## Strongholds that crack, burn and fall
+A battle still undecided at 8:00 enters the **siege hour**: walls take more from every blow, and again more at 12:00. Most battles end in four to nine minutes.
 
 <p align="center"><img src="docs/readme/forts.webp" alt="The seven strongholds: your desert citadel and the Persian, Roman, Makurian, Carthaginian, Sogdian and outlaw fortresses" width="100%"></p>
+<p align="center"><sub>Strongholds show their health: they crack, burn, are breached and come down.</sub></p>
 
-A fortress shows its health. At 80, 60, 40 and 20% it cracks, burns, is breached and starts to give way. The damage is cut from each fortress's own painting, and when the walls give out they split into pieces that slump into a cloud of dust and stone.
+### Ways to play
 
-**The siege hour.** A battle still undecided at 8:00 turns on the walls, announced by war drums:
-- towers shoot slower;
-- walls take more from every blow;
-- safe income is cut.
+- **Campaign.** Forty battles, on Story, Normal or Hard. Each has a star for winning and two **honours** built around what the battle is about. A finished act opens a Heroic battle and a Challenge.
+- **Skirmish.** Any of six sides against any of six, on any of the nineteen battlefields.
+- **Last Stand.** No enemy stronghold and no end. Opens after Act I.
+- **Daily challenge.** The same battle for everyone, each UTC day.
+- **Grand Muster.** Up to seven units from any side at once, elephants and Ghuls included. Opens after the first four acts.
+- **Multiplayer.** A 1v1 skirmish or a Last Stand for two, connected directly with an invite code. Any battle can be saved as a **replay**.
+- **New Game+.** Winning at Balkh opens the **War Council**: a doctrine, a gambit, your own seven units, and veterans who remember their battles.
 
-All of it gets harsher again at 12:00, so battles end, usually within 4 to 9 minutes. Missions with their own clock are not affected; in those, the objective is the way to win.
+<p align="center"><img src="docs/readme/ui-council.webp" alt="The War Council, open at the Retinue: three veterans with their ranks, records and traits" width="75%"></p>
 
-## Holding the gate
+<p align="center"><img src="docs/readme/maps.webp" alt="The nineteen battlefields, from the Red Wadi to the Steppe of Khorasan" width="100%"></p>
+<p align="center"><sub>The nineteen battlefields.</sub></p>
 
-An army pinned at its own gate can still pay for a counter-attack:
+### Inside the game: the Chronicle
 
-- **The inner vein:** shelter your miners (`R`) and they work a vein inside the citadel, safe from the enemy but slower than the open deposits. Every three of them add an arrow to the tower.
-- **Spoils (ghanima):** enemies who fall in your own third of the field leave a fifth of their cost behind.
+<p align="center"><img src="docs/readme/ui-chronicle.webp" alt="The Chronicle, open at Amr ibn al-As, with the battle of Heliopolis unfolded to show its account and its source" width="85%"></p>
 
-Under your gold, small tags show what the inner vein and the spoils are paying right now. Gold comes from ink-drawn deposits of veined boulders, layered seams and quartz, and you can watch each one run dry.
+The Chronicle is this book's older sibling. It lives under **Collection**, and fills as you play:
 
-## Learning the counters
+- **The war** traces your campaign year by year on the painted map.
+- **Your army** and **Enemy forces** show every soldier you have trained or met.
+- The **commanders** have a portrait, a life, and the battles they fought. Open a battle and it unfolds to where it was, who met there, what happened and what the source is.
 
-Hover a unit card (or, on a touch screen, press and hold it) to see its cost, army space, health and reach, what it beats and what beats it. On desktop the full panel adds exact damage notes worked out from the game's own damage table.
+### On a phone
 
-Field orders (tips) stay until you dismiss them, and some appear exactly when you need them:
-- when raiders go for your miners;
-- when enemy archers first loose at your line;
-- when your Resolve first reaches 50.
+<p align="center"><img src="docs/readme/ui-phone.webp" alt="A battle on a phone held sideways, with one band of controls under the field" width="85%"></p>
 
-## The Chronicle
+Every screen works by touch. Battles need the phone on its side.
 
-<p align="center"><img src="docs/readme/ui-chronicle.webp" alt="The Chronicle: Khalid ibn al-Walid's painted portrait beside his animated stick figure, with the commanders not yet met shown as black silhouettes" width="80%"></p>
+- **Android:** battles go full screen by themselves. **Install app** on the title screen adds it to your phone.
+- **iPhone and iPad:** choose Share, then **Add to Home Screen**. From there it opens full screen, like an app.
+- Tap a card to train, or press and hold it to read about the unit. Tap **Hold**, then the field, to plant the banner.
+- After the first visit, the game also plays offline.
 
-The Chronicle collects your army, the enemy's troops and the commanders of the conquests, each with its stick figure on a small stage. Commanders also have a painted portrait, history notes and sources. Anything not yet met waits as a black silhouette.
+### Settings, comfort and secrets
 
-**The war** tab traces your campaign, year by year, on a painted map that runs from Carthage to Balkh and south to Makuria, with every battle where it was fought. Choose a region (Iraq, Syria and Palestine, Egypt, Iran, Ifriqiya, Khorasan, Makuria) and the map brings its battles forward.
+<p align="center"><img src="docs/readme/ui-title.webp" alt="The title screen over the Red Wadi: Start, Other battles and Collection" width="75%"></p>
 
-## Armoury, settings and cheats
+- **Comfort:** text size, calm flashes, reduced motion. **Play:** battle speed, tips, speeches. **Display:** quality, bloom, shake, ink, health bars, name tags.
+- **Your progress is stored in your browser.** Export and restore it under **Settings, Data**.
+- **Armoury:** twenty-four achievements unlock army colours, emblems, banners and mount coats.
+- **A hidden cheat menu:** click the logo five times quickly, then type `ridge`. A battle with cheats records nothing.
 
-<p align="center"><img src="docs/readme/ui-title.webp" alt="The title screen over the Red Wadi, with three ways in: Continue, Other battles and Collection" width="70%"></p>
+### What you hear
 
-- **Armoury:** twenty-four achievements unlock army colours, banner emblems, banner styles, head-cloth colours and mount coats. Your choices show on your soldiers, mounts, the Hold banner and the citadel's banners.
-- **Settings**, in six tabs:
-  - Sound: levels, mono and mute;
-  - Display: shake, ink splatter, weather, name tags, health bars, status symbols, team markers, bloom and quality;
-  - Play: battle speed, camera, edge scrolling, tips, speeches, every control at once, the commanders' own-language line, and full screen for battles;
-  - Comfort: text size, calm flashes and reduce motion (no text in the game is smaller than 12 px at the default size);
-  - Keys: every battle key can be remapped, and the on-screen hints follow;
-  - Data: export and restore your progress.
-- **Cheats:** a hidden menu, for testing and for fun. Click the logo on the title screen five times quickly, then type `ridge`; `` ` `` opens it during a battle. Any cheat marks the battle "Cheats used", and it then records nothing.
+The commanders speak at the turning points in their own languages, with English subtitles: Arabic, Persian, and Greek for the Romans. King Jabalah of Ghassan speaks Arabic from the Roman side. King Qalidurut speaks Greek, which his court wrote and prayed in; there is no voice for Old Nubian.
 
-## Playing on a phone
+The music is played live by the browser, on oud, qanun, ney, zurna, darbuka, daf, riq and kettle drums. The battle score is in the mode called *Hijaz*, the menu in *Bayati*, and every front has a colour of its own. Battle sounds are real recordings, credited one by one in [assets/audio/CREDITS.md](assets/audio/CREDITS.md).
 
-<p align="center"><img src="docs/readme/ui-phone.webp" alt="A battle on a phone held sideways: one band of controls under the field, with the unit cards, the round war-horn button, and Defend, Hold, Attack, Tactics and Forge" width="80%"></p>
+## Book Seven: The workshop
 
-Every screen works by touch, and the menus fit a phone held either way. Battles need the phone on its side.
+Ridgefront is plain JavaScript, with no framework and no runtime dependencies.
 
-- **Full screen:** a phone browser keeps its address bar, which takes a slice of the battlefield.
-  - On Android, battles go full screen by themselves and the screen stays on its side (Settings, Play: Full screen for battles). **Install app** on the title screen gives the same.
-  - An iPhone or iPad can't do that for a web page. Add Ridgefront to the Home Screen instead (Share, then **Add to Home Screen**), and it opens full screen, like an app.
-  - Installed, the game has the whole screen. The picture runs right to the top edge, and the buttons keep clear of the clock and camera.
-- **The dock is one band** under the field, about 70 px tall, so the field keeps about 320 px of a 390 px screen. Tablets and narrow windows use the same band.
-  - The unit cards are on the left; swipe them when there are more than fit.
-  - The war horn is one round button whose ring fills with Resolve; tap it for its orders.
-  - Defend, Hold, Attack, **Tactics** and the Forge are five large buttons under the right thumb. Tactics opens a tray with Formation, Flank, Mining and Command.
-- **Commanding a soldier** swaps the army's orders for the soldier's own: move, strike, parry and ability, and **Back to the army**.
-- **The Forge** opens in the dock's place, so it covers nothing: your gold on the left, one row of projects to swipe along (it opens at the suggested one), and **Close** where the Forge button was.
-- **Messages** come one at a time, in a line under your walls' health.
-- **Speeches** are one strip under the walls' health, in English. The commanders' own-language line is off on phones; turn it on in Settings, Play.
-- **Touch:**
-  - tap a card to train; press and hold it to read about the unit;
-  - tap Hold, then the field, to plant the banner there; drag the banner by its foot to move the line;
-  - tap Barrage, then the field, to aim the Arrow Storm;
-  - drag to look around, and tap a soldier to take command of him.
-- **Every battle control is at least 44 px**, and nothing on screen is smaller than 12 px.
-- **The Chronicle** shows its list, then one entry full screen with "‹ All entries"; held sideways, the list and the entry sit side by side.
+- **The battle** is a simulation that gives the same result for the same seed, with or without a screen. That is how tests, replays and multiplayer work.
+- **The ink** is drawn with Canvas 2D. On a computer or phone with a graphics card, a WebGL2 compositor then lights it like a painting: soft shadows, glow, drifting clouds and haze, and light from fire. Without one, the game draws a simpler picture, and nothing about the battle changes.
+- **It keeps its pace.** If frames come slowly, the picture steps down before the battle does.
 
-## Controls
-
-| Input | Action |
-| --- | --- |
-| `1`–`8` or the cards | Train a unit (the keys follow the order of the unit bar); `Shift` + number or right-click cancels one |
-| `Q` / `W` / `E` | Defend / Hold at the banner / Attack |
-| Right-click the field, or drag the banner | Plant or move the Hold banner |
-| `X` / `V` | Cycle the formation / send the cavalry on a flank raid |
-| `H` / `J` / `K` | War horn: Rally / Arrow Storm at the cursor / Vanguard |
-| `R` | Shelter miners in the citadel: they man the tower and work the inner vein |
-| `G` | Open the Forge (a solo battle slows while it's open) |
-| Click a soldier, or `C` | Take command of it (`Tab` cycles soldiers) |
-| `A` / `D` | Move the commanded soldier |
-| `Space` or click | Strike |
-| `F` | Use its ability |
-| `Alt` (or the pause menu) | Slow motion while you plan |
-| `Esc` | Release command, close the Forge, or pause |
-| Scroll, drag, arrow keys or the minimap | Look around (`Space` jumps to the front) |
-| `P` / `M` | Pause / mute |
-
-Every key can be changed in Settings, Keys. A gamepad works too.
-
-## Sound and music
-
-- **Music** is synthesised live with the Web Audio API: oud, qanun, ney, zurna, darbuka, daf, riq and naqqara kettle drums over a bowed drone.
-  - The battle score is in maqam Hijaz on D, and builds as the fighting intensifies.
-  - Each front has its own colour:
-    - Persia: a stately march;
-    - Rome: brass and chant;
-    - Makuria: a pentatonic line;
-    - Carthage: a Dorian ghaita over a bendir, walking in threes, with the Roman cornu answering;
-    - Khorasan: Silk Road songs on the surnay, in Shur, over the doira.
-  - The menu theme is in maqam Bayati, with its true quarter-tone second, carried by the ney.
-  - The road between the acts has its own song, the ney over a caravan's walking oud. At the road's end the title theme comes back.
-- **Commanders speak** at the turning points of campaign battles, with English subtitles:
-  - the Muslim commanders in Arabic;
-  - the Persians in Persian;
-  - the Romans in Greek;
-  - Jabalah, king of Ghassan, in Arabic;
-  - Qalidurut, king of Makuria, in Greek, the written language of his court.
-
-  Your captain tells the road between the acts. Every line is recorded with Fish Audio's official voices (`scripts/voices_fish.py`). Commanders who meet in the same battle never share a voice, and Amr and Abdallah, who lead back-to-back battles in Africa, have one each.
-- **Battle sounds** layer real recordings over synthesised bodies: steel on steel, shields, bows and arrows, camels, horses and elephants, war drums, mangonels, fire and collapsing stone. Every map has a recorded ambience bed.
-- **Sources:** all recordings are CC0 or CC BY, from [freesound.org](https://freesound.org/). Each is listed with its author and licence in [`assets/audio/CREDITS.md`](assets/audio/CREDITS.md).
-
-## Run and verify
-
-Install Node.js 22 or later. The game itself uses native ES modules and Canvas 2D, with no dependencies; Playwright is a development dependency, for the menu checks below.
+To run it, install Node.js 22 or later:
 
 ```sh
 npm install
-npm test
-npm run test:ui
 npm run preview
 ```
 
-Open the URL printed by the preview server. `npm run build` stages the static site in `dist/`. GitHub Actions runs both test suites on pull requests and deploys successful builds from `main` to GitHub Pages.
+- [docs/development.md](docs/development.md): tests, checks, balance tools and a map of the code.
+- [docs/artwork.md](docs/artwork.md): how the pictures were made.
+- [research/](research/): design notes, including the [first history notes](research/heroes.md).
 
-The menus and the battle HUD are checked in two ways, so a new feature can't quietly break them.
+**Found a mistake in the history?** Open an issue with the source and the page. The Chronicle and this book are meant to be corrected.
 
-`npm test` includes `test/content.test.mjs`, which checks the game's data against the code that reads it:
-- every Forge upgrade a battle (or a playable side) offers can be bought there;
-- battle phases use only the keys the phase code reads;
-- every spawned, trained or unlocked unit, map and ally exists;
-- trial rules name units the battle has;
-- the Last Stand forges real technologies, and every wave mutator does something;
-- every commander a speech waits for takes the field;
-- every Field School target is on the page.
+## Words worth knowing
 
-It also includes `test/ui.test.mjs`, which reads `index.html`, the scripts and the stylesheet without a browser. It checks that:
-- every menu screen has the same frame: Back, title, body, and one main action in a pinned footer;
-- every link leads to a screen, and every tab to its page;
-- no code looks up, and no style targets, an element that is gone;
-- every key shown on screen is a real binding;
-- every war-horn order has a button, a key and a tooltip naming it;
-- every Forge project has its icon.
-
-`npm run test:ui` builds the game and opens every menu screen, every tab and the main flows in Chromium.
-- **Sizes (seven):** desktop, a short laptop, a tablet, and phones held sideways (with and without the browser's address bar), upright and small.
-- **Saves:** a new one, and a late-game one full of stars, veterans and records.
-- **On every screen:**
-  - nothing may stick out past the screen, except in strips made to scroll;
-  - no title, tab or button may be cut off;
-  - Back and the main action must be on screen and uncovered;
-  - no text may be smaller than 12 px;
-  - on touch screens, everything must be at least 32 px to tap, and every battle control 44 px;
-  - tapping a unit card must open nothing over the field.
-- **In battle:**
-  - a first battle (speeches and tips on) shows at most eight controls, and its speech, tips, guide and announcements never overlap;
-  - the Forge leaves the left half of the field in view, the field keeps at least 230 px of height, and a solo battle slows while the Forge is open;
-  - dragging the Hold banner moves the line;
-  - at low gold, every unit card shows a name and a price, the wait never sits on the price, and its accessible name is a full sentence;
-  - keys behind the pause menu do nothing, and a focused button in the briefing never starts the battle;
-  - on a new save, Start opens the first briefing, and the locked modes and the War Council stay shut.
-- **Elsewhere:** the phone Chronicle steps back to its list; installed on a phone, the title fills the screen under the clock and camera; and after one visit, the game starts offline.
-
-The first run needs `npx playwright install chromium`.
-
-The battle simulation in `src/sim/` is headless and deterministic for a given seed, so the tests play full AI-versus-AI battles and every campaign level in Node in a few seconds.
-
-`node scripts/balance.mjs [seeds] [cap] [difficulties] [factions]` plays seeded skirmishes with the autoplayer and prints wins, stalls, median length and Forge use. `node scripts/balance.mjs campaign` does the same for every campaign battle. Use it before and after a balance change.
-
-`node scripts/strategies.mjs campaign|skirmish [seeds] [difficulty]` plays the same battles with bots that each follow one rule (only archers, only engines, a mixed army). It shows when a single kind of soldier wins too much.
-
-| Path | Contents |
+| Word | Meaning |
 | --- | --- |
-| `src/data.mjs` | Units, factions, heroes, damage table, research, maps, difficulties, campaign and tips |
-| `src/council.mjs` | Doctrines, gambits, war-horn orders, veteran ranks and traits, playable factions |
-| `src/meta.mjs` | Achievements and the colours, emblems and banners they unlock |
-| `src/speeches.mjs`, `src/voice-manifest.mjs` | The commanders' lines, their translations and recordings |
-| `src/history.mjs`, `src/timeline.mjs` | History notes on the commanders and battles, and the war's timeline |
-| `src/sim/` | Fixed-step simulation, battlefield features, seeded RNG and the AI commander |
-| `src/render/` | The renderer, scenery, fortress damage, effects and banners, and the soldiers: their poses (`rig.mjs`), clothes (`dress.mjs`), the war elephant (`elephant.mjs`), and the kahin and the jinn (`jinn.mjs`) |
-| `src/audio.mjs` | Recorded and synthesised sound effects, ambience and adaptive music |
-| `src/main.mjs` | Menus, the Chronicle, HUD, input and the frame loop |
-| `src/fieldschool.mjs` | Which battle brings each battle control |
-| `test/`, `ui-tests/` | The unit and structure tests, and the browser checks |
-| `docs/readme/` | Images for this page, composed from the game's own art and rigs |
-| `research/` | Design research and plans, including the [history notes](research/heroes.md), the [UI plan](research/ui-polish-plan.md) and the [beginner plan](research/ui-beginner-plan.md) with [its research](research/ux-research.md) |
-| `archived/` | The first version of the game, served at `/ridgefront/archived/` |
+| **AH** | *Anno Hegirae*, the Islamic calendar, counted from 622. Its years are lunar and shorter than ours, so one often falls in two of our years. Some disputes over dates begin there. |
+| **Baqt** | The agreement between Egypt and Nubia after the siege of Dongola |
+| **Dinar, dirham** | A gold coin and a silver coin. The names go back to the Roman *denarius* and the Greek *drachma* |
+| **Exarch** | The Roman governor of Africa or Italy, with both civil and military power |
+| **Ghanima** | Spoils of war |
+| **Kahin** | A soothsayer of old Arabia |
+| **Marzban** | A Persian governor of a border province |
+| **Mubariz** | A champion who fights duels before the battle; plural *mubarizun* |
+| **Naffat** | A thrower of naphtha; plural *naffatun* |
+| **Sa'alik** | Outlaws; one is a *su'luk* |
+| **Wadi** | A valley that is dry except after rain |
 
-## Artwork
+## The library
 
-Soldiers, horses, camels, elephants, engines, ragdolls and effects are drawn in code. The painted art is in `assets/art/`.
+Books read page by page for this guide. Start here: they are free, and livelier than you would expect.
 
-- **Generated with OpenAI image generation through Codex:**
-  - every map's scenery sprites in `props/`, the emblems and the ornaments;
-  - the Reed Marshes, Juniper Heights, Harrat of Embers, Euphrates, Ctesiphon, Damascus, Isfahan, Carthage and Khorasan backdrops;
-  - the Chronicle portraits: every figure is seen from behind, or with the face hidden;
-  - the Persian, Roman, outlaw, Sogdian and Carthaginian fortresses;
-  - the war map, and the captain above Balkh at the road's end;
-  - the gold deposits, the foreground clumps, and the ram shed and supply cart;
-  - the Forge's icons (the capstones included) and workshop, the war-horn icons and the app icon;
-  - this page's banner.
-- **Generated with Higgsfield (GPT Image 2.6):** the desert citadel, the logo, the Red Wadi and the Taurus Snows.
-- **From the campaign expansion:** the Alexandria backdrop. The expansion's other backdrops, fortresses and portraits were repainted with Codex to match the rest of the game.
+- **Al-Baladhuri**, *Futuh al-Buldan*, "The Conquests of the Lands", ninth century. In English as *The Origins of the Islamic State*: [volume I](https://archive.org/details/originsofislamic01albauoft), trans. Philip K. Hitti (Columbia, 1916), and [volume II](https://archive.org/details/originsofislamic02bald), trans. Francis C. Murgotten (Columbia, 1924). Short reports, often several for one event. **Mind:** written two centuries later, by the victors' side.
+- **Alfred J. Butler**, [*The Arab Conquest of Egypt*](https://archive.org/details/arabconquestofeg00butl) (Oxford, 1902). Still the fullest account of Egypt. **Mind:** its author is sure of himself, and some of his identifications are guesses.
+- **Ibn Abd al-Hakam**, *Futuh Misr*, ninth century: [the chapters on North Africa](https://dhspriory.org/kenny/NWAfr/a03.htm) in English.
+- **Ahmed Al-Rawi**, ["The Mythical Ghoul in Arabic Culture"](https://ocf.berkeley.edu/%7Eculturalanalysis/volume8/pdf/ghouls.pdf), *Cultural Analysis* 8 (2009).
 
-The display type is [Reem Kufi](https://github.com/aliftype/reem-kufi) by Khaled Hosny and the Reem Kufi Project Authors, under the SIL Open Font License 1.1 (`assets/fonts/OFL.txt`).
+Works to go on to. The game's Chronicle cites these too.
 
-<details>
-<summary>Art prompts</summary>
+- **Al-Tabari** (d. 923), *History*, in the SUNY translation: XI [*The Challenge to the Empires*](https://fliphtml5.com/qzpe/dpoo/History_of_Al_Tabari_-_Vol_11/), XII [*The Battle of al-Qadisiyyah*](https://fliphtml5.com/qzpe/pxjf/History_of_Al_Tabari_-_Vol_12/), XIII and XIV on Iraq, Egypt and Iran. The translators' notes say which stories to doubt.
+- **Hugh Kennedy**, [*The Great Arab Conquests*](https://books.google.com/books?id=nV28i9Ticz0C) (2007). The best single book to begin with.
+- **Fred M. Donner**, [*The Early Islamic Conquests*](https://press.princeton.edu/books/ebook/9781400847877/the-early-islamic-conquests-pdf) (Princeton, 1981).
+- **Walter E. Kaegi**, [*Byzantium and the Early Islamic Conquests*](https://doi.org/10.1017/CBO9780511470615) (Cambridge, 1992): the same war from the Roman side.
+- [***Encyclopaedia Iranica***](https://www.iranicaonline.org/): scholars' articles on Persia, free to read.
+- [***TDV İslâm Ansiklopedisi***](https://islamansiklopedisi.org.tr/): biographies of the commanders, in Turkish, free to read.
 
-Shared direction for the Codex art: an original side-view 2D strategy game set in Arabia, Iraq, Syria and the Roman frontier in the early seventh century; hand-painted layered ink and gouache with crisp dark ink outlines; no people (except the README banner's faceless stick figures), text, logos, frames or religious symbols. Scenery sprites are single isolated objects on a transparent background with no painted ground patch, lit to match their map.
+Wikipedia is used below for four articles on folklore and weapons, as a way in rather than an authority. Some of these sites turn away automatic link checkers; open the links in a browser.
 
-- `reed-marshes.webp`: the Mesopotamian marshes where the Tigris and Euphrates meet, at misty dawn: tall feathery reed beds, channels of still silver water, arched reed houses (mudhif) on islands, slender black reed boats, scattered date palms; a flat damp olive-green foreground plain.
-- `juniper-heights.webp`: the high Sarawat mountains of western Arabia in the evening: steep granite ridges, dark rounded juniper woodland, ancient dry-stone farming terraces, a winding ridge road, distant stone watchtowers, mist in the valleys, a copper and amber sky; a flat stony ochre foreground plain.
-- `harrat-of-embers.webp`: a black basalt lava field at dusk with a fantasy edge: fissured basalt and old lava flows, dark cinder cones, a smouldering crater with a red-orange glow and a thin column of ash, a few dead acacias, a sky of smoke grey and ember orange; a flat ash-grey foreground plain.
-- Scenery: red sandstone hoodoo, red rocks, tamarisk, camel bones, caravan cairn (Red Wadi); Sasanian brick arch and pillar ruins, date-palm grove (Ctesiphon); waterwheel (noria) and well-sweep (shaduf) (Euphrates); cypresses, pomegranate tree, vine terrace, fallen Roman column (Damascus); reeds, reed boat, water buffalo, reed stack (marshes); tall Arabian juniper, granite outcrop, shepherd's fold (Juniper Heights); ember-cracked lava rocks, charred acacia, fumarole vent (Harrat); snow-laden fir, snowy rocks, milestone, timber watch post, frosted dead tree (Taurus).
-- `deposits/`: painted gold deposits that miners dig at, wider than tall, in neutral warm grey-brown rock so they sit on any map: `boulders` (four weathered boulders with gold veins), `seam` (a low shelf of stratified rock with a broad gold seam), `quartz` (milky quartz boulders with gold-bearing crystals) and `rich` (a big lode with thick veins and gold crystals). Each in three stages made by editing the first, so the rocks line up: `full`; `worked` (half the gold chipped out, pale chisel scars, chips at the foot); `spent` (no gold, cracks, rubble, a worn pickaxe leaning on the rock).
-- `foreground/`: low, wide clumps drawn right in front of the camera along the bottom of the field, their bases cut straight as if they continue below the screen: dry desert grass and saltbush, red sandstone, river reeds, green grass with wildflowers, lichened granite stones, black basalt with ash, snow-capped rocks, frosted winter grass, Nile cataract granite, purple thistles, papyrus.
-- `siege/`: drawn without wheels, people or animals (the game draws turning wheels, the pushers and the camel): `ram-shed` (the timber frame of a battering ram under a roof of stitched wet ox hides, open sides) and `cart-bed` (a plank cart loaded with sacks and jars under a canvas awning, with shafts reaching forward).
-- `forge/`: upgrade icons in one set: one object (or two or three related ones) at a slight three-quarter angle on a transparent square, bold enough to read at 48 pixels: a watered-steel blade over a crucible, a riveted mail coat, bundled bodkin arrows, a burning arrow, a leaf-bladed spear before a round shield, quilted lamellar camel barding, a glazed naphtha grenade, a burning pitch-wrapped stone, a champion's helmet with a red band, a pickaxe on a gold vein, a black goat-hair tent with a spear rack, a mud-brick watchtower with a brazier, a mud-brick rampart with a basket of bricks; and `header.webp`, the dim interior of an army forge at night (anvil, glowing hearth, bellows, hanging tongs, racks of blades), darker on the right for text.
-- README banner: a side-view desert battle at golden hour; a sandstone citadel with indigo falcon banners, faceless stick-figure soldiers with round shields, spears, swords and bows, a camel rider and a horse rider; the enemy host with tall oval shields and a war elephant with a tower; arrows over red sandstone arches.
-- `fort-player.webp`: Production game sprite for an original side-view 2D strategy game set in a fantasy ancient Arabian desert. A hand-painted desert citadel seen exactly from the side (orthographic side elevation), facing right: one tall square watchtower on the left built of sun-baked mud brick and pale sandstone, with stepped triangular Arabian crenellations, narrow arched windows, rows of protruding palm-wood beam ends and a shaded wooden lookout platform with a striped awning on top; a lower crenellated curtain wall in the middle; a squat gatehouse on the right with a tall horseshoe-arched wooden gate studded with bronze nails. Two long indigo-blue cloth banners with a simple gold falcon emblem hang from the tower, a few date palm fronds peek over the wall, brass lanterns beside the gate, weathered ochre plaster with cracks and patches of exposed brick. Layered ink and gouache painting with crisp dark ink outlines, warm sand, ochre and terracotta palette with indigo and turquoise accents, soft light from the upper left. The whole structure fully visible, centered, standing on a flat base with a thin strip of sandy ground and a few stones. Isolated on a fully transparent background. No people, no text, no writing, no religious symbols, no domes, no minarets, no frame, no shadow box.
-- `logo.webp`: Title logo wordmark for an original 2D strategy video game set in a fantasy ancient Arabian desert. The single word RIDGEFRONT spelled exactly R-I-D-G-E-F-R-O-N-T in bold, wide, chiseled capital Latin letters with subtle angular serifs inspired by Kufic calligraphy, hammered antique gold and warm brass with a thick dark ink outline and a deep lapis-blue inner bevel, hand-inked with crisp edges. Behind the word: a low silhouette of a rocky desert ridge with two crossed straight double-edged swords rising above the centre, and a thin band of interlaced geometric arabesque ornament under the letters. Clean and readable at small sizes, centered composition, isolated on a fully transparent background. No other text, no tagline, no Arabic script, no religious symbols, no crescent, no stars, no frame, no background scene.
-- `sunscar.webp`: Ultra-wide landscape background for an original side-view 2D strategy game. Paint a vast red sandstone canyon at late golden afternoon in layered ink and gouache: towering layered mesas and natural stone arches, distant buttes fading into dusty heat haze, a few dry junipers and scrub on ledges, warm ochre, terracotta and rust palette under a pale turquoise sky with long thin clouds. The sky and cliffs fill the top two-thirds. The lower quarter is a nearly level, quiet dusty earthen plain running from left to right, uncluttered, for overlaying small animated characters later. Clear atmospheric perspective, fine hand-painted texture, restrained contrast. No characters, buildings, flags, text, logo, borders, or interface.
-- `frostmere.webp`: Ultra-wide landscape background for an original side-view 2D strategy game. Paint a frozen high mountain pass on a clear winter morning in layered ink and gouache: snow-covered jagged peaks, a frozen waterfall on a cliff, dark pine forests dusted with snow, drifting snow haze in the valleys, cold blue, slate and soft violet palette with a pale gold sunrise glow behind the peaks. The sky and mountains fill the top two-thirds. The lower quarter is a nearly level, quiet snowy earthen plain running from left to right, uncluttered, for overlaying small animated characters later. Clear atmospheric perspective, fine hand-painted texture, restrained contrast. No characters, buildings, flags, text, logo, borders, or interface.
-- `isfahan.webp`, `carthage.webp`, `khorasan.webp` (repainted to match the original backdrops): ground-level views in rich hand-painted gouache, with a warm hazy blue sky. The scenery meets a plain band of sandy ground at 74% of the height.
-  - Isfahan, as it was in 642: a green river valley on the Iranian plateau, a short Sasanian stone bridge, patchwork fields, the mud-brick city with rounded bastions, a citadel on its mound and a domed fire temple, snowy Zagros peaks on one side.
-  - Carthage: Roman ruins (a temple front and an arch) on a low rise, a long aqueduct, scattered olive trees on dry golden ground, a blue Mediterranean bay with a headland.
-  - Khorasan, as it was in 651: dry golden steppe and scrub, a long-walled Silk Road city with rounded towers, a citadel mound and a Buddhist stupa beside it, a thin oasis line of poplars and channels, a distant camel caravan, the faint snowy Hindu Kush.
-- `fort-carthage.webp`: the Byzantine fortress of Carthage in the exact style and flat front elevation of `fort-roman.webp`: an arched gatehouse with a portcullis on the left, a crenellated curtain wall, a tall square tower on the right, limestone re-used from the Roman city with bands of brick, crimson-magenta banners with a gold cross, on a transparent background. The stone was then lightened toward African limestone.
-- `ui/warmap.webp`: an antique painted map from Tunisia to Afghanistan and from the Black Sea to the Horn of Africa, painted over a guide plotted from longitude and latitude, so every pin lands where its battle was fought.
-- `ui/epilogue.webp`: the captain, seen from behind on a low ridge at sunset, looking out over the earthen walls of Balkh, his column winding up the road behind him.
-- `fort-khorasan.webp`: the Sogdian citadel in the exact style and proportions of the Persian and Roman fortresses: a gate on the left, crenellated walls and a tall tower on the right, mud-brick and fired brick with turquoise glazed-tile bands and teal banners, on a transparent background.
-- `portraits/ahnaf.webp`: al-Ahnaf ibn Qays, like the other Chronicle portraits: a rider seen from behind and to the side, never the face, in a white turban and dark cloak on a brown horse. He looks over the plains of Khorasan toward a walled city under a warm, cloudy sky.
-- `forge/cap-*.webp`: the six mastery capstones, in the style of the other Forge icons:
-  - a watered-steel blade;
-  - a tall iron-banded pavise with a spear;
-  - a counterweight trebuchet arm;
-  - three bound iron ballista bolts;
-  - a composite horse bow with a quiver;
-  - a pair of iron stirrups.
-- `ui/order-*.webp`: the war-horn orders, in the same style:
-  - Rally: a curved brass war horn with a red tassel;
-  - Arrow Storm: a fan of arrows in flight;
-  - Vanguard: a cavalry lance with a blue pennant, crossed with a round shield.
-- `icons/`: the app icon: the logo's crossed swords rising over a sandstone ridge at dusk, inside a gold eight-pointed star with a blue rim, on a near-black indigo ground.
+---
 
-</details>
+[^hitti-intro]: Al-Baladhuri, *Origins* I, trans. Hitti (1916), introduction, pp. 3–4. The line from al-Tabari is quoted there on p. 3.
+[^bal-yarmouk]: Al-Baladhuri I, pp. 207–208.
+[^bal-nahavand]: Al-Baladhuri I, pp. 472–475.
+[^butler-dates]: Butler, *Arab Conquest of Egypt*, chronological table, p. 544.
+[^tdv-khalid]: Mustafa Fayda, ["Khâlid b. Velîd"](https://islamansiklopedisi.org.tr/halid-b-velid), *TDV İslâm Ansiklopedisi* (1997).
+[^bal-bridge]: Al-Baladhuri I, pp. 403–405.
+[^bal-homs]: Al-Baladhuri I, pp. 210–211.
+[^morony-arab]: Michael G. Morony, ["Arab ii. Arab conquest of Iran"](https://www.iranicaonline.org/articles/arab-ii/), *Encyclopaedia Iranica*.
+[^tdv-muthanna]: İsrafil Balcı, ["Müsennâ b. Hârise"](https://islamansiklopedisi.org.tr/musenna-b-harise), *TDV İslâm Ansiklopedisi* (2006).
+[^tabari-11]: Al-Tabari, *History* XI, [*The Challenge to the Empires*](https://fliphtml5.com/qzpe/dpoo/History_of_Al_Tabari_-_Vol_11/), trans. K. Y. Blankinship (SUNY, 1993).
+[^bal-qadis]: Al-Baladhuri I, pp. 409–416; the wounds and the names put forward, pp. 414–415.
+[^iran-qadesiya]: D. Gershon Lewental, ["Qādesiya, Battle of"](https://www.iranicaonline.org/articles/qadesiya-battle/), *Encyclopaedia Iranica*.
+[^bal-ctesiphon]: Al-Baladhuri I, pp. 417–418. The translator notes that the word is *jinn*.
+[^bal-basket]: Al-Baladhuri I, pp. 412–413.
+[^bal-mihjan]: Al-Baladhuri I, pp. 413–414.
+[^tabari-12]: Al-Tabari, *History* XII, [*The Battle of al-Qādisiyyah*](https://fliphtml5.com/qzpe/pxjf/History_of_Al_Tabari_-_Vol_12/), trans. Yohanan Friedmann (SUNY, 1992), from Sayf ibn Umar.
+[^bal-bosra]: Al-Baladhuri I, p. 173.
+[^bal-ajnadayn]: Al-Baladhuri I, pp. 174–175.
+[^tdv-ajnadayn]: Hakkı Dursun Yıldız, ["Ecnâdeyn Savaşı"](https://islamansiklopedisi.org.tr/ecnadeyn-savasi), *TDV İslâm Ansiklopedisi* (1994).
+[^tdv-khawlah]: Kasım Kırbıyık, ["Havle bint Ezver"](https://islamansiklopedisi.org.tr/havle-bint-ezver), *TDV İslâm Ansiklopedisi* (1997).
+[^bal-fihl]: Al-Baladhuri I, pp. 176–177.
+[^bal-jerusalem]: Al-Baladhuri I, pp. 213–214.
+[^bal-damascus]: Al-Baladhuri I, pp. 186–188. Other reports turn the two sides round.
+[^bal-umm-hakim]: Al-Baladhuri I, p. 182.
+[^bal-samawa]: Al-Baladhuri I, pp. 169–170.
+[^bal-jalula]: Al-Baladhuri I, pp. 420–421.
+[^iran-jalula]: Klaus Klier, ["Jalula"](https://www.iranicaonline.org/articles/jalula/), *Encyclopaedia Iranica* (2008).
+[^bal-hulwan]: Al-Baladhuri I, p. 469.
+[^bal-isfahan]: Al-Baladhuri I, pp. 485–487.
+[^iran-isfahan]: ["Isfahan iv. Pre-Islamic period"](https://www.iranicaonline.org/articles/isfahan-iv-pre-islamic-period), *Encyclopaedia Iranica*.
+[^bal-rayy]: Al-Baladhuri II, trans. Murgotten (1924), pp. 3–5.
+[^butler-pelusium]: Butler, pp. 209–214 and 544.
+[^butler-heliopolis]: Butler, pp. 230–233 and 544.
+[^butler-babylon]: Butler, pp. 249–274 and 545.
+[^butler-alexandria]: Butler, p. 545.
+[^bal-nubia]: Al-Baladhuri I, pp. 379–381.
+[^denoix]: Sylvie Denoix, ["Islamic Historiography on Early Muslim Relations with Nubia"](https://doi.org/10.1017/9781009170031.005) (2022), pp. 103–130.
+[^bal-barqa]: Al-Baladhuri I, pp. 352–353.
+[^abd-hakam]: Ibn Abd al-Hakam, *Futuh Misr*, [the North African chapters](https://dhspriory.org/kenny/NWAfr/a03.htm) in English.
+[^bmcr-kaegi]: Walter E. Kaegi, *Muslim Expansion and Byzantine Collapse in North Africa* (Cambridge, 2010), as reviewed in [*Bryn Mawr Classical Review* 2011.08.10](https://bmcr.brynmawr.edu/2011/2011.08.10/).
+[^bal-ifriqiya]: Al-Baladhuri I, pp. 356–357.
+[^bal-nishapur]: Al-Baladhuri II, p. 161.
+[^bal-merv]: Al-Baladhuri II, pp. 163–164.
+[^bal-oxus]: Al-Baladhuri II, pp. 164–168.
+[^bal-balkh]: Al-Baladhuri II, p. 167.
+[^iran-balkh]: ["Balkh ii. History from the Arab conquest to the Mongols"](https://www.iranicaonline.org/articles/balkh/), *Encyclopaedia Iranica*.
+[^bal-yazdegerd]: Al-Baladhuri I, pp. 491–493.
+[^landau]: Ella Landau-Tasseron, ["Sayf Ibn 'Umar in Medieval and Modern Scholarship"](https://doi.org/10.1515/islm.1990.67.1.1), *Der Islam* 67 (1990).
+[^tdv-qaqa]: Hayrettin Yücesoy, ["Ka'kā' b. Amr"](https://islamansiklopedisi.org.tr/kaka-b-amr), *TDV İslâm Ansiklopedisi* (2001).
+[^tdv-dirar]: Nevzat Âşık, ["Dırâr b. Ezver"](https://islamansiklopedisi.org.tr/dirar-b-ezver), *TDV İslâm Ansiklopedisi* (1994).
+[^matvieiev]: Andrii Matvieiev, study of the *Futuh al-Sham* ascribed to al-Waqidi, [*Vox Patrum* 77](https://doi.org/10.31743/vp.6571) (2021), pp. 51–80, in Polish.
+[^perlman]: Yaara Perlman, ["The Tribal Affiliations of Shuraḥbīl ibn Ḥasana"](https://doi.org/10.1086/707614), *Journal of Near Eastern Studies* 79 (2020), pp. 113–124.
+[^tdv-shurahbil]: Mehmet Efendioğlu, ["Şürahbîl b. Hasene"](https://islamansiklopedisi.org.tr/surahbil-b-hasene), *TDV İslâm Ansiklopedisi* (2010).
+[^tdv-amr]: Ahmet Önkal, ["Amr b. Âs"](https://islamansiklopedisi.org.tr/amr-b-as), *TDV İslâm Ansiklopedisi* (1991).
+[^tdv-hashim]: Asri Çubukçu, ["Hâşim b. Utbe"](https://islamansiklopedisi.org.tr/hasim-b-utbe), *TDV İslâm Ansiklopedisi* (1997).
+[^tdv-hudhayfa]: Selman Başaran, ["Huzeyfe b. Yemân"](https://islamansiklopedisi.org.tr/huzeyfe-b-yeman), *TDV İslâm Ansiklopedisi* (1998).
+[^tdv-abdallah]: Mustafa Fayda, ["Abdullah b. Sa'd b. Ebû Serh"](https://islamansiklopedisi.org.tr/abdullah-b-sad-b-ebu-serh), *TDV İslâm Ansiklopedisi* (1988).
+[^iran-bahman]: Michael G. Morony, ["Bahman Jādūya"](https://www.iranicaonline.org/articles/bahman-jaduya/), *Encyclopaedia Iranica*.
+[^iran-rostam]: D. Gershon Lewental, ["Rostam b. Farroḵ-Hormozd"](https://www.iranicaonline.org/articles/rostam-farrokh-hormozd/), *Encyclopaedia Iranica*.
+[^iran-nehavand]: C. E. Bosworth, ["Nehāvand"](https://www.iranicaonline.org/articles/nehavand/), *Encyclopaedia Iranica*.
+[^filipczak]: Paweł Filipczak, [*An Introduction to the Byzantine Administration in Syro-Palestine on the Eve of the Arab Conquest*](https://doi.org/10.18778/7969-661-1) (Łódź, 2015), pp. 110–117.
+[^saraceni]: ["Theodoros"](https://saraceni.uni-koeln.de/wiki/Theodoros), *Repertorium Saracenorum*, University of Cologne.
+[^kaegi-1992]: Walter E. Kaegi, [*Byzantium and the Early Islamic Conquests*](https://doi.org/10.1017/CBO9780511470615) (Cambridge, 1992), chapters 5–6.
+[^tdv-jabalah]: Mustafa Fayda, ["Cebele b. Eyhem"](https://islamansiklopedisi.org.tr/cebele-b-eyhem), *TDV İslâm Ansiklopedisi* (1993).
+[^nubia-kings]: ["Kings"](https://www.medievalnubia.info/dev/index.php/Kings), *Medieval Nubia*, after D. A. Welsby (2002).
+[^shinnie]: P. L. Shinnie, "Christian Nubia", *Cambridge History of Africa* II (1978), pp. 564–567.
+[^iran-elephant]: ["Elephant"](https://www.iranicaonline.org/articles/elephant/), *Encyclopaedia Iranica*, on elephants in the Sasanian army.
+[^iran-sogdian]: ["Sogdian Trade"](https://www.iranicaonline.org/articles/sogdian-trade), *Encyclopaedia Iranica*.
+[^aramco-oil]: ["The Oil Weapons"](https://archive.aramcoworld.com/issue/199501/the.oil.weapons.htm), *Aramco World* 46.1 (1995).
+[^wiki-mangonel]: ["Mangonel"](https://en.wikipedia.org/wiki/Mangonel), Wikipedia.
+[^bal-mangonel]: Al-Baladhuri I, p. 348, on the Roman return to Alexandria in the 640s. For another, at Dabil in Armenia, see p. 314.
+[^wiki-mubarizun]: ["Mubarizun"](https://en.wikipedia.org/wiki/Mubarizun), Wikipedia, after David Nicolle.
+[^bal-mantlet]: Al-Baladhuri I, pp. 84–85, with the translator's note on the *dabbaba*.
+[^bal-elephant-gate]: Al-Baladhuri I, pp. 446–447.
+[^wiki-ifrit]: ["Ifrit"](https://en.wikipedia.org/wiki/Ifrit), Wikipedia; Qur'an 27:39.
+[^rawi-ghoul]: Ahmed Al-Rawi, ["The Mythical Ghoul in Arabic Culture"](https://ocf.berkeley.edu/%7Eculturalanalysis/volume8/pdf/ghouls.pdf), *Cultural Analysis* 8 (2009), pp. 45–69, especially pp. 55–56.
+[^bal-kahin]: Al-Baladhuri I, p. 360, translator's note.
+[^wiki-suluk]: ["Su'luk"](https://en.wikipedia.org/wiki/Su%27luk), Wikipedia; and A. Arazi, "Ṣuʿlūk", *Encyclopaedia of Islam*, 2nd ed., IX, pp. 863–868.

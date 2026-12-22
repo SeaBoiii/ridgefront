@@ -2,7 +2,7 @@
 // retreating columns, roped captives, camel supply wagons and roofed battering rams, plus the
 // banner poles of a position to hold and the stakes of a lure line.
 import { INK } from './rig.mjs';
-import { tpx } from './text.mjs';
+import { label } from './text.mjs';
 import { art } from './art.mjs';
 
 const TAU = Math.PI * 2;
@@ -352,13 +352,7 @@ export function drawObjectiveField(ctx, game, now, laneY, teamColors) {
       ctx.stroke();
     }
     if (st.def.label) {
-      ctx.font = `700 ${Math.round(tpx(13))}px "Reem Kufi", sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(16,12,10,0.85)';
-      ctx.strokeText(st.def.place ?? st.def.label, (x0 + x1) / 2, top - 62);
-      ctx.fillStyle = '#f3e3c0';
-      ctx.fillText(st.def.place ?? st.def.label, (x0 + x1) / 2, top - 62);
+      label(ctx, st.def.place ?? st.def.label, (x0 + x1) / 2, top - 62, { size: 13 });
     }
   } else if (st.kind === 'lure' && st.phase === 0) {
     ctx.strokeStyle = 'rgba(240,193,75,0.75)';
@@ -369,9 +363,6 @@ export function drawObjectiveField(ctx, game, now, laneY, teamColors) {
     ctx.lineTo(st.line, bottom + 6);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.font = `700 ${Math.round(tpx(12))}px "Reem Kufi", sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#f0c14b';
-    ctx.fillText('the line', st.line, top - 10);
+    label(ctx, 'the line', st.line, top - 10, { color: '#f0c14b' });
   }
 }

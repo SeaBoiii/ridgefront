@@ -1,10 +1,10 @@
 // Battlefield renderer: parallax painting, textured ground, fortresses, mines,
 // inked soldiers, projectiles, effects, weather and colour grading.
-import { TEXT_MIN, tpx } from './text.mjs';
-import { VIEW_H, GROUND_Y, LANE_DEPTH, TEAM_COLORS, MAPS, FACTIONS, HERO_TYPES, RESEARCH, ALL_RESEARCH, teamColors } from '../data.mjs';
-import { FORT, STEP, GRAVITY } from '../sim/game.mjs';
-import { drawUnit, newVis, stepVis, INK, biomeLight } from './rig.mjs';
-import { buildBackProps, drawBackProps, drawProp, loadSprites, propKindsFor } from './props.mjs';
+import { TEXT_MIN, tpx, label, bar } from './text.mjs';
+import { VIEW_H, GROUND_Y, LANE_DEPTH, TEAM_COLORS, MAPS, FACTIONS, HERO_TYPES, ALL_RESEARCH, teamColors } from '../data.mjs';
+import { STEP, GRAVITY } from '../sim/game.mjs';
+import { drawUnit, newVis, stepVis, INK } from './rig.mjs';
+import { buildBackProps, drawBackProps, drawProp, loadSprites, propKindsFor, propPicture } from './props.mjs';
 import { Effects, Ragdoll, Corpse } from './effects.mjs';
 import { FortDamage, drawFire, stageOf } from './fortdamage.mjs';
 import { drawObjectiveUnit, drawObjectiveField } from './objectives.mjs';
@@ -12,14 +12,18 @@ import { drawStandard, citadelBannerPath } from './banner.mjs';
 import { drawMissionField, drawMud, drawChains, drawDarkness, drawNightLights, hiddenInDark, mudSplash, drawSurrender, drawRidges, drawTrenches, drawCoastHorizon } from './features.mjs';
 import { ridgeAt } from '../sim/features.mjs';
 import { art, preloadArt, DEPOSIT_STAGES, depositPath, FOREGROUND, foregroundPath } from './art.mjs';
-import { PostFX } from './postfx.mjs';
+import { Compositor } from './gl/compositor.mjs';
+import { Atmosphere } from './atmosphere.mjs';
+import { Shadows } from './shadows.mjs';
+import { Sheets } from './sheets.mjs';
+import { buildGround, buildStalks, drawStalks, seeded } from './ground.mjs';
+import { drawStone } from './stones.mjs';
+import { sceneryOf } from './scenery.mjs';
+import { FORT_BASE, GROUND_TOP, HORIZON_Y, laneY, depth } from './field.mjs';
 import { PLAYER_FACTIONS, VETERAN_TRAITS } from '../council.mjs';
 
 const TAU = Math.PI * 2;
-const HORIZON_Y = 452;
-const GROUND_TOP = 440;
 const FORT_H = 336;
-const FORT_BASE = 490;
 const FG_PARALLAX = 0.25;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -51,16 +55,7 @@ function rrect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-export const laneY = (z) => GROUND_Y - LANE_DEPTH / 2 + z * LANE_DEPTH;
-export const depth = (z) => 0.9 + z * 0.16;
-
-function seeded(seed) {
-  let s = seed >>> 0 || 1;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
+export { laneY, depth };
 
 function line2(ctx, pts, w, color) {
   ctx.beginPath();
@@ -68,11 +63,6 @@ function line2(ctx, pts, w, color) {
   ctx.lineWidth = w;
   ctx.strokeStyle = color;
   ctx.stroke();
-}
-
-function hexToRgb(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
 // How high a soldier really stands, for the bars and names over him: a giant's horns and an
@@ -96,13 +86,12 @@ const WEAPON_DROP = {
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d', { alpha: false });
+    this.ctx = canvas.getContext('2d');
     this.images = {};
     this.fx = new Effects();
     this.vis = new Map();
     this.cam = { x: 0, target: 0, manual: 0, zoom: 1, userZoom: 1, kickX: 0, kickY: 0, kickRot: 0 };
     this.view = { w: 1280, h: 600, scale: 1, baseScale: 1, baseW: 1280, baseH: 600, dpr: 1, cssW: 1280, cssH: 600 };
-    this.weather = [];
     this.now = 0;
     this.settings = { shake: 1, bars: false, gore: true, status: true, markers: true, postFx: true };
     this.hover = null;
@@ -121,7 +110,11 @@ export class Renderer {
     this.alerts = [];
     this.alertBoxes = [];
     this.cinematicZoomUntil = 0;
-    this.postfx = new PostFX(canvas);
+    this.gl = new Compositor(canvas);
+    this.painted = false; // whether the compositor paints this frame
+    this.air = new Atmosphere(this);
+    this.shadows = new Shadows();
+    this.sheets = new Sheets();
   }
 
   kick(dx, dy, rot = 0) {
@@ -161,9 +154,12 @@ export class Renderer {
     return (this._glows[name] ??= glowCanvas(inner, outer));
   }
 
-  setDprCap(cap) {
-    if (this.dprCap === cap) return;
-    this.dprCap = cap;
+  // One of quality.mjs's steps. force: use WebGL2 even where there is no graphics card behind it.
+  setQuality(step, force = false) {
+    this.settings.lowFx = !step.painted;
+    this.settings.forceGl = force;
+    if (this.dprCap === step.dpr) return;
+    this.dprCap = step.dpr;
     this.resize();
   }
 
@@ -234,12 +230,15 @@ export class Renderer {
     this.fx.clear();
     this.stuck = { player: [], enemy: [] };
     this.fortFx = { player: this.makeFortFx(1), enemy: this.makeFortFx(2) };
-    this.groundTile = this.buildGround(game.map);
+    if (this.groundTile?.map !== game.map.id) {
+      this.groundTile = { ...buildGround(game.map), map: game.map.id };
+      this.stalks = buildStalks(game.map);
+    }
     this.props = this.buildProps(game);
     this.mineShapes = game.mines.map((m, i) => this.buildMine(m, i));
     preloadArt(this.mineShapes.flatMap((sh) => DEPOSIT_STAGES.map((st) => depositPath(sh.style, st))));
     if (game.objective) preloadArt(['siege/ram-shed.webp', 'siege/cart-bed.webp']);
-    this.weather = [];
+    this.air.flakes.length = 0;
     const fortX = game.teams.player.fortress.x;
     this.attractFocus = null;
     this.floodAt = null;
@@ -348,99 +347,15 @@ export class Renderer {
 
   // ---------------------------------------------------------------- static layers
 
-  buildGround(map) {
-    const W = 1024;
-    const H = VIEW_H - GROUND_TOP;
-    const k = 2;
-    const c = document.createElement('canvas');
-    c.width = W * k;
-    c.height = H * k;
-    const g = c.getContext('2d');
-    g.scale(k, k);
-    const G = map.ground;
-    const grad = g.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, `${G.top}00`);
-    grad.addColorStop(0.09, `${G.top}cc`);
-    grad.addColorStop(0.2, G.top);
-    grad.addColorStop(0.55, G.mid);
-    grad.addColorStop(1, G.low);
-    g.fillStyle = grad;
-    g.fillRect(0, 0, W, H);
-    const r = seeded(map.id.length * 131 + 7);
-    const wrap = (fn) => {
-      fn(0);
-      fn(-W);
-      fn(W);
-    };
-    // Lane path.
-    const laneTop = laneY(0) - GROUND_TOP - 6;
-    const laneBot = laneY(1) - GROUND_TOP + 8;
-    const [pr, pg, pb] = hexToRgb(G.path);
-    for (let i = 0; i < 260; i++) {
-      const x = r() * W;
-      const y = laneTop + r() * (laneBot - laneTop);
-      const w = 20 + r() * 70;
-      wrap((o) => {
-        g.fillStyle = `rgba(${pr},${pg},${pb},${0.05 + r() * 0.06})`;
-        g.beginPath();
-        g.ellipse(x + o, y, w, 2 + r() * 4, 0, 0, TAU);
-        g.fill();
-      });
-    }
-    // Flecks and pebbles.
-    const [fr, fg, fb] = hexToRgb(G.fleck);
-    for (let i = 0; i < 900; i++) {
-      const x = r() * W;
-      const y = 12 + r() * (H - 12);
-      const depthK = y / H;
-      wrap((o) => {
-        g.fillStyle = r() < 0.5 ? `rgba(${fr},${fg},${fb},${0.05 + r() * 0.12})` : `rgba(0,0,0,${0.06 + r() * 0.1})`;
-        g.fillRect(x + o, y, 1 + r() * 3 * depthK, 0.8 + r() * 1.2);
-      });
-    }
-    for (let i = 0; i < 70; i++) {
-      const x = r() * W;
-      const y = laneBot + 6 + r() * (H - laneBot - 6);
-      const s = 1.5 + r() * 4 * (y / H);
-      wrap((o) => {
-        g.fillStyle = `rgba(0,0,0,0.25)`;
-        g.beginPath();
-        g.ellipse(x + o + 1, y + 1, s * 1.3, s * 0.7, 0, 0, TAU);
-        g.fill();
-        g.fillStyle = `rgba(${fr},${fg},${fb},${0.25 + r() * 0.2})`;
-        g.beginPath();
-        g.ellipse(x + o, y, s * 1.2, s * 0.65, 0, 0, TAU);
-        g.fill();
-      });
-    }
-    // Grass fringe at the horizon edge.
-    const [gr, gg, gb] = hexToRgb(G.grass);
-    for (let i = 0; i < 420; i++) {
-      const x = r() * W;
-      const y = 10 + r() * 16;
-      const h = 3 + r() * 7;
-      const lean = (r() - 0.5) * 4;
-      wrap((o) => {
-        g.strokeStyle = `rgba(${gr},${gg},${gb},${0.35 + r() * 0.4})`;
-        g.lineWidth = 1;
-        g.beginPath();
-        g.moveTo(x + o, y);
-        g.lineTo(x + o + lean, y - h);
-        g.stroke();
-      });
-    }
-    return { canvas: c, w: W, h: H };
-  }
-
   buildProps(game) {
     const r = seeded(game.width + game.map.id.length * 17);
     const set = game.map.props ?? 'desert';
-    const tufts = { desert: 0.55, marsh: 0.85, highland: 0.72, lava: 0.35, snow: 0.45 }[set] ?? 0.7;
+    const gap = { desert: 130, dunes: 260, lava: 300, snow: 190, marsh: 46, nile: 64, river: 74, orchard: 70, zagros: 66 }[set] ?? 90;
     const front = [];
-    for (let x = -40; x < game.width + 80; x += 30 + r() * 70) {
-      const tuft = r() < tufts;
-      front.push({ x, y: VIEW_H - 4 - r() * 26, s: 0.7 + r() * 1.1, kind: tuft ? (set === 'marsh' ? 'reed' : 'grass') : 'rock', lean: r() - 0.5 });
+    for (let x = -40; x < game.width + 80; x += gap * (0.35 + r() * 1.3)) {
+      front.push({ x, y: VIEW_H + 3 - r() ** 2 * 30, s: 0.55 + r() * 0.5, v: Math.floor(r() * 5), flip: r() < 0.5, lean: r() - 0.5 });
     }
+    front.sort((a, b) => a.y - b.y);
     // Painted clumps right in front of the camera. They sit on a nearer plane, so they slide
     // past a little faster than the battlefield (positions are in that plane's coordinates).
     const near = [];
@@ -1346,8 +1261,14 @@ export class Renderer {
     const v = this.view;
     this.updateCamera(dt, game, input);
     this.fx.update(dt);
-    this.updateWeather(dt, game);
+    // With WebGL2 the compositor paints the sky, light, smoke and weather (gl/compositor.mjs); this
+    // canvas then holds only the field, on clear ground. Otherwise everything is painted here.
+    const painted = this.settings.postFx !== false && !this.settings.lowFx && !this.settings.reduceMotion && this.gl.supported && (!this.gl.slow || this.settings.forceGl);
+    if (this.gl.enabled !== painted) this.gl.setEnabled(painted);
+    this.painted = this.gl.enabled;
+    this.air.update(dt, game, this.painted);
     this.updateFortSmoke(dt, game);
+    if (this.air.kind(game) === 'rain' && rate(0.002, dt)) this.fx.flash = Math.max(this.fx.flash, 0.25);
 
     // Smooth multi-frequency layered noise + directional kick + subtle rotational jolt.
     const shakePref = this.attract || this.settings.reduceMotion ? 0 : Math.max(0, Math.min(1, Number(this.settings.shake) || 0));
@@ -1364,7 +1285,7 @@ export class Renderer {
     const alpha = clamp(game.acc / STEP, 0, 1);
 
     const top = this.effTop;
-    const setWorldTransform = (tx, ty) => {
+    const setWorldTransform = (ctx, tx, ty) => {
       if (Math.abs(rot) > 1e-4) {
         const cx = this.canvas.width * 0.5;
         const cy = this.canvas.height * 0.5;
@@ -1375,12 +1296,16 @@ export class Renderer {
         ctx.setTransform(k, 0, 0, k, tx * k, ty * k);
       }
     };
-    ctx.setTransform(k, 0, 0, k, 0, -top * k);
+    const over = this.painted ? this.gl.begin() : ctx; // where bars and words go
+    this.originX = camX - sx;
+    this.originY = top - sy;
+    ctx.setTransform(k, 0, 0, k, 0, 0);
     ctx.imageSmoothingEnabled = true;
-    this.drawSky(ctx, game, camX);
-    this.drawSkyExtras(ctx, game, camX);
+    if (this.painted) ctx.clearRect(0, 0, v.w + 1, v.h + 1);
+    else this.air.drawSky(ctx, game, camX);
+    this.air.drawBirds(ctx, game, camX);
 
-    setWorldTransform(-camX + sx, sy - top);
+    setWorldTransform(ctx, -camX + sx, sy - top);
     this.drawGround(ctx, camX);
     drawCoastHorizon(ctx, game, this.now, HORIZON_Y, camX, v.w);
     drawRidges(ctx, game, this.now, laneY, camX, camX + v.w);
@@ -1417,18 +1342,32 @@ export class Renderer {
     }
     items.sort((a, b) => a.z - b.z);
 
-    // Shadows first (batched into one fill).
-    ctx.fillStyle = 'rgba(0,0,0,0.22)';
-    ctx.beginPath();
+    // How near the soldiers are: on a phone's small field, folds and stitches are left out. In a
+    // crowd each one is repainted every other frame (every third in a great battle) and his
+    // picture carried between; nobody can see the difference, and a phone can keep up.
+    const ctrlId = game.teams.player.controlled;
+    this.fine = k >= 0.95;
+    this.sheets.next();
+    this.sheetPx = k;
+    this.fieldM = ctx.getTransform();
+    const crowd = items.length > 64 ? 3 : items.length > 16 ? 2 : 1;
     for (const it of items) {
-      if (!it.u) continue;
-      const s = depth(it.u.z);
-      const rx = Math.max(9, it.u.def.hw) * s * 1.2;
-      const sy0 = laneY(it.u.z) - ridgeAt(game, it.x).h + 1;
-      ctx.moveTo(it.x + rx, sy0);
-      ctx.ellipse(it.x, sy0, rx, 3 * s, 0, 0, TAU);
+      const u = it.u;
+      if (!u) continue;
+      const vis = this.getVis(u);
+      it.vis = vis;
+      it.frozen = (vis.hitstop ?? 0) > 0;
+      if (it.frozen) vis.hitstop = Math.max(0, vis.hitstop - dt);
+      stepVis(vis, u, it.frozen ? 0 : dt);
+      it.s = depth(u.z);
+      it.fy = laneY(u.z) - ridgeAt(game, it.x).h;
+      if (u.def.objective) continue;
+      // The man you command, the one under the pointer and anyone just arriving are drawn straight
+      // onto the field; everybody else is stamped from his sheet.
+      it.plain = this.now - vis.born >= 0.3 && !((u.dodgeT ?? 0) > 0) && u.id !== ctrlId && this.hover?.id !== u.id;
+      this.paintSheet(u, vis, it.s, game, it.plain ? crowd : 2);
     }
-    ctx.fill();
+    this.drawShadows(ctx, game, items, k, camX);
     // Team markers: solid arc for player, dashed for enemy, batched into 2 strokes.
     if (this.settings.markers !== false) {
       ctx.lineWidth = 1.6;
@@ -1466,29 +1405,12 @@ export class Renderer {
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
     }
-    const ctrlId = game.teams.player.controlled;
-    // How near the soldiers are: on a phone's small field, folds and stitches are left out. In a
-    // crowd each one is repainted every other frame (every third in a great battle) and his
-    // picture carried between; nobody can see the difference, and a phone can keep up.
-    const px = ctx.getTransform().a;
-    this.fine = px >= 0.95;
-    this.frame = (this.frame ?? 0) + 1;
-    this.sheetPx = px;
-    const soldiers = items.length;
-    const crowd = soldiers > 64 ? 3 : soldiers > 16 ? 2 : 0;
     for (const it of items) {
       if (it.body) {
         it.body.draw(ctx);
         continue;
       }
-      const u = it.u;
-      const vis = this.getVis(u);
-      const frozen = (vis.hitstop ?? 0) > 0;
-      if (frozen) vis.hitstop = Math.max(0, vis.hitstop - dt);
-      stepVis(vis, u, frozen ? 0 : dt);
-      const rh = ridgeAt(game, it.x).h;
-      const fy = laneY(u.z) - rh;
-      const s = depth(u.z);
+      const { u, vis, frozen, s, fy } = it;
       if (u.id === ctrlId || (this.hover && this.hover.id === u.id)) this.drawRing(ctx, u, it.x, fy, s, u.id === ctrlId);
       else if (HERO_TYPES.includes(u.type)) this.drawHeroRing(ctx, u, it.x, fy, s);
       if ((u.def.bannerAura || u.veteran?.trait === 'guard') && !hiddenInDark(game, u)) {
@@ -1534,8 +1456,7 @@ export class Renderer {
       if (dodge) {
         drawUnit(ctx, u, vis, it.x - (u.dodgeDir || -u.facing) * 14, fy, s, this.now, game, { alpha: 0.28, noRim: true });
       }
-      const plain = born >= 0.3 && !dodge && u.id !== ctrlId && this.hover?.id !== u.id;
-      const J = plain && crowd ? this.drawFromSheet(ctx, u, vis, it.x, fy, s, game, crowd)
+      const J = it.plain ? this.stampSheet(ctx, vis.sheet, it.x, fy)
         : drawUnit(ctx, u, vis, it.x, fy, s, this.now, game, { fine: this.fine, alpha: born < 0.3 ? born / 0.3 : dodge ? 0.78 : undefined });
       if (J) vis.joints = J;
       // Draw arrows stuck in braced shields or War Elephants so they move with the fighter.
@@ -1607,29 +1528,31 @@ export class Renderer {
 
     drawChains(ctx, game, this.now, laneY, depth, alpha, camX, camX + v.w);
     this.drawProjectiles(ctx, game, alpha, camX, camX + v.w, dt);
-    this.fx.drawParticles(ctx, camX, camX + v.w);
-    this.fx.drawAdditive(ctx, camX, camX + v.w);
-    this.drawDynamicLight(ctx, game, camX, camX + v.w);
+    this.fx.drawParticles(ctx, camX, camX + v.w, this.painted);
+    if (!this.painted) this.fx.drawAdditive(ctx, camX, camX + v.w);
+    this.fx.drawBolts(ctx, camX, camX + v.w);
+    if (!this.painted) this.air.drawLights(ctx, game, camX, camX + v.w);
     this.drawForeground(ctx, game, camX, v.w);
     drawDarkness(ctx, game, camX, v, top, this.now, laneY, this, FORT_BASE);
     drawNightLights(ctx, game, this.now, laneY, depth, alpha, camX, camX + v.w);
 
-    // Screen space.
-    ctx.setTransform(k, 0, 0, k, 0, 0);
-    this.drawAtmosphere(ctx, game, camX);
-    this.drawWeather(ctx, game, dt);
-    this.drawGrade(ctx, game);
+    if (!this.painted) {
+      ctx.setTransform(k, 0, 0, k, 0, 0);
+      this.air.drawAir(ctx, game, camX);
+      this.air.drawWeather(ctx, game);
+      this.air.drawGrade(ctx, game);
+    }
 
     // Overlays in world space, above the grade.
-    setWorldTransform(-camX + sx, sy - top);
-    this.drawCommandOverlays(ctx, game, ctrlId, input);
-    this.drawBars(ctx, game, items, ctrlId);
-    this.fx.drawTexts(ctx);
+    setWorldTransform(over, -camX + sx, sy - top);
+    this.drawCommandOverlays(over, game, ctrlId, input);
+    this.drawBars(over, game, items, ctrlId);
+    this.fx.drawTexts(over);
 
-    ctx.setTransform(k, 0, 0, k, 0, 0);
+    over.setTransform(k, 0, 0, k, 0, 0);
     if (this.fx.flash > 0 && !this.settings.calmFlash && !this.attract) {
-      ctx.fillStyle = `rgba(${this.fx.flashColor},${this.fx.flash * 0.6})`;
-      ctx.fillRect(0, 0, v.w, v.h);
+      over.fillStyle = `rgba(${this.fx.flashColor},${this.fx.flash * 0.6})`;
+      over.fillRect(0, 0, v.w, v.h);
     }
     const ff = this.fortFx.player;
     if (!this.attract && !this.settings.calmFlash && ff && this.now - ff.hitAt < 1.2 && game.status === 'playing') {
@@ -1646,160 +1569,73 @@ export class Renderer {
         g.fillRect(0, 0, 256, 128);
         this._hitVig = c;
       }
-      ctx.globalAlpha = a;
-      ctx.drawImage(this._hitVig, 0, 0, v.w, v.h);
-      ctx.globalAlpha = 1;
+      over.globalAlpha = a;
+      over.drawImage(this._hitVig, 0, 0, v.w, v.h);
+      over.globalAlpha = 1;
     }
-    if (!this.attract && game.status === 'playing') this.drawOffscreenAlerts(ctx, game);
+    if (!this.attract && game.status === 'playing') this.drawOffscreenAlerts(over, game);
 
-    // Optional thin WebGL2 post-process pass (filmic bloom, heat shimmer, paper grain, impact punch).
-    const usePost = !!(this.settings.postFx !== false && !this.settings.lowFx && !this.settings.reduceMotion && this.postfx?.supported);
-    if (this.postfx.enabled !== usePost) this.postfx.setEnabled(usePost);
-    if (usePost) {
-      const heats = [];
-      for (const h of game.hazards ?? []) {
-        if (heats.length >= 8) break;
-        if (h.kind === 'stakes') continue;
-        const su = (h.x - camX) / v.w;
-        if (su < -0.15 || su > 1.15) continue;
-        heats.push([su, (laneY(0.5) - top) / v.h, h.r / v.w, clamp(h.t, 0, 1)]);
-      }
-      for (const tid of ['player', 'enemy']) {
-        if (heats.length >= 8) break;
-        const f = game.teams[tid].fortress;
-        if (!f || f.stage < 2) continue;
-        const su = (f.x - camX) / v.w;
-        if (su < -0.25 || su > 1.25) continue;
-        heats.push([su, (FORT_BASE - 90 - top) / v.h, 110 / v.w, 0.35 + f.stage * 0.14]);
-      }
-      for (const p of this.props.back ?? []) {
-        if (heats.length >= 8) break;
-        if (p.kind !== 'vent') continue;
-        const su = (p.x - camX) / v.w;
-        if (su < -0.1 || su > 1.1) continue;
-        heats.push([su, (p.y - top) / v.h, (55 * p.s) / v.w, 0.75]);
-      }
-      this.postfx.render({
-        time: this.now,
-        trauma: this.settings.calmFlash ? 0 : shakePref * this.fx.trauma,
-        bloom: 0.42,
-        grain: 0.02,
-        heats,
-      });
+    if (this.painted) {
+      this.gl.batch.effects(this.fx, this.originX, this.originY, v.w, v.h);
+      this.gl.render(this.air.frame(game, dt, this.originX, this.originY, this.settings.calmFlash ? 0 : shakePref * this.fx.trauma));
     }
   }
 
-  drawSky(ctx, game, camX) {
+  // The shadow of everything that stands on the field, thrown from the sun's side.
+  drawShadows(ctx, game, items, k, camX) {
     const v = this.view;
-    const img = this.images[game.map.art];
-    if (!img) {
-      ctx.fillStyle = '#1a2026';
-      ctx.fillRect(0, 0, v.w, VIEW_H);
-      return;
-    }
-    const aspect = img.width / img.height;
-    let H = HORIZON_Y / game.map.horizon;
-    let W = H * aspect;
-    const range = Math.max(1, game.width + 120 - v.w);
-    let f = clamp((W - v.w) / range, 0, 0.3);
-    if (W < v.w + range * 0.06) {
-      W = v.w + range * 0.06;
-      H = W / aspect;
-      f = 0.06;
-    }
-    const y0 = HORIZON_Y - game.map.horizon * H;
-    const x0 = -(camX + 60) * f;
-    // Cap the offscreen sky cache to the source image's resolution so Retina displays never
-    // allocate huge (>4096px) textures while still baking the horizon haze once.
-    const k = v.scale * v.dpr;
-    const cw = Math.min(img.width, Math.ceil(W * k));
-    const ch = Math.min(img.height, Math.ceil(H * k));
-    const key = `${game.map.art}|${cw}|${ch}|${game.map.haze}`;
-    if (this.skyCache?.key !== key) {
-      const c = document.createElement('canvas');
-      c.width = cw;
-      c.height = ch;
-      const g = c.getContext('2d');
-      g.imageSmoothingQuality = 'high';
-      g.drawImage(img, 0, 0, cw, ch);
-      const sy = ch / H;
-      const hy0 = (HORIZON_Y - 80 - y0) * sy;
-      const grad = g.createLinearGradient(0, hy0, 0, hy0 + 90 * sy);
-      const [r, gg, b] = hexToRgb(game.map.haze);
-      grad.addColorStop(0, `rgba(${r},${gg},${b},0)`);
-      grad.addColorStop(1, `rgba(${r},${gg},${b},0.35)`);
-      g.fillStyle = grad;
-      g.fillRect(0, hy0, cw, 90 * sy);
-      this.skyCache = { key, c };
-    }
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(this.skyCache.c, Math.round(x0 * k), Math.round((y0 - this.top) * k), Math.ceil(W * k), Math.ceil(H * k));
-    ctx.restore();
-  }
-
-  // Multi-plane living sky: drifting high clouds, circling hawks over battlegrounds,
-  // and animated river/marsh horizon specular shimmer.
-  drawSkyExtras(ctx, game, camX) {
-    if (this.settings.lowFx) return;
-    const v = this.view;
+    const scenery = sceneryOf(game.map);
     const dark = game.feat?.dark ?? 0;
-    const bl = biomeLight(game.map, dark);
-    // 1. Slow drifting high clouds (0.18x parallax).
-    if (!bl.night && !this.settings.reduceMotion) {
-      const cs = this.glow('cloudwisp', 'rgba(255,244,225,0.75)', 'rgba(255,244,225,0)');
-      const span = v.w + 760;
-      ctx.save();
-      ctx.globalAlpha = game.map.props === 'snow' ? 0.14 : 0.1;
-      for (let i = 0; i < 4; i++) {
-        const cx = ((((i * 410 + this.now * (5 + i * 1.8) - camX * 0.18) % span) + span) % span) - 360;
-        const cy = 62 + (i % 3) * 44;
-        ctx.drawImage(cs, cx - 180, cy - 34, 360, 68);
-      }
-      ctx.restore();
+    // Where each man's feet touch the ground it is darkest.
+    ctx.fillStyle = 'rgba(12,6,10,0.24)';
+    ctx.beginPath();
+    for (const it of items) {
+      if (!it.u) continue;
+      const rx = Math.max(8, it.u.def.hw) * it.s * 1.02;
+      ctx.moveTo(it.x + rx, it.fy + 1);
+      ctx.ellipse(it.x, it.fy + 1, rx, 2.6 * it.s, 0, 0, TAU);
     }
-    // 2. Circling hawks / vultures (0.45x parallax), gathering as casualties mount.
-    if (!bl.night && game.weather !== 'blizzard' && game.weather !== 'rain') {
-      const birds = Math.min(5, 2 + Math.floor((this.casualties ?? 0) / 14));
-      const baseSpan = v.w + 300;
-      ctx.save();
-      ctx.strokeStyle = 'rgba(28,22,18,0.62)';
-      ctx.lineWidth = 1.3;
-      ctx.lineCap = 'round';
-      for (let i = 0; i < birds; i++) {
-        const a = this.now * (0.28 + i * 0.06) + i * 1.7;
-        const anchor = ((((game.width * 0.5 + (i - 2) * 260) - camX * 0.45) % baseSpan) + baseSpan) % baseSpan - 120;
-        const bx = anchor + Math.cos(a) * (75 + i * 18);
-        const by = 110 + (i % 3) * 32 + Math.sin(a) * 14;
-        const flap = Math.sin(this.now * (4.2 + i * 0.4) + i * 2) * 3;
-        const w = 5.5 + (i % 2) * 2;
-        ctx.beginPath();
-        ctx.moveTo(bx - w, by + flap);
-        ctx.quadraticCurveTo(bx - w * 0.45, by - 2.5, bx, by);
-        ctx.quadraticCurveTo(bx + w * 0.45, by - 2.5, bx + w, by + flap);
-        ctx.stroke();
-      }
-      ctx.restore();
+    ctx.fill();
+    if (this.settings.lowFx) return;
+    const sh = this.shadows;
+    sh.begin(k, camX, v.w, scenery);
+    for (const teamId of ['player', 'enemy']) {
+      const fort = game.teams[teamId].fortress;
+      const box = fort?.alive ? this.fortBox(game, teamId) : null;
+      if (box?.img) sh.picture(box.img, fort.x, FORT_BASE - 6, box.w, box.h);
     }
-    // 3. Horizon water specular shimmer on river & marsh maps.
-    if (bl.water && !bl.night) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = 'rgba(255,240,195,0.34)';
-      ctx.lineWidth = 1.2;
-      const wy = HORIZON_Y - 12;
-      for (let i = 0; i < 16; i++) {
-        const sx = ((((i * 118 + Math.sin(this.now * 0.9 + i * 2.1) * 14 - camX * 0.22) % (v.w + 120)) + (v.w + 120)) % (v.w + 120)) - 60;
-        const sy = wy + (i % 4) * 4.5;
-        const len = 10 + Math.sin(this.now * 3.1 + i * 1.7) * 6;
-        ctx.globalAlpha = 0.14 + Math.max(0, Math.sin(this.now * 2.4 + i * 1.9)) * 0.26;
-        ctx.beginPath();
-        ctx.moveTo(sx - len, sy);
-        ctx.lineTo(sx + len, sy);
-        ctx.stroke();
-      }
-      ctx.restore();
+    for (const p of this.props.back) {
+      const pic = propPicture(p);
+      if (pic) sh.picture(pic.img, p.x, p.y, pic.w, pic.h, p.flip < 0 && p.kind !== 'well' ? -1 : 1, 2);
     }
+    game.mines.forEach((m, i) => {
+      if (this.attract && m.rich) return;
+      const shape = this.mineShapes[i];
+      const img = art(depositPath(shape.style, DEPOSIT_STAGES[m.gold > 0 ? 1 : 2]));
+      if (!img) return;
+      const w = shape.width * (m.rich ? 1.45 : 1.32);
+      sh.picture(img, m.x, laneY(0.02) + 2 - ridgeAt(game, m.x).h, w, (w * img.height) / img.width, i % 2 ? -1 : 1, 3);
+    });
+    for (const it of items) {
+      const { u } = it;
+      if (!u || hiddenInDark(game, u)) continue;
+      if (u.def.objective) {
+        const g = sh.lay(it.x, it.fy);
+        drawObjectiveUnit(g, u, 0, 0, it.s, this.now, it.vis, teamColors(game, u.team));
+        continue;
+      }
+      const s = it.vis.sheet;
+      if (!s || !sh.sees(it.x, 60, 90)) continue;
+      const px = this.sheetPx;
+      sh.lay(it.x, it.fy).drawImage(s.slot.page.canvas, s.slot.x, s.slot.y, s.w, s.h, -s.ox / px, -s.oy / px, s.w / px, s.h / px);
+    }
+    sh.finish(ctx, scenery.shade.tint, scenery.shade.a * (1 - dark * 0.7));
+  }
+
+  // A fire that burns on: a wall alight, a ruin. The compositor's flames where it paints, ink ones otherwise.
+  flames(ctx, x, y, size, seed) {
+    if (this.painted) this.gl.batch.fire(x - this.originX, y - this.originY, size, this.now, seed);
+    else drawFire(ctx, x, y, this.now, size, seed);
   }
 
   drawGround(ctx, camX) {
@@ -1813,6 +1649,7 @@ export class Renderer {
   drawMines(ctx, game, x0 = -Infinity, x1 = Infinity, dt = 1 / 60) {
     const host = ['#8d7f6f', '#6e6258'];
     game.mines.forEach((m, i) => {
+      if (this.attract && m.rich) return; // the middle of the field is where the menu stands
       if (m.x < x0 - 140 || m.x > x1 + 140) return;
       const shape = this.mineShapes[i];
       const y = laneY(0.02) + 4 - ridgeAt(game, m.x).h;
@@ -2009,7 +1846,7 @@ export class Renderer {
         const t = this.now - ff.destroyedAt;
         dmg.drawCollapse(ctx, x, y, t, FORT_BASE);
         this.drawRubble(ctx, fort.x, w, teamId, clamp(t / 1.8, 0, 1), dmg.stone);
-        for (const f of dmg.firesAt(4, true)) drawFire(ctx, x + f.u * w, y + f.v * h, this.now, f.size * clamp(1.4 - t / 30, 0.4, 1), f.seed);
+        for (const f of dmg.firesAt(4, true)) this.flames(ctx, x + f.u * w, y + f.v * h, f.size * clamp(1.4 - t / 30, 0.4, 1), f.seed);
         return;
       }
       const flash = this.now - ff.hitAt < 0.09 ? 0.22 : 0;
@@ -2017,7 +1854,7 @@ export class Renderer {
       if (teamId === 'player' && box.own) this.drawCitadelBanners(ctx, x, y, w, h, stage);
       if (game.teams[teamId].research.done.has('walls')) this.drawRamparts(ctx, x, w, teamId, game);
       if (teamId === 'enemy' && this.surrendered) drawSurrender(ctx, { x, y, w, h }, this.now);
-      for (const f of dmg.firesAt(stage, false)) drawFire(ctx, x + f.u * w, y + f.v * h, this.now, f.size * (0.7 + (stage - f.stage) * 0.25), f.seed);
+      for (const f of dmg.firesAt(stage, false)) this.flames(ctx, x + f.u * w, y + f.v * h, f.size * (0.7 + (stage - f.stage) * 0.25), f.seed);
       this.drawStuckArrows(ctx, teamId);
       return;
     }
@@ -2336,37 +2173,41 @@ export class Renderer {
     ctx.restore();
   }
 
-  // One soldier from his own small canvas, repainted every `every` frames, or at once when he turns,
-  // starts a blow or changes size.
-  drawFromSheet(ctx, u, vis, x, y, s, game, every) {
+  // Paint a soldier into his place on a shared sheet (sheets.mjs): every `every` frames, or at once
+  // when he turns, starts a blow or changes size.
+  paintSheet(u, vis, s, game, every) {
     const K = this.sheetPx * s;
+    const sheets = this.sheets;
     let sh = vis.sheet;
-    const due = !sh || (this.frame + u.id) % every === 0 || sh.facing !== u.facing || sh.atk !== u.atk || Math.abs(sh.K - K) > K * 0.02;
-    if (due) {
+    const kept = sh?.slot.owner === vis && Math.abs(sh.K - K) <= K * 0.02;
+    if (kept) {
+      sh.slot.used = sheets.frame;
+      if (!sheets.due(sh.slot, every) && sh.facing === u.facing && sh.atk === u.atk) return;
+    } else {
       const [l, r, up] = u.def.beast ? [78, 96, 168] : u.type === 'catapult' || u.type === 'ballista' ? [84, 84, 128] : u.def.charge || u.def.mount ? [80, 112, 152]
         : u.type === 'brute' || u.type === 'warlord' ? [84, 84, 120] : u.type === 'banner' ? [46, 50, 124] : u.type === 'storm' ? [44, 78, 104] : [44, 74, 92];
       const k = K * (u.def.scale ?? 1);
-      const w = Math.ceil((Math.max(l, r) * 2) * k);
+      const w = Math.ceil(Math.max(l, r) * 2 * k);
       const h = Math.ceil((up + 14) * k);
-      sh ??= vis.sheet = { c: document.createElement('canvas') };
-      if (!sh.g || sh.c.width < w || sh.c.height < h || sh.c.width > w * 1.5) {
-        sh.c.width = w;
-        sh.c.height = h;
-        sh.g = sh.c.getContext('2d');
-      } else sh.g.clearRect(0, 0, sh.c.width, sh.c.height);
-      sh.ox = Math.round(w / 2);
-      sh.oy = Math.round(up * k);
-      const J = drawUnit(sh.g, u, vis, sh.ox, sh.oy, K, this.now, game, { fine: this.fine });
-      // His joints, in field units from where he stands (scarves, trails and wounds hang on them).
-      sh.J = J && Object.entries(J).filter(([, v]) => v && typeof v === 'object').map(([n, v]) => [n, (v.x - sh.ox) / this.sheetPx, (v.y - sh.oy) / this.sheetPx]);
-      sh.scale = J ? J.scale / this.sheetPx : 1;
-      Object.assign(sh, { K, facing: u.facing, atk: u.atk, w, h });
+      sh = vis.sheet = { slot: sheets.place(vis, w, h), K, w, h, ox: Math.round(w / 2), oy: Math.round(up * k) };
     }
-    ctx.save();
-    const m = ctx.getTransform();
-    ctx.setTransform(1, 0, 0, 1, Math.round(m.a * x + m.c * y + m.e), Math.round(m.b * x + m.d * y + m.f));
-    ctx.drawImage(sh.c, 0, 0, sh.w, sh.h, -sh.ox, -sh.oy, sh.w, sh.h);
-    ctx.restore();
+    const J = drawUnit(sheets.open(sh.slot), u, vis, sh.ox, sh.oy, K, this.now, game, { fine: this.fine });
+    sheets.done(sh.slot);
+    // His joints, in field units from where he stands (scarves, trails and wounds hang on them).
+    const px = this.sheetPx;
+    sh.J = J && Object.entries(J).filter(([, v]) => v && typeof v === 'object').map(([n, v]) => [n, (v.x - sh.ox) / px, (v.y - sh.oy) / px]);
+    sh.scale = J ? J.scale / px : 1;
+    sh.facing = u.facing;
+    sh.atk = u.atk;
+  }
+
+  stampSheet(ctx, sh, x, y) {
+    // The field's transform, put aside once a frame, spares asking the canvas for it for every man.
+    const m = this.fieldM;
+    const t = sh.slot;
+    ctx.setTransform(1, 0, 0, 1, Math.round(m.a * x + m.c * y + m.e) - sh.ox, Math.round(m.b * x + m.d * y + m.f) - sh.oy);
+    ctx.drawImage(t.page.canvas, t.x, t.y, sh.w, sh.h, 0, 0, sh.w, sh.h);
+    ctx.setTransform(m);
     if (!sh.J) return null;
     const out = { scale: sh.scale };
     for (const [n, jx, jy] of sh.J) out[n] = { x: x + jx, y: y + jy };
@@ -2572,27 +2413,7 @@ export class Renderer {
           this.fx.emit('spark', x, y, 1, { additive: true, color: '#ffe596', speed: [10, 40], life: [0.12, 0.24], size: [1.2, 2.4] });
         }
       } else if (p.kind === 'boulder') {
-        const r = p.heavy ? 10 : 7;
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(p.age * p.spin);
-        ctx.beginPath();
-        for (let i = 0; i < 7; i++) {
-          const a = (i / 7) * TAU;
-          const rr = r * (0.82 + ((i * 37) % 5) * 0.05);
-          i ? ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
-        }
-        ctx.closePath();
-        ctx.fillStyle = p.fire ? '#5a3e2a' : '#7d7468';
-        ctx.fill();
-        ctx.lineWidth = 1.6;
-        ctx.strokeStyle = INK;
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(-r * 0.3, -r * 0.2);
-        ctx.lineTo(r * 0.3, r * 0.1);
-        ctx.stroke();
-        ctx.restore();
+        drawStone(ctx, x, y, p.heavy ? 11 : 8, p.age * p.spin, p.vx, p.vy, p.fire);
         if (p.fire) {
           // Fire Pots: the stone flies wrapped in burning rags, trailing flame and smoke.
           if (rate(0.95, dt)) this.fx.emit('flame', x + rand(-3, 3), y + rand(-3, 3), 2, { additive: true, color: 'rgba(255,130,40,0.85)', speed: [5, 30], life: [0.2, 0.45], size: [2.5, 5] });
@@ -2628,13 +2449,10 @@ export class Renderer {
   }
 
   drawForeground(ctx, game, camX, vw) {
-    const G = game.map.ground;
-    const [r, g, b] = hexToRgb(G.low);
-    let painted = false;
+    drawStalks(ctx, this.stalks, this.props.front, this.now, camX, camX + vw, this.settings.reduceMotion);
     for (const p of this.props.near ?? []) {
       const img = this.foregroundImage(p.kind, game.map);
       if (!img) continue;
-      painted = true;
       const x = p.x - camX * FG_PARALLAX;
       const h = 70 * p.s;
       const w = (h * img.width) / img.height;
@@ -2644,46 +2462,6 @@ export class Renderer {
       if (p.flip < 0) ctx.scale(-1, 1);
       ctx.drawImage(img, -w / 2, -h, w, h);
       ctx.restore();
-    }
-    for (const p of this.props.front) {
-      if (p.x < camX - 60 || p.x > camX + vw + 60) continue;
-      // The flat ink humps were stand-ins for rocks; the painted clumps replace them.
-      if (painted && p.kind === 'rock') continue;
-      if (p.kind === 'reed') {
-        ctx.strokeStyle = 'rgba(40,46,24,0.95)';
-        ctx.lineWidth = 1.8;
-        ctx.lineCap = 'round';
-        for (let i = 0; i < 7; i++) {
-          const sway = Math.sin(this.now * 1.3 + p.x * 0.05 + i) * 3;
-          const h = (26 + (i % 3) * 9) * p.s;
-          ctx.beginPath();
-          ctx.moveTo(p.x + i * 3, p.y + 4);
-          ctx.quadraticCurveTo(p.x + i * 3 + p.lean * 4, p.y - h * 0.5, p.x + i * 3 + p.lean * 8 + sway, p.y - h);
-          ctx.stroke();
-          if (i % 2 === 0) {
-            ctx.fillStyle = 'rgba(70,46,24,0.95)';
-            ctx.beginPath();
-            ctx.ellipse(p.x + i * 3 + p.lean * 8 + sway, p.y - h - 3, 1.8, 4.5, 0, 0, TAU);
-            ctx.fill();
-          }
-        }
-      } else if (p.kind === 'grass') {
-        ctx.strokeStyle = `rgba(${Math.round(r * 0.6)},${Math.round(g * 0.6)},${Math.round(b * 0.6)},0.95)`;
-        ctx.lineWidth = 1.6;
-        ctx.lineCap = 'round';
-        for (let i = 0; i < 6; i++) {
-          const sway = Math.sin(this.now * 1.7 + p.x * 0.05 + i) * 2;
-          ctx.beginPath();
-          ctx.moveTo(p.x + i * 2.4, p.y);
-          ctx.quadraticCurveTo(p.x + i * 2.4 + p.lean * 6, p.y - 8 * p.s, p.x + i * 2.4 + p.lean * 10 + sway, p.y - (12 + (i % 3) * 5) * p.s);
-          ctx.stroke();
-        }
-      } else {
-        ctx.fillStyle = `rgba(${Math.round(r * 0.55)},${Math.round(g * 0.55)},${Math.round(b * 0.55)},1)`;
-        ctx.beginPath();
-        ctx.ellipse(p.x, p.y + 4, 14 * p.s, 8 * p.s, 0, Math.PI, TAU);
-        ctx.fill();
-      }
     }
   }
 
@@ -2786,7 +2564,6 @@ export class Renderer {
     const y = laneY(0.06) - rh;
     const pCol = teamColors(game, 'player');
     const eCol = teamColors(game, 'enemy');
-    const col = w.owner === 'player' ? pCol.accent : w.owner === 'enemy' ? eCol.accent : '#c9b38c';
     ctx.save();
     // Contested capture ring on the ground.
     ctx.strokeStyle = w.owner === 'player' ? pCol.light : w.owner === 'enemy' ? '#ff7c5e' : 'rgba(240,193,75,0.55)';
@@ -2837,18 +2614,9 @@ export class Renderer {
     ctx.lineWidth = 1;
     ctx.stroke();
     // Subtle gold emblem & capture bar when contested.
-    if (Math.abs(w.cap) > 0.01 && Math.abs(w.cap) < 0.999) {
-      const bw = 46;
-      ctx.fillStyle = 'rgba(10,10,12,0.75)';
-      ctx.fillRect(w.x - bw / 2 - 1, y - 96, bw + 2, 5);
-      ctx.fillStyle = w.cap > 0 ? pCol.light : '#ff6b4a';
-      ctx.fillRect(w.x - bw / 2, y - 95, bw * Math.abs(w.cap), 3);
-    }
-    ctx.fillStyle = col;
-    ctx.globalAlpha = 0.85;
-    ctx.font = `600 ${tpx(10)}px "Reem Kufi", "Segoe UI", sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.fillText(w.owner === 'player' ? 'Waystation' : w.owner === 'enemy' ? 'Enemy Waystation' : 'Waystation', w.x, y - 101);
+    if (Math.abs(w.cap) > 0.01 && Math.abs(w.cap) < 0.999) bar(ctx, w.x, y - 96, 46, 4, Math.abs(w.cap), w.cap > 0 ? pCol.light : '#ff6b4a');
+    const ink = w.owner === 'player' ? pCol.light : w.owner === 'enemy' ? '#ffb39a' : '#f0dcb4';
+    label(ctx, w.owner === 'enemy' ? 'Enemy Waystation' : 'Waystation', w.x, y - 103, { color: ink, size: 11 });
     // The holder's drop-off, a short carry back toward its own side: a cart of water jars and gold.
     const dx = game.wayDrop?.(game.teams[w.owner] ?? {});
     if (dx != null) {
@@ -2873,9 +2641,7 @@ export class Renderer {
         ctx.fill();
         ctx.stroke();
       }
-      ctx.fillStyle = col;
-      ctx.globalAlpha = 0.85;
-      ctx.fillText('Drop-off', dx, cy - 32);
+      label(ctx, 'Drop-off', dx, cy - 32, { color: ink, size: 11 });
     }
     ctx.restore();
   }
@@ -2897,10 +2663,7 @@ export class Renderer {
       ctx.lineTo(tx, laneY(1) + 8);
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(255,150,120,0.82)';
-      ctx.font = `600 ${tpx(10)}px "Reem Kufi", "Segoe UI", sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.fillText('Enemy tower range', tx, GROUND_TOP + 8);
+      label(ctx, 'Enemy tower range', tx, GROUND_TOP + 8, { color: '#ffb39a', size: 11 });
       ctx.restore();
     }
     if (!u || u.dead || u.sheltered) return;
@@ -3024,23 +2787,18 @@ export class Renderer {
         const y = laneY(u.z) - ridgeAt(game, it.x).h - (topOf(u) + 22) * s;
         const stars = u.veteran.stars ?? '★';
         const tr = u.veteran.trait ? VETERAN_TRAITS[u.veteran.trait]?.name : null;
-        const label = tr ? `${stars} ${u.veteran.name} · ${tr}` : `${stars} ${u.veteran.name}`;
+        const name = tr ? `${stars} ${u.veteran.name} · ${tr}` : `${stars} ${u.veteran.name}`;
         ctx.save();
         const fpx = Math.round(tpx(10));
         ctx.font = `700 ${fpx}px "Reem Kufi", "Segoe UI", sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        let tw = this._tagW.get(`${fpx}|${label}`);
+        let tw = this._tagW.get(`${fpx}|${name}`);
         if (tw == null) {
-          tw = ctx.measureText(label).width;
-          this._tagW.set(`${fpx}|${label}`, tw);
+          tw = ctx.measureText(name).width;
+          this._tagW.set(`${fpx}|${name}`, tw);
         }
-        const ty = this.placeTag(it.x, y, tw + 8, fpx + 3);
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = 'rgba(14,10,18,0.75)';
-        ctx.strokeText(label, it.x, ty);
-        ctx.fillStyle = '#f4cf6a';
-        ctx.fillText(label, it.x, ty);
+        label(ctx, name, it.x, this.placeTag(it.x, y, tw + 8, fpx + 3), { color: '#f4cf6a', size: 10, edge: 3 });
         ctx.restore();
       }
       // What you must protect (wagons, rams, columns, captives) always shows its health, larger and
@@ -3055,22 +2813,12 @@ export class Renderer {
       const w = Math.max(ward ? 38 : 22, u.def.hw * 2) * Math.min(1.6, s);
       const frac = clamp(u.hp / u.maxHp, 0, 1);
       const bh = ward ? 5 : 3;
-      ctx.fillStyle = 'rgba(8,10,12,0.75)';
-      ctx.fillRect(it.x - w / 2 - 1, top - 1, w + 2, bh + 2);
-      if (ward) {
-        ctx.strokeStyle = 'rgba(240,193,75,0.9)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(it.x - w / 2 - 1.5, top - 1.5, w + 3, bh + 3);
-      }
-      ctx.fillStyle = u.team === 'player' ? (frac > 0.35 ? '#46d9a8' : '#f3c34f') : '#ff5a3c';
-      if (ward && frac <= 0.35) ctx.fillStyle = Math.sin(this.now * 8) > 0 ? '#ff5a3c' : '#f3c34f';
-      ctx.fillRect(it.x - w / 2, top, w * frac, bh);
+      let col = u.team === 'player' ? (frac > 0.35 ? '#46d9a8' : '#f3c34f') : '#ff5a3c';
+      if (ward && frac <= 0.35) col = Math.sin(this.now * 8) > 0 ? '#ff5a3c' : '#f3c34f';
+      bar(ctx, it.x, top, w, bh, frac, col, ward ? 'rgba(240,193,75,0.9)' : null);
       if (beastPanic) {
         const pf = u.panicT > 0 ? 1 : clamp((u.panicMeter ?? 0) / 100, 0, 1);
-        ctx.fillStyle = 'rgba(8,10,12,0.75)';
-        ctx.fillRect(it.x - w / 2 - 1, top + bh + 2, w + 2, 4);
-        ctx.fillStyle = u.panicT > 0 ? (Math.sin(this.now * 14) > 0 ? '#ff5030' : '#ffd25a') : '#ff9a38';
-        ctx.fillRect(it.x - w / 2, top + bh + 3, w * pf, 2);
+        bar(ctx, it.x, top + bh + 3.6, w, 2, pf, u.panicT > 0 ? (Math.sin(this.now * 14) > 0 ? '#ff5030' : '#ffd25a') : '#ff9a38');
       }
       if (u.id === ctrlId) {
         const bob = Math.sin(this.now * 5) * 2;
@@ -3163,17 +2911,19 @@ export class Renderer {
     const s = depth(u.z);
     let top = laneY(u.z) - ridgeAt(this.game, x).h - (topOf(u) + 22) * s;
     const ally = u.team === 'player';
-    const label = u.withdrawing ? `${u.def.name} (withdrawing)` : u.def.name;
+    // A battle may borrow a commander's figure for a man the sources do not name.
+    const own = (u.team === 'enemy' && this.game.level?.enemy?.names?.[u.type]) || u.def.name;
+    const name = u.withdrawing ? `${own} (withdrawing)` : own;
     ctx.save();
     const fpx = Math.round(tpx(11));
     const th = fpx + 5;
     ctx.font = `600 ${fpx}px "Reem Kufi", "Segoe UI", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    let tw = this._tagW.get(`${fpx}|${label}`);
+    let tw = this._tagW.get(`${fpx}|${name}`);
     if (tw == null) {
-      tw = ctx.measureText(label).width;
-      this._tagW.set(`${fpx}|${label}`, tw);
+      tw = ctx.measureText(name).width;
+      this._tagW.set(`${fpx}|${name}`, tw);
     }
     const w = tw + 16;
     top = this.placeTag(x, top, w, th);
@@ -3185,284 +2935,11 @@ export class Renderer {
     ctx.strokeStyle = ally ? 'rgba(240,193,75,0.85)' : u.withdrawing ? 'rgba(160,160,160,0.6)' : 'rgba(255,120,90,0.8)';
     ctx.stroke();
     ctx.fillStyle = ally ? '#f6d27a' : u.withdrawing ? '#bdb3a0' : '#ffd0c0';
-    ctx.fillText(label, x, top + 0.5);
+    ctx.fillText(name, x, top + 0.5);
     ctx.restore();
   }
 
   // ---------------------------------------------------------------- weather & grade
-
-  updateWeather(dt, game) {
-    const kind = this.settings.weather === false ? null : this.weatherOverride ?? game.weather;
-    const v = this.view;
-    const target = Math.round(({ snow: 130, blizzard: 340, rain: 240, embers: 55, inferno: 120, dust: 60, sandstorm: 300, fireflies: 34, mist: 0 }[kind] ?? 0) * (this.settings.lowFx ? 0.5 : 1));
-    while (this.weather.length < target) {
-      this.weather.push({ x: Math.random() * v.w, y: Math.random() * v.h, s: Math.random(), ph: Math.random() * TAU });
-    }
-    if (this.weather.length > target) this.weather.length = target;
-    const camDx = this.cam.x - (this.lastCam ?? this.cam.x);
-    this.lastCam = this.cam.x;
-    for (const p of this.weather) {
-      const depthK = 0.4 + p.s * 0.8;
-      p.x -= camDx * depthK * 0.6;
-      if (kind === 'snow') {
-        p.y += (18 + p.s * 30) * dt;
-        p.x += Math.sin(this.now * 0.8 + p.ph) * 12 * dt - 6 * dt;
-      } else if (kind === 'blizzard') {
-        p.y += (60 + p.s * 90) * dt;
-        p.x -= (160 + p.s * 220) * dt;
-      } else if (kind === 'rain') {
-        p.y += (520 + p.s * 300) * dt;
-        p.x -= 90 * dt;
-      } else if (kind === 'embers' || kind === 'inferno') {
-        p.y -= (14 + p.s * 26) * dt;
-        p.x += Math.sin(this.now + p.ph) * 14 * dt + 8 * dt;
-      } else if (kind === 'dust') {
-        p.x += (40 + p.s * 70) * dt;
-        p.y += Math.sin(this.now * 0.7 + p.ph) * 6 * dt;
-      } else if (kind === 'sandstorm') {
-        const gust = 1 + Math.max(0, Math.sin(this.now * 0.35)) * 0.8;
-        p.x += (260 + p.s * 380) * gust * dt;
-        p.y += Math.sin(this.now * 1.3 + p.ph) * 26 * dt + 8 * dt;
-      } else if (kind === 'fireflies') {
-        p.x += Math.sin(this.now * 0.6 + p.ph) * 14 * dt;
-        p.y += Math.cos(this.now * 0.5 + p.ph * 1.7) * 10 * dt;
-      }
-      if (p.y > v.h + 10) {
-        p.y = -10;
-        p.x = Math.random() * v.w;
-      }
-      if (p.y < -12) {
-        p.y = v.h + 8;
-        p.x = Math.random() * v.w;
-      }
-      if (p.x < -20) p.x += v.w + 40;
-      if (p.x > v.w + 20) p.x -= v.w + 40;
-    }
-  }
-
-  // Universal dynamic lightmap: fires, burning walls, lava vents, fire arrows and lightning
-  // cast warm flickering light across surrounding ground and silhouettes in a single lighter pass.
-  drawDynamicLight(ctx, game, x0, x1) {
-    if (this.settings.lowFx) return;
-    const warm = this.glow('dynwarm', 'rgba(255,155,60,1)', 'rgba(255,70,15,0)');
-    const cool = this.glow('dyncool', 'rgba(165,235,255,1)', 'rgba(80,170,255,0)');
-    const dark = game.feat?.dark ?? 0;
-    const boost = 1 + dark * 0.7;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    // Burning fortresses (stage >= 2) bathe walls and besiegers in flickering firelight.
-    for (const teamId of ['player', 'enemy']) {
-      const f = game.teams[teamId].fortress;
-      if (!f || f.stage < 2) continue;
-      if (f.x < x0 - 300 || f.x > x1 + 300) continue;
-      const flick = 0.85 + Math.sin(this.now * 9.5 + f.x) * 0.15;
-      const r = 180 + f.stage * 45;
-      ctx.globalAlpha = Math.min(0.45, (0.09 + f.stage * 0.04) * flick * boost);
-      ctx.drawImage(warm, f.x - r, FORT_BASE - r * 1.15, r * 2, r * 1.85);
-    }
-    // Ground oil fires.
-    for (const h of game.hazards ?? []) {
-      if (h.kind === 'stakes') continue;
-      if (h.x + h.r < x0 - 120 || h.x - h.r > x1 + 120) continue;
-      const flick = 0.85 + Math.sin(this.now * 12 + h.id) * 0.15;
-      const r = h.r * 2.1;
-      ctx.globalAlpha = Math.min(0.45, 0.22 * clamp(h.t, 0, 1) * flick * boost);
-      ctx.drawImage(warm, h.x - r, laneY(0.5) - r * 0.75, r * 2, r * 1.25);
-    }
-    // Harrat lava vents.
-    for (const p of this.props.back ?? []) {
-      if (p.kind !== 'vent' || p.x < x0 - 160 || p.x > x1 + 160) continue;
-      const pulse = 0.75 + Math.sin(this.now * 2.8 + p.seed * 6) * 0.25;
-      const r = 95 * p.s;
-      ctx.globalAlpha = 0.2 * pulse * boost;
-      ctx.drawImage(warm, p.x - r, p.y - r * 0.85, r * 2, r * 1.25);
-    }
-    // Active lightning bolts illuminate nearby warriors.
-    for (const b of this.fx.bolts ?? []) {
-      const pt = b.path?.[b.path.length - 1];
-      if (!pt || pt[0] < x0 - 200 || pt[0] > x1 + 200) continue;
-      const a = clamp((b.life - b.age) / b.life, 0, 1);
-      ctx.globalAlpha = 0.34 * a;
-      ctx.drawImage(cool, pt[0] - 130, pt[1] - 130, 260, 260);
-    }
-    // Burning soldiers & fire arrows (capped to keep pass lean).
-    let n = 0;
-    for (const u of game.units) {
-      if (n >= 16 || u.dead || u.sheltered || u.burnT <= 0) continue;
-      if (u.x < x0 - 80 || u.x > x1 + 80) continue;
-      ctx.globalAlpha = 0.14 * boost;
-      ctx.drawImage(warm, u.x - 46, laneY(u.z) - 56, 92, 74);
-      n++;
-    }
-    ctx.restore();
-  }
-
-  // Dynamic time-of-day shift, volumetric diagonal sunbeams and rolling cloud shadow bands.
-  drawAtmosphere(ctx, game, camX) {
-    const v = this.view;
-    const dark = game.feat?.dark ?? 0;
-    const bl = biomeLight(game.map, dark);
-    const kind = this.settings.weather === false ? null : this.weatherOverride ?? game.weather;
-    // Battle drama progression: sunlit opening → golden clash → dusky siege haze as walls burn.
-    const maxStage = Math.max(game.teams.player.fortress?.stage ?? 0, game.teams.enemy.fortress?.stage ?? 0);
-    const drama = clamp(game.time / 540, 0, 0.5) + maxStage * 0.1 + (game.siege?.stage ?? 0) * 0.14;
-    if (drama > 0.08 && !bl.night) {
-      ctx.save();
-      const a = Math.min(0.22, drama * 0.18);
-      ctx.fillStyle = game.map.props === 'snow' ? `rgba(75,92,140,${a * 0.7})` : `rgba(175,86,32,${a})`;
-      ctx.fillRect(0, 0, v.w, v.h * 0.72);
-      ctx.restore();
-    }
-    if (this.settings.lowFx || bl.night || kind === 'rain' || kind === 'blizzard') return;
-    // Volumetric diagonal sunbeams slanting across the valley.
-    if (bl.beam) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = bl.beam;
-      const skew = bl.dir * 190;
-      const span = v.w + 520;
-      for (let i = 0; i < 3; i++) {
-        const bw = 110 + i * 48;
-        const bx = ((((i * 420 + this.now * (6 + i * 2) - camX * 0.12) % span) + span) % span) - 260;
-        const pulse = 0.65 + Math.sin(this.now * 0.45 + i * 2.1) * 0.35;
-        ctx.globalAlpha = pulse;
-        ctx.beginPath();
-        ctx.moveTo(bx, 0);
-        ctx.lineTo(bx + bw, 0);
-        ctx.lineTo(bx + bw + skew, v.h);
-        ctx.lineTo(bx + skew, v.h);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-    // Soft drifting cloud shadow bands along the ground plane.
-    if (!this.settings.reduceMotion) {
-      ctx.save();
-      const groundTopScreen = GROUND_TOP - this.top;
-      const span = v.w + 900;
-      ctx.fillStyle = 'rgba(12,10,16,0.085)';
-      for (let i = 0; i < 2; i++) {
-        const cw = 320 + i * 160;
-        const cx = ((((i * 680 + this.now * (14 + i * 5) - camX * 0.32) % span) + span) % span) - 420;
-        ctx.beginPath();
-        ctx.ellipse(cx, groundTopScreen + 85 + i * 24, cw * 0.5, 44, 0, 0, TAU);
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-  }
-
-  drawWeather(ctx, game, dt = 1 / 60) {
-    const kind = this.settings.weather === false ? null : this.weatherOverride ?? game.weather;
-    const v = this.view;
-    if (kind === 'mist' || kind === 'fireflies' || kind === 'blizzard') {
-      const ms = this.glow('mist', 'rgba(220,230,235,1)', 'rgba(220,230,235,0)');
-      ctx.globalAlpha = kind === 'blizzard' ? 0.16 : 0.1;
-      for (let i = 0; i < 3; i++) {
-        const x = ((this.now * (8 + i * 5) - this.cam.x * (0.2 + i * 0.1)) % (v.w * 1.6)) - v.w * 0.3;
-        const y = HORIZON_Y - this.top - 40 + i * 26;
-        ctx.drawImage(ms, x - 360, y - 120, 720, 240);
-      }
-      ctx.globalAlpha = 1;
-    }
-    if (kind === 'snow' || kind === 'blizzard') {
-      ctx.fillStyle = 'rgba(255,255,255,0.85)';
-      for (const p of this.weather) {
-        const s = 1 + p.s * 2.2;
-        if (kind === 'blizzard') {
-          ctx.globalAlpha = 0.5 + p.s * 0.4;
-          ctx.fillRect(p.x, p.y, s * 2.5, s * 0.8);
-        } else {
-          ctx.globalAlpha = 0.5 + p.s * 0.5;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, s * 0.8, 0, TAU);
-          ctx.fill();
-        }
-      }
-      ctx.globalAlpha = 1;
-    } else if (kind === 'rain') {
-      ctx.strokeStyle = 'rgba(190,210,235,0.35)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (const p of this.weather) {
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(p.x - 4, p.y + 14 + p.s * 8);
-      }
-      ctx.stroke();
-      if (rate(0.002, dt)) this.fx.flash = Math.max(this.fx.flash, 0.25);
-    } else if (kind === 'embers' || kind === 'inferno' || kind === 'fireflies') {
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      for (const p of this.weather) {
-        const flick = 0.5 + Math.sin(this.now * 5 + p.ph * 3) * 0.5;
-        ctx.globalAlpha = (kind === 'fireflies' ? 0.6 : 0.8) * flick;
-        ctx.fillStyle = kind === 'fireflies' ? '#d8ff9a' : p.s > 0.6 ? '#ffcf7a' : '#ff7a2e';
-        ctx.beginPath();
-        ctx.arc(p.x, kind === 'fireflies' ? v.h * 0.55 + (p.y % (v.h * 0.4)) : p.y, 1 + p.s * 1.6, 0, TAU);
-        ctx.fill();
-      }
-      ctx.restore();
-    } else if (kind === 'dust') {
-      ctx.fillStyle = 'rgba(240,200,150,0.35)';
-      for (const p of this.weather) ctx.fillRect(p.x, p.y, 1 + p.s * 2, 1 + p.s);
-    } else if (kind === 'sandstorm') {
-      // Ochre veil, rolling dust banks and streaking grit.
-      const gust = Math.max(0, Math.sin(this.now * 0.35));
-      ctx.fillStyle = `rgba(196,132,66,${0.1 + gust * 0.08})`;
-      ctx.fillRect(0, 0, v.w, v.h);
-      const sb = this.glow('sand', 'rgba(214,160,96,1)', 'rgba(214,160,96,0)');
-      ctx.globalAlpha = 0.2 + gust * 0.1;
-      for (let i = 0; i < 4; i++) {
-        const span = v.w * 1.8;
-        const x = (((this.now * (90 + i * 45) - this.cam.x * (0.3 + i * 0.15)) % span) + span) % span - v.w * 0.4;
-        const y = v.h * (0.3 + i * 0.17);
-        ctx.drawImage(sb, x - 420, y - 160, 840, 320);
-      }
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = 'rgba(236,196,140,0.42)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (const p of this.weather) {
-        const len = 8 + p.s * 20;
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(p.x - len, p.y - len * 0.06);
-      }
-      ctx.stroke();
-    }
-  }
-
-  // The colour grade and the vignette, baked together into one small image (they are smooth, so
-  // a quarter-size copy stretched over the screen looks the same) and drawn in a single pass.
-  drawGrade(ctx, game) {
-    const v = this.view;
-    const grade = game.feat?.phases?.grade ?? game.grade;
-    const key = `${grade.top}|${grade.bottom}|${Math.round(v.w)}x${Math.round(v.h)}`;
-    if (this.gradeCache?.key !== key) {
-      const w = Math.max(64, Math.round(v.w / 4));
-      const h = Math.max(48, Math.round(v.h / 4));
-      const c = document.createElement('canvas');
-      c.width = w;
-      c.height = h;
-      const g = c.getContext('2d');
-      const lg = g.createLinearGradient(0, 0, 0, h);
-      lg.addColorStop(0, grade.top);
-      lg.addColorStop(0.6, 'rgba(0,0,0,0)');
-      lg.addColorStop(1, grade.bottom);
-      g.fillStyle = lg;
-      g.fillRect(0, 0, w, h);
-      g.save();
-      g.scale(w / 512, h / 256);
-      const vg = g.createRadialGradient(256, 128, 60, 256, 128, 300);
-      vg.addColorStop(0, 'rgba(0,0,0,0)');
-      vg.addColorStop(1, 'rgba(0,0,0,0.5)');
-      g.fillStyle = vg;
-      g.fillRect(0, 0, 512, 256);
-      g.restore();
-      this.gradeCache = { key, c };
-    }
-    ctx.drawImage(this.gradeCache.c, 0, 0, v.w, v.h);
-  }
 
   drawMinimap(mctx, game, w, h) {
     mctx.clearRect(0, 0, w, h);

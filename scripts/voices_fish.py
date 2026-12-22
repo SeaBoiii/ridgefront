@@ -41,7 +41,7 @@ CAST = {
     'khalid': 'Sultan', 'captain': 'Omar', 'muthanna': 'Fahad', 'numan': 'Fahad', 'qaqa': 'Karim', 'dirar': 'Karim', 'hudhayfa': 'Karim',
     'amr': 'Youssef', 'abuubayd': 'Youssef', 'shurahbil': 'Youssef', 'hashim': 'Youssef', 'abdallah': 'Mahmoud', 'khawlah': 'Noura',
     'hormozd': 'Reza', 'rostam': 'Reza', 'bahman': 'Arash', 'mardanshah': 'Arash', 'khurrazad': 'Nima',
-    'theodore': 'Nikolaos', 'vahan': 'Nikos', 'george': 'Giorgos',
+    'theodore': 'Nikolaos', 'vahan': 'Nikos', 'george': 'Giorgos', 'garrison': 'Giorgos',
     # Phases 6-9: never in a battle with anyone sharing their voice.
     'ahnaf': 'Fahad', 'gregory': 'Nikos', 'mahoe': 'Nima', 'theodoreEgypt': 'Dimitris',
     # Amr and Abdallah speak in back-to-back battles, as do George and the Theodore of Egypt, so each
