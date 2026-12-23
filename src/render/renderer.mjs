@@ -109,6 +109,7 @@ export class Renderer {
     this.casualties = 0;
     this.alerts = [];
     this.alertBoxes = [];
+    this.marchAt = -99;
     this.cinematicZoomUntil = 0;
     this.gl = new Compositor(canvas);
     this.painted = false; // whether the compositor paints this frame
@@ -249,6 +250,7 @@ export class Renderer {
     this.casualties = 0;
     this.alerts = [];
     this.alertBoxes = [];
+    this.marchAt = -99;
     this.cinematicZoomUntil = 0;
     this.cam.v = 0;
     this.cam.zoom = 1;
@@ -944,6 +946,13 @@ export class Renderer {
           if (e.team !== (this.localTeam ?? 'player')) this.pushAlert(e.x, 'They sally out!', 'danger');
           break;
         }
+        case 'stance':
+          // Their whole army setting out is worth a word, now and then: it is a while before it arrives.
+          if (e.stance === 'attack' && e.army >= 4 && e.team !== (this.localTeam ?? 'player') && game.time - (this.marchAt ?? -99) > 40) {
+            this.marchAt = game.time;
+            this.pushAlert(e.x, `They march, ${e.army} strong!`, 'danger');
+          }
+          break;
         case 'cavalryRaid':
           if (e.team !== (this.localTeam ?? 'player')) this.pushAlert(e.x, 'Enemy riders!', 'danger');
           break;

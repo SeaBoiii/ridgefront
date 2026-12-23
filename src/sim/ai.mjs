@@ -326,7 +326,7 @@ export class AIController {
       .filter((u) => !u.def.ranged && !u.def.commander && !u.chain && !u.sheltered && u.hp > u.maxHp * 0.4)
       .sort((a, b) => b.def.speed - a.def.speed || a.id - b.id)
       .slice(0, 6);
-    if (party.length < 2 || power(party) < power(escort) * 0.8) return;
+    if (party.length < 2 || power(party) < power(escort) * (this.cfg.tactics ? 0.8 : 1.1)) return;
     this.sallyPrep = { at: g.time + 3, ids: party.map((u) => u.id) };
     this.announce('sally', 'The gates open! They are coming out for your siege engines. Guard them!');
   }

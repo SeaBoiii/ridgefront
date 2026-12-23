@@ -100,7 +100,7 @@ test('waiting recruits neither man the tower nor work the vein, and cannot be co
 });
 
 // ------------------------------------------------------------------ mending
-test('the hurt mend beside their own gate, out of the fight; engines and far-off men do not', () => {
+test('the hurt mend beside their own gate while it is quiet; engines and far-off men do not', () => {
   const g = field();
   const home = g.door('player');
   const near = g.spawn('player', 'blade', home + 150);
@@ -117,6 +117,12 @@ test('the hurt mend beside their own gate, out of the fight; engines and far-off
   assert.equal(fresh.hp, fresh.maxHp * 0.4, 'not straight after a blow');
   assert.equal(far.hp, far.maxHp * 0.4);
   assert.equal(engine.hp, engine.maxHp * 0.4, 'engines need a Sapper');
+  const foe = g.spawn('enemy', 'blade', home + MEND.quiet - 80);
+  foe.stun = 99;
+  const hp = (run(g, 0.5), near.hp);
+  run(g, 3);
+  assert.ok(near.hp <= hp && !near.mending, 'nor with an enemy at the gate');
+  g.kill(foe, null, {});
   run(g, 40);
   assert.equal(near.hp, near.maxHp, 'and never past full');
   assert.ok(!near.mending);

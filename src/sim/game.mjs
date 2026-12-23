@@ -35,9 +35,10 @@ const ON_THE_ROAD = 450;
 // Under siege, recruits gather inside the gate and go out together (see gatehouse): when they and
 // the men outside are nearly a match for the besiegers, or when the yard is full.
 const GATHER = { match: 0.9, yard: 8, reach: 480, bowReach: 640 };
-// Soldiers out of the fight for `after` seconds are bandaged near their own gate: a share of their
-// full health a second.
-export const MEND = { after: 5, reach: 330, rate: 0.025 };
+// Soldiers out of the fight for `after` seconds are bandaged near their own gate, a share of their
+// full health a second, while no enemy soldier is within `quiet` of it. (Without that a besieged
+// line healed as fast as it was hurt, and attackers paid for it.)
+export const MEND = { after: 5, reach: 330, quiet: 750, rate: 0.025 };
 const VEIN_PULSE = 25; // show the inner vein's gold in pulses of about this size
 const SPOILS = 0.2; // share of a fallen enemy's cost
 const SPOILS_REACH = 0.3; // how far from your own citadel counts as home ground (share of the map)
@@ -541,7 +542,7 @@ export class Game {
       this.setHoldX(teamId, team.stance === 'attack' ? front : this.width / 2 - team.dir * this.width * 0.12, false);
     }
     team.stance = stance;
-    this.emit({ type: 'stance', team: teamId, stance });
+    this.emit({ type: 'stance', team: teamId, stance, army: army.length, x: front });
     return true;
   }
 
@@ -1315,6 +1316,8 @@ export class Game {
       this.formationT = 0.2;
       for (const team of Object.values(this.teams)) {
         this.gatehouse(team);
+        team.quiet = !!team.fortress?.alive && !this.units.some((e) => e.team !== team.id && !e.dead && !e.sheltered && !e.bound && !e.withdrawing
+          && e.def.combat && Math.abs(e.x - this.door(team.id)) < MEND.quiet);
         this.formation(team);
       }
     }
@@ -2140,10 +2143,10 @@ export class Game {
         }
       }
     }
-    // Fall back and mend: near his own gate, out of the fight, a hurt soldier is bandaged.
-    u.mending = this.status === 'playing' && u.hp < u.maxHp && u.def.combat && this.time - u.lastHit > MEND.after
+    // Fall back and mend: near his own gate, with no enemy about, a hurt soldier is bandaged.
+    u.mending = team.quiet && this.status === 'playing' && u.hp < u.maxHp && u.def.combat && this.time - u.lastHit > MEND.after
       && !u.def.immortal && !u.def.commander && !u.def.objective && !u.chain && u.def.armor !== 'engine' && u.def.armor !== 'siege'
-      && !!team.fortress?.alive && Math.abs(u.x - this.door(team.id)) < MEND.reach;
+      && Math.abs(u.x - this.door(team.id)) < MEND.reach;
     if (u.mending) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * MEND.rate * dt);
     // Sapper field repair: mends damaged friendly siege engines, rams, wagons, or citadel wall out of combat.
     if (this.status === 'playing' && u.type === 'sapper' && !u.sheltered && !u.atk && u.stun <= 0 && this.time - u.lastHit > 1.8) {

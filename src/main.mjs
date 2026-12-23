@@ -2880,6 +2880,7 @@ function startBattle(cfg) {
   S.relicOpen = false;
   S.replay = null;
   S.net = cfg._net ?? null;
+  renderer.localTeam = audio.localTeam = localTeam();
   S.recorder = (!cfg._replay && !cfg._net && cfg.mode !== 'drill') ? new ReplayRecorder({
     mode: cfg.mode, level: cfg.level, trial: cfg.trial, mapId: game.map.id,
     difficulty: cfg.difficulty, faction: game.faction, playerFaction: game.playerFaction,
