@@ -328,7 +328,7 @@ export class AIController {
       .slice(0, 6);
     if (party.length < 2 || power(party) < power(escort) * (this.cfg.tactics ? 0.8 : 1.1)) return;
     this.sallyPrep = { at: g.time + 3, ids: party.map((u) => u.id) };
-    this.announce('sally', 'The gates open! They are coming out for your siege engines. Guard them!');
+    this.announce('sally', 'They are coming out for your siege engines. Guard them!');
   }
 
   // The full hand: things you can do too, that an easier commander never does.

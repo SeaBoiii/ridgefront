@@ -3659,7 +3659,7 @@ function standNext(type, why) {
     if (!S.nextSaid) toast(`${name} next: trained as soon as there is ${g.costOf(tid, type)} gold`, 'gold');
     S.nextSaid = true;
   } else if (g.teams[tid].soldierCap != null && type !== 'miner') toast(`Small vanguard: soldiers may fill only ${VANGUARD_CAP} army places. ${name} next, when there is room`, 'warn');
-  else toast(g.teams[tid].research.done.has('barracks') ? `Army limit reached: ${name} next, when there is room` : keyText(`Army limit reached: ${name} next, when there is room. A War Camp ([forge]) makes room for 12 more`), 'warn');
+  else toast(g.teams[tid].research.done.has('barracks') ? `Army limit reached: ${name} next, when there is room` : `Army limit reached: ${name} next, when there is room. A War Camp, from the Forge, makes room for 12 more`, 'warn');
 }
 function trainNext() {
   const type = S.nextUp;
@@ -4526,7 +4526,7 @@ function handleUiEvents(events) {
       case 'plan':
         // The enemy commits to its plan: the scouts give you a moment's warning.
         if (e.team === 'enemy') {
-          announce('Scouts report', e.msg, 'warn');
+          announce(e.kind === 'sally' ? 'The gates open!' : 'Scouts report', e.msg, 'warn');
           audio.ui('error');
         }
         break;

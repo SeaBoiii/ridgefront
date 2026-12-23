@@ -212,6 +212,23 @@ export function drawMissionField(ctx, game, now, laneY, teamColors, fx, dt = 1 /
   }
 }
 
+// The outline of a flooded stretch from a to b, `out` further out all round: wavering banks that
+// round off at the front and back of the lane.
+function mudBank(ctx, a, b, y0, y1, out) {
+  const end = (x0, t, dir) => x0 + dir * (out + 12 * Math.sin(t * Math.PI) + 7 * Math.sin(t * 8 + x0) + 3 * Math.sin(t * 19 + x0) - 34 * Math.abs(2 * t - 1) ** 3);
+  const top = (x) => y0 - out * 0.3 + Math.sin(x * 0.05 + 1.3) * 3 + Math.sin(x * 0.021) * 3;
+  const foot = (x) => y1 + out * 0.3 + Math.sin(x * 0.04) * 3 + Math.sin(x * 0.017 + 2) * 3;
+  const bank = 12;
+  const from = end(a, 0, -1);
+  const to = end(b, 0, 1);
+  ctx.beginPath();
+  for (let x = from; x < to; x += 24) ctx.lineTo(x, top(x));
+  for (let k = 0; k <= bank; k++) ctx.lineTo(end(b, k / bank, 1), top(to) + ((foot(to) - top(to)) * k) / bank);
+  for (let x = to; x > from; x -= 24) ctx.lineTo(x, foot(x));
+  for (let k = bank; k >= 0; k--) ctx.lineTo(end(a, k / bank, -1), top(from) + ((foot(from) - top(from)) * k) / bank);
+  ctx.closePath();
+}
+
 // Flooded ground: a wet, rippling sheen across the lane, rising in when the dikes break and
 // shrinking from the edges as it dries.
 export function drawMud(ctx, game, now, laneY, floodAt) {
@@ -237,20 +254,20 @@ export function drawMud(ctx, game, now, laneY, floodAt) {
     const b = c + half;
     if (b <= a) continue;
     ctx.save();
-    const g = ctx.createLinearGradient(0, y0, 0, y1);
-    g.addColorStop(0, 'rgba(70,58,40,0.55)');
-    g.addColorStop(0.5, 'rgba(58,50,36,0.7)');
-    g.addColorStop(1, 'rgba(40,34,24,0.6)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.moveTo(a, y0 + 6);
-    for (let x = a; x <= b; x += 24) ctx.lineTo(x, y0 + Math.sin(x * 0.05 + 1.3) * 4);
-    ctx.lineTo(b, y0 + 6);
-    ctx.lineTo(b + 6, y1 - 6);
-    for (let x = b; x >= a; x -= 24) ctx.lineTo(x, y1 + Math.sin(x * 0.04) * 4);
-    ctx.lineTo(a - 6, y1 - 6);
-    ctx.closePath();
+    // Damp earth first, then the mud itself, a hand's breadth further in: a bank, not an edge.
+    ctx.fillStyle = 'rgba(64,50,32,0.3)';
+    mudBank(ctx, a, b, y0, y1, 16);
     ctx.fill();
+    const g = ctx.createLinearGradient(0, y0, 0, y1);
+    g.addColorStop(0, 'rgba(70,58,40,0.5)');
+    g.addColorStop(0.5, 'rgba(58,50,36,0.62)');
+    g.addColorStop(1, 'rgba(40,34,24,0.56)');
+    ctx.fillStyle = g;
+    mudBank(ctx, a, b, y0, y1, 0);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(190,205,205,0.16)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
     // Standing water: bright streaks that drift and shimmer.
     ctx.globalCompositeOperation = 'lighter';
     ctx.strokeStyle = 'rgba(150,190,220,0.22)';
