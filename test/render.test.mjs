@@ -3,7 +3,9 @@
 // the governor that keeps the game smooth.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAPS } from '../src/data.mjs';
+import { MAPS, CAMPAIGN } from '../src/data.mjs';
+import { Game } from '../src/sim/game.mjs';
+import { Renderer } from '../src/render/renderer.mjs';
 import { BATTLES, HISTORY } from '../src/history.mjs';
 import { SCENERY, sceneryOf, skylineAt, inside, buildMask } from '../src/render/scenery.mjs';
 import { buildNoise, WEATHER } from '../src/render/gl/compositor.mjs';
@@ -204,6 +206,25 @@ test('steps that would change nothing on this screen are skipped', () => {
   const g = new Governor({ dpr: 1 });
   run(g, 40, 4);
   assert.equal(STEPS[g.step].painted, false, 'on a screen of one pixel per pixel the next step is plain 2D');
+});
+
+test('an enemy champion is announced where he stands, and the ground still shakes', () => {
+  // Hormozd leads a battle; the Ifrit is a champion wherever he appears.
+  for (const type of ['hormozd', 'warlord']) {
+    const game = new Game({ mode: 'campaign', levelDef: CAMPAIGN[3], seed: 7 });
+    game.drainEvents();
+    const [champion] = game.spawnGroup('enemy', [type], true);
+    const events = game.drainEvents().filter((e) => e.type === 'boss');
+    assert.equal(events.length, 1, `${type} takes the field as a champion`);
+    // Only what the event touches: there is no canvas here.
+    const shakes = [];
+    const renderer = Object.assign(Object.create(Renderer.prototype), {
+      game, now: 0, alerts: [], cam: { x: 0 }, view: { w: 900 }, fx: { shake: (n) => shakes.push(n) },
+    });
+    renderer.handleEvents(events);
+    assert.deepEqual(renderer.alerts.map((a) => [a.label, a.x]), [['Enemy champion arrives!', champion.x]]);
+    assert.equal(shakes.length, 1);
+  }
 });
 
 test('every battle and commander in the Chronicle names its sources', () => {
