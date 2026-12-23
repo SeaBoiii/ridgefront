@@ -452,11 +452,35 @@ for (const vp of VIEWPORTS) {
           await press(page, vp, '#screen-campaign .panel-head .back');
           assert.ok(await page.locator('#screen-campaign.active .campaign-left').isVisible(), `${vp.name}: Back steps out of a battle to the list first`);
         }
-        // Every act, every trial.
+        // Every act, every trial. The battles' names on the map stay clear of what lies over it, and
+        // the list shows every name whole.
+        const covered = () => page.evaluate(() => {
+          const over = (a, b) => Math.min(Math.min(a.right, b.right) - Math.max(a.left, b.left), Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) > 0;
+          const box = (sel) => document.querySelector(sel)?.getBoundingClientRect() ?? { width: 0 };
+          const map = box('#atlas'), lids = { 'the button': box('#atlas-wide'), "the act's card": box('#act-card') };
+          const names = [...document.querySelectorAll('.atlas-pin .pin-name')].filter((n) => n.offsetWidth).map((n) => [n.textContent, n.getBoundingClientRect()]);
+          const bad = names.flatMap(([text, r]) => [
+            ...Object.entries(lids).filter(([, l]) => l.width && over(r, l)).map(([lid]) => `${text} is under ${lid}`),
+            // Its own margin may cross the edge, its letters may not.
+            ...(r.left < map.left - 8 || r.right > map.right + 8 || r.top < map.top - 3 || r.bottom > map.bottom + 3 ? [`${text} runs off the map`] : []),
+          ]);
+          for (const e of document.querySelectorAll('#levels .level strong')) if (e.offsetWidth && e.scrollWidth > e.clientWidth + 1) bad.push(`${e.textContent} is cut short in the list`);
+          return { bad, names: names.length };
+        });
+        const sideways = await page.locator('#atlas-switch').isVisible();
         const acts = await page.locator('#acts .act-tab').count();
         for (let i = 0; i < acts; i++) {
           await press(page, vp, `#acts .act-tab >> nth=${i}`);
           await check(page, vp, `campaign → act ${i + 1}`);
+          if (sideways) {
+            assert.deepEqual((await covered()).bad, [], `${vp.name}: act ${i + 1}, the list`);
+            await press(page, vp, '#atlas-switch');
+          }
+          await page.waitForFunction(() => document.querySelector('#atlas.settled'));
+          const seen = await covered();
+          assert.ok(seen.names >= 4, `${vp.name}: act ${i + 1} names its battles on the map`);
+          assert.deepEqual(seen.bad, [], `${vp.name}: act ${i + 1}, the map`);
+          if (sideways) await press(page, vp, '#atlas-switch');
         }
         await press(page, vp, '#levels .level.trial >> nth=0');
         await check(page, vp, 'campaign → a trial');
