@@ -749,9 +749,12 @@ export class Renderer {
         case 'trained':
           fx.emit('dust', e.x, laneY(0.5), 4, { color: game.map.haze, speed: [10, 40], life: [0.4, 0.8], size: [4, 8], grow: 10 });
           break;
-        case 'boss':
+        case 'boss': {
           fx.shake(0.4);
+          const bu = game.unitMap.get(e.id);
+          if (bu) this.pushAlert(bu.x, 'Enemy champion arrives!', 'gold');
           break;
+        }
         case 'heroes':
           // Dust thrown up by the riders coming round the citadel.
           for (let i = 0; i < 4; i++) fx.emit('dust', 40 + i * 70, laneY(rand(0.2, 0.8)), 6, { color: game.map.haze, speed: [30, 120], life: [0.9, 1.6], size: [8, 16], grow: 20 });
@@ -932,11 +935,6 @@ export class Renderer {
         case 'beaconThreat': {
           const bx = game.objective?.beacons?.[e.n]?.x;
           if (bx != null) this.pushAlert(bx, `Beacon ${e.n + 1} threatened!`, 'danger');
-          break;
-        }
-        case 'boss': {
-          const bu = game.unitMap.get(e.id);
-          if (bu) this.pushAlert(bu.x, 'Enemy champion arrives!', 'gold');
           break;
         }
         case 'sortie': {
