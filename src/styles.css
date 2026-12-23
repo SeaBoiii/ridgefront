@@ -587,7 +587,7 @@ kbd {
 .lthumb { position: relative; height: 50px; border-radius: 7px; background: #111 center 60% / cover no-repeat; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.4); }
 .lthumb b { position: absolute; left: 5px; bottom: 4px; min-width: 22px; padding: 1px 5px; border-radius: 6px; background: rgba(8, 6, 4, 0.78); font: 800 0.75rem/1.3 var(--display); text-align: center; color: #f6e6c0; }
 .lbody { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.lbody strong { font: 800 0.98rem/1.15 var(--display); letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lbody strong { font: 800 0.98rem/1.15 var(--display); letter-spacing: 0.02em; text-wrap: balance; }
 .lmeta { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .lmap { color: var(--muted); font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .level .lstars { color: var(--gold); letter-spacing: 2px; font-size: 0.9rem; }
@@ -2644,12 +2644,9 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
   font: 700 0.75rem/1.05 var(--body); letter-spacing: 0; white-space: nowrap; pointer-events: none;
 }
 .pin-name {
-  position: absolute; top: 50%; left: 44px; transform: translateY(-50%); padding: 3px 8px; border-radius: 6px; background: rgba(250, 234, 198, 0.94); color: #3a1c0c; border: 1px solid rgba(74, 39, 23, 0.55);
+  position: absolute; top: 11px; left: 44px; padding: 3px 8px; border-radius: 6px; background: rgba(250, 234, 198, 0.94); color: #3a1c0c; border: 1px solid rgba(74, 39, 23, 0.55);
   font: 700 0.8rem/1.15 var(--display); white-space: nowrap; pointer-events: none; box-shadow: 0 2px 6px rgba(30, 12, 4, 0.35);
 }
-.atlas-pin[data-side="left"] .pin-name { left: auto; right: 44px; }
-.atlas-pin[data-side="above"] .pin-name { top: 0; left: 50%; transform: translate(-50%, -100%); }
-.atlas-pin[data-side="below"] .pin-name { top: 48px; left: 50%; transform: translate(-50%, 0); }
 .atlas-pin .pin-name { opacity: 0; transition: opacity 0.12s ease; }
 .atlas-pin.selected .pin-name, .atlas-pin:hover .pin-name, .atlas-pin.act .pin-name { opacity: 1; }
 .atlas-pin:hover { z-index: 4; }
@@ -2685,6 +2682,17 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
   .campaign .level .lthumb { height: 46px; }
   .campaign .level .lfoe { display: none; }
   .campaign .level .lstars { font-size: 0.8rem; letter-spacing: 0; }
+}
+/* The smallest laptops: the columns on either side give some of their room to the map. */
+@media (min-width: 1100px) and (max-width: 1240px) and (min-height: 600px) {
+  #screen-campaign .campaign { grid-template-columns: 300px minmax(0, 1fr) 320px; }
+  .act-num { letter-spacing: 0.06em; }
+  .act-tab.done .act-num { color: var(--green); } /* no room for the tick beside the stars */
+  .act-tab.done .act-num::after { content: none; }
+}
+/* A short window: the act's card gives its room to the map. */
+@media (min-width: 1100px) and (min-height: 600px) and (max-height: 700px) {
+  .campaign .act-card p { display: none; }
 }
 /* Narrower: the map takes the list's place when asked for. */
 @media (max-width: 1099px), (max-height: 599px) {

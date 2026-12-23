@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { ACTS, CAMPAIGN, TIPS, UNITS } from '../src/data.mjs';
 import { COAST, COAST_BOX, COAST_STEP } from '../src/atlas-coast.mjs';
 import { TIMELINE } from '../src/timeline.mjs';
-import { actPlace, isTale, spread } from '../src/atlas.mjs';
+import { actPlace, isTale, nameSpot, spread } from '../src/atlas.mjs';
 
 test('every campaign battle has one place on the map, inside its edges', () => {
   for (const l of CAMPAIGN) {
@@ -33,6 +33,24 @@ test('pins are eased apart until each can be pressed, and stay on the map', () =
       assert.ok(a.sx >= 26 && a.sx <= w - 26 && a.sy >= 26 && a.sy <= h - 26, 'on the map');
       for (const b of laid.slice(i + 1)) assert.ok(Math.hypot(a.sx - b.sx, a.sy - b.sy) > gap - 1, `${w}×${h}: two pins ${Math.hypot(a.sx - b.sx, a.sy - b.sy).toFixed(1)} px apart`);
     }
+  }
+});
+
+test('a name finds a side where nothing covers it', () => {
+  const [w, h, nw, nh] = [412, 410, 124, 22];
+  const clear = ([x, y], [l, t, r, b]) => x + nw <= l || x >= r || y + nh <= t || y >= b;
+  const button = [w - 115, 5, w - 5, 51, 60];
+  // The Gate of Egypt on a laptop: the button to its right, another battle to its left.
+  const gate = { sx: 236, sy: 46 }, beside = { sx: 188, sy: 52 };
+  assert.ok(!clear([gate.sx + 22, gate.sy - nh / 2], button), 'the first place tried is under the button');
+  const spot = nameSpot(nw, nh, gate, [gate, beside], w, h, [button]);
+  assert.ok(clear(spot, button), 'clear of the button');
+  assert.ok(clear(spot, [beside.sx - 19, beside.sy - 19, beside.sx + 19, beside.sy + 19]), 'and of the battle beside it');
+  // Alone, a name stays on the page wherever its number stands, and above a card at the foot.
+  const card = [0, h - 120, w, h, 60];
+  for (let sx = 26; sx <= w - 26; sx += 20) for (let sy = 74; sy <= h - 146; sy += 20) {
+    const p = { sx, sy }, [x, y] = nameSpot(nw, nh, p, [p], w, h, [button, card]);
+    assert.ok(x >= 4 && y >= 4 && x + nw <= w - 4 && clear([x, y], button) && clear([x, y], card), `${sx}, ${sy}: at ${x}, ${y}`);
   }
 });
 

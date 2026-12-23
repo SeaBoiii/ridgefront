@@ -443,27 +443,22 @@ export function spread(items, gap, w, h, { edge = 26, foot = 0, corner = [0, 0] 
   return out;
 }
 
-// Where a name covers the least: right, left, above or below its number.
-function freeSide(name, p, all, w, h, named) {
-  const nw = name.offsetWidth, nh = name.offsetHeight;
-  const spots = { right: [p.sx + 22, p.sy - nh / 2], left: [p.sx - 22 - nw, p.sy - nh / 2], above: [p.sx - nw / 2, p.sy - 22 - nh], below: [p.sx - nw / 2, p.sy + 26] };
-  let best = 'right', least = Infinity;
-  for (const [side, [x, y]] of Object.entries(spots)) {
-    let cost = Math.max(0, 4 - x) + Math.max(0, x + nw - w + 4) + Math.max(0, 4 - y) + Math.max(0, y + nh - h + 4);
-    for (const q of all) {
-      if (q === p) continue;
-      const over = Math.min(x + nw, q.sx + 19) - Math.max(x, q.sx - 19), down = Math.min(y + nh, q.sy + 24) - Math.max(y, q.sy - 17);
-      if (over > 0 && down > 0) cost += 20 + Math.min(over, down);
-    }
-    // On the whole map every name shows at once: none may lie on another.
-    if (name.parentElement.classList.contains('act')) for (const n of named) {
-      const over = Math.min(x + nw, n[2]) - Math.max(x, n[0]), down = Math.min(y + nh, n[3]) - Math.max(y, n[1]);
-      if (over > 0 && down > 0) cost += 30 + Math.min(over, down);
-    }
-    if (cost < least) [best, least] = [side, cost];
+// Where a name covers the least: beside its number, or above or below it, and always whole on the
+// page. `taken` is what lies over the map or is already written on it: [left, top, right, bottom, cost].
+export function nameSpot(nw, nh, p, all, w, h, taken = []) {
+  const on = (at, size, room) => Math.max(4, Math.min(room - 4 - size, at));
+  const beside = [p.sy - nh / 2, p.sy - nh, p.sy, p.sy - nh - 7, p.sy + 7], along = [p.sx - nw / 2, p.sx - 22, p.sx + 22 - nw];
+  const spots = [p.sx + 22, p.sx - 22 - nw].flatMap((x) => beside.map((y) => [x, y])).concat([p.sy - 22 - nh, p.sy + 26].flatMap((y) => along.map((x) => [x, y])));
+  let best = null, least = Infinity;
+  for (const spot of spots) {
+    const x = on(spot[0], nw, w), y = on(spot[1], nh, h);
+    const over = (l, t, r, b) => Math.min(Math.min(x + nw, r) - Math.max(x, l), Math.min(y + nh, b) - Math.max(y, t));
+    let cost = 0;
+    const lies = (by, price) => { if (by > 0) cost += price + by; };
+    for (const q of all) lies(over(q.sx - 19, q.sy - 19, q.sx + 19, q.sy + (q.won ? 24 : 19)), q === p ? 40 : 20); // a won battle's stars hang below it
+    for (const [l, t, r, b, price] of taken) lies(over(l, t, r, b), price);
+    if (cost < least) [best, least] = [[x, y], cost];
   }
-  const [x, y] = spots[best];
-  named.push([x, y, x + nw, y + nh]);
   return best;
 }
 
@@ -474,6 +469,7 @@ const at = (id) => { const p = PLACES.get(id); return p && [px(p.lon), py(p.lat)
 export function createAtlas(box, { onPick, still }) {
   const canvas = box.querySelector('canvas');
   const layer = box.querySelector('.atlas-pins');
+  const button = box.querySelector('.atlas-wide');
   const ctx = canvas.getContext('2d');
   let state = null, view = null, raf = 0, size = { w: 0, h: 0 };
 
@@ -499,7 +495,7 @@ export function createAtlas(box, { onPick, still }) {
     const { w, h } = size;
     const X = (p) => (p[0] - v.x) * v.k + w / 2, Y = (p) => (p[1] - v.y) * v.k + h / 2;
     const items = state.wide ? state.acts.map((a) => ({ key: `act${a.i}`, at: a.at })) : state.pins.map((p) => ({ key: p.id, at: at(p.id), won: p.stars > 0 }));
-    const gap = w < 520 || h < 320 ? 40 : 48;
+    const gap = state.wide && w >= 520 ? 58 : w < 520 || h < 320 ? 40 : 48; // the acts' seals are larger, and all are named
     const laid = spread(items.map((p) => ({ ...p, x: X(p.at), y: Y(p.at) })), gap, w, h, { foot: state.foot?.() ?? 0, corner: [150, 74] });
     paint(ctx, w, h, v, {
       // An act shows its own road and the way in to it; the whole map shows the whole road.
@@ -511,12 +507,28 @@ export function createAtlas(box, { onPick, still }) {
         ...(state.wide ? [] : laid.map((p) => ({ x: p.at[0], y: p.at[1], won: p.won, sx: p.sx, sy: p.sy }))),
       ],
     });
-    const named = [];
+    // The button and the act's card lie over the map: no name may go under them.
+    const foot = state.foot?.() ?? 0, { offsetLeft: bl, offsetTop: bt, offsetWidth: bw, offsetHeight: bh } = button;
+    const taken = [[bl - 5, bt - 5, bl + bw + 5, bt + bh + 5, 200]];
+    if (foot) taken.push([0, h - foot, w, h, 200]);
+    const names = [];
     for (const p of laid) {
       const el = layer.querySelector(`[data-key="${p.key}"]`);
       if (!el) continue;
       el.style.transform = `translate(${p.sx.toFixed(1)}px, ${p.sy.toFixed(1)}px)`;
-      if (settled) el.dataset.side = freeSide(el.querySelector('.pin-name'), p, laid, w, h, named);
+      if (!settled) continue;
+      const name = el.querySelector('.pin-name');
+      names.push({ p, name, nw: name.offsetWidth, nh: name.offsetHeight, at: null });
+    }
+    // On the whole map every name shows at once and none may lie on another, so each is placed
+    // again once the rest have found their places. In an act only the chosen battle's shows.
+    for (let round = state.wide ? 4 : 1; round > 0; round--) for (const n of names) {
+      const others = state.wide ? names.filter((o) => o !== n && o.at).map((o) => [o.at[0], o.at[1], o.at[0] + o.nw, o.at[1] + o.nh, 30]) : [];
+      n.at = nameSpot(n.nw, n.nh, n.p, laid, w, h, [...taken, ...others]);
+    }
+    for (const { p, name, at: [x, y] } of names) {
+      name.style.left = `${Math.round(x - p.sx + 22)}px`; // from the corner of its own 44-pixel button
+      name.style.top = `${Math.round(y - p.sy + 22)}px`;
     }
     box.classList.toggle('settled', settled);
   }
