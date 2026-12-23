@@ -511,7 +511,7 @@ npm run preview
 
 - [docs/development.md](docs/development.md): tests, checks, balance tools and a map of the code.
 - [docs/artwork.md](docs/artwork.md): how the pictures were made.
-- [research/](research/): design notes, including the [first history notes](research/heroes.md).
+- [research/](research/): design notes, including the [first history notes](research/heroes.md) and [how the battles play](research/gameplay-review.md).
 
 **Found a mistake in the history?** Open an issue with the source and the page. The Chronicle and this book are meant to be corrected.
 

@@ -80,6 +80,10 @@ The battle simulation in `src/sim/` is headless and deterministic for a given se
 
 `node scripts/strategies.mjs campaign|skirmish [seeds] [difficulty]` plays the same battles with bots that each follow one rule (only archers, only engines, a mixed army). It shows when a single kind of soldier wins too much.
 
+`node scripts/feel.mjs [seeds] [casual,bold,careful] [difficulty] [battle ids]` plays the campaign the way an ordinary player might, and prints how the battles feel: how many are won, how long nothing happens, how often the lead changes, and how many recruits die at the gate. What it showed, and what changed because of it, is in [research/gameplay-review.md](../research/gameplay-review.md).
+
+A change to how battles play out needs a new `RULES_VERSION` in `src/data.mjs`. It keeps daily records apart, warns before an old replay, and stops two different versions from meeting in multiplayer.
+
 ## Where things are
 
 | Path | Contents |
