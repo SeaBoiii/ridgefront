@@ -130,7 +130,7 @@ export const SPEECHES = {
   12: [
     S('12-start', 'start', 'shurahbil', "Six days they have pressed us. Today *decides* it. Hold the line, and wait for Khalid's horsemen.", 'ستّةَ أيّامٍ وهم يضغطون علينا. واليومَ يُحسَمُ الأمر. اثبتوا في الصفّ، وانتظروا فرسانَ خالد.', 'determined'),
     S('12-foe', 'boss', 'vahan', "Today the empire's whole strength stands here. Not one step *back*!", 'Σήμερα όλη η δύναμη της αυτοκρατορίας στέκεται εδώ. Ούτε ένα βήμα πίσω!', 'shout', { utype: 'vahan' }),
-    S('12-jabalah', 'arrive', 'jabalah', 'You speak my tongue, but you will not take my *kingdom*. Ghassan, ride!', 'تتكلّمونَ لساني، لكنّكم لن تأخذوا مُلكي. يا آلَ غسّان، اركبوا!', 'shout', { utype: 'jabalah' }),
+    S('12-jabalah', 'commanderArrives', 'jabalah', 'You speak my tongue, but you will not take my *kingdom*. Ghassan, ride!', 'تتكلّمونَ لساني، لكنّكم لن تأخذوا مُلكي. يا آلَ غسّان، اركبوا!', 'shout', { utype: 'jabalah' }),
     S('12-turn', 'heroes', 'khalid', 'Cut between their horse and their foot, and the Roman army is *finished*!', 'افصلوا بينَ خيلِهم ورَجْلِهم، وينتهي جيشُ الروم!', 'shout'),
   ],
   25: [
