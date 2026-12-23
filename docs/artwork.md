@@ -16,6 +16,8 @@ Soldiers, horses, camels, elephants, engines, ragdolls and effects are drawn in 
 - **Generated with Higgsfield (GPT Image 2.6):** the desert citadel, the logo, the Red Wadi and the Taurus Snows.
 - **From the campaign expansion:** the Alexandria backdrop. The expansion's other backdrops, fortresses and portraits were repainted with Codex to match the rest of the game.
 
+**The campaign map** is drawn in code (`src/atlas.mjs`), so it is sharp at every zoom. Its look follows the manuscripts of al-Idrisi's *Nuzhat al-mushtaq* (1154): lapis seas with white wavy lines, rivers in green, mountains in bands of dark red, purple and brown, and towns as gold rosettes with red centres ([S. Maqbul Ahmad, "Cartography of al-Sharif al-Idrisi", *The History of Cartography* 2.1, chapter 7](https://www.press.uchicago.edu/books/hoc/HOC_V2_B1/HOC_VOLUME2_Book1_chapter7.pdf)). Those maps put south at the top; this one puts north there. The coastline is [Natural Earth](https://www.naturalearthdata.com/)'s 1:50 million land, in the public domain, cut down by `scripts/atlas-coast.mjs`. Battles stand where the Chronicle's timeline (`src/timeline.mjs`) puts them.
+
 The display type is [Reem Kufi](https://github.com/aliftype/reem-kufi) by Khaled Hosny and the Reem Kufi Project Authors, under the SIL Open Font License 1.1 (`assets/fonts/OFL.txt`). The copy here is cut down to Latin letters, and its space between words is wider than the original's, because labels ran together at small sizes.
 
 The README's pictures of battles and screens are taken from the game itself.

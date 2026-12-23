@@ -242,7 +242,7 @@ kbd {
 .card canvas { width: 100%; height: 58px; flex: 1; min-height: 0; background: radial-gradient(ellipse at 50% 45%, rgba(255, 214, 140, 0.15), transparent 70%); }
 .card { container-type: inline-size; }
 /* Names wrap between words, never inside one; on narrow cards the type shrinks to fit the longest word. */
-.card .name { max-width: 100%; padding: 1px 0; font: 700 clamp(0.75rem, 14.5cqi, 0.75rem)/1.25 var(--display); letter-spacing: 0; text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card .name { max-width: 100%; padding: 1px 0; font: 700 clamp(0.75rem, 14.5cqi, 0.92rem)/1.25 var(--display); letter-spacing: 0; text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .card .cost { display: flex; align-items: center; gap: 4px; font: 700 0.78rem/1.2 var(--display); color: var(--gold); }
 .card .cost::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--gold); }
 .card kbd { position: absolute; top: 4px; left: 4px; font-size: 0.75rem; }
@@ -253,7 +253,9 @@ kbd {
 .card.capped { filter: saturate(0.25) brightness(0.72); }
 .card.trained { animation: cardpop 0.35s ease; }
 @keyframes cardpop { 40% { box-shadow: 0 0 0 2px var(--accent), 0 0 18px rgba(92, 179, 255, 0.5); } }
-.card.new::after { content: "NEW"; position: absolute; right: 4px; top: 4px; padding: 1px 5px; border-radius: 4px; background: var(--gold); color: #2b1d00; font: 800 0.75rem/1.4 var(--display); }
+/* A soldier you have never trained: a gold strip along the top, clear of his face. */
+.card.new { border-color: var(--gold); }
+.card.new::before { content: "New"; align-self: stretch; margin: -4px -4px 2px; padding: 2px 0 1px; background: linear-gradient(#ffdc84, #e0a93a); color: #2b1d00; font: 800 0.75rem/1.2 var(--display); letter-spacing: 0.12em; text-align: center; text-transform: uppercase; }
 
 .orders { display: flex; flex-direction: column; gap: 4px; padding-left: 14px; border-left: 1px solid var(--line); min-width: 294px; }
 .stance { display: flex; gap: 5px; }
@@ -2107,7 +2109,8 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
   .card canvas { height: 38px; }
   .card kbd { display: none; }
   .card .cost { font-size: 0.75rem; }
-  .card.new::after { font-size: 0.75rem; }
+  .card.new::before { content: none; }
+  .card.new .short { background: var(--gold); color: #2b1d00; border-radius: 3px; padding: 0 5px; }
   /* Defend, Hold, Attack, Tactics and the Forge: five square buttons under the right thumb. */
   .orders { flex: none; flex-direction: row; align-items: stretch; gap: 4px; width: auto; padding-left: 6px; }
   .stance { display: flex; gap: 4px; }
@@ -2402,7 +2405,15 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
 
 /* Key badges sit in their own corner, on a backing, clear of the icon and the word. */
 .order kbd, .tool kbd { padding: 0 4px; border-radius: 4px; background: rgba(12, 9, 18, 0.85); line-height: 1.35; }
-@media (min-height: 521px) and (min-width: 1101px) { .order { padding: 0 24px 0 10px; } }
+@media (min-height: 521px) and (min-width: 1101px) {
+  .order { min-width: 0; gap: 6px; padding: 9px 18px 0 8px; } /* the word sits below its key */
+  .tool-row { gap: 3px; }
+  .tool-row .tool { flex: 1 1 auto; min-width: 0; padding-left: 0; padding-right: 0; letter-spacing: 0; } /* a longer word gets a wider button */
+}
+@media (min-height: 521px) and (min-width: 1101px) and (max-width: 1320px) {
+  .order { gap: 4px; padding: 9px 14px 0 4px; font-size: 0.86rem; }
+  .order .hud-ico { width: 22px; height: 22px; }
+}
 
 /* The Last Stand's wave line always shows, even where citadel names give way to the bars. */
 .app.survival #fort-enemy .fort-name { display: block; }
@@ -2590,3 +2601,188 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
   .menu .menu-btn:not(.primary) .ico { width: 22px; height: 22px; }
   .menu .menu-btn:not(.primary) span { font-size: 0.82rem; letter-spacing: 0.02em; }
 }
+
+/* ------------------------------------------------------------------ the campaign map */
+.atlas {
+  position: relative; flex: 0 0 auto; min-height: 0; overflow: hidden; border-radius: 12px; border: 1px solid var(--gold-dim);
+  background: #1f4f86; box-shadow: 0 0 0 3px #120d10, 0 0 0 4px var(--gold-line), 0 10px 30px rgba(0, 0, 0, 0.45); margin: 4px;
+}
+.atlas canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.atlas-pins { position: absolute; inset: 0; }
+.atlas-pin {
+  position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; padding: 0; border: 0; background: none; display: grid; place-items: center;
+  color: #2b1408; opacity: 0; transition: opacity 0.25s ease;
+}
+.atlas.settled .atlas-pin { opacity: 1; }
+.atlas-pin b {
+  display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font: 700 0.95rem/1 var(--display);
+  background: radial-gradient(circle at 50% 32%, #fff4d6, #e8d0a0); border: 2px solid #4a2717; box-shadow: 0 0 0 2px rgba(255, 240, 208, 0.75), 0 3px 8px rgba(30, 12, 4, 0.5);
+  transition: transform 0.14s ease;
+}
+.atlas-pin.won b { background: radial-gradient(circle at 50% 30%, #ffe394, #dfa32c); }
+/* A battle of this game's own telling stands on a square turned on its corner. */
+.atlas-pin.tale b { position: relative; background: none; border: 0; box-shadow: none; }
+.atlas-pin.tale b::before {
+  content: ""; position: absolute; inset: 3px; z-index: -1; border-radius: 6px; transform: rotate(45deg); border: 2px solid #4a2717;
+  background: radial-gradient(circle at 40% 30%, #fff4d6, #e8d0a0); box-shadow: 0 0 0 2px rgba(255, 240, 208, 0.75), 2px 2px 8px rgba(30, 12, 4, 0.5);
+}
+.atlas-pin b { isolation: isolate; }
+.atlas-pin.tale.won b::before { background: radial-gradient(circle at 40% 30%, #ffe394, #dfa32c); }
+.atlas-pin.tale:disabled b::before { background: #bda883; border-color: rgba(74, 39, 23, 0.6); box-shadow: none; }
+.atlas-pin.tale.selected b { box-shadow: none; }
+.atlas-pin.tale.selected b::before { border-color: #14386b; box-shadow: 0 0 0 3px var(--accent), 0 0 18px 4px rgba(92, 179, 255, 0.55); }
+.atlas-pin:not(.tale):disabled b { background: #bda883; color: rgba(60, 36, 20, 0.6); border-color: rgba(74, 39, 23, 0.6); box-shadow: none; }
+.atlas-pin:hover:not(:disabled) b { transform: scale(1.12); }
+.atlas-pin.selected { z-index: 3; }
+.atlas-pin.selected:not(.tale) b { border-color: #14386b; box-shadow: 0 0 0 3px var(--accent), 0 0 18px 4px rgba(92, 179, 255, 0.55), 0 3px 8px rgba(30, 12, 4, 0.5); }
+.atlas-pin.next::before {
+  content: ""; position: absolute; inset: 1px; border-radius: 50%; border: 3px solid #c02d1d; animation: pin-call 1.7s ease-out infinite;
+}
+@keyframes pin-call { from { transform: scale(0.8); opacity: 0.95; } to { transform: scale(1.55); opacity: 0; } }
+.atlas-pin .pin-stars {
+  position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); padding: 0 4px; border-radius: 6px; background: rgba(48, 22, 10, 0.88); color: #ffd66b;
+  font: 700 0.75rem/1.05 var(--body); letter-spacing: 0; white-space: nowrap; pointer-events: none;
+}
+.pin-name {
+  position: absolute; top: 50%; left: 44px; transform: translateY(-50%); padding: 3px 8px; border-radius: 6px; background: rgba(250, 234, 198, 0.94); color: #3a1c0c; border: 1px solid rgba(74, 39, 23, 0.55);
+  font: 700 0.8rem/1.15 var(--display); white-space: nowrap; pointer-events: none; box-shadow: 0 2px 6px rgba(30, 12, 4, 0.35);
+}
+.atlas-pin[data-side="left"] .pin-name { left: auto; right: 44px; }
+.atlas-pin[data-side="above"] .pin-name { top: 0; left: 50%; transform: translate(-50%, -100%); }
+.atlas-pin[data-side="below"] .pin-name { top: 48px; left: 50%; transform: translate(-50%, 0); }
+.atlas-pin .pin-name { opacity: 0; transition: opacity 0.12s ease; }
+.atlas-pin.selected .pin-name, .atlas-pin:hover .pin-name, .atlas-pin.act .pin-name { opacity: 1; }
+.atlas-pin:hover { z-index: 4; }
+.atlas-pin.act b { width: 38px; height: 38px; background: radial-gradient(circle at 50% 30%, #ffe394, #dfa32c); }
+.atlas-pin.act.locked b { background: #bda883; color: rgba(60, 36, 20, 0.75); }
+.atlas-pin.act.done b { background: radial-gradient(circle at 50% 30%, #c9f0cf, #5fae7c); }
+.atlas-wide {
+  position: absolute; top: 10px; right: 10px; z-index: 5; min-height: 36px; padding: 0 14px; border: 1px solid rgba(255, 230, 180, 0.5); border-radius: 999px;
+  background: rgba(34, 16, 8, 0.82); color: #ffe9bd; font: 700 0.82rem/1 var(--display); letter-spacing: 0.04em;
+}
+.atlas-wide:hover { background: rgba(70, 36, 16, 0.92); }
+.atlas-switch { display: none; margin-left: auto; }
+
+/* Wide windows: the acts across the top, then the battles, the map and the chosen battle. */
+@media (min-width: 1100px) and (min-height: 600px) {
+  #screen-campaign .panel { width: min(96vw, 1560px); max-width: none; height: min(95vh, 1040px); }
+  #screen-campaign .campaign { grid-template: auto minmax(0, 1fr) / minmax(270px, 340px) minmax(0, 1fr) minmax(310px, 390px); gap: 12px 14px; }
+  .campaign-left { display: contents; }
+  .campaign .acts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .campaign .act-path { display: contents; }
+  .campaign .acts .act-tab, .campaign .acts .act-path .act-tab.locked { width: auto; min-width: 0; max-width: none; min-height: 56px; }
+  .campaign .acts .act-tab.locked { flex-direction: column; justify-content: center; gap: 3px; }
+  .campaign .acts .act-tab.locked strong { display: block; color: var(--muted); font-size: 0.8rem; text-align: center; }
+  .campaign .acts .act-tab.locked strong::after { content: none; }
+  .campaign .levels { grid-area: 2 / 1; }
+  .campaign .atlas { grid-area: 2 / 2; }
+  .campaign .act-card { grid-area: 2 / 2; align-self: end; z-index: 2; margin: 14px; background-image: none !important; background: rgba(24, 14, 10, 0.86); }
+  .campaign .act-card::before { content: none; }
+  .campaign.whole .levels { display: none; }
+  .campaign.whole .atlas, .campaign.whole .act-card { grid-column: 1 / 3; }
+  .campaign .level-detail { grid-area: 2 / 3; }
+  .campaign .level { grid-template-columns: 58px minmax(0, 1fr) auto; gap: 9px; padding-right: 9px; }
+  .campaign .level .lthumb { height: 46px; }
+  .campaign .level .lfoe { display: none; }
+  .campaign .level .lstars { font-size: 0.8rem; letter-spacing: 0; }
+}
+/* Narrower: the map takes the list's place when asked for. */
+@media (max-width: 1099px), (max-height: 599px) {
+  .atlas { display: none; }
+  .atlas-switch { display: block; min-height: 40px; }
+  #screen-campaign .stars-total { margin-left: 14px; }
+  .atlas-pin.act .pin-name { display: none; }
+  .campaign[data-map="on"] .levels, .campaign[data-map="on"] .act-card { display: none; }
+  .campaign[data-map="on"] .atlas { display: block; flex: 1 1 auto; min-height: 150px; }
+}
+/* A phone held upright has room for the map above the battles. */
+@media (max-width: 640px) and (min-height: 600px) {
+  .atlas-switch { display: none; }
+  .campaign .atlas { display: block; flex: 0 0 clamp(170px, 27vh, 260px); }
+  .campaign .act-card { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .atlas-pin.next::before { animation: none; opacity: 0.7; } }
+.reduce-motion .atlas-pin.next::before { animation: none; opacity: 0.7; }
+.atlas-key { display: none; color: var(--soft); font-size: 0.78rem; }
+.atlas-key::before { content: ""; display: inline-block; width: 9px; height: 9px; margin: 0 8px 0 4px; transform: rotate(45deg); border: 1.5px solid #f0d9a4; border-radius: 2px; }
+@media (min-width: 1100px) and (min-height: 600px) { .atlas-key { display: inline; } }
+
+/* ------------------------------------------------------------------ lessons that point */
+.lesson {
+  position: fixed; z-index: 9; align-items: center; gap: 12px; max-width: min(340px, calc(100vw - 16px)); padding: 9px 8px 10px 14px;
+  border: 1px solid var(--gold); border-radius: 12px; background: linear-gradient(#2a2130, #17111d); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+}
+.app .lesson:not([hidden]) { display: flex; animation: lesson-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.3), lesson-nod 1.6s ease-in-out 0.5s infinite; }
+.lesson::after {
+  content: ""; position: absolute; left: var(--at, 50%); bottom: -8px; width: 14px; height: 14px; margin-left: -7px; transform: rotate(45deg);
+  border: solid var(--gold); border-width: 0 1px 1px 0; background: #17111d;
+}
+.lesson.under::after { bottom: auto; top: -8px; border-width: 1px 0 0 1px; background: #2a2130; }
+.lesson-words { display: grid; grid-template-columns: 1fr auto; gap: 1px 12px; min-width: 0; }
+.lesson strong { font: 700 1.05rem/1.2 var(--display); color: var(--gold); }
+.lesson-n { font: 700 0.95rem/1.3 var(--display); font-variant-numeric: tabular-nums; }
+.lesson p { grid-column: 1 / 3; margin: 0; font-size: 0.92rem; line-height: 1.35; }
+.lesson .link-btn { flex: none; min-height: 32px; font-size: 0.82rem; }
+.lesson-close { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: var(--muted); }
+.lesson-close:hover { color: var(--text); background: rgba(255, 255, 255, 0.07); }
+@keyframes lesson-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes lesson-nod { 50% { transform: translateY(-5px); } }
+.card.taught, .order.taught, .tool.taught, .horn.taught, .horn-toggle.taught, .trap-btn.taught { border-color: var(--gold); animation: taught 1.6s ease-in-out infinite; }
+.card.taught canvas { opacity: 1; filter: none; }
+@keyframes taught { 0%, 100% { box-shadow: inset 0 0 0 1px var(--gold), inset 0 0 12px rgba(242, 193, 78, 0.25); } 50% { box-shadow: inset 0 0 0 2px #ffe08a, inset 0 0 26px rgba(242, 193, 78, 0.6); } }
+@media (max-height: 520px), (max-width: 640px) {
+  .lesson { max-width: min(300px, calc(100vw - 16px)); gap: 6px; padding: 6px 4px 7px 12px; }
+  .lesson strong { font-size: 0.95rem; }
+  .lesson p { font-size: 0.85rem; line-height: 1.3; }
+}
+@media (pointer: coarse) { .lesson-close { width: 44px; height: 44px; } .lesson .link-btn { min-height: 44px; padding: 0 6px; } .speech-skip kbd { display: none; } }
+@media (prefers-reduced-motion: reduce) { .app .lesson:not([hidden]) { animation: none; } .card.taught, .order.taught, .tool.taught, .horn.taught, .horn-toggle.taught, .trap-btn.taught { animation: none; box-shadow: inset 0 0 0 2px #ffe08a; } }
+.reduce-motion .lesson:not([hidden]), .reduce-motion .taught { animation: none; }
+/* Words across the sky, and a card to read, are never on screen together. */
+#announce.show ~ .tip-card { visibility: hidden; }
+
+/* ------------------------------------------------------------------ the dock fills its band */
+@media (min-width: 1101px) and (min-height: 521px) {
+  /* Early battles have few soldiers to train: each gets a broad card, with his picture beside his name. */
+  .cards:not(:has(.card:nth-child(5))) .card { display: grid; grid-template: auto 1fr 1fr / 42% 1fr; column-gap: 8px; align-items: center; flex: 0 1 186px; max-width: 186px; padding: 4px 8px 6px 4px; }
+  .cards:not(:has(.card:nth-child(5))) .card canvas { grid-area: 2 / 1 / 4 / 2; width: 100%; height: 100%; }
+  .cards:not(:has(.card:nth-child(5))) .card .name { grid-area: 2 / 2; align-self: end; font-size: 1rem; text-align: left; overflow: visible; }
+  .cards:not(:has(.card:nth-child(5))) .card .cost-row { grid-area: 3 / 2; align-self: start; justify-content: flex-start; padding-top: 3px; }
+  .cards:not(:has(.card:nth-child(5))) .card .cost { font-size: 1rem; gap: 6px; }
+  .cards:not(:has(.card:nth-child(5))) .card .cost::before { width: 12px; height: 12px; }
+  .cards:not(:has(.card:nth-child(5))) .card.new::before { grid-column: 1 / 3; margin-right: -8px; }
+  /* With no tools yet, the orders themselves are big. */
+  .orders:not(:has(.tool:not(.fs-off))) .stance { gap: 8px; }
+  .orders:not(:has(.tool:not(.fs-off))) .order { flex-direction: column; height: 98px; padding: 8px 6px 6px; font-size: 1.05rem; }
+  .orders:not(:has(.tool:not(.fs-off))) .hud-ico { width: 48px; height: 48px; }
+  .orders:not(:has(.tool:not(.fs-off))) .tool-row { display: none; }
+}
+
+/* ------------------------------------------------------------------ the result: what you won, then how */
+.result-note[hidden] { display: none; }
+.unlock-row.recruit { position: relative; align-items: center; gap: 16px; padding: 10px 16px 10px 10px; border: 1px solid var(--gold); border-radius: 12px; overflow: hidden; background: linear-gradient(100deg, rgba(240, 193, 75, 0.24), rgba(240, 193, 75, 0.05) 70%); animation: recruit-in 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2) 1.1s backwards; }
+.unlock-row.recruit::before { content: ""; position: absolute; left: 62px; top: 50%; width: 340px; height: 340px; margin: -170px; background: repeating-conic-gradient(rgba(255, 224, 138, 0.2) 0 9deg, transparent 9deg 24deg); -webkit-mask: radial-gradient(closest-side, #000 15%, transparent); mask: radial-gradient(closest-side, #000 15%, transparent); animation: rays 40s linear infinite; }
+.unlock-row.recruit > * { position: relative; }
+.unlock-row.recruit canvas { width: 104px; height: 104px; flex: none; }
+.unlock-row.recruit strong { font-size: 1.5rem; color: var(--gold); }
+@keyframes rays { to { transform: rotate(360deg); } }
+@keyframes recruit-in { from { opacity: 0; transform: translateY(14px) scale(0.96); } }
+.result.defeat .result-note { padding: 10px 14px; border-left: 3px solid var(--gold); border-radius: 0 8px 8px 0; background: rgba(240, 193, 75, 0.08); color: var(--text); font-size: 0.98rem; text-align: left; }
+@media (min-width: 760px) {
+  .modal-card.result { width: min(900px, 100%); }
+  .result-cols { display: grid; grid-template-columns: 1.12fr 1fr; gap: 22px; align-items: start; }
+  .result-side { padding-left: 22px; border-left: 1px solid var(--line); }
+  .result-side .stats { margin-top: 6px; }
+  .result.defeat .result-main:not(:has(.honours:not([hidden]))) { align-self: center; }
+}
+@media (max-height: 520px) {
+  .unlock-row.recruit { gap: 10px; padding: 6px 10px 6px 6px; }
+  .unlock-row.recruit canvas { width: 72px; height: 72px; }
+  .unlock-row.recruit strong { font-size: 1.15rem; }
+  .result-cols { gap: 14px; }
+  .result-side { padding-left: 14px; }
+  .modal-card .brief-scene h2:not(.result-title) { max-width: 62%; font-size: 1.3rem; }
+}
+@media (prefers-reduced-motion: reduce) { .unlock-row.recruit, .unlock-row.recruit::before { animation: none; } }
+.reduce-motion .unlock-row.recruit, .reduce-motion .unlock-row.recruit::before { animation: none; }
+@media (max-height: 520px) { .modal-card.brief { width: min(720px, 100%); } }

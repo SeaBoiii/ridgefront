@@ -7,7 +7,7 @@ export const FORT_BASE = 490;   // the foot of a citadel's walls
 
 // The lane has depth: z = 0 is its far edge, 1 its near one. Nearer men stand lower and larger.
 export const laneY = (z) => GROUND_Y - LANE_DEPTH / 2 + z * LANE_DEPTH;
-export const depth = (z) => 0.9 + z * 0.16;
+export const depth = (z) => 0.87 + z * 0.25;
 
 // Oil and embers burn; a sapper's stakes do not.
 export const burns = (hazard) => hazard.kind !== 'stakes';

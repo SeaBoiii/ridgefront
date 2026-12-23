@@ -1,5 +1,6 @@
 // Ridgefront: menus, HUD, input and the frame loop. The simulation lives in sim/,
 // drawing in render/, and sound in audio.mjs; this file wires them together.
+import { createAtlas, actPlace, isTale } from './atlas.mjs';
 import { UNITS, SHORT_NAME, CORE_TRAINABLE, TRAINABLE, COMBAT_TYPES, RESEARCH, ALL_RESEARCH, MAPS, DIFFICULTIES, CAMPAIGN, ACTS, CORE_LEVELS, TIPS, FACTIONS, HERO_TYPES, MUSTER_POOL, MUSTER_SLOTS, DRILLS, DAMAGE, BRACE, unitName, levelNo, prevLevel, nextLevel } from './data.mjs';
 import { campaignStars, honourProgress, reliefText } from './honours.mjs';
 import { objectiveStatus, objectiveSummary, OBJECTIVE_NAME, trapRiders } from './sim/objectives.mjs';
@@ -537,6 +538,8 @@ let selectedTrial = null;
 let selectedAct = null;
 // On a phone the campaign shows one thing at a time: the act's battles, or one battle's details.
 let campView = 'list';
+let atlas = null; // the painted map beside the battles
+let atlasWide = false; // the whole map, an act at a time, instead of the chosen act
 const PHONE = matchMedia('(max-width: 640px)');
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 const actOf = (id) => ACTS.findIndex((a) => a.levels.includes(id));
@@ -785,10 +788,12 @@ function renderCampaign(focus = false) {
     card.classList.toggle('done', done);
     card.innerHTML = `<span class="act-card-kicker">Act ${ROMAN[selectedAct]}${done ? ' · Complete' : ''}</span><strong></strong><p></p><div class="act-card-foot"><span class="chip"></span><span class="chip gold">${stars} / ${act.levels.length * 3} ★</span>${iron ? `<span class="iron-badge">${iron} Iron</span>` : ''}${unlocks.length ? '<span class="chip act-unlocks"></span>' : ''}</div><span class="act-bar"><i style="width:${(won / act.levels.length) * 100}%"></i></span>`;
     card.querySelector('strong').textContent = act.name;
-    card.querySelector('p').textContent = `${act.blurb} Against ${foes.join(' and ')}.`;
+    card.querySelector('p').textContent = /against/i.test(act.blurb) ? act.blurb : `${act.blurb} Against ${foes.map((f) => `the ${f}`).join(' and ')}.`;
     card.querySelector('.chip').textContent = `${won} of ${act.levels.length} battles won`;
     const uEl = card.querySelector('.act-unlocks');
     if (uEl) uEl.textContent = `Unlocks: ${unlocks.join(', ')}`;
+    // Which numbers on the map are history's, and which are this game's.
+    if (act.levels.some(isTale)) card.querySelector('.act-card-foot').append(Object.assign(el('span', 'atlas-key'), { textContent: act.levels.every(isTale) ? 'A tale of our own, set where it might have been' : 'Square: a tale of our own, set where it might have been' }));
     const again = [];
     if (progress.seen[`road-${selectedAct}`] && interludeFor(selectedAct)) again.push(['The road here', () => road.interlude(selectedAct, () => audio.playMusic('menu'))]);
     if (selectedAct === ACTS.length - 1 && progress.seen.epilogue) again.push(["The road's end", () => openEpilogue(false)]);
@@ -822,7 +827,7 @@ function renderCampaign(focus = false) {
     const kind = objKind(lvl);
     b.innerHTML = `<span class="lthumb" style="background-image:url(assets/art/${map.art})"><b>${levelNo(lvl.id)}</b></span><span class="lbody"><strong></strong><span class="lmeta"><span class="obj-badge obj-${kind}">${OBJECTIVE_NAME[kind]}</span>${hardWon ? '<span class="iron-badge">Iron</span>' : ''}<span class="lmap"></span></span></span><span class="lstars">${starText(stars)}</span>`;
     b.querySelector('strong').textContent = lvl.name;
-    b.querySelector('.lmap').textContent = `${map.name} · ${FACTIONS[lvl.enemy.faction].name}`;
+    b.querySelector('.lmap').append(map.name, Object.assign(el('span', 'lfoe'), { textContent: ` · ${FACTIONS[lvl.enemy.faction].name}` }));
     b.addEventListener('click', () => {
       audio.ui('click');
       selectedLevel = lvl.id;
@@ -861,6 +866,7 @@ function renderCampaign(focus = false) {
       list.append(li);
     }
   }
+  renderAtlas();
   if (focus) list.querySelector('.level.selected')?.focus({ preventScroll: true });
   list.querySelector('.level.selected')?.scrollIntoView({ block: 'nearest' });
   rail.querySelector('.act-tab.selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -916,6 +922,68 @@ function renderCampaign(focus = false) {
   cta.disabled = !unlocked(lvl);
   cta.addEventListener('click', () => launchCampaign(lvl.id));
 }
+
+// The map shows the same battles as the list: every number on it is a battle to pick.
+function renderAtlas() {
+  atlas ??= createAtlas($('atlas'), {
+    still: () => settings.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches,
+    onPick: ({ act, level }) => {
+      audio.ui('click');
+      if (act != null) {
+        atlasWide = false;
+        selectedAct = act;
+        const ids = ACTS[act].levels;
+        const pick = CAMPAIGN.find((l) => ids.includes(l.id) && unlocked(l) && !progress.stars[l.id]) ?? CAMPAIGN.find((l) => l.id === ids[0]);
+        selectedLevel = pick.id;
+      } else {
+        selectedLevel = level;
+        campView = 'detail';
+      }
+      selectedTrial = null;
+      renderCampaign();
+    },
+  });
+  const won = (id) => (progress.stars[id] ?? 0) > 0;
+  const route = CAMPAIGN.filter((l) => won(l.id)).map((l) => l.id);
+  const next = CAMPAIGN.find((l) => unlocked(l) && !won(l.id))?.id ?? null;
+  const here = ACTS[selectedAct].levels;
+  document.querySelector('#screen-campaign .campaign').classList.toggle('whole', atlasWide);
+  $('atlas-wide').textContent = atlasWide ? `Act ${ROMAN[selectedAct]}` : 'Whole map';
+  atlas.show({
+    wide: atlasWide,
+    act: selectedAct,
+    selected: selectedTrial ? null : selectedLevel,
+    next,
+    route,
+    others: route.filter((id) => atlasWide || !here.includes(id)),
+    pins: here.map((id) => {
+      const lvl = CAMPAIGN.find((l) => l.id === id);
+      return { id, no: levelNo(id), name: lvl.name, stars: progress.stars[id] ?? 0, open: unlocked(lvl) };
+    }),
+    acts: ACTS.map((a, i) => ({
+      i, name: a.name, roman: ROMAN[i], at: actPlace(a.levels), done: a.levels.every(won),
+      open: unlocked(CAMPAIGN.find((l) => l.id === a.levels[0])),
+    })),
+    // The act's card lies over the foot of the map on wide screens: keep the battles above it.
+    foot: () => (getComputedStyle($('act-card')).gridArea === getComputedStyle($('atlas')).gridArea ? $('act-card').offsetHeight + 12 : 0),
+  });
+}
+$('atlas-wide').addEventListener('click', () => {
+  audio.ui('click');
+  atlasWide = !atlasWide;
+  renderAtlas();
+});
+// Where there is no room for both, the map and the list of battles take turns.
+$('atlas-switch').addEventListener('click', () => {
+  audio.ui('click');
+  const camp = document.querySelector('#screen-campaign .campaign');
+  const on = camp.dataset.map !== 'on';
+  camp.dataset.map = on ? 'on' : 'off';
+  $('atlas-switch').textContent = on ? 'Battles' : 'Map';
+  $('atlas-switch').setAttribute('aria-pressed', on);
+  if (on) campView = 'list';
+  renderCampaign();
+});
 
 const DETAIL_BACK = '<button type="button" class="detail-back">‹ Act battles</button>';
 document.getElementById('level-detail').addEventListener('click', (e) => {
@@ -2862,6 +2930,8 @@ function startBattle(cfg) {
   $('modal-relic').hidden = true;
   $('command').hidden = true;
   $('tip').hidden = true;
+  $('lesson').hidden = true;
+  unmarkLesson();
   $('toasts').innerHTML = '';
   toastLine.length = 0;
   hideMenus();
@@ -2925,6 +2995,8 @@ function startBattle(cfg) {
     $('brief-honours').classList.remove('all');
     const bonus = level.honours?.length ?? 0;
     $('brief-more').hidden = short === level.brief && !bonus;
+    // The button sits under what it opens: the rest of the words, or the rest of the goals.
+    $(short === level.brief ? 'brief-honours' : 'brief-text').after($('brief-more'));
     $('brief-more').textContent = short === level.brief ? `Show ${bonus} bonus goal${bonus === 1 ? '' : 's'}` : 'Read more';
     const fromTitle = !!cfg.fromTitle && cfg.mode === 'campaign';
     $('brief-campaign').hidden = !fromTitle;
@@ -3012,6 +3084,8 @@ function honourItem(text, earned, detail = '') {
 function beginAnnounce() {
   const g = S.game;
   if (!g) return;
+  // A commander about to speak has the field: the briefing has just named the battle.
+  if (settings.speeches !== false && S.cfg.mode === 'campaign' && S.startHeard !== speechKey() && speechesFor(S.cfg.level).some((sp) => sp.on === 'start')) return;
   if (S.cfg.mode === 'drill') announce(g.level.name, g.level.surviveUntil ? `Hold out for ${fmtTime(g.level.surviveUntil)}` : `Break the ${FACTIONS[g.faction].fort}`, 'teal');
   else if (g.level) announce(g.level.name, g.level.objective?.label ?? `Break the ${FACTIONS[g.faction].fort}`, 'teal');
   else if (g.mode === 'survival') announce('Last Stand', 'The first wave is coming. Dig in.', 'teal');
@@ -3039,6 +3113,8 @@ function leaveBattle() {
   $('modal-brief').hidden = true;
   $('modal-relic').hidden = true;
   $('tip').hidden = true;
+  $('lesson').hidden = true;
+  unmarkLesson();
   $('command').hidden = true;
   app.dataset.screen = 'menu';
   requestAnimationFrame(() => renderer.resize());
@@ -3178,7 +3254,7 @@ function buildCards() {
   S.lineup.forEach((type, idx) => {
     const def = UNITS[type];
     const key = idx + 1;
-    const b = el('button', `card${type === newUnit && type !== 'miner' ? ' new' : ''}`);
+    const b = el('button', `card${type === newUnit && type !== 'miner' && type !== 'blade' && !progress.seen[`trained-${type}`] ? ' new' : ''}`);
     b.type = 'button';
     const cost = S.game.costOf(tid, type);
     const uname = unitName(type, S.game, tid);
@@ -3540,7 +3616,11 @@ function trainUnit(type) {
     recordCmd({ c: 'train', u: type });
     audio.ui('buy');
     S.tips?.flag(`train-${type}`);
-    cardEls[type]?.b.classList.remove('new');
+    if (cardEls[type]?.b.classList.contains('new')) {
+      cardEls[type].b.classList.remove('new');
+      progress.seen[`trained-${type}`] = true;
+      saveProgress();
+    }
     return;
   }
   audio.ui('error');
@@ -4090,7 +4170,7 @@ function setupTips() {
   if (level?.tutorial) {
     queue.push(
       { id: 'intro', when: () => g.time > 1.5, doneOn: 'train-miner' },
-      { id: 'blade', when: (t) => flags.has('train-miner') || t.since > 10, doneOn: 'train-blade' },
+      { id: 'blade', when: (t) => flags.has('train-miner') || t.since > 10, tally: () => [Math.min(5, g.count('player', 'blade') + (g.teams.player.queues.blade?.count ?? 0)), 5] },
       { id: 'attack', when: () => g.count('player', 'blade') >= 5, doneOn: 'stance-attack' },
       { id: 'control', when: (t) => flags.has('stance-attack') || t.since > 70, doneOn: 'control' },
     );
@@ -4104,6 +4184,8 @@ function setupTips() {
   for (const item of queue) {
     if (item.id === 'hold') item.doneOn = 'stance-hold';
     if (item.id === 'control') item.doneOn = 'control';
+    // A lesson about one kind of soldier is learnt by training him.
+    if (LESSON_CARD[item.id]) item.doneOn ??= `train-${LESSON_CARD[item.id]}`;
   }
   // Mangonels exist for walls that will not fall: suggest them once a battle drags on untouched.
   if (g.teams.player.allowed.has('catapult') && g.teams.enemy.fortress && !progress.seen.siegeNudge) {
@@ -4131,11 +4213,16 @@ function updateTips() {
   if (!T || !settings.tips || !g || g.status !== 'playing') return;
   const now = performance.now() / 1000;
   // A tip stays until it is dismissed or done: no racing to read it mid-battle.
-  if (T.current) return;
-  // One thing at a time: no new tip while a commander speaks or a new control is shown.
-  if (S.speech || S.coach) return;
+  if (T.current) {
+    placeLesson();
+    return;
+  }
+  if (S.coach) return;
   const next = T.queue[0];
   if (!next) return;
+  // One thing at a time: no card to read while a commander speaks. A lesson that points at its
+  // control sits by the dock, out of his way, and need not wait.
+  if (S.speech && !lessonTarget(next.id)) return;
   // A lesson already done (a Miner bought during the opening speech) is skipped, not shown late.
   if (next.skip?.() || !tipReady(next.id) || (next.doneOn && T.done?.(next.doneOn))) {
     T.queue.shift();
@@ -4160,15 +4247,85 @@ function updateTips() {
 
 // Touchscreens get tips in their own words (tap the card) instead of keys and right-clicks.
 const touchFirst = () => (S.mouse.seen ? S.mouse.pointerType === 'touch' : !!window.matchMedia?.('(pointer: coarse)').matches);
-function openTip(id) {
+// Where each lesson points: at the control it is about. People learn a control by using it, not by
+// reading of it in a corner (research/whole-game-review.md), so the lesson stands beside it, says
+// its piece in a line, and goes when the thing is done.
+const LESSON_CARD = {
+  intro: 'miner', blade: 'blade', archer: 'archer', shield: 'shield', brace: 'shield', elephant: 'shield', lancer: 'lancer', storm: 'storm',
+  mubariz: 'mubariz', catapult: 'catapult', siegeNudge: 'catapult', sapper: 'sapper', banner: 'banner', horsearcher: 'horsearcher', ballista: 'ballista',
+};
+const LESSON_AT = {
+  attack: '[data-stance="attack"]', chains: '[data-stance="defend"]', raidDefend: '[data-stance="defend"]', hold: '[data-stance="hold"]', holdArchers: '[data-stance="hold"]',
+  control: '#control-btn', shelter: '#miners-btn', vein: '#miners-btn', forge: '#forge-btn', resolve: '#resolve-strip', trap: '#trap-btn',
+};
+function lessonTarget(id) {
+  // On screen, that is: a phone hides the orders while you command a soldier.
+  const shown = (e) => (e && e.offsetWidth && e.offsetHeight && getComputedStyle(e).visibility !== 'hidden' ? e : null);
+  if (LESSON_CARD[id]) return shown(cardEls[LESSON_CARD[id]]?.b);
+  const target = LESSON_AT[id] && document.querySelector(LESSON_AT[id]);
+  if (!target) return null;
+  // On a phone the tools and the horn are in trays: point at the button that opens the tray.
+  return shown(target) ?? (target.closest('#tools') ? shown($('tactics-btn')) : target.closest('#horn-wrap') ? shown($('horn-btn')) : null);
+}
+const lessonLine = (tip) => tip.brief ?? tip.text;
+function openTip(id, { full = false } = {}) {
   const tip = TIPS[id];
   if (!tip) return;
-  $('tip-title').textContent = tip.title;
-  $('tip-text').textContent = (touchFirst() && tip.touch) || keyText(tip.text);
-  $('tip').hidden = false;
-  $('tip-replay').hidden = false;
   const T = S.tips;
-  $('tip-prev').hidden = !T || T.history.length < 2;
+  const points = !full && !!lessonTarget(id);
+  const long = (touchFirst() && tip.touch) || keyText(tip.text);
+  $('lesson-title').textContent = tip.title;
+  $('lesson-line').textContent = lessonLine(tip);
+  $('tip-title').textContent = tip.title;
+  $('tip-text').textContent = full ? long : lessonLine(tip);
+  $('tip-more').hidden = full || !tip.brief;
+  $('lesson').hidden = !points;
+  $('tip').hidden = points;
+  $('tip-replay').hidden = points;
+  $('tip-prev').hidden = !full || !T || T.history.length < 2;
+  if (points) placeLesson(true);
+  else unmarkLesson();
+}
+function unmarkLesson() {
+  document.querySelector('.taught')?.classList.remove('taught');
+}
+// Keep the lesson over its control (cards scroll, trays open, the window turns), and its count true.
+function placeLesson(now = false) {
+  const T = S.tips;
+  if (!T?.current || $('lesson').hidden) return;
+  const t = performance.now();
+  if (!now && t - (placeLesson.at ?? 0) < 200) return;
+  placeLesson.at = t;
+  const tally = T.current.tally?.();
+  $('lesson-n').hidden = !tally;
+  if (tally) {
+    $('lesson-n').textContent = `${tally[0]} of ${tally[1]}`;
+    if (tally[0] >= tally[1]) {
+      closeTip();
+      return;
+    }
+  }
+  const target = lessonTarget(T.current.id);
+  if (!target) {
+    openTip(T.current.id);
+    return;
+  }
+  if (!target.classList.contains('taught')) {
+    unmarkLesson();
+    target.classList.add('taught');
+    target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }
+  const box = $('lesson');
+  const r = target.getBoundingClientRect();
+  const w = box.offsetWidth;
+  const x = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+  box.style.left = `${Math.round(x)}px`;
+  // Over its control, or under one that is itself at the top of the screen.
+  const under = r.top < innerHeight * 0.4;
+  box.classList.toggle('under', under);
+  box.style.top = under ? `${Math.round(r.bottom + 14)}px` : 'auto';
+  box.style.bottom = under ? 'auto' : `${Math.round(innerHeight - r.top + 14)}px`;
+  box.style.setProperty('--at', `${Math.round(Math.max(18, Math.min(w - 18, r.left + r.width / 2 - x)))}px`);
 }
 
 // Show a tip now, ahead of the queue: the moment something happens is the moment to learn it.
@@ -4182,7 +4339,7 @@ function teach(id, { once = false } = {}) {
     progress.seen[id] = true;
     saveProgress();
   }
-  T.queue.unshift({ id, when: () => true, doneOn: { shelter: 'shelter', holdArchers: 'stance-hold' }[id] });
+  T.queue.unshift({ id, when: () => true, doneOn: { shelter: 'shelter', holdArchers: 'stance-hold', raidDefend: 'stance-defend', chains: 'stance-defend' }[id] ?? (LESSON_CARD[id] && `train-${LESSON_CARD[id]}`) });
   if (T.current && T.current.id !== id) closeTip();
   T.lastClose = 0;
 }
@@ -4193,7 +4350,7 @@ function replayTip(step = -1) {
   if (!T?.history.length) return;
   T.cursor = (T.cursor + step + T.history.length) % T.history.length;
   T.current = { id: T.history[T.cursor], replay: true };
-  openTip(T.history[T.cursor]);
+  openTip(T.history[T.cursor], { full: true });
 }
 
 function closeTip() {
@@ -4201,6 +4358,19 @@ function closeTip() {
   S.tips.current = null;
   S.tips.lastClose = performance.now() / 1000;
   $('tip').hidden = true;
+  $('lesson').hidden = true;
+  $('tip-replay').hidden = false;
+  unmarkLesson();
+}
+$('lesson-close').addEventListener('click', () => {
+  audio.ui('click');
+  closeTip();
+});
+for (const id of ['tip-more', 'lesson-more']) {
+  $(id).addEventListener('click', () => {
+    audio.ui('click');
+    if (S.tips?.current) openTip(S.tips.current.id, { full: true });
+  });
 }
 $('tip-close').addEventListener('click', () => {
   audio.ui('click');
@@ -4717,6 +4887,7 @@ function showResult() {
   const level = g.level;
   let stars = 0;
   let note = '';
+  let newSoldier = null; // who this victory brings to the next battle
   const next = $('result-next');
   next.hidden = false;
   S.epilogueDue = false;
@@ -4776,7 +4947,7 @@ function showResult() {
       S.epilogueDue = !nextLvl && !cfg.trial && !progress.seen.epilogue;
       next.textContent = nextLvl ? 'Next battle' : S.epilogueDue ? "The road's end" : 'Finish';
       if (cfg.campaignDiff === 'hard') note = 'Iron Medal earned on Hard difficulty.';
-      if (nextLvl?.unlock && nextLvl.unlock !== level.unlock && !prev) note += `${note ? ' ' : ''}Unlocked: ${nextLvl.name}, with the ${UNITS[nextLvl.unlock].name}.`;
+      if (nextLvl?.unlock && nextLvl.unlock !== level.unlock && !prev) newSoldier = nextLvl.unlock;
       if (level.epilogue) note = `${level.epilogue}${note ? ` ${note}` : ''}`;
       if (won.stars > stars) note += `${note ? ' ' : ''}Honours from earlier attempts still count: ${won.stars} stars in all.`;
     } else {
@@ -4896,7 +5067,19 @@ function showResult() {
     }
     if (news.length) saveProgress();
   }
+  const newsBox = $('result-news');
   unlockBox.innerHTML = '';
+  newsBox.innerHTML = '';
+  // A new soldier is the prize of the battle: he steps up first, and is named for what he does.
+  if (newSoldier) {
+    const def = UNITS[newSoldier];
+    const row = el('div', 'unlock-row recruit');
+    row.innerHTML = '<canvas aria-hidden="true"></canvas><div><small>A new soldier joins you</small><strong></strong><span></span></div>';
+    row.querySelector('strong').textContent = def.name;
+    row.querySelector('span').textContent = def.desc;
+    unlockBox.append(row);
+    portrait(row.querySelector('canvas'), newSoldier, { w: 104, h: 104, team: tid, game: g });
+  }
   for (const [icon, kicker, name, line] of news) {
     const row = el('div', 'unlock-row');
     row.innerHTML = '<img alt=""><div><small></small><strong></strong><span></span></div>';
@@ -4904,9 +5087,11 @@ function showResult() {
     row.querySelector('small').textContent = kicker;
     row.querySelector('strong').textContent = name;
     row.querySelector('span').textContent = line;
-    unlockBox.append(row);
+    newsBox.append(row);
   }
-  unlockBox.hidden = !news.length;
+  newsBox.hidden = !news.length;
+  unlockBox.hidden = !unlockBox.children.length;
+  $('result-note').hidden = !note;
   $('modal-result').hidden = false;
   // The field, and whoever holds it now, either side of the word.
   $('result-scene').style.backgroundImage = `url(assets/art/${g.map.art})`;
@@ -6016,7 +6201,7 @@ function endSpeech(skipped, rally = true) {
     } else audio.armyRoar(sh.sp.on !== 'start');
     const dur = sh.sp.on === 'start' ? 4 : 7;
     sendOrRun({ c: 'rally', dur }, () => g.rally('player', dur));
-    if (!skipped) toast('Rallied: your soldiers fight harder for a few seconds', 'gold');
+    if (!skipped && g.units.some((u) => u.team === 'player' && !u.dead && u.def.combat)) toast('Rallied: your soldiers fight harder for a few seconds', 'gold');
   }
 }
 $('speech-skip').addEventListener('click', () => endSpeech(true));

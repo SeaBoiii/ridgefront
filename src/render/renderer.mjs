@@ -211,8 +211,9 @@ export class Renderer {
     const cssH = Math.max(200, rect.height);
     this.canvas.width = Math.round(cssW * dpr);
     this.canvas.height = Math.round(cssH * dpr);
-    // Crop more sky on wide, short windows; keep it on tall ones.
-    this.top = clamp(Math.round(130 - (cssW / cssH - 1.4) * 40), 60, 130);
+    // Crop more sky on wide, short windows; keep it on tall ones. The battle is the picture: a wide
+    // window has the width to spare, so there the camera stands closer to the men.
+    this.top = clamp(Math.round(135 + (cssW / cssH - 1.4) * 70), 135, 225);
     const baseScale = cssH / (VIEW_H - this.top);
     const z = this.cam.zoom ?? 1;
     const scale = baseScale * z;

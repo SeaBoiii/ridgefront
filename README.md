@@ -439,6 +439,11 @@ A battle still undecided at 8:00 enters the **siege hour**: walls take more from
 - **Multiplayer.** A 1v1 skirmish or a Last Stand for two, connected directly with an invite code. Any battle can be saved as a **replay**.
 - **New Game+.** Winning at Balkh opens the **War Council**: a doctrine, a gambit, your own seven units, and veterans who remember their battles.
 
+<p align="center"><img src="docs/readme/ui-campaign.webp" alt="The campaign map open at Act VI: five battles from Pelusium to Dongola, joined by the road, beside their list and the details of the first" width="100%"></p>
+<p align="center"><sub>The campaign map. Each battle stands where it was fought; square pins are tales of the game's own.</sub></p>
+
+The map is painted in the colours of the atlas al-Idrisi made for King Roger II of Sicily,[^loc-idrisi] finished in 1154:[^maqbul-idrisi] blue seas with white waves, green rivers, mountains in dark red bands, and gold rosettes with red centres for towns.[^maqbul-idrisi] It is a style five centuries younger than the war, not a map its soldiers carried. His maps have south at the top; this one keeps north there.[^loc-idrisi]
+
 <p align="center"><img src="docs/readme/ui-council.webp" alt="The War Council, open at the Retinue: three veterans with their ranks, records and traits" width="75%"></p>
 
 <p align="center"><img src="docs/readme/maps.webp" alt="The nineteen battlefields, from the Red Wadi to the Steppe of Khorasan" width="100%"></p>
@@ -614,6 +619,8 @@ Wikipedia is used below for four articles on folklore and weapons, as a way in r
 [^bal-mantlet]: Al-Baladhuri I, pp. 84–85, with the translator's note on the *dabbaba*.
 [^bal-elephant-gate]: Al-Baladhuri I, pp. 446–447.
 [^wiki-ifrit]: ["Ifrit"](https://en.wikipedia.org/wiki/Ifrit), Wikipedia; Qur'an 27:39.
+[^loc-idrisi]: ["Al-Idrisi's Masterpiece of Medieval Geography"](https://blogs.loc.gov/maps/2022/01/al-idrisis-masterpiece-of-medieval-geography/), *Worlds Revealed*, Library of Congress, January 2022.
+[^maqbul-idrisi]: S. Maqbul Ahmad, ["Cartography of al-Sharīf al-Idrīsī"](https://www.press.uchicago.edu/books/hoc/HOC_V2_B1/HOC_VOLUME2_Book1_chapter7.pdf), *The History of Cartography* 2.1 (University of Chicago Press, 1992), ch. 7: the date at the opening, the colours in appendix 7.1.
 [^rawi-ghoul]: Ahmed Al-Rawi, ["The Mythical Ghoul in Arabic Culture"](https://ocf.berkeley.edu/%7Eculturalanalysis/volume8/pdf/ghouls.pdf), *Cultural Analysis* 8 (2009), pp. 45–69, especially pp. 55–56.
 [^bal-kahin]: Al-Baladhuri I, p. 360, translator's note.
 [^wiki-suluk]: ["Su'luk"](https://en.wikipedia.org/wiki/Su%27luk), Wikipedia; and A. Arazi, "Ṣuʿlūk", *Encyclopaedia of Islam*, 2nd ed., IX, pp. 863–868.

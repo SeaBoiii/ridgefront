@@ -83,7 +83,7 @@
         <span class="tip-kicker">Field orders</span>
         <h3 id="tip-title"></h3>
         <p id="tip-text"></p>
-        <div class="tip-actions"><button class="link-btn" id="tip-prev" type="button" hidden>‹ Earlier orders</button><button class="link-btn" id="tip-close" type="button">Got it</button></div>
+        <div class="tip-actions"><button class="link-btn" id="tip-prev" type="button" hidden>‹ Earlier orders</button><button class="link-btn" id="tip-more" type="button">Tell me more</button><button class="link-btn" id="tip-close" type="button">Got it</button></div>
       </aside>
       <button type="button" class="front-cue hud-only" id="front-cue" hidden><span>See the front</span><kbd data-key="strike">Space</kbd></button>
       <button class="tip-replay hud-only" id="tip-replay" type="button" hidden title="Tips: reopen the tips from this battle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V7"/><path d="M6 3a2 2 0 0 0-2 2v2h3M9 9h7M9 13h7M9 17h4"/></svg><span>Tips</span></button>
@@ -124,6 +124,12 @@
     </div>
 
     <!-- Command dock -->
+    <!-- A lesson stands over the control it is about, and points at it. -->
+    <aside class="lesson hud-only" id="lesson" hidden role="status">
+      <div class="lesson-words"><strong id="lesson-title"></strong><b class="lesson-n" id="lesson-n" hidden></b><p id="lesson-line"></p></div>
+      <button type="button" class="link-btn" id="lesson-more">More</button>
+      <button type="button" class="lesson-close" id="lesson-close" aria-label="Got it"><svg class="x-mark" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
+    </aside>
     <footer class="dock hud-only" id="dock">
       <div class="purse">
         <div class="gold"><span class="coin" aria-hidden="true"></span><strong id="gold">0</strong></div>
@@ -223,12 +229,18 @@
     <section class="screen panel-screen" id="screen-campaign" aria-label="Campaign">
       <div class="panel wide">
         <header class="panel-head"><button type="button" class="back" data-go="title">‹ Back</button><h2>Campaign</h2>
+          <button type="button" class="ghost atlas-switch" id="atlas-switch" aria-pressed="false">Map</button>
           <span class="stars-total" id="stars-total"></span>
         </header>
         <div class="council-bar" id="war-council" aria-label="War Council"></div>
         <div class="campaign">
           <div class="campaign-left">
             <nav class="acts" id="acts" role="tablist" aria-label="Acts"></nav>
+            <div class="atlas" id="atlas" aria-hidden="true">
+              <canvas></canvas>
+              <div class="atlas-pins"></div>
+              <button type="button" class="atlas-wide" id="atlas-wide" tabindex="-1">Whole map</button>
+            </div>
             <div class="act-card" id="act-card" aria-live="polite"></div>
             <ol class="levels" id="levels"></ol>
           </div>
@@ -658,6 +670,11 @@
               <p>The Chronicle's notes on the commanders and battles were researched with OpenAI Codex from the Encyclopaedia of Islam, Encyclopaedia Iranica, al-Tabari and modern historians; each entry lists its sources. Faceless ink figures stand in for the people of the period.</p>
             </article>
             <article class="credit-card">
+              <i class="credit-ico" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M6 11l9-4 10 4 9-4v22l-9 4-10-4-9 4z"/><path d="M15 7v22M25 11v22"/></svg></i>
+              <h3>The campaign map</h3>
+              <p>Drawn in code after the maps of al-Idrisi's geography of 1154: lapis seas with white waves, green rivers, banded mountains and gold rosettes for towns. The coast is from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>, in the public domain.</p>
+            </article>
+            <article class="credit-card">
               <i class="credit-ico" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M8 32 17 8h6l9 24M12 23h16"/></svg></i>
               <h3>Type</h3>
               <p>Reem Kufi by Khaled Hosny and the Reem Kufi Project Authors, under the SIL Open Font License 1.1, with its word space widened for this game.</p>
@@ -758,14 +775,21 @@
           <p class="result-kicker" id="result-kicker">Campaign · The Caravan Road</p>
           <h2 class="result-title" id="result-title">Victory</h2>
         </header>
-        <div class="stars" id="result-stars"></div>
-        <ul class="honours result-honours" id="result-honours" hidden aria-label="Honours"></ul>
-        <dl class="stats" id="result-stats"></dl>
-        <figure class="result-chart" id="result-chart" hidden><canvas width="460" height="96" aria-label="Army strength through the battle"></canvas><figcaption></figcaption></figure>
-        <p class="result-ace" id="result-ace" hidden></p>
-        <p class="result-note" id="result-note"></p>
-        <div class="result-unlock" id="result-unlock" hidden></div>
-        <p class="result-drill" id="result-drill" hidden></p>
+        <div class="result-cols">
+          <div class="result-main">
+            <div class="stars" id="result-stars"></div>
+            <div class="result-unlock" id="result-unlock" hidden></div>
+            <ul class="honours result-honours" id="result-honours" hidden aria-label="Honours"></ul>
+            <p class="result-note" id="result-note"></p>
+          </div>
+          <div class="result-side">
+            <dl class="stats" id="result-stats"></dl>
+            <figure class="result-chart" id="result-chart" hidden><canvas width="460" height="96" aria-label="Army strength through the battle"></canvas><figcaption></figcaption></figure>
+            <p class="result-ace" id="result-ace" hidden></p>
+            <p class="result-drill" id="result-drill" hidden></p>
+            <div class="result-unlock" id="result-news" hidden></div>
+          </div>
+        </div>
         <div class="modal-actions">
           <button type="button" class="ghost" data-act="quit">Menu</button>
           <button type="button" class="ghost" data-act="restart">Retry</button>
