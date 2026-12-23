@@ -7,7 +7,7 @@ import { PRESETS, RULES, dailyChallenge, recentDays, recordDaily, dailyRecord, a
 test('the daily challenge is the same for everyone on a day and changes from day to day', () => {
   const a = dailyChallenge('2026-12-06');
   assert.deepEqual(dailyChallenge('2026-12-06'), a);
-  assert.match(a.code, /^20261206-R2-/);
+  assert.match(a.code, /^20261206-R3-/);
   assert.ok(RULES.includes(a.preset));
   const days = recentDays('2026-12-06', 30).map(dailyChallenge);
   assert.ok(new Set(days.map((d) => d.seed)).size === 30, 'each day has its own seed');

@@ -10,6 +10,12 @@
 // Tribes and the outlaw confederacy are fictional. No prophet, caliph or member of the
 // Prophet's family is depicted.
 
+// The rules of war have changed this many times. Bump it with any change to how a battle plays out
+// (src/sim, or the numbers here): the same orders then lead somewhere else, so daily records are
+// kept apart, an old replay says so before it plays, and two devices with different rules will not
+// start a battle together.
+export const RULES_VERSION = 3;
+
 export const VIEW_H = 600;          // logical world units visible vertically
 export const GROUND_Y = 512;        // centre line of the battle lane
 export const LANE_DEPTH = 78;       // vertical spread of the lane (pseudo depth): ranks stand apart, not in a heap
@@ -1510,6 +1516,8 @@ export const TIPS = {
   siegeNudge: { title: 'Bring up a Mangonel', brief: 'It hits walls from beyond their tower.', text: 'Their walls have not been touched. A Mangonel throws further than their tower reaches and hits walls hardest of all: keep a line in front of it and riders away from it.' },
   forge: { title: 'The Forge', brief: 'Spend spare gold on upgrades for this battle.', text: 'Spare gold? Open the Forge ([forge]). Each upgrade shows the soldiers it improves, costs as much as two or three of them and lasts the whole battle: worth it once your line is safe, not while it is breaking. Pick a second and it waits its turn.', touch: 'Spare gold? Tap Forge. Each upgrade shows the soldiers it improves, costs as much as two or three of them and lasts the whole battle: worth it once your line is safe, not while it is breaking. Pick a second and it waits its turn.' },
   raidDefend: { title: 'Raiders at the veins!', brief: 'Call your soldiers back to the mines.', text: 'Press [defend]: your soldiers fall back to the walls and the mines, and meet the raiders there. Attack again once they are beaten.', touch: 'Tap Defend: your soldiers fall back to the walls and the mines, and meet the raiders there. Attack again once they are beaten.' },
+  mend: { title: 'Fall back and mend', brief: 'Hurt soldiers heal beside your own gate.', text: 'Your army is badly hurt. Press [defend] to bring it home: soldiers near your gate and out of the fight are bandaged, and go back out whole.', touch: 'Your army is badly hurt. Tap Defend (the shield) to bring it home: soldiers near your gate and out of the fight are bandaged, and go back out whole.' },
+  gather: { title: 'Inside the gate', brief: 'Recruits wait there, then sally out together.', text: 'They are at your gate in strength, so your recruits wait inside until there are enough to break out together. Press [attack] to send them out now.', touch: 'They are at your gate in strength, so your recruits wait inside until there are enough to break out together. Tap Attack (the crossed swords) to send them out now.' },
   shelter: { title: 'Raiders at the veins!', brief: 'Bring your miners inside the walls.', text: 'Press [miners] to shelter your miners. Inside the walls they are safe, add an arrow to the tower for every three, and keep earning from the inner vein. Press [miners] again once the raiders are gone.', touch: 'Tap Mining to shelter your miners. Inside the walls they are safe, add an arrow to the tower for every three, and keep earning from the inner vein. Tap it again once the raiders are gone.' },
   vein: { title: 'Safe income', brief: 'Sheltered miners still earn a little gold.', text: 'Sheltered miners still earn: see "vein" under your gold. Enemies who fall in your own third of the field leave spoils too, so holding the gate pays for your counter-attack.' },
   holdArchers: { title: 'Out of their reach', brief: 'Gather your line beyond their arrows, then push.', text: 'Their archers outrange your swordsmen. Right-click the field (or press [hold]) to plant a Hold banner where your line gathers safely, then push through together, or let your own archers answer.', touch: 'Their archers outrange your swordsmen. Tap Hold (the flag), then tap the field to plant a banner where your line gathers safely, then push through together, or let your own archers answer.' },

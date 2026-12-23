@@ -725,6 +725,51 @@ describe('unit cards', () => {
   });
 });
 
+// A card pressed too soon is not refused: it waits its turn, one at a time, and can be called off.
+describe('next in line', () => {
+  for (const vp of [{ name: 'laptop', width: 1280, height: 720 }, { name: 'phone, sideways', width: 844, height: 390, touch: true }]) {
+    test(`${vp.name}: a unit there is no gold for yet is marked Next, and trained when there is`, async () => {
+      const page = await open(vp, 'veteran');
+      await goTo(page, 'skirmish');
+      await press(page, vp, '#skirmish-start');
+      await page.waitForFunction(() => document.querySelector('.app').dataset.screen === 'battle', null, { timeout: 30000 });
+      await page.evaluate(() => document.querySelector('#modal-brief:not([hidden]) .cta')?.click());
+      await page.waitForTimeout(400);
+      const purse = (gold) => page.evaluate((n) => { window.ridgefront.S.game.teams.player.gold = n; }, gold);
+      const state = () => page.evaluate(() => {
+        const { S } = window.ridgefront;
+        return {
+          next: S.nextUp,
+          tagged: [...document.querySelectorAll('.card')].flatMap((c, i) => (c.querySelector('.next-tag').hidden ? [] : [S.lineup[i]])),
+          queued: Object.fromEntries(S.lineup.map((t) => [t, S.game.teams.player.queues[t].count])),
+        };
+      });
+      const [one, two] = await page.evaluate(() => { const { S } = window.ridgefront; S.game.teams.player.incomeMult = 0; return S.lineup.filter((t) => t !== 'miner').slice(0, 2); });
+      const card = (t) => page.evaluate((x) => window.ridgefront.S.lineup.indexOf(x) + 1, t).then((n) => `.cards .card:nth-child(${n})`);
+      await purse(0);
+      await press(page, vp, await card(one));
+      await press(page, vp, await card(two));
+      await press(page, vp, await card(two));
+      await page.waitForTimeout(200);
+      let s = await state();
+      assert.deepEqual([s.next, s.tagged], [two, [two]], 'one at a time, and pressing again keeps it');
+      assert.equal(s.queued[two], 0);
+      await page.evaluate((sel) => document.querySelector(sel).click(), `${await card(two)} .next-tag`);
+      await page.waitForTimeout(200);
+      s = await state();
+      assert.deepEqual([s.next, s.tagged], [null, []], 'the tag calls it off');
+      await press(page, vp, await card(one));
+      await purse(5000);
+      await page.waitForFunction((t) => window.ridgefront.S.game.teams.player.queues[t].count === 1, one, { timeout: 5000 });
+      await page.waitForTimeout(200);
+      s = await state();
+      assert.deepEqual([s.next, s.tagged], [null, []], 'once, not for ever');
+      assert.equal(s.queued[one], 1);
+      await page.context().close();
+    });
+  }
+});
+
 // Added to the Home Screen there is no address bar, and the page runs under the phone's clock and
 // camera: nothing may be left as an empty strip up there, and nothing may be hidden by them.
 describe('installed app', () => {

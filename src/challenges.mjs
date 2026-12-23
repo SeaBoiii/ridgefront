@@ -3,11 +3,12 @@
 // battlefield, enemy, commander, rules and random seed; the last week can be replayed. Rewards
 // are cosmetic only (see the achievements in meta.mjs).
 
-import { MAPS, FACTIONS } from './data.mjs';
+import { MAPS, FACTIONS, RULES_VERSION } from './data.mjs';
 import { Rng } from './sim/rng.mjs';
 
-// Bump when the rules or the generator change, so old records are kept apart from new ones.
-export const RULESET = 2;
+// Changes with the rules (or bump it here if the generator changes), so old records are kept apart
+// from new ones.
+export const RULESET = RULES_VERSION;
 
 export const PRESETS = [
   { id: 'standard', name: 'Standard', desc: 'The usual rules of war.' },

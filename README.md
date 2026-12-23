@@ -326,6 +326,15 @@ Act IV, and the raiders of Act I, come out of Arabia's stories. None of this is 
 
 Break their walls before they break yours.
 
+### When it goes badly
+
+- **Fall back before you are broken.** Press **Defend**. Soldiers beside your own gate, and out of the fight for a few seconds, are bandaged and go back out whole.
+- **Do not feed the siege one man at a time.** While you defend against a stronger force, your recruits wait inside the gate and come out together. **Attack** or **Hold** sends them out at once.
+- **Guard your engines.** A Mangonel left alone in front of a wall brings the garrison out for it. You are told three seconds before the gates open.
+- **Ask early.** Press a card you cannot pay for yet and it is marked *Next*: he is trained as soon as the gold is there.
+
+The enemy lives by the same rules. Its wounded mend and its recruits gather too, so follow up a victory in the field quickly.
+
 ### Who beats whom
 
 | Against | Send |

@@ -2,6 +2,7 @@
 // Replays store initial Game options + [tick, teamBit, cmd] tuples (~1-3 KB per battle)
 // so any battle replays bit-identically at 0.5x–4x speed or verifies headlessly in Node.
 import { Game } from './game.mjs';
+import { RULES_VERSION } from '../data.mjs';
 
 const REPLAY_MAGIC = 'RF1:';
 const CMD_FIELDS = ['c', 'u', 's', 'x', 'm', 'f', 'id', 'i', 'dur'];
@@ -94,6 +95,7 @@ export class ReplayRecorder {
   toData() {
     return {
       v: 1,
+      rules: RULES_VERSION,
       meta: this.meta,
       endTick: this.endTick,
       endHash: this.endHash,
@@ -138,6 +140,10 @@ export function decodeReplay(str) {
   }
   return parsed;
 }
+
+// Fought under other rules of war? Then the same orders may lead somewhere else. (Replays from
+// before the rules were numbered carry no number.)
+export const sameRules = (data) => (data?.rules ?? 2) === RULES_VERSION;
 
 export class ReplayPlayer {
   constructor(data) {

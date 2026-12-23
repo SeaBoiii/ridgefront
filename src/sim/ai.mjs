@@ -290,6 +290,7 @@ export class AIController {
     this.planHoldX = null;
 
     if (this.style === 'raid') this.raid(team, army, theirs, threats);
+    if (this.cfg.abilities !== false) this.sally(team, army, foeArmy);
     if (this.cfg.tactics) this.tactics(team, army, foeArmy, threats, lead);
 
     // Shelter miners when raided and outmatched.
@@ -298,6 +299,36 @@ export class AIController {
       if (raided && myPower < threatPower * 1.1) g.setMinerMode(this.id, 'shelter');
       else if (team.minerMode === 'shelter' && !threats.length) g.setMinerMode(this.id, 'work');
     }
+  }
+
+  // Engines that pound the walls out of the tower's reach, with too few soldiers to guard them,
+  // are gone for: the fastest men and riders gather, and three seconds later the gates open.
+  sally(team, army, foeArmy) {
+    const g = this.game;
+    const wall = g.wallX(team);
+    if (wall == null) return;
+    if (this.sallyPrep) {
+      if (g.time < this.sallyPrep.at) return;
+      const party = this.sallyPrep.ids.map((id) => g.unitMap.get(id)).filter((u) => u && !u.dead && !u.order);
+      this.sallyPrep = null;
+      this.nextSally = g.time + 30;
+      if (party.length < 2) return;
+      for (const u of party) u.order = { kind: 'sally', until: g.time + 24, flank: !!(u.def.charge || u.def.mount) };
+      return;
+    }
+    if (g.time < (this.nextSally ?? 0) || team.stance === 'attack') return;
+    const out = (u) => team.dir * (u.x - wall);
+    const engines = foeArmy.filter((u) => u.def.armor === 'engine' && out(u) < u.def.atk.range + 60);
+    if (!engines.length) return;
+    const far = engines.reduce((s, u) => s + out(u), 0) / engines.length;
+    const escort = foeArmy.filter((u) => u.def.armor !== 'engine' && out(u) < far + 160);
+    const party = army
+      .filter((u) => !u.def.ranged && !u.def.commander && !u.chain && !u.sheltered && u.hp > u.maxHp * 0.4)
+      .sort((a, b) => b.def.speed - a.def.speed || a.id - b.id)
+      .slice(0, 6);
+    if (party.length < 2 || power(party) < power(escort) * 0.8) return;
+    this.sallyPrep = { at: g.time + 3, ids: party.map((u) => u.id) };
+    this.announce('sally', 'The gates open! They are coming out for your siege engines. Guard them!');
   }
 
   // The full hand: things you can do too, that an easier commander never does.
