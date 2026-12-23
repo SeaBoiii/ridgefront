@@ -954,7 +954,7 @@ export class Renderer {
         case 'cavalryRaid':
           if (e.team !== (this.localTeam ?? 'player')) this.pushAlert(e.x, 'Enemy riders!', 'danger');
           break;
-        case 'arrive': {
+        case 'commanderArrives': {
           const au = game.unitMap.get(e.id);
           if (au) this.pushAlert(au.x, 'Enemy commander arrives!', 'warn');
           break;

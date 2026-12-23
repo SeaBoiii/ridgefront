@@ -25,7 +25,7 @@ test('every campaign battle opens with a speech, and every speech can be voiced 
     assert.ok(sp.native, `${sp.id}: nothing to speak`);
     assert.equal(sentences(sp.native).length, sentences(sp.text).length, `${sp.id}: spoken and subtitle sentences differ`);
     assert.ok(speechWords(sp.text).length > 2);
-    if (who.foe) assert.ok((sp.on === 'boss' || sp.on === 'arrive') && sp.utype, `${sp.id}: an enemy speaks when he takes the field`);
+    if (who.foe) assert.ok((sp.on === 'boss' || sp.on === 'commanderArrives') && sp.utype, `${sp.id}: an enemy speaks when he takes the field`);
   }
 });
 

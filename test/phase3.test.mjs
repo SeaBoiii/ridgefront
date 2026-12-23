@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MAPS } from '../src/data.mjs';
+import { MAPS, CAMPAIGN } from '../src/data.mjs';
+import { Game } from '../src/sim/game.mjs';
 import { biomeLight, depthInk } from '../src/render/rig.mjs';
 import { Effects, GroundWear } from '../src/render/effects.mjs';
 import { Compositor } from '../src/render/gl/compositor.mjs';
@@ -49,6 +50,34 @@ test('the compositor stays out of the way when WebGL2 or the page is missing', (
   c.setEnabled(true);
   assert.equal(c.enabled, false, 'it cannot be switched on without WebGL2');
   assert.equal(c.render({}), false);
+});
+
+test('an enemy commander rides in to a war horn, and only your own people make it home', () => {
+  const game = new Game({ mode: 'campaign', levelDef: CAMPAIGN.find((l) => l.name === 'The Yarmouk'), seed: 7 });
+  game.drainEvents();
+  // What is heard for these events. There is no sound card here, so the calls are written down.
+  const heard = (events) => {
+    const calls = [];
+    const audio = Object.assign(Object.create(AudioEngine.prototype), {
+      ctx: { state: 'running', currentTime: 0 }, last: new Map(), voices: 0, spatial: () => ({ pan: 0, vol: 1 }),
+      sample: (name) => calls.push(name), ui: (kind) => calls.push(kind),
+    });
+    audio.handleEvents(events, { x: 0 });
+    return calls;
+  };
+  const about = (id) => game.drainEvents().filter((e) => e.id === id && /arrive/i.test(e.type));
+
+  const [jabalah] = game.spawnGroup('enemy', ['jabalah']);
+  const rides = about(jabalah.id);
+  assert.deepEqual(rides.map((e) => e.type), ['commanderArrives']);
+  assert.deepEqual(heard(rides), ['war_horn']);
+
+  const wagon = game.spawn('player', 'wagon', 300);
+  wagon.goal = 301;
+  game.tick(0.05);
+  const home = about(wagon.id);
+  assert.deepEqual(home.map((e) => e.type), ['arrive']);
+  assert.deepEqual(heard(home), ['ready']);
 });
 
 test('AudioEngine biome reverb, faction voices, mono mode, and Siege Hour tempo work headlessly', () => {
