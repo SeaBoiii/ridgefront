@@ -10,6 +10,12 @@
 // Tribes and the outlaw confederacy are fictional. No prophet, caliph or member of the
 // Prophet's family is depicted.
 
+// The rules of war have changed this many times. Bump it with any change to how a battle plays out
+// (src/sim, or the numbers here): the same orders then lead somewhere else, so daily records are
+// kept apart, an old replay says so before it plays, and two devices with different rules will not
+// start a battle together.
+export const RULES_VERSION = 3;
+
 export const VIEW_H = 600;          // logical world units visible vertically
 export const GROUND_Y = 512;        // centre line of the battle lane
 export const LANE_DEPTH = 78;       // vertical spread of the lane (pseudo depth): ranks stand apart, not in a heap
@@ -629,15 +635,15 @@ export const CAMPAIGN = [
     tips: ['night', 'beacons'],
     brief: "Night on the caravan road. Outlaws have fallen on a caravan camped in the Red Wadi, and in the dark they are everywhere and nowhere. Your soldiers carry lanterns, so the outlaws can always see you, but your archers can only shoot what the fire shows them. Light the four beacons along the wadi one by one, and the dark will have nowhere left to hide.",
     epilogue: "The night raid is the game's fiction. Caravans crossing Arabia did travel with guards and watch-fires against raiders like the Sa'alik, the outlaw poets of the desert.",
-    player: { gold: 500, miners: 4, start: ['blade', 'blade', 'archer'] },
+    player: { gold: 550, miners: 4, start: ['blade', 'blade', 'blade', 'archer', 'archer'] },
     enemy: {
-      faction: 'ember', difficulty: 'recruit', units: ['miner', 'blade', 'archer'], fortressHp: 3000, turret: 0, gold: 250, miners: 3, incomeMult: 0.7, research: 0, attackRatio: 1.8,
+      faction: 'ember', difficulty: 'recruit', units: ['miner', 'blade', 'archer'], fortressHp: 3000, turret: 0, gold: 150, miners: 3, incomeMult: 0.55, research: 0, attackRatio: 2,
       start: ['blade', 'blade', 'archer'],
       script: [
         { t: 55, spawn: ['blade', 'blade'], douse: true, msg: 'Raiders slip through the dark towards your beacon!' },
         { t: 125, spawn: ['blade', 'blade', 'archer'], douse: true, msg: 'More of them, creeping for the fire!' },
-        { t: 205, spawn: ['blade', 'blade', 'blade', 'archer'], douse: true, msg: 'The outlaws come for the beacons again!' },
-        { t: 290, spawn: ['blade', 'blade', 'blade', 'archer', 'archer'], douse: true, msg: 'Their last band comes out of the rocks!' },
+        { t: 205, spawn: ['blade', 'blade', 'archer'], douse: true, msg: 'The outlaws come for the beacons again!' },
+        { t: 290, spawn: ['blade', 'blade', 'blade', 'archer'], douse: true, msg: 'Their last band comes out of the rocks!' },
       ],
     },
   },
@@ -649,13 +655,13 @@ export const CAMPAIGN = [
     units: ['miner', 'blade', 'archer'],
     brief: 'At the northern rim of the Red Wadi, a sandstone ridge divides the blazing salt flats. Outlaw bowmen claim the crest to out-shoot any line below. Seize the high ground first, where soldiers shoot 20% farther and strike harder, then break their camp and open the road north to Iraq.',
     epilogue: 'With the northern flats cleared, the caravan road out of the Red Wadi lay open toward the frontier of Iraq.',
-    player: { gold: 450, miners: 4, start: ['blade', 'archer'] },
+    player: { gold: 450, miners: 4, start: ['blade', 'blade', 'archer'] },
     enemy: {
-      faction: 'ember', difficulty: 'recruit', units: ['miner', 'blade', 'archer'], fortressHp: 2100, gold: 180, miners: 3, incomeMult: 0.8, attackRatio: 1.4,
-      start: ['blade', 'archer', 'archer'],
+      faction: 'ember', difficulty: 'recruit', units: ['miner', 'blade', 'archer'], fortressHp: 2100, gold: 150, miners: 3, incomeMult: 0.72, attackRatio: 1.5,
+      start: ['blade', 'archer'],
       script: [
-        { t: 85, spawn: ['blade', 'blade', 'archer', 'archer'], msg: 'Outlaw bowmen rush for the high ridge!' },
-        { t: 180, spawn: ['blade', 'blade', 'blade', 'archer', 'archer'], stance: 'attack', msg: 'The salt-flat raiders press from the crest!' },
+        { t: 85, spawn: ['blade', 'blade', 'archer'], msg: 'Outlaw bowmen rush for the high ridge!' },
+        { t: 180, spawn: ['blade', 'blade', 'archer', 'archer'], stance: 'attack', msg: 'The salt-flat raiders press from the crest!' },
       ],
     },
     tips: ['archer', 'hold'],
@@ -669,11 +675,11 @@ export const CAMPAIGN = [
     },
     units: ['miner', 'blade', 'archer', 'shield'], unlock: 'shield',
     brief: 'North to Iraq, where flooded reed channels split the frontier around a single firm-ground rise. Seize the dry island in the centre: your archers shoot farther from the ridge while Persian horsemen bog down in the reeds. Brace Spearmen against volleys, then push.',
-    player: { gold: 550, miners: 3 },
+    player: { gold: 550, miners: 4, start: ['shield', 'archer'] },
     enemy: {
-      hardIncome: 1.3, faction: 'persian', difficulty: 'recruit', units: ['miner', 'blade', 'archer', 'shield'], fortressHp: 1800, gold: 200, miners: 3, incomeMult: 0.8, attackRatio: 1.45,
+      hardIncome: 1.3, faction: 'persian', difficulty: 'recruit', units: ['miner', 'blade', 'archer', 'shield'], fortressHp: 2100, gold: 200, miners: 3, incomeMult: 0.75, attackRatio: 1.5,
       script: [
-        { t: 70, spawn: ['blade', 'blade', 'blade', 'archer', 'archer'], msg: 'A Persian war band wades out of the reeds!' },
+        { t: 70, spawn: ['blade', 'blade', 'archer', 'archer'], msg: 'A Persian war band wades out of the reeds!' },
         { t: 165, spawn: ['lancer', 'lancer'], stance: 'attack', msg: 'Persian horsemen are charging your line!' },
         { t: 250, spawn: ['elephant'], msg: 'A war elephant! Spears and arrows will bring it down.' },
       ],
@@ -804,7 +810,7 @@ export const CAMPAIGN = [
     brief: 'The road ends at the Persian capital on the Tigris. Before its thick walls stands a spiked river earthwork blocking cavalry charges. Roll Mangonels up behind your Spearmen to smash the earthwork and crack the palace brick beyond.',
     player: { gold: 700, miners: 4 },
     enemy: {
-      faction: 'persian', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'elephant'], fortressHp: 4800, turret: 1.6, gold: 300, miners: 4, incomeMult: 1.0,
+      faction: 'persian', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'elephant'], fortressHp: 4800, turret: 1.45, gold: 300, miners: 4, incomeMult: 0.88,
     },
     tips: ['catapult'],
   },
@@ -814,7 +820,7 @@ export const CAMPAIGN = [
     units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm', 'catapult'], unlock: 'storm',
     brief: 'West into Syria, to Bosra, the city of black basalt on the Roman frontier. Naffatun hurl pots of burning naphtha that leap through packed ranks. Beware the crested Roman spearmen behind their great shields.',
     player: { gold: 700, miners: 4 },
-    enemy: { hardIncome: 1.1, faction: 'byzantine', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'catapult'], fortressHp: 5000, turret: 1.6, gold: 300, miners: 4, incomeMult: 1.05 },
+    enemy: { hardIncome: 1.1, faction: 'byzantine', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'catapult'], fortressHp: 5000, turret: 1.45, gold: 300, miners: 4, incomeMult: 0.92 },
     tips: ['storm'],
   },
   {
@@ -862,11 +868,11 @@ export const CAMPAIGN = [
     epilogue: "At Fihl (635) the Byzantines flooded the plain from the dikes of Baysan. The Muslim army waited for the ground to dry, and when the Romans attacked at night they were beaten, many of them caught in the mud.",
     player: { gold: 650, miners: 5, start: ['shield', 'archer', 'archer', 'blade', 'blade'] },
     enemy: {
-      faction: 'byzantine', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer'], fortressHp: 5000, turret: 1.3, gold: 300, miners: 5, incomeMult: 0.8, research: 0.5,
-      start: ['shield', 'shield', 'archer', 'archer'],
+      faction: 'byzantine', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer'], fortressHp: 5000, turret: 1.3, gold: 300, miners: 5, incomeMult: 0.66, research: 0.5,
+      start: ['shield', 'shield', 'archer'],
       script: [
-        { t: 66, spawn: ['blade', 'blade', 'blade', 'blade', 'shield'], advance: true, raidFor: 50, msg: 'Roman foot wade into the flood after you!' },
-        { t: 200, spawn: ['lancer', 'lancer', 'lancer', 'shield', 'shield'], advance: true, raidFor: 50, msg: 'Roman horsemen charge across the drying fields!' },
+        { t: 66, spawn: ['blade', 'blade', 'blade', 'shield'], advance: true, raidFor: 50, msg: 'Roman foot wade into the flood after you!' },
+        { t: 200, spawn: ['lancer', 'lancer', 'shield', 'shield'], advance: true, raidFor: 50, msg: 'Roman horsemen charge across the drying fields!' },
         { t: 330, spawn: ['theodore', 'shield', 'shield', 'blade', 'blade', 'archer', 'archer'], boss: true, stance: 'attack', msg: 'Night falls, and the Romans attack in the dark!' },
       ],
     },
@@ -1011,7 +1017,7 @@ export const CAMPAIGN = [
     brief: 'Deep in the harrat, the outlaws\' greatest kahin has bound an Ifrit, a fire djinn of the old tales. Break the outlaws, survive their champion and end the fire for good.',
     player: { gold: 750, miners: 5 },
     enemy: {
-      hardIncome: 1.25, faction: 'ember', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm'], fortressHp: 4200, turret: 1.2, gold: 300, miners: 4, incomeMult: 0.95, maxMiners: 10, research: 0.8,
+      hardIncome: 1.25, faction: 'ember', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'storm'], fortressHp: 4200, turret: 1.2, gold: 300, miners: 4, incomeMult: 0.84, maxMiners: 10, research: 0.8,
       script: [
         { t: 210, spawn: ['brute'], msg: 'A Ghul guards the approach.' },
         { hp: 0.6, spawn: ['warlord', 'blade', 'blade', 'blade'], msg: 'The Ifrit takes the field!', boss: true },
@@ -1094,14 +1100,14 @@ export const CAMPAIGN = [
     units: ['miner', 'blade', 'archer', 'shield', 'banner', 'horsearcher', 'lancer', 'catapult'], unlock: 'horsearcher',
     brief: 'East of Nahavand, the golden plain of the Zayanderud opens before the mud-brick towers of Jayy, the old city of Isfahan. Horse Archers join your host: fast mounted bowmen who fall back and loose Parthian bursts over the saddle. Outmanoeuvre the Persian riders and elephants across the steppe.',
     epilogue: 'After the victory at Nahavand in 642, Muslim columns pressed into central Iran. Jayy (Isfahan) came to terms after sharp fighting outside its gates, opening the eastern highland roads.',
-    player: { gold: 850, miners: 5, start: ['horsearcher', 'horsearcher', 'shield', 'banner'] },
+    player: { gold: 900, miners: 5, start: ['horsearcher', 'horsearcher', 'shield', 'banner'] },
     enemy: {
-      faction: 'persian', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'horsearcher', 'elephant'], fortressHp: 4500, turret: 1.3, gold: 380, miners: 5, incomeMult: 1.0, research: 0.75,
+      faction: 'persian', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'horsearcher', 'elephant'], fortressHp: 4500, turret: 1.3, gold: 380, miners: 5, incomeMult: 0.8, research: 0.75,
       start: ['horsearcher', 'horsearcher', 'shield', 'shield'],
       script: [
-        { t: 95, spawn: ['horsearcher', 'horsearcher', 'lancer', 'lancer'], msg: 'Persian mounted archers ride out from Jayy!' },
-        { t: 210, spawn: ['elephant', 'shield', 'shield', 'horsearcher', 'horsearcher'], msg: 'War elephants lumber across the Zayanderud!' },
-        { t: 330, spawn: ['elephant', 'lancer', 'lancer', 'blade', 'blade', 'archer'], msg: 'The garrison of Isfahan sallies in full force!' },
+        { t: 95, spawn: ['horsearcher', 'horsearcher', 'lancer'], msg: 'Persian mounted archers ride out from Jayy!' },
+        { t: 210, spawn: ['elephant', 'shield', 'shield', 'horsearcher'], msg: 'War elephants lumber across the Zayanderud!' },
+        { t: 330, spawn: ['elephant', 'lancer', 'blade', 'blade', 'archer'], msg: 'The garrison of Isfahan sallies in full force!' },
       ],
     },
     tips: ['horsearcher'],
@@ -1165,12 +1171,12 @@ export const CAMPAIGN = [
     epilogue: 'At Heliopolis in July 640, Amr ibn al-As drew Theodore\'s field army into a prepared flank ambush, shattering imperial field resistance in Egypt and isolating Babylon.',
     player: { gold: 800, miners: 5, start: ['shield', 'shield', 'archer', 'archer', 'banner'] },
     enemy: {
-      faction: 'byzantine', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer'], fortressHp: 5200, turret: 1.2, gold: 400, miners: 5, incomeMult: 0.95, research: 0.6,
+      faction: 'byzantine', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer'], fortressHp: 5200, turret: 1.2, gold: 400, miners: 5, incomeMult: 0.85, research: 0.6,
       start: ['shield', 'shield', 'shield', 'blade', 'blade', 'blade', 'archer', 'archer', 'archer'],
       script: [
         { t: 25, spawn: [], stance: 'attack', field: true },
-        { t: 65, spawn: ['theodore', 'shield', 'shield', 'shield', 'blade', 'blade', 'blade', 'archer', 'archer', 'lancer', 'lancer'], field: true, at: 0.72, boss: true, stance: 'attack', msg: 'Theodore marches the Roman field army toward Heliopolis!' },
-        { t: 115, spawn: ['cataphract', 'cataphract', 'shield', 'shield', 'blade', 'blade', 'archer', 'archer'], field: true, at: 0.74, stance: 'attack', msg: 'Roman cataphracts press the ridge: hold until the horn sounds!' },
+        { t: 65, spawn: ['theodore', 'shield', 'shield', 'shield', 'blade', 'blade', 'blade', 'archer', 'archer', 'lancer'], field: true, at: 0.72, boss: true, stance: 'attack', msg: 'Theodore marches the Roman field army toward Heliopolis!' },
+        { t: 115, spawn: ['cataphract', 'shield', 'shield', 'blade', 'blade', 'archer', 'archer'], field: true, at: 0.74, stance: 'attack', msg: 'Roman cataphracts press the ridge: hold until the horn sounds!' },
       ],
     },
     tips: ['trap'],
@@ -1371,11 +1377,11 @@ export const CAMPAIGN = [
     epilogue: 'Nishapur came to terms in the early 650s under Abdallah ibn Amir\'s eastern campaigns, opening the road across Khorasan toward Merv.',
     player: { gold: 900, miners: 5, start: ['shield', 'shield', 'sapper', 'sapper', 'ballista'] },
     enemy: {
-      hardIncome: 1.3, faction: 'khorasan', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'horsearcher', 'ballista'], fortressHp: 4600, turret: 1.35, gold: 400, miners: 5, incomeMult: 1, research: 0.75,
+      hardIncome: 1.3, faction: 'khorasan', difficulty: 'soldier', units: ['miner', 'blade', 'archer', 'shield', 'lancer', 'horsearcher', 'ballista'], fortressHp: 4600, turret: 1.35, gold: 400, miners: 5, incomeMult: 0.8, research: 0.75,
       start: ['shield', 'shield', 'horsearcher', 'horsearcher', 'ballista'],
       script: [
-        { t: 90, spawn: ['horsearcher', 'horsearcher', 'horsearcher', 'lancer', 'lancer'], msg: 'Steppe horse archers wheel out from behind the outer rampart!' },
-        { t: 210, spawn: ['shield', 'shield', 'lancer', 'lancer', 'ballista', 'banner'], msg: 'Sogdian lancers and ballistae reinforce the inner ditch!' },
+        { t: 90, spawn: ['horsearcher', 'horsearcher', 'lancer', 'lancer'], msg: 'Steppe horse archers wheel out from behind the outer rampart!' },
+        { t: 210, spawn: ['shield', 'shield', 'lancer', 'ballista', 'banner'], msg: 'Sogdian lancers and ballistae reinforce the inner ditch!' },
       ],
     },
     tips: ['sapper', 'ballista'],
@@ -1510,6 +1516,8 @@ export const TIPS = {
   siegeNudge: { title: 'Bring up a Mangonel', brief: 'It hits walls from beyond their tower.', text: 'Their walls have not been touched. A Mangonel throws further than their tower reaches and hits walls hardest of all: keep a line in front of it and riders away from it.' },
   forge: { title: 'The Forge', brief: 'Spend spare gold on upgrades for this battle.', text: 'Spare gold? Open the Forge ([forge]). Each upgrade shows the soldiers it improves, costs as much as two or three of them and lasts the whole battle: worth it once your line is safe, not while it is breaking. Pick a second and it waits its turn.', touch: 'Spare gold? Tap Forge. Each upgrade shows the soldiers it improves, costs as much as two or three of them and lasts the whole battle: worth it once your line is safe, not while it is breaking. Pick a second and it waits its turn.' },
   raidDefend: { title: 'Raiders at the veins!', brief: 'Call your soldiers back to the mines.', text: 'Press [defend]: your soldiers fall back to the walls and the mines, and meet the raiders there. Attack again once they are beaten.', touch: 'Tap Defend: your soldiers fall back to the walls and the mines, and meet the raiders there. Attack again once they are beaten.' },
+  mend: { title: 'Fall back and mend', brief: 'Hurt soldiers heal beside your own gate.', text: 'Your army is badly hurt. Press [defend] to bring it home: while no enemy is near, soldiers beside your gate are bandaged, and go back out whole.', touch: 'Your army is badly hurt. Tap Defend (the shield) to bring it home: while no enemy is near, soldiers beside your gate are bandaged, and go back out whole.' },
+  gather: { title: 'Inside the gate', brief: 'Recruits wait there, then sally out together.', text: 'They are at your gate in strength, so your recruits wait inside until there are enough to break out together. Press [attack] to send them out now.', touch: 'They are at your gate in strength, so your recruits wait inside until there are enough to break out together. Tap Attack (the crossed swords) to send them out now.' },
   shelter: { title: 'Raiders at the veins!', brief: 'Bring your miners inside the walls.', text: 'Press [miners] to shelter your miners. Inside the walls they are safe, add an arrow to the tower for every three, and keep earning from the inner vein. Press [miners] again once the raiders are gone.', touch: 'Tap Mining to shelter your miners. Inside the walls they are safe, add an arrow to the tower for every three, and keep earning from the inner vein. Tap it again once the raiders are gone.' },
   vein: { title: 'Safe income', brief: 'Sheltered miners still earn a little gold.', text: 'Sheltered miners still earn: see "vein" under your gold. Enemies who fall in your own third of the field leave spoils too, so holding the gate pays for your counter-attack.' },
   holdArchers: { title: 'Out of their reach', brief: 'Gather your line beyond their arrows, then push.', text: 'Their archers outrange your swordsmen. Right-click the field (or press [hold]) to plant a Hold banner where your line gathers safely, then push through together, or let your own archers answer.', touch: 'Their archers outrange your swordsmen. Tap Hold (the flag), then tap the field to plant a banner where your line gathers safely, then push through together, or let your own archers answer.' },

@@ -30,10 +30,19 @@ const WALL_GAP = 18;
 // Sheltered miners work the citadel's inner vein (safe, but about a third of a working
 // miner's pay), and enemies who fall in your own third of the field leave spoils (ghanima).
 const VEIN_RATE = 0.8; // gold per second per sheltered miner
+// A line on the march waits for its own ranks, not for recruits still further behind than this.
+const ON_THE_ROAD = 450;
+// Under siege, recruits gather inside the gate and go out together (see gatehouse): when they and
+// the men outside are nearly a match for the besiegers, or when the yard is full.
+const GATHER = { match: 0.9, yard: 8, reach: 480, bowReach: 640 };
+// Soldiers out of the fight for `after` seconds are bandaged near their own gate, a share of their
+// full health a second, while no enemy soldier is within `quiet` of it. (Without that a besieged
+// line healed as fast as it was hurt, and attackers paid for it.)
+export const MEND = { after: 5, reach: 330, quiet: 750, rate: 0.025 };
 const VEIN_PULSE = 25; // show the inner vein's gold in pulses of about this size
 const SPOILS = 0.2; // share of a fallen enemy's cost
 const SPOILS_REACH = 0.3; // how far from your own citadel counts as home ground (share of the map)
-const QUEUE_MAX = 5;
+export const QUEUE_MAX = 5;
 const TURRET_RANGE = 600;
 // The siege hour: a battle still undecided at 8:00 turns on the walls. Towers shoot slower and
 // walls take more from every blow, more again at 12:00, so field fighting has to become siege
@@ -533,7 +542,7 @@ export class Game {
       this.setHoldX(teamId, team.stance === 'attack' ? front : this.width / 2 - team.dir * this.width * 0.12, false);
     }
     team.stance = stance;
-    this.emit({ type: 'stance', team: teamId, stance });
+    this.emit({ type: 'stance', team: teamId, stance, army: army.length, x: front });
     return true;
   }
 
@@ -1305,7 +1314,12 @@ export class Game {
     this.formationT -= dt;
     if (this.formationT <= 0) {
       this.formationT = 0.2;
-      for (const team of Object.values(this.teams)) this.formation(team);
+      for (const team of Object.values(this.teams)) {
+        this.gatehouse(team);
+        team.quiet = !!team.fortress?.alive && !this.units.some((e) => e.team !== team.id && !e.dead && !e.sheltered && !e.bound && !e.withdrawing
+          && e.def.combat && Math.abs(e.x - this.door(team.id)) < MEND.quiet);
+        this.formation(team);
+      }
     }
     for (const team of Object.values(this.teams)) if (team.stance === 'attack') this.march(team, dt);
     if (this.feat) updateFeatures(this, dt, playing);
@@ -1356,6 +1370,7 @@ export class Game {
         q.count--;
         const x = this.door(team.id) + team.dir * this.rng.range(-6, 10);
         const u = this.spawn(team.id, type, x);
+        if (u.def.combat && team.fortress?.alive) u.recruit = true;
         team.stats.trained++;
         if (type !== 'miner') team.stats.combatTrained = (team.stats.combatTrained ?? 0) + 1;
         this.emit({ type: 'trained', team: team.id, utype: type, id: u.id, x });
@@ -1854,6 +1869,55 @@ export class Game {
     }
   }
 
+  // The gate under siege. While you Defend against a stronger force at the walls, recruits wait
+  // inside (safe, unseen) instead of walking out one at a time into its arrows, and sally out
+  // together. Attack or Hold sends them out at once. It works the same for both sides.
+  gatehouse(team) {
+    let waiting = 0;
+    for (const u of this.units) if (u.recruit && u.team === team.id && !u.dead) waiting++;
+    if (!waiting) return;
+    const wall = this.wallX(team);
+    let shut = false;
+    if (wall != null && team.stance === 'defend' && waiting < GATHER.yard) {
+      let mine = 0;
+      let theirs = 0;
+      let besiegers = 0;
+      for (const u of this.units) {
+        if (u.dead || u.bound || u.withdrawing || !u.def.combat) continue;
+        const inside = u.recruit && u.team === team.id;
+        if (!inside && (u.sheltered || Math.abs(u.x - wall) > (u.def.ranged ? GATHER.bowReach : GATHER.reach))) continue;
+        const p = u.def.power * (u.hp / u.maxHp);
+        if (u.team === team.id) mine += p;
+        else {
+          theirs += p;
+          besiegers++;
+        }
+      }
+      shut = besiegers >= 2 && mine < theirs * GATHER.match;
+    }
+    let out = 0;
+    for (const u of this.units) {
+      if (!u.recruit || u.team !== team.id || u.dead) continue;
+      if (shut) {
+        if (u.sheltered) continue;
+        u.sheltered = true;
+        u.moving = 0;
+        u.target = null;
+        u.x = this.door(team.id);
+        if (!team.gathering) this.emit({ type: 'gather', team: team.id, x: u.x });
+        team.gathering = true;
+      } else {
+        if (u.sheltered) out++;
+        u.recruit = false;
+        u.sheltered = false;
+      }
+    }
+    if (!shut) {
+      if (out >= 2) this.emit({ type: 'sortie', team: team.id, count: out, x: wall ?? this.door(team.id) });
+      team.gathering = false;
+    }
+  }
+
   march(team, dt) {
     const army = this.units.filter((u) => u.team === team.id && !u.dead && u.def.combat && !u.def.hero && !u.order && !u.chain && team.controlled !== u.id);
     const foeFort = this.teams[team.foe].fortress;
@@ -1862,13 +1926,27 @@ export class Game {
     else if (team.dir > 0) limit = this.width - 200;
     else limit = this.teams.player.fortress ? this.frontX(this.teams.player.fortress) + 30 : 200;
     if (!army.length) return;
+    // The line moves with the soldiers who are in it. Recruits still on the road from the gate are
+    // not waited for, and archers loosing over the front rank do not halt it: only hand-to-hand
+    // fighting does. (It used to stop for both, and stand under the enemy tower's arrows with the
+    // Swordsmen a few paces short of anyone to strike.)
+    let ranks = 0;
     let lagging = 0;
     let engaged = 0;
+    let foot = 0;
+    let footEngaged = 0;
     for (const u of army) {
-      if (u.target != null) engaged++;
-      else if (team.dir * (u.slotX - u.x) > 90) lagging++;
+      const behind = team.dir * (u.slotX - u.x);
+      if (u.target == null && behind > ON_THE_ROAD) continue;
+      ranks++;
+      if (!u.def.ranged) foot++;
+      if (u.target != null) {
+        engaged++;
+        if (!u.def.ranged) footEngaged++;
+      } else if (behind > 90) lagging++;
     }
-    if (lagging <= army.length * 0.3 && engaged <= army.length * 0.45) {
+    if (ranks < Math.max(Math.min(3, army.length), army.length * 0.4)) return; // wait for company
+    if (lagging <= ranks * 0.3 && (foot ? footEngaged <= foot * 0.45 : engaged <= ranks * 0.45)) {
       team.marchX += team.dir * 58 * dt;
     }
     team.marchX = team.dir > 0 ? Math.min(team.marchX, limit) : Math.max(team.marchX, limit);
@@ -2065,6 +2143,11 @@ export class Game {
         }
       }
     }
+    // Fall back and mend: near his own gate, with no enemy about, a hurt soldier is bandaged.
+    u.mending = team.quiet && this.status === 'playing' && u.hp < u.maxHp && u.def.combat && this.time - u.lastHit > MEND.after
+      && !u.def.immortal && !u.def.commander && !u.def.objective && !u.chain && u.def.armor !== 'engine' && u.def.armor !== 'siege'
+      && Math.abs(u.x - this.door(team.id)) < MEND.reach;
+    if (u.mending) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * MEND.rate * dt);
     // Sapper field repair: mends damaged friendly siege engines, rams, wagons, or citadel wall out of combat.
     if (this.status === 'playing' && u.type === 'sapper' && !u.sheltered && !u.atk && u.stun <= 0 && this.time - u.lastHit > 1.8) {
       u.repairT = (u.repairT ?? 0) - dt;
@@ -2922,6 +3005,38 @@ export class Game {
       if (def.charge) u.chargeT = u.moving > def.speed * 0.7 ? u.chargeT + dt : 0;
       return true;
     }
+    if (o.kind === 'sally') {
+      // Out of the gate for the engines that pound the walls, cutting down whoever bars the way.
+      let engine = null;
+      let bar = null;
+      for (const e of this.units) {
+        if (e.dead || e.sheltered || e.bound || e.team === u.team) continue;
+        const d = Math.abs(e.x - u.x);
+        if (e.def.armor === 'engine') {
+          if (!engine || d < Math.abs(engine.x - u.x)) engine = e;
+        } else if (e.def.combat && !o.flank && d < 70 && (!bar || d < Math.abs(bar.x - u.x))) bar = e;
+      }
+      if (!engine || this.time > o.until) {
+        u.order = { kind: 'return', flank: o.flank, z0: o.z0 };
+        return true;
+      }
+      // Riders swing wide of the line; men on foot go straight at it.
+      if (o.flank) {
+        o.z0 ??= u.z;
+        u.z += clamp(0.03 - u.z, -1.4 * dt, 1.4 * dt);
+      }
+      const prey = bar && Math.abs(engine.x - u.x) > def.atk.range + 20 ? bar : engine;
+      u.target = prey.id;
+      if (this.distTo(u, prey) <= def.atk.range * u.engage) {
+        u.moving = 0;
+        if (Math.abs(prey.x - u.x) > 1) u.facing = sign(prey.x - u.x);
+        if (u.cd <= 0) this.startAttack(u, prey);
+        return true;
+      }
+      this.moveToward(u, prey.x, dt, 1.05);
+      if (def.charge) u.chargeT = u.moving > def.speed * 0.7 ? u.chargeT + dt : 0;
+      return true;
+    }
     if (o.kind === 'guard') {
       // Guarding a point: fight anyone near the post, or anyone threatening us on the road there.
       const selfR = 160;
@@ -2974,6 +3089,7 @@ export class Game {
     const def = u.def;
     const isShield = u.type === 'shield';
     u.kiting = false;
+    if (u.recruit && u.sheltered) return; // waiting in the yard (see gatehouse)
 
     // Recruits from the gate, and anyone knocked back inside, step out before they fight.
     const wall = this.wallX(team);
@@ -3480,7 +3596,7 @@ export class Game {
         u.sheltered = true;
         u.state = 'sheltered';
         u.moving = 0;
-        if (team.fortress) team.fortress.sheltered = this.units.filter((m) => m.team === team.id && m.sheltered).length;
+        if (team.fortress) team.fortress.sheltered = this.units.filter((m) => m.team === team.id && m.sheltered && m.type === 'miner').length;
         return;
       }
       u.state = 'walk';

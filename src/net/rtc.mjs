@@ -1,6 +1,8 @@
 // Zero-server WebRTC DataChannel transport using compact copy/paste Offer & Answer codes.
 // No backend or signaling server required: STUN gathers ICE candidates directly in the browser.
 
+import { RULES_VERSION } from '../data.mjs';
+
 const ICE_SERVERS = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
@@ -95,6 +97,13 @@ export function rtcAvailable() {
   return typeof RTCPeerConnection === 'function';
 }
 
+// Both devices play out the same battle from the same orders, so both must have the same rules.
+export function checkRules(payload) {
+  if ((payload?.rules ?? 2) !== RULES_VERSION) {
+    throw new Error('Your friend has a different version of the game. Both reload the page, then start again with a new invite.');
+  }
+}
+
 export async function createHostPeer(matchConfig) {
   if (!rtcAvailable()) throw new Error('WebRTC is not available in this browser');
   const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
@@ -103,7 +112,7 @@ export async function createHostPeer(matchConfig) {
   const offer = await pc.createOffer();
   await pc.setLocalDescription(offer);
   await waitForIce(pc);
-  const offerCode = OFFER_PREFIX + toB64Url(JSON.stringify({ cfg: matchConfig, sdp: pc.localDescription.sdp }));
+  const offerCode = OFFER_PREFIX + toB64Url(JSON.stringify({ rules: RULES_VERSION, cfg: matchConfig, sdp: pc.localDescription.sdp }));
 
   return {
     offerCode,
@@ -113,6 +122,7 @@ export async function createHostPeer(matchConfig) {
       if (!clean.startsWith(ANSWER_PREFIX)) throw new Error('Invalid answer code (must start with RFA:)');
       const payload = JSON.parse(fromB64Url(clean.slice(ANSWER_PREFIX.length)));
       if (!payload?.sdp) throw new Error('Malformed answer code');
+      checkRules(payload);
       await pc.setRemoteDescription({ type: 'answer', sdp: payload.sdp });
       return transport.ready;
     },
@@ -128,6 +138,7 @@ export async function createGuestPeer(offerCode) {
   if (!clean.startsWith(OFFER_PREFIX)) throw new Error('Invalid invite code (must start with RFO:)');
   const payload = JSON.parse(fromB64Url(clean.slice(OFFER_PREFIX.length)));
   if (!payload?.sdp || !payload?.cfg) throw new Error('Malformed invite code');
+  checkRules(payload);
 
   const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
   const transport = wrapChannel(pc, null);
@@ -136,7 +147,7 @@ export async function createGuestPeer(offerCode) {
   const answer = await pc.createAnswer();
   await pc.setLocalDescription(answer);
   await waitForIce(pc);
-  const answerCode = ANSWER_PREFIX + toB64Url(JSON.stringify({ sdp: pc.localDescription.sdp }));
+  const answerCode = ANSWER_PREFIX + toB64Url(JSON.stringify({ rules: RULES_VERSION, sdp: pc.localDescription.sdp }));
 
   return {
     matchConfig: payload.cfg,

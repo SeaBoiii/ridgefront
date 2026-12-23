@@ -7,8 +7,8 @@ import { objectiveStatus, objectiveSummary, OBJECTIVE_NAME, trapRiders } from '.
 import { PRESETS, presetOf, dailyChallenge, recentDays, utcDay, recordDaily, dailyRecord, VANGUARD_CAP } from './challenges.mjs';
 import { PALETTES, EMBLEMS, BANNERS, CLOTHS, COATS, ACHIEVEMENTS, rewardOf, unlocked as isUnlocked, checkAchievements, researchAvailable, applyPalette, validCosmetics } from './meta.mjs';
 import { HISTORY, BATTLES } from './history.mjs';
-import { Game, SIEGE_HOUR } from './sim/game.mjs';
-import { ReplayRecorder, ReplayPlayer, encodeReplay, decodeReplay, battleReceipt } from './sim/replay.mjs';
+import { Game, SIEGE_HOUR, QUEUE_MAX, MEND } from './sim/game.mjs';
+import { ReplayRecorder, ReplayPlayer, encodeReplay, decodeReplay, battleReceipt, sameRules } from './sim/replay.mjs';
 import { LockstepSession } from './net/lockstep.mjs';
 import { createHostPeer, createGuestPeer, rtcAvailable } from './net/rtc.mjs';
 import { GamepadInput } from './input/gamepad.mjs';
@@ -1651,8 +1651,8 @@ $('survival-start').addEventListener('click', () => startBattle({
 const boundKeys = (...acts) => acts.map((x) => keyLabel(keyOf(x))).join(' / ');
 const HOWTO = [
   { icon: 'forge/picks', title: 'Mine gold', text: 'Miners dig the gold and carry it home. More miners, more army.' },
-  { icon: 'ui/hud-command', title: 'Train an army', text: 'Tap a unit card at the bottom to train that soldier. It costs the gold on the card.', keys: () => `Keys ${boundKeys('train1')} to ${boundKeys('train8')}` },
-  { icon: 'ui/hud-defend', title: 'Defend, then Attack', text: 'Defend gathers your army at your walls. Attack sends it at the enemy stronghold: break it to win.', keys: () => boundKeys('defend', 'attack') },
+  { icon: 'ui/hud-command', title: 'Train an army', text: 'Tap a unit card at the bottom to train that soldier. It costs the gold on the card. Too soon? The card is marked Next, and trains as soon as you can pay.', keys: () => `Keys ${boundKeys('train1')} to ${boundKeys('train8')}` },
+  { icon: 'ui/hud-defend', title: 'Defend, then Attack', text: 'Attack sends your army at the enemy stronghold: break it to win. Defend brings it home, where the hurt are bandaged beside the gate.', keys: () => boundKeys('defend', 'attack') },
   { id: 'hold', icon: 'ui/hud-hold', title: 'Hold a line', text: 'Plant a banner where your army should stand. Drag the banner to move the line.', keys: () => `${boundKeys('hold')}, or right-click the field` },
   { id: 'shelter', icon: 'ui/hud-shelter', title: 'Shelter your miners', text: 'When raiders come, send the miners inside your walls. They man the tower and keep earning.', keys: () => boundKeys('miners') },
   { id: 'forge', icon: 'ui/hud-forge', title: 'The Forge', text: 'Upgrades for this battle. The battle slows while it is open, and one upgrade is suggested.', keys: () => boundKeys('forge') },
@@ -2880,6 +2880,7 @@ function startBattle(cfg) {
   S.relicOpen = false;
   S.replay = null;
   S.net = cfg._net ?? null;
+  renderer.localTeam = audio.localTeam = localTeam();
   S.recorder = (!cfg._replay && !cfg._net && cfg.mode !== 'drill') ? new ReplayRecorder({
     mode: cfg.mode, level: cfg.level, trial: cfg.trial, mapId: game.map.id,
     difficulty: cfg.difficulty, faction: game.faction, playerFaction: game.playerFaction,
@@ -2896,6 +2897,7 @@ function startBattle(cfg) {
   S.endReal = null;
   S.resultShown = false;
   S.forgeOpen = false;
+  S.nextUp = null;
   S.cardSuggestAt = 0;
   S.cardSuggest = null;
   S.incomeLog = [];
@@ -3259,7 +3261,7 @@ function buildCards() {
     const cost = S.game.costOf(tid, type);
     const uname = unitName(type, S.game, tid);
     b.title = `${uname} (${key}): ${def.role}\n${def.desc}\n${cost} gold · ${def.pop} army · ${def.hp} health\nRight-click to cancel one from the queue.`;
-    b.innerHTML = `<canvas></canvas><kbd data-key="train${key}">${keyLabel(keyOf(`train${key}`))}</kbd><span class="forge-pips"></span><span class="card-anvil" role="button" aria-label="An upgrade is ready at the Forge" hidden><img alt="" src="./assets/art/ui/hud-forge.webp"></span><span class="name">${uname}</span><span class="short" aria-hidden="true">${SHORT_NAME[type] ?? uname}</span><span class="cost-row"><span class="cost">${cost}</span><span class="eta"></span></span><span class="queue" hidden></span><i class="progress"></i>`;
+    b.innerHTML = `<canvas></canvas><kbd data-key="train${key}">${keyLabel(keyOf(`train${key}`))}</kbd><span class="forge-pips"></span><span class="card-anvil" role="button" aria-label="An upgrade is ready at the Forge" hidden><img alt="" src="./assets/art/ui/hud-forge.webp"></span><span class="name">${uname}</span><span class="short" aria-hidden="true">${SHORT_NAME[type] ?? uname}</span><span class="cost-row"><span class="cost">${cost}</span><span class="eta"></span></span><span class="next-tag" hidden>Next</span><span class="queue" hidden></span><i class="progress"></i>`;
     // Its accessible name is the whole sentence: the short name and the numbers are for the eye.
     b.setAttribute('aria-label', `Train ${uname}, ${cost} gold`);
     b.title = '';
@@ -3282,15 +3284,15 @@ function buildCards() {
         return;
       }
       // The queue number cancels one from the queue (the touch way to right-click).
-      if (e.target.closest('.queue')) {
-        if (sendOrRun({ c: 'cancel', u: type }, () => S.game?.cancel(localTeam(), type))) audio.ui('click');
+      if (e.target.closest('.queue, .next-tag')) {
+        cancelUnit(type);
         return;
       }
       trainUnit(type);
     });
     b.addEventListener('contextmenu', (e) => {
       e.preventDefault();
-      if (sendOrRun({ c: 'cancel', u: type }, () => S.game?.cancel(localTeam(), type))) audio.ui('click');
+      cancelUnit(type);
     });
     // Touch: press and hold a card to read about the unit.
     b.addEventListener('pointerdown', (e) => {
@@ -3309,7 +3311,7 @@ function buildCards() {
     b.addEventListener('pointerup', endPress);
     b.addEventListener('pointercancel', endPress);
     box.append(b);
-    cardEls[type] = { b, queue: b.querySelector('.queue'), progress: b.querySelector('.progress'), eta: b.querySelector('.eta'), pips: b.querySelector('.forge-pips'), anvil: b.querySelector('.card-anvil') };
+    cardEls[type] = { b, queue: b.querySelector('.queue'), progress: b.querySelector('.progress'), eta: b.querySelector('.eta'), next: b.querySelector('.next-tag'), pips: b.querySelector('.forge-pips'), anvil: b.querySelector('.card-anvil') };
     cardEls[type].anvil.addEventListener('click', (e) => {
       e.stopPropagation();
       const id = cardEls[type].anvil.dataset.id;
@@ -3606,6 +3608,13 @@ function trainUnit(type) {
   if (!g || g.status !== 'playing' || S.briefing || S.replay) return;
   const tid = localTeam();
   audio.unlock();
+  // Not yet: he is next in line, and trains by himself as soon as there is gold and room.
+  const short = g.teams[tid].allowed.has(type) && g.teams[tid].queues[type].count < QUEUE_MAX && whyWait(type);
+  if (short) {
+    standNext(type, short);
+    return;
+  }
+  if (S.nextUp === type) S.nextUp = null;
   if (S.net) {
     S.net.queueCommand({ c: 'train', u: type });
     audio.ui('buy');
@@ -3624,13 +3633,46 @@ function trainUnit(type) {
     return;
   }
   audio.ui('error');
-  if (res.reason === 'gold') {
+  if (res.reason === 'queue') toast('That queue is full', 'warn');
+}
+
+// Next in line. A card you cannot pay for yet (or have no room for) is not refused: it waits,
+// one at a time, and trains the moment it can. Pressing it again changes nothing, so tapping away
+// at a key is safe; another card takes its place, and whatever cancels a unit (right-click, Shift
+// and its key, the tag on the card) calls it off.
+function whyWait(type) {
+  const g = S.game;
+  const tid = localTeam();
+  if (g.teams[tid].gold < g.costOf(tid, type)) return 'gold';
+  return g.popRoom(tid, type) ? null : 'pop';
+}
+function standNext(type, why) {
+  const g = S.game;
+  const tid = localTeam();
+  const name = UNITS[type].name;
+  if (S.nextUp !== type) {
+    S.nextUp = type;
+    audio.ui('click');
+  }
+  if (why === 'gold') {
     restartAnim($('gold').parentElement, 'short');
-    toast(`Not enough gold for ${article(UNITS[type].name)} ${UNITS[type].name} (${g.costOf(tid, type)})`, 'warn');
-  } else if (res.reason === 'pop') {
-    if (g.teams[tid].soldierCap != null && type !== 'miner') toast(`Small vanguard: soldiers may fill only ${VANGUARD_CAP} army places`, 'warn');
-    else toast(g.teams[tid].research.done.has('barracks') ? 'Army limit reached' : keyText('Army limit reached. Forge a War Camp ([forge]) for 12 more'), 'warn');
-  } else if (res.reason === 'queue') toast('That queue is full', 'warn');
+    if (!S.nextSaid) toast(`${name} next: trained as soon as there is ${g.costOf(tid, type)} gold`, 'gold');
+    S.nextSaid = true;
+  } else if (g.teams[tid].soldierCap != null && type !== 'miner') toast(`Small vanguard: soldiers may fill only ${VANGUARD_CAP} army places. ${name} next, when there is room`, 'warn');
+  else toast(g.teams[tid].research.done.has('barracks') ? `Army limit reached: ${name} next, when there is room` : `Army limit reached: ${name} next, when there is room. A War Camp, from the Forge, makes room for 12 more`, 'warn');
+}
+function trainNext() {
+  const type = S.nextUp;
+  if (!type || S.game.status !== 'playing' || S.game.teams[localTeam()].queues[type].count >= QUEUE_MAX || whyWait(type)) return;
+  trainUnit(type);
+}
+function cancelUnit(type) {
+  if (S.nextUp === type) {
+    S.nextUp = null;
+    audio.ui('click');
+    return;
+  }
+  if (sendOrRun({ c: 'cancel', u: type }, () => S.game?.cancel(localTeam(), type))) audio.ui('click');
 }
 
 function setStance(stance) {
@@ -4141,7 +4183,7 @@ function commandLead() {
     commandUnit(renderer.hover);
     return;
   }
-  const army = g.units.filter((u) => u.team === tid && !u.dead && u.def.combat);
+  const army = g.units.filter((u) => u.team === tid && !u.dead && !u.sheltered && u.def.combat);
   const pool = army.length ? army : g.units.filter((u) => u.team === tid && !u.dead && !u.sheltered);
   if (!pool.length) {
     toast('No soldiers to command', 'warn');
@@ -4155,7 +4197,7 @@ function cycleCommand() {
   const g = S.game;
   if (!g || S.replay) return;
   const tid = localTeam();
-  const army = g.units.filter((u) => u.team === tid && !u.dead && u.def.combat).sort((a, b) => (tid === 'enemy' ? a.x - b.x : b.x - a.x));
+  const army = g.units.filter((u) => u.team === tid && !u.dead && !u.sheltered && u.def.combat).sort((a, b) => (tid === 'enemy' ? a.x - b.x : b.x - a.x));
   if (!army.length) return;
   const cur = army.findIndex((u) => u.id === g.teams[tid].controlled);
   commandUnit(army[(cur + 1) % army.length]);
@@ -4255,7 +4297,7 @@ const LESSON_CARD = {
   mubariz: 'mubariz', catapult: 'catapult', siegeNudge: 'catapult', sapper: 'sapper', banner: 'banner', horsearcher: 'horsearcher', ballista: 'ballista',
 };
 const LESSON_AT = {
-  attack: '[data-stance="attack"]', chains: '[data-stance="defend"]', raidDefend: '[data-stance="defend"]', hold: '[data-stance="hold"]', holdArchers: '[data-stance="hold"]',
+  attack: '[data-stance="attack"]', chains: '[data-stance="defend"]', raidDefend: '[data-stance="defend"]', mend: '[data-stance="defend"]', gather: '[data-stance="attack"]', hold: '[data-stance="hold"]', holdArchers: '[data-stance="hold"]',
   control: '#control-btn', shelter: '#miners-btn', vein: '#miners-btn', forge: '#forge-btn', resolve: '#resolve-strip', trap: '#trap-btn',
 };
 function lessonTarget(id) {
@@ -4339,7 +4381,7 @@ function teach(id, { once = false } = {}) {
     progress.seen[id] = true;
     saveProgress();
   }
-  T.queue.unshift({ id, when: () => true, doneOn: { shelter: 'shelter', holdArchers: 'stance-hold', raidDefend: 'stance-defend', chains: 'stance-defend' }[id] ?? (LESSON_CARD[id] && `train-${LESSON_CARD[id]}`) });
+  T.queue.unshift({ id, when: () => true, doneOn: { shelter: 'shelter', holdArchers: 'stance-hold', raidDefend: 'stance-defend', chains: 'stance-defend', mend: 'stance-defend', gather: 'stance-attack' }[id] ?? (LESSON_CARD[id] && `train-${LESSON_CARD[id]}`) });
   if (T.current && T.current.id !== id) closeTip();
   T.lastClose = 0;
 }
@@ -4484,9 +4526,18 @@ function handleUiEvents(events) {
       case 'plan':
         // The enemy commits to its plan: the scouts give you a moment's warning.
         if (e.team === 'enemy') {
-          announce('Scouts report', e.msg, 'warn');
+          announce(e.kind === 'sally' ? 'The gates open!' : 'Scouts report', e.msg, 'warn');
           audio.ui('error');
         }
+        break;
+      case 'gather':
+        // Under siege: your recruits wait inside the gate for one another.
+        if (e.team === localTeam()) teach('gather', { once: S.cfg.mode !== 'drill' });
+        break;
+      case 'sortie':
+        if (e.team === localTeam()) {
+          toast(`${e.count} recruits sally out together`, 'gold');
+        } else if (e.count >= 3) toast(`Their gate opens: ${e.count} sally out together`, 'warn');
         break;
       case 'miners':
         if (e.team === 'player' && e.mode === 'shelter') {
@@ -4899,7 +4950,7 @@ function showResult() {
     const got = g.decidedHash ?? g.checksum();
     note = !rec ? 'This replay has no recorded result to compare.'
       : got === rec ? 'The replay matches the recorded battle.'
-        : 'This replay did not match the recorded battle. It may come from an older version of the game.';
+        : `This replay did not match the recorded battle.${sameRules(S.replay.data) ? '' : ' It was fought under older rules.'}`;
   } else if (S.net) {
     $('result-kicker').textContent = S.net.mode === '1v1' ? `1v1 Skirmish · ${g.map.name}` : `Co-op Last Stand · ${g.map.name}`;
     next.hidden = true;
@@ -5197,7 +5248,7 @@ function updateTrainTray(team) {
       elc.innerHTML = '<span class="ring"><canvas></canvas></span><b class="count"></b><small class="eta"></small>';
       elc.addEventListener('contextmenu', (e) => {
         e.preventDefault();
-        if (sendOrRun({ c: 'cancel', u: type }, () => S.game?.cancel(localTeam(), type))) audio.ui('click');
+        cancelUnit(type);
       });
       chip = { el: elc, ring: elc.querySelector('.ring'), count: elc.querySelector('.count'), eta: elc.querySelector('.eta'), order: trayOrder++, leaving: false };
       trayChips.set(type, chip);
@@ -5276,6 +5327,12 @@ function updateHud(dt, running = true) {
   S.hud.ledgerT = (S.hud.ledgerT ?? 0) - dt;
   if (S.hud.ledgerT <= 0) {
     S.hud.ledgerT = 0.5;
+    // Many hurt, few left, far from home: the moment to learn that they mend by the gate.
+    if (running && g.time > 45 && team.stance !== 'defend' && !g.objective && !progress.seen.mend) {
+      const army = g.army(tid).filter((u) => u.def.armor !== 'engine');
+      const hurt = army.filter((u) => u.hp < u.maxHp * 0.55 && Math.abs(u.x - g.door(tid)) > MEND.reach);
+      if (hurt.length >= 3 && hurt.length >= army.length * 0.5) teach('mend', { once: S.cfg.mode !== 'drill' });
+    }
     H.income.title = `Gold per minute, over the last 30 seconds:\n  Deposits (working miners): +${Math.round(rate.mined)}\n  Inner vein (sheltered miners, 0.8 a second each): +${Math.round(rate.vein)}\n  Spoils (enemies fallen in your third of the field, a fifth of their cost): +${Math.round(rate.spoils)}\n  Stipend: +${Math.round(rate.stipend)}`;
     const sheltered = team.fortress?.sheltered ?? 0;
     const mk = keyLabel(keyOf('miners'));
@@ -5381,6 +5438,7 @@ function updateHud(dt, running = true) {
     setWidth(H.fortELag, 1 - left / 60);
   }
 
+  if (running) trainNext();
   updateTrainTray(team);
   for (const [type, c] of Object.entries(cardEls)) {
     const def = g.defOf(tid, type);
@@ -5390,6 +5448,12 @@ function updateHud(dt, running = true) {
     setText(c.queue, String(q.count));
     setWidth(c.progress, q.count ? q.t / def.train : 0);
     const cost = g.costOf(tid, type);
+    const next = S.nextUp === type;
+    toggle(c.b, 'next', next);
+    if (c.next.hidden === next) {
+      c.next.hidden = !next;
+      c.b.setAttribute('aria-label', `Train ${unitName(type, g, tid)}, ${cost} gold${next ? ': next in line' : ''}`);
+    }
     toggle(c.b, 'poor', team.gold < cost);
     toggle(c.b, 'capped', team.gold >= cost && !g.popRoom(tid, type));
     // Short of gold: when it will be affordable, from steady income (spoils are not counted on).
@@ -5823,7 +5887,7 @@ window.addEventListener('keydown', (e) => {
   if (act?.startsWith('train')) {
     const type = S.lineup?.[Number(act.slice(5)) - 1];
     if (type && g.teams[tid].allowed.has(type)) {
-      if (e.shiftKey) sendOrRun({ c: 'cancel', u: type }, () => g.cancel(tid, type)) && audio.ui('click');
+      if (e.shiftKey) cancelUnit(type);
       else trainUnit(type);
     }
     return;
@@ -5970,7 +6034,7 @@ function readControls(dt) {
       else if (a === 'prevCard' && S.lineup?.length) { S.gpCard = (S.gpCard - 1 + S.lineup.length) % S.lineup.length; audio.ui('hover'); }
       else if (a === 'nextCard' && S.lineup?.length) { S.gpCard = (S.gpCard + 1) % S.lineup.length; audio.ui('hover'); }
       else if (a === 'trainSelected' && S.lineup?.[S.gpCard]) trainUnit(S.lineup[S.gpCard]);
-      else if (a === 'cancelSelected' && S.lineup?.[S.gpCard]) sendOrRun({ c: 'cancel', u: S.lineup[S.gpCard] }, () => g.cancel(tid, S.lineup[S.gpCard])) && audio.ui('click');
+      else if (a === 'cancelSelected' && S.lineup?.[S.gpCard]) cancelUnit(S.lineup[S.gpCard]);
       else if (a === 'dodge' && commanding) sendOrRun({ c: 'input', i: { dodge: true } }, () => g.setInput(tid, { dodge: true }));
       else if (a === 'ability' && commanding) sendOrRun({ c: 'input', i: { ability: true } }, () => g.setInput(tid, { ability: true }));
     }
@@ -6354,7 +6418,7 @@ function startReplay(input) {
     $('replay-toggle').textContent = '⏸';
     $('replay-speed').textContent = '1×';
     $('battle-name').textContent = `Replay · ${player.game.map.name}`;
-    announce('Battle Replay', 'Drag, scroll or arrow keys to roam the field', 'teal');
+    announce('Battle Replay', sameRules(data) ? 'Drag, scroll or arrow keys to roam the field' : 'The rules have changed since this battle: it may end differently', 'teal');
   } catch (err) {
     audio.ui('error');
     toast(`Could not load replay: ${err.message}`, 'warn');
@@ -6371,7 +6435,9 @@ function openReplaysModal() {
       const row = el('div', 'replay-row');
       row.innerHTML = '<div><strong></strong><small></small></div><button type="button" class="ghost small">Copy</button><button type="button" class="cta small">Watch</button>';
       row.querySelector('strong').textContent = item.label || 'Battle';
-      row.querySelector('small').textContent = `${item.status === 'victory' ? 'Victory' : 'Defeat'} · ${fmtTime(item.time ?? 0)}`;
+      let old = false;
+      try { old = !sameRules(decodeReplay(item.code)); } catch { /* the Watch button will say what is wrong */ }
+      row.querySelector('small').textContent = `${item.status === 'victory' ? 'Victory' : 'Defeat'} · ${fmtTime(item.time ?? 0)}${old ? ' · older rules' : ''}`;
       row.querySelectorAll('button')[0].addEventListener('click', () => {
         navigator.clipboard?.writeText?.(item.code).then(() => toast('Replay code copied', 'gold')).catch(() => toast('Copy failed — paste manually', 'warn'));
       });
@@ -6482,7 +6548,7 @@ $('multi-host-fac').addEventListener('change', (e) => { multiState.hostFac = e.t
 $('multi-guest-fac').addEventListener('change', (e) => { multiState.guestFac = e.target.value; });
 $('multi-host-create').addEventListener('click', async () => {
   try {
-    multiState.hostPeer?.close();
+    multiState.hostPeer?.peer.close();
     setMultiStatus('Finding a way for your friend to reach you…');
     const cfg = { mode: multiState.mode, mapId: multiState.mapId, hostFac: multiState.hostFac, guestFac: multiState.guestFac, seed: (Math.random() * 1e9) | 0 };
     const peer = await createHostPeer(cfg);

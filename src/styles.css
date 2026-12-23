@@ -2794,3 +2794,14 @@ button, .toggle, .segmented label, .file-btn { -webkit-tap-highlight-color: tran
 @media (prefers-reduced-motion: reduce) { .unlock-row.recruit, .unlock-row.recruit::before { animation: none; } }
 .reduce-motion .unlock-row.recruit, .reduce-motion .unlock-row.recruit::before { animation: none; }
 @media (max-height: 520px) { .modal-card.brief { width: min(720px, 100%); } }
+
+/* Next in line: a card pressed before there is gold (or room) for it. It keeps its colours, wears a
+   gold edge and says so; right-click, or a tap on the tag, calls it off. */
+.card .next-tag { position: absolute; top: 4px; right: 4px; height: 20px; padding: 0 7px; border-radius: 10px; background: linear-gradient(#ffdc84, #e0a93a); color: #2b1d00; font: 800 0.75rem/20px var(--display); letter-spacing: 0.02em; pointer-events: auto; cursor: pointer; z-index: 1; }
+.card .next-tag[hidden] { display: none; }
+.card .next-tag::after { content: ""; position: absolute; inset: -6px -6px -12px -14px; }
+@media (max-height: 520px) { .card .next-tag { top: 1px; right: 1px; height: 17px; padding: 0 6px; line-height: 17px; } }
+.card.next { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(240, 193, 75, 0.55), 0 0 14px rgba(240, 193, 75, 0.25); }
+.card.next.poor, .card.next.capped { filter: none; }
+.card.next.poor canvas, .card.next.capped canvas { filter: saturate(0.6) brightness(0.85); }
+.card.next .queue:not([hidden]) { top: 28px; }

@@ -109,6 +109,7 @@ export class Renderer {
     this.casualties = 0;
     this.alerts = [];
     this.alertBoxes = [];
+    this.marchAt = -99;
     this.cinematicZoomUntil = 0;
     this.gl = new Compositor(canvas);
     this.painted = false; // whether the compositor paints this frame
@@ -249,6 +250,7 @@ export class Renderer {
     this.casualties = 0;
     this.alerts = [];
     this.alertBoxes = [];
+    this.marchAt = -99;
     this.cinematicZoomUntil = 0;
     this.cam.v = 0;
     this.cam.zoom = 1;
@@ -937,6 +939,20 @@ export class Renderer {
           if (bu) this.pushAlert(bu.x, 'Enemy champion arrives!', 'gold');
           break;
         }
+        case 'sortie': {
+          if (e.count < 3) break;
+          const y = laneY(0.5);
+          fx.emit('dust', e.x, y, 16, { color: game.map.haze, speed: [20, 90], vy: -24, life: [0.5, 1.1], size: [4, 8], grow: 12 });
+          if (e.team !== (this.localTeam ?? 'player')) this.pushAlert(e.x, 'They sally out!', 'danger');
+          break;
+        }
+        case 'stance':
+          // Their whole army setting out is worth a word, now and then: it is a while before it arrives.
+          if (e.stance === 'attack' && e.army >= 4 && e.team !== (this.localTeam ?? 'player') && game.time - (this.marchAt ?? -99) > 40) {
+            this.marchAt = game.time;
+            this.pushAlert(e.x, `They march, ${e.army} strong!`, 'danger');
+          }
+          break;
         case 'cavalryRaid':
           if (e.team !== (this.localTeam ?? 'player')) this.pushAlert(e.x, 'Enemy riders!', 'danger');
           break;
@@ -2773,8 +2789,22 @@ export class Renderer {
     return y;
   }
 
+  // Recruits waiting inside a gate under siege: how many, over the door they will come out of.
+  drawYard(ctx, game) {
+    for (const team of ['player', 'enemy']) {
+      if (!game.teams[team].gathering || !game.teams[team].fortress?.alive) continue;
+      let n = 0;
+      for (const u of game.units) if (u.recruit && u.sheltered && u.team === team && !u.dead) n++;
+      if (!n) continue;
+      const text = `${n} inside`;
+      const x = game.door(team);
+      label(ctx, text, x, this.placeTag(x, laneY(0.1) - 92, 64, 16), { color: team === 'player' ? '#9fe0c4' : '#ffb09a', size: 12, edge: 3 });
+    }
+  }
+
   drawBars(ctx, game, items, ctrlId) {
     this._tagsPlaced = [];
+    if (this.settings.tags !== false) this.drawYard(ctx, game);
     for (const it of items) {
       const u = it.u;
       if (!u) continue;
@@ -2806,7 +2836,7 @@ export class Renderer {
       // framed in gold, so it reads first in a crowd.
       const ward = u.def.objective && u.team === 'player';
       const beastPanic = u.def.beast && ((u.panicMeter ?? 0) > 2 || u.panicT > 0);
-      const recent = game.time - u.lastHit < 2.5 || u.def.commander || beastPanic;
+      const recent = game.time - u.lastHit < 2.5 || u.mending || u.def.commander || beastPanic;
       if (!(ward || recent || u.id === ctrlId || this.settings.bars || (this.hover && this.hover.id === u.id))) continue;
       if (!ward && !beastPanic && u.hp >= u.maxHp && u.id !== ctrlId && !this.settings.bars) continue;
       const s = depth(u.z);
@@ -2835,7 +2865,8 @@ export class Renderer {
   }
 
   // Small symbols over a unit's head: braced (a shield), ready to charge (chevrons), burning (a
-  // flame), panicking (an exclamation). Only for your own soldiers, except fire and panic.
+  // flame), mending by the gate (a cross), panicking (an exclamation). Bracing and charging are only
+  // shown for your own soldiers.
   drawStatus(ctx, u, x) {
     if (u.dead || u.withdrawing) return;
     const mine = u.team === 'player';
@@ -2846,6 +2877,7 @@ export class Renderer {
     if ((u.riposteT ?? 0) > 0) icons.push('riposte');
     if (mine && u.braced && u.braceT > 0.7) icons.push('brace');
     if ((u.testudoT ?? 0) > 0) icons.push('brace');
+    if (u.mending) icons.push('mend');
     if (mine && u.def.charge && u.chargeT >= u.def.charge.ready && (u.moving > 0 || (u.chargeGrace ?? 0) > 0)) icons.push('charge');
     if (!icons.length) return;
     const s = depth(u.z);
@@ -2885,6 +2917,12 @@ export class Renderer {
         ctx.quadraticCurveTo(ix, y + 5, ix - 2.5, y + 3.5);
         ctx.quadraticCurveTo(ix - 4.5, y, ix, y - 5);
         ctx.fill();
+      } else if (k === 'mend') {
+        // A bandage's cross, growing and fading like a breath.
+        ctx.fillStyle = '#8fe3b0';
+        const b = 3.6 + Math.sin(this.now * 3 + u.id) * 0.6;
+        ctx.fillRect(ix - 1.2, y - b, 2.4, b * 2);
+        ctx.fillRect(ix - b, y - 1.2, b * 2, 2.4);
       } else if (k === 'panic') {
         ctx.fillStyle = '#ff5a3c';
         ctx.fillRect(ix - 1.1, y - 4.5, 2.2, 5.5);

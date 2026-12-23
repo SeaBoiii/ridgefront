@@ -1034,6 +1034,19 @@ export class AudioEngine {
         case 'withdraw':
           this.horn([[57, 0.4], [55, 0.4], [50, 1.2]], 0.4, pan, 0.6);
           break;
+        case 'stance':
+          // War drums far off: the enemy's army sets out.
+          if (e.stance === 'attack' && e.army >= 4 && e.team !== (this.localTeam ?? 'player') && this.gate('march', 40)) {
+            for (let i = 0; i < 4; i++) this.sample('war_drum', pan, 0.32, { delay: i * 0.42, wet: 0.5, rate: 0.85 });
+          }
+          break;
+        case 'sortie':
+          // The gate thrown open, and a short call to go.
+          if (e.count >= 3 && this.gate('sortie', 4)) {
+            this.sample('gate_impact', pan, vol * 0.5, { rate: 0.8 }) || this.stone(pan, vol * 0.5);
+            this.horn([[62, 0.18], [67, 0.18], [69, 0.7]], 0.3, pan, 0.45, 0.1);
+          }
+          break;
         case 'ramArrive':
           this.sample('gate_impact', pan, vol * 0.8, { rate: 0.85 }) || this.stone(pan, vol, true);
           break;
